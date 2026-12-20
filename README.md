@@ -1,0 +1,55 @@
+# ReifeOS
+
+Steuerung für selbstgebaute Reifeschränke auf dem Raspberry Pi: Kühlung, Heizung,
+Be- und Entfeuchtung, Umluft, Abluft, Licht und UV, dazu Waagen, Kernfühler,
+Display und Webcam.
+
+> **Stand:** ReifeOS ist in einem frühen Entwicklungsstadium und steuert noch
+> keinen echten Schrank. Bis zur ersten Freigabe bitte weiter Pi-Ager benutzen.
+
+## Grundlage: Pi-Ager
+
+ReifeOS ist ein eigenständiges, neu aufgebautes Projekt. Die bewährte Logik für
+Regelung, Abtauen, Reifetabellen und die Hardware-Treiber stammt aus
+[Pi-Ager](https://github.com/Tronje-the-Falconer/Pi-Ager) und wird
+schrittweise übernommen. Pi-Ager ist ein privates Projekt von Fleischliebhabern
+für Fleischliebhaber, entstanden im
+[Forum des Grillsportvereins](https://www.grillsportverein.de/forum/threads/reifeschranksteuerung-per-raspberry-pi-tutorial.231649/).
+Vielen Dank an alle Pi-Ager-Autorinnen und -Autoren, insbesondere Tommy_J,
+Tronje the Falconer, Flatmike, GSV-Ha-Ma, GSV-DerBurgermeister, phylax2020,
+Marfinho und GSV-Steinbacher.
+
+Jede Datei, die Code aus Pi-Ager enthält, nennt im Dateikopf die Herkunft
+(Datei und Commit `9caf293` von Pi-Ager).
+
+## Lizenz
+
+ReifeOS steht wie Pi-Ager unter der
+[GNU General Public License v3](LICENSE) (`GPL-3.0-only`).
+
+**Bitte beachten:** Die Pi-Ager-Autoren wünschen ausdrücklich, dass die Software
+nicht in fertigen Kühlschränken zum Verkauf oder anderweitig kommerziell
+eingesetzt wird. ReifeOS übernimmt diesen Wunsch: Bitte setze auch ReifeOS nicht
+kommerziell ein.
+
+## Aufbau
+
+| Ordner      | Inhalt                                                       |
+| ----------- | ------------------------------------------------------------ |
+| `backend/`  | Kerndienst in Python 3.13 (asyncio, später FastAPI)          |
+| `frontend/` | Weboberfläche mit Vue 3 und TypeScript (ab Schritt 4.1)      |
+| `image/`    | Bau des fertigen SD-Karten-Images (ab Schritt 5.1)           |
+| `docs/`     | Einrichtung, Entwicklung und Bedienung                       |
+
+## Entwicklung
+
+- [Einrichtung von PC und Test-Pi](docs/einrichtung.md)
+- [Arbeitsweise und Regeln](docs/entwicklung.md)
+
+Kurzfassung für das Backend:
+
+```sh
+cd backend
+uv sync
+uv run pytest
+```

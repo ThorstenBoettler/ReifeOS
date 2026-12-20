@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+
+# Lokale Daten (Datenbank-Kopien, Konfiguration)
+*.sqlite3
+*.sqlite3-*
+*.db
+/data/
+/local/
+
+# Editoren und Betriebssysteme
+.idea/
+.vscode/
+*.swp
+.DS_Store
