@@ -12,7 +12,9 @@ classifiers = [
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3.13",
 ]
-dependencies = []
+dependencies = [
+    "pydantic-settings>=2.16",
+]
 
 [project.scripts]
 reifeos = "reifeos.cli:main"
@@ -24,6 +26,7 @@ Grundlage = "https://github.com/Tronje-the-Falconer/Pi-Ager"
 dev = [
   "mypy>=2.5",
   "pytest>=9.2",
+  "pytest-asyncio>=1.5.0",
   "ruff>=0.17.8",
 ]
 
@@ -71,3 +74,6 @@ warn_unreachable = true
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
