@@ -1,0 +1,73 @@
+[project]
+name = "reifeos"
+version = "0.1.0.dev0"
+description = "Steuerung für Reifeschränke auf dem Raspberry Pi"
+readme = "README.md"
+license = "GPL-3.0-only"
+authors = [{ name = "ReifeOS-Mitwirkende" }]
+requires-python = ">=3.13"
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Framework :: AsyncIO",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.scripts]
+reifeos = "reifeos.cli:main"
+
+[project.urls]
+Grundlage = "https://github.com/Tronje-the-Falconer/Pi-Ager"
+
+[dependency-groups]
+dev = [
+  "mypy>=2.5",
+  "pytest>=9.2",
+  "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+# --- Werkzeuge ---------------------------------------------------------------
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E",     # pycodestyle
+  "W",
+  "F",     # pyflakes
+  "I",     # isort
+  "N",     # Namenskonventionen
+  "UP",    # pyupgrade
+  "B",     # bugbear
+  "A",     # Überschatten von Builtins
+  "C4",    # comprehensions
+  "SIM",   # simplify
+  "RET",   # return
+  "PTH",   # pathlib statt os.path
+  "ASYNC", # asyncio-Fallen
+  "LOG",   # logging
+  "G",     # logging-Formatierung
+  "RUF",
+]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["src", "tests"]
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
