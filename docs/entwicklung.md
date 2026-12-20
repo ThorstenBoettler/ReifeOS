@@ -47,3 +47,14 @@ Funktion dieselben Entscheidungen treffen. Abweichungen sind nur erlaubt, wenn s
 einen Fehler beheben, und werden im Test begründet.
 
 Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
+
+## Datenbank
+
+- SQLite im WAL-Modus, Datei `reifeos.sqlite3` im Datenverzeichnis
+  (`/var/lib/reifeos` auf dem Pi).
+- Geschrieben wird nur über `Database.write(funktion)`: Die Funktion läuft komplett in
+  einer Transaktion auf der einzigen schreibenden Verbindung. Wirft sie eine Ausnahme,
+  wird alles zurückgerollt und die Ausnahme kommt beim Aufrufer an.
+- Jede Schemaänderung ist eine neue Datei `backend/src/reifeos/db/migrations/NNNN_name.sql`.
+  Eine zusammengeführte Migration wird nie mehr geändert. Der Dienst spielt fehlende
+  Migrationen beim Start ein; eine Datenbank mit neuerem Schema lehnt er ab.
