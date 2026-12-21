@@ -12,8 +12,8 @@ log_level = "INFO"
 
 [hardware]
 # "simulator"     simulierter Schrank, läuft überall
-# "raspberry_pi"  echte Sensoren und Relais (Klimasensoren, Relais, Fleischfühler und
-#                 Stromsensor; Waagen, Display und Webcam folgen)
+# "raspberry_pi"  echte Sensoren und Relais (Klimasensoren, Relais, Fleischfühler,
+#                 Stromsensor und Waagen; Display und Webcam folgen)
 backend = "simulator"
 
 # Relaismodul schaltet bei 0 V ein (wie die üblichen Pi-Ager-Module). Testen mit
@@ -31,6 +31,8 @@ sensor_type = "sht3x"             # Sensor im Schrank
 external_sensor_type = "sht3x"    # zweiter Sensor, wenn external_sensor = true
 # external_sensor_address = 0x45
 
+# Waagen ablesen, tarieren und kalibrieren mit  reifeos scale  (siehe reifeos scale --help).
+#
 # Fleischfühler und Stromsensor am Wandler MCP3204. Pi-Ager nutzt SPI-Bus 1 (CS GPIO 16).
 # Ablesen mit  reifeos probes --watch,  Fühlertyp je Kanal einstellen mit
 #   reifeos probes set KANAL TYP   (Liste: reifeos probes types)
@@ -39,7 +41,7 @@ spi_bus = 1
 # Was ist eingebaut? (gilt für Simulator und echte Hardware)
 external_sensor = false   # zweiter Klimasensor außerhalb des Schranks
 meat_probes = 0           # Fleischfühler an Kanal 1 bis N, 0 bis 4
-scales = 0                # Waagen, 0 bis 2
+scales = 0                # Waagen mit HX711, 0 bis 2 (Waage 1 an GPIO 5/6, Waage 2 an 10/9)
 display = false           # Display in der Tür
 camera = false            # Webcam
 current_sensor = false    # Stromsensor am Kompressor an Kanal 4 (dann meat_probes höchstens 3)

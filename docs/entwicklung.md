@@ -50,12 +50,14 @@ Funktion dieselben Entscheidungen treffen. Abweichungen sind nur erlaubt, wenn s
 einen Fehler beheben, und werden im Test begründet. Größere Teile des Originals liegen
 unverändert in `backend/tests/piager_reference.py` (Regelung, Timer, Abtauen und
 Stromprüfung aus `pi_ager_loop.py`), `backend/tests/piager_agingtable_reference.py`
-(Reifetabellen aus `pi_ager_cl_agingtable.py`) und
+(Reifetabellen aus `pi_ager_cl_agingtable.py`),
 `backend/tests/piager_monitoring_reference.py` (Grenzwerte, Befeuchterprüfung, USV,
-Netzwächter aus `pi_ager_loop.py` und der Schalter aus `pi_ager_cl_switch_control.py`)
-und `backend/tests/piager_mcp3204_reference.py` (Wandler und Umrechnung der
-Fleischfühler und des Stromsensors aus `mcp3204.py` und `pi_ager_mcp3204.py`), nur mit
-Ersatz für Datenbank, Uhr, GPIO und SPI drumherum; ruff lässt diese Dateien deshalb aus.
+Netzwächter aus `pi_ager_loop.py` und der Schalter aus `pi_ager_cl_switch_control.py`),
+`backend/tests/piager_mcp3204_reference.py` (Wandler und Umrechnung der
+Fleischfühler und des Stromsensors aus `mcp3204.py` und `pi_ager_mcp3204.py`) und
+`backend/tests/piager_hx711_reference.py` (Waagen aus `pi_ager_cl_sensor_hx711.py` und
+`pi_ager_cl_scale.py`), nur mit Ersatz für Datenbank, Uhr, GPIO und SPI drumherum; ruff
+lässt diese Dateien deshalb aus.
 
 Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
 

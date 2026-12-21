@@ -120,6 +120,8 @@ class HardwareSettings(BaseModel):
     spi_bus: int = Field(default=1, ge=0, le=9)
     """SPI bus of the MCP3204, chip select 0. Pi-Ager uses bus 1 (CS on GPIO 16)."""
     scales: int = Field(default=0, ge=0, le=2)
+    """Number of scales, each a load cell with an HX711 on Pi-Ager's GPIOs (scale 1: data 5,
+    clock 6; scale 2: data 10, clock 9). Calibrated with ``reifeos scale calibrate``."""
     display: bool = False
     camera: bool = False
     current_sensor: bool = False
@@ -151,8 +153,7 @@ class HardwareSettings(BaseModel):
         missing = [
             name
             for name, used in (
-                ("Waagen (scales, kommt in Schritt 2.9)", self.scales),
-                ("Display (display, Schritt 2.10)", self.display),
+                ("Display (display, kommt in Schritt 2.10)", self.display),
                 ("Webcam (camera, Schritt 3.6)", self.camera),
             )
             if used

@@ -811,3 +811,104 @@ sudo systemctl restart reifeos
 ```
 
 **Fertig, wenn:** Alle vier Fühler zeigen am Test-Pi plausible Werte.
+
+## 2.9 Waagen
+
+Dass ReifeOS die Bits des HX711 genauso liest und das Gewicht genauso filtert, tariert
+und kalibriert wie Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers Originalcode
+an einem nachgebildeten HX711. Am Test-Pi geht es um die echten Wägezellen: anschließen,
+kalibrieren und mit einem bekannten Gewicht nachwiegen.
+
+### Anschließen
+
+Bei ausgeschaltetem Pi. Jede Wägezelle hängt an ihrem HX711-Modul (E+, E-, A+, A- nach
+dem Datenblatt der Zelle), das Modul an diesen Pins:
+
+| HX711 | Waage 1          | Waage 2           |
+| ----- | ---------------- | ----------------- |
+| VCC   | Pin 1 (3,3 V)    | Pin 17 (3,3 V)    |
+| GND   | Pin 6            | Pin 20            |
+| DT    | Pin 29 (GPIO 5)  | Pin 19 (GPIO 10)  |
+| SCK   | Pin 31 (GPIO 6)  | Pin 21 (GPIO 9)   |
+
+Das Modul an 3,3 V hängen, nicht an 5 V: Sonst kommen auf der Datenleitung 5 V am Pi an.
+GPIO 9 und 10 sind auch die Pins von SPI0; das bleibt wie in der
+[Einrichtung](einrichtung.md) aus (kein `dtparam=spi=on`).
+
+### Aufspielen und ablesen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+ssh -t pi@reifeos-test.local
+systemctl is-active reifeos      # läuft er mit backend = "raspberry_pi", erst:
+sudo systemctl stop reifeos      # (sonst gehören ihm die GPIOs der Waagen)
+sudo -u reifeos reifeos scale --watch
+```
+
+Ohne `scales` in der Konfiguration liest der Befehl beide Waagen. Erwartet ist je Waage
+eine Zeile wie `Waage 1     812,4 g  (Rohwert 243117)`. Das Gewicht stimmt noch nicht,
+aber der Rohwert muss sich ändern, wenn man auf die Zelle drückt. Steht da
+`nicht bereit, ist der HX711 angeschlossen?`, fehlt Strom oder die Datenleitung; ein
+Rohwert, der sich beim Drücken nicht rührt, spricht für die Verdrahtung der Zelle.
+
+Der Import aus 2.7 hat für Waage 1 die Kalibrierung aus dem Schrank übernommen
+(Referenzwert 205, Nullpunkt 373,5 g). Sie gehört zur Wägezelle im Schrank, am Test-Pi
+wird deshalb neu kalibriert. Das ändert nur die Datenbank des Test-Pi; ein neuer Import
+holt die Werte aus dem Schrank zurück.
+
+### Kalibrieren
+
+Ein Gewicht, das man genau kennt, z. B. ein Paket mit 500 g, das man auf der
+Küchenwaage nachgewogen hat:
+
+```sh
+sudo -u reifeos reifeos scale calibrate 1 500
+```
+
+Der Befehl führt durch die drei Schritte wie Pi-Agers Assistent: Waage entlasten,
+Gewicht auflegen, Gewicht abnehmen. Nach jedem Schritt Enter drücken und warten, bis der
+nächste kommt (jeder Schritt misst 20-mal, das dauert einige Sekunden). Am Ende stehen
+Referenzwert und Nullpunkt da. Dasselbe mit `scale calibrate 2 ...` für Waage 2.
+
+Danach nachwiegen:
+
+```sh
+sudo -u reifeos reifeos scale --watch
+```
+
+- Leer zeigen beide Waagen ungefähr 0 g, mit dem bekannten Gewicht ungefähr dessen
+  Gewicht. Ein paar Gramm Abweichung sind bei solchen Zellen normal; nach dem Auflegen
+  braucht der Filter einige Lesungen, bis der Wert steht.
+- Ein zweites, anderes Gewicht zeigt ebenfalls das richtige an (dann stimmt nicht nur
+  der eine Punkt).
+- Steht hinten `n-mal wiederholt`, musste ReifeOS Lesungen wiederholen, weil ein Takt zu
+  lange dauerte. Ab und zu ist das normal. Wächst die Zahl mit fast jeder Lesung, bitte
+  melden: dann ist das Takten über libgpiod auf diesem Pi zu langsam.
+- `sudo -u reifeos reifeos scale tare 1` nimmt das, was gerade dranhängt, als Null
+  (z. B. einen leeren Haken).
+
+### Im Dienst
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   log_level = "DEBUG"                  (nur zum Prüfen)
+#   [hardware]  backend = "raspberry_pi"
+#               scales = 2
+sudo systemctl restart reifeos
+journalctl -u reifeos -f | grep -E "Measured|Waage"
+```
+
+Alle 10 Sekunden steht eine Zeile mit `weights=(...)`, dieselben Werte wie bei
+`scale --watch`. Fehlt einer Waage die Kalibrierung, meldet der Dienst das beim Start.
+
+### Zurückstellen
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   log_level = "INFO"
+#   [hardware]  backend = "simulator" (oder raspberry_pi lassen, wenn alles da ist)
+sudo systemctl restart reifeos
+```
+
+**Fertig, wenn:** Ein bekanntes Gewicht wird auf beiden Waagen richtig angezeigt.

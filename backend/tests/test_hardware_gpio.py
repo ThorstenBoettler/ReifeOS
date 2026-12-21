@@ -16,6 +16,7 @@ from reifeos.hardware.gpio import (
     INPUT_PINS,
     POWER_MONITOR_PIN,
     RELAY_PINS,
+    SCALE_PINS,
     SWITCH_PIN,
     UPS_BATTERY_PIN,
     GpioBuzzer,
@@ -25,6 +26,7 @@ from reifeos.hardware.gpio import (
     open_gpio_buzzer,
     open_gpio_inputs,
     open_gpio_relays,
+    open_scale_lines,
 )
 from reifeos.hardware.interfaces import InputReading
 
@@ -64,9 +66,13 @@ def test_pins_are_pi_agers() -> None:
     assert set(RELAY_PINS) == set(Relay)
     # gpio_switch, gpio_ups_bat_low, gpio_power_monitor, gpio_alarm
     assert (SWITCH_PIN, UPS_BATTERY_PIN, POWER_MONITOR_PIN, BUZZER_PIN) == (22, 11, 26, 13)
-    assert set(HEADER_PINS) == {*RELAY_PINS.values(), *INPUT_PINS, BUZZER_PIN}
+    # gpio_scale1_data/_sync and gpio_scale2_data/_sync
+    assert dict(SCALE_PINS) == {1: (5, 6), 2: (10, 9)}
+    scale_pins = {pin for pins in SCALE_PINS.values() for pin in pins}
+    assert set(HEADER_PINS) == {*RELAY_PINS.values(), *INPUT_PINS, BUZZER_PIN, *scale_pins}
     # physical pins of the 40-pin header
     assert [HEADER_PINS[pin] for pin in (22, 11, 26, 13)] == [15, 23, 37, 33]
+    assert [HEADER_PINS[pin] for pin in (5, 6, 10, 9)] == [29, 31, 19, 21]
 
 
 def test_no_relay_on_a_bus_or_input_pin() -> None:
@@ -297,3 +303,53 @@ def test_no_header_controller_is_an_error(gpiod: Any, monkeypatch: pytest.Monkey
         find_gpio_chip([Path("/dev/gpiochip0")])
     with pytest.raises(HardwareUnavailableError, match="keiner"):
         find_gpio_chip([])
+
+
+@dataclass
+class FakeScaleRequest(FakeRequest):
+    written: list[tuple[int, Any]] = field(default_factory=list)
+    level: Any = None
+
+    def set_value(self, pin: int, value: Any) -> None:
+        self.written.append((pin, value))
+
+    def get_value(self, pin: int) -> Any:
+        return self.level
+
+
+def test_scale_lines_start_powered_down_with_a_pull_up_on_data(
+    gpiod: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gpiod.line import Bias, Direction, Value
+
+    requests: list[FakeScaleRequest] = []
+
+    def request_lines(path: str, config: dict[Any, Any], consumer: str | None = None) -> Any:
+        requests.append(FakeScaleRequest(path, consumer, config, level=Value.ACTIVE))
+        return requests[-1]
+
+    monkeypatch.setattr(gpiod, "request_lines", request_lines)
+    lines = open_scale_lines(2, chip="/dev/gpiochip0")
+    (request,) = requests
+    clock, data = request.config.items()
+    assert clock[0] == (9,) and data[0] == (10,)
+    assert (clock[1].direction, clock[1].output_value) == (Direction.OUTPUT, Value.ACTIVE)
+    assert (data[1].direction, data[1].bias) == (Direction.INPUT, Bias.PULL_UP)
+
+    lines.set_clock(False)
+    lines.set_clock(True)
+    assert request.written == [(9, Value.INACTIVE), (9, Value.ACTIVE)]
+    assert lines.data()
+    request.level = Value.INACTIVE
+    assert not lines.data()
+    lines.release()
+    assert request.released
+
+
+def test_scale_lines_explain_a_busy_line(gpiod: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def request_lines(path: str, config: dict[Any, Any], consumer: str | None = None) -> Any:
+        raise OSError(errno.EBUSY, "busy")
+
+    monkeypatch.setattr(gpiod, "request_lines", request_lines)
+    with pytest.raises(HardwareUnavailableError, match="Waage 1 auf /dev/gpiochip0 sind belegt"):
+        open_scale_lines(1, chip="/dev/gpiochip0")

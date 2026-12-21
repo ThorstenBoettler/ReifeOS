@@ -138,11 +138,11 @@ def test_pi_hardware_with_probes_and_current_sensor(opened: list[bool]) -> None:
         PROBE_TYPES,
         Mcp3204CurrentSensor,
         Mcp3204MeatProbes,
-        ProbeSetup,
+        probe_calibration,
     )
 
-    probes = ProbeSetup(meat=(PROBE_TYPES[3], None), current=PROBE_TYPES[18])  # type: ignore[arg-type]
-    hardware = create_hardware(pi(meat_probes=2, current_sensor=True, spi_bus=0), probes)
+    stored = {"meat_probe_1": probe_calibration(3, PROBE_TYPES[3])}
+    hardware = create_hardware(pi(meat_probes=2, current_sensor=True, spi_bus=0), stored)
     assert isinstance(hardware.meat_probes, Mcp3204MeatProbes)
     assert hardware.meat_probes.types == (PROBE_TYPES[3], None)
     assert isinstance(hardware.current_sensor, Mcp3204CurrentSensor)
@@ -156,3 +156,28 @@ def test_pi_hardware_with_probes_and_current_sensor(opened: list[bool]) -> None:
     assert hardware.meat_probes is None
     assert isinstance(hardware.current_sensor, Mcp3204CurrentSensor)
     assert hardware.current_sensor.probe == PROBE_TYPES[18]
+
+
+def test_pi_hardware_with_scales(
+    opened: list[bool], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration
+
+    requested: list[int] = []
+
+    def open_scale_lines(scale: int, *, chip: str | None = None) -> object:
+        requested.append(scale)
+        return object()
+
+    monkeypatch.setattr(gpio, "open_scale_lines", open_scale_lines)
+    stored = {"scale_1": {"referenceunit": 205.0, "offset": 373.5, "samples": 20.0}}
+    hardware = create_hardware(pi(scales=2), stored)
+    first, second = hardware.scales
+    assert isinstance(first, Hx711Scale) and isinstance(second, Hx711Scale)
+    assert first.calibration == ScaleCalibration(205.0, 373.5)
+    assert first.name == "Waage 1 (HX711, Daten GPIO 5, Takt GPIO 6)"
+    assert second.calibration == ScaleCalibration()
+    assert second.name == "Waage 2 (HX711, Daten GPIO 10, Takt GPIO 9)"
+    assert requested == [1, 2]
+    assert "Waage 2 ist nicht kalibriert: reifeos scale calibrate 2 GRAMM" in caplog.text
+    assert "Waage 1" not in caplog.text
