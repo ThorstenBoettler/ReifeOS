@@ -86,7 +86,8 @@ ein eingeschaltetes Relais `lo` und ein ausgeschaltetes `hi`.
 ### Anschließen
 
 Der Klimasensor hängt seit der [Einrichtung](einrichtung.md) am I2C-Bus 3 (Pins 1, 9, 11
-und 13). `i2cdetect -y 3` zeigt ihn, ein SHT3x unter `44`.
+und 13). `ls /dev/i2c-3` muss die Datei zeigen (die Installation lädt dafür das
+Kernelmodul `i2c-dev`), und `i2cdetect -y 3` zeigt den Sensor, ein SHT3x unter `44`.
 
 In `/etc/reifeos/reifeos.toml` steht unter `[hardware]`, welcher Sensor es ist. Ohne
 Eintrag gilt ein SHT3x an Adresse 0x44 auf Bus 3, also das, was bei Pi-Ager „SHT3x“ heißt.
