@@ -8,7 +8,7 @@ import signal
 from collections.abc import Iterator
 
 from reifeos import __version__, systemd
-from reifeos.cabinet import Cabinet
+from reifeos.cabinet import WATCH_INTERVAL_S, Cabinet
 from reifeos.config import HardwareBackend, Settings
 from reifeos.control import ClimateStrategy, operation
 from reifeos.control import settings as control_settings
@@ -109,7 +109,12 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 running=running,
             )
             cabinet = Cabinet(
-                core, strategy, monitor, db, external_sensor=settings.hardware.external_sensor
+                core,
+                strategy,
+                monitor,
+                db,
+                external_sensor=settings.hardware.external_sensor,
+                watch_interval_s=min(settings.core.measure_interval_s, WATCH_INTERVAL_S),
             )
             core.add_task(TaskSpec("control_state", cabinet.watch))
             display = hardware.display

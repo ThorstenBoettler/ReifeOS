@@ -359,7 +359,7 @@ class Core:
         await self.events.emit(
             "control_stopped",
             "info",
-            f"Regelung angehalten ({where}): alle Relais aus.",
+            f"Regelung angehalten ({where}): Relais aus, Licht-Taste und Schalter wirken weiter.",
             {"source": source},
         )
 

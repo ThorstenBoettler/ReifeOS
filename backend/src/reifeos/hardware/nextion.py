@@ -32,7 +32,8 @@ Pi-Ager would fail: a wrong answer to ``connect`` counts as no answer (Pi-Ager t
 and then fails reading the model from it), unknown characters are replaced instead of
 raising an error, touch coordinates are read in the display's byte order, and a display
 that answers ``connect`` but not ``get sleep`` counts as not connected (Pi-Ager would
-reconnect over and over).
+reconnect over and over). A port in use by another program or without the right to
+open it ends the search at once like a missing one, instead of trying every speed.
 """
 
 import asyncio
@@ -50,6 +51,8 @@ from reifeos.hardware.serial import BAUDRATES, Port, PortOpener, SerialPort
 
 logger = logging.getLogger(__name__)
 
+PORT_UNUSABLE: Final = frozenset({errno.ENOENT, errno.EACCES, errno.EBUSY})
+"""Opening the port fails like this at every speed: missing, not allowed, in use."""
 IO_TIMEOUT: Final = 0.5
 """Seconds to wait for an answer. Pi-Ager: a new background picture takes 180 ms, the
 first instruction after a wake-up 240 ms, plus a margin."""
@@ -364,7 +367,7 @@ class NextionClient:
         try:
             self._open(baudrate)
         except OSError as exc:
-            if exc.errno == errno.ENOENT:
+            if exc.errno in PORT_UNUSABLE:
                 raise ConnectionFailedError(f"Failed to open serial connection: {exc}") from exc
             logger.warning("Baud %s not supported: %s", baudrate, exc)
             return None

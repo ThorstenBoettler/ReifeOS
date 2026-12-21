@@ -8,11 +8,14 @@ event loop watch it (``add_reader``). Like an asyncio transport, :meth:`SerialPo
 never blocks: what the driver cannot take at once waits in a buffer.
 
 On the Pi the display hangs on the UART (``/dev/serial0``, GPIO 14 and 15). The service
-user needs the group ``dialout`` for it, which ``install.sh`` gives it.
+user needs the group ``dialout`` for it, which ``install.sh`` gives it. The port is
+opened for this program alone (``TIOCEXCL``): ``reifeos display`` gets "busy" while the
+service talks to the display, instead of both taking each other's answers.
 """
 
 import asyncio
 import contextlib
+import fcntl
 import logging
 import os
 import termios
@@ -90,6 +93,7 @@ class SerialPort:
         speed(baudrate)  # an unknown speed fails before the port is touched
         fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         try:
+            fcntl.ioctl(fd, termios.TIOCEXCL)  # a second program gets EBUSY
             configure(fd, baudrate)
             return cls(fd, path, on_data)
         except BaseException:

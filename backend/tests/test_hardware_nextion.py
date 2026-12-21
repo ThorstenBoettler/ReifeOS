@@ -9,6 +9,7 @@ the same. The tests run in virtual time, so the timeouts of the protocol cost no
 import asyncio
 import errno
 import importlib.util
+import os
 import random
 import struct
 import types
@@ -66,6 +67,8 @@ class FakeNextion:
     silent_once: set[str] = field(default_factory=set)
     errors: dict[str, int] = field(default_factory=dict)
     missing: bool = False
+    open_error: int | None = None
+    """``errno`` when opening the port fails at every speed (ReifeOS only)."""
     unsupported: set[int] = field(default_factory=set)
     plain_connect: bool = True
     """Answers ``connect``; without it only the broadcast ``connect``."""
@@ -79,6 +82,8 @@ class FakeNextion:
     def opened(self, baudrate: int, deliver: Callable[[bytes], None]) -> None:
         if self.missing:
             raise FileNotFoundError(errno.ENOENT, "No such file or directory", "/dev/serial0")
+        if self.open_error is not None:
+            raise OSError(self.open_error, os.strerror(self.open_error), "/dev/serial0")
         if baudrate in self.unsupported:
             raise OSError(errno.EINVAL, "Invalid argument")
         self.baud_open, self.deliver = baudrate, deliver
@@ -325,6 +330,16 @@ def test_connect_fails_without_port_or_answer(virtual_time: VirtualTime) -> None
     session, _ = compare(virtual_time, lambda: FakeNextion(baudrate=1200), [("connect",)])
     assert session.results == [("error", "ConnectionFailedError", "No baud rate suited")]
     assert len({baud for baud, _ in session.log}) == 8
+
+
+@pytest.mark.parametrize("error", [errno.EBUSY, errno.EACCES])
+def test_a_busy_or_forbidden_port_ends_the_search(virtual_time: VirtualTime, error: int) -> None:
+    """Different from Pi-Ager: a port in use or without rights is not tried at every speed."""
+    device = FakeNextion(open_error=error)
+    session, _ = virtual_time.run(run_reifeos(device, [("connect",)]))
+    assert session.results[0][:2] == ("error", "ConnectionFailedError")
+    assert os.strerror(error) in session.results[0][2]
+    assert session.log == []
 
 
 def test_a_display_that_does_not_say_if_it_sleeps_is_not_connected(

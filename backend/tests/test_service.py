@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from reifeos.config import CoreSettings, Settings, SimulatorSettings
-from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings
+from reifeos.config import CoreSettings, HardwareSettings, Settings, SimulatorSettings
+from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings, operation
 from reifeos.control import settings as control_settings
 from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
 from reifeos.control.switch import SwitchAction
@@ -184,6 +184,43 @@ async def test_the_service_runs_a_started_program(tmp_path: Path) -> None:
     assert setup.climate is not None and setup.climate.setpoint_temperature == 18.0
     # stored exactly where it was when the service stopped
     assert run_ is not None and run_.phase == 1 and run_.phase_elapsed_s > 0
+
+
+async def test_a_stopped_control_stays_stopped_until_it_is_started(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        climate = ClimateSettings(mode=Mode.HEATING_HUMIDIFYING, setpoint_temperature=30.0)
+        await db.write(lambda conn: control_settings.save_climate(conn, climate))
+        await db.write(operation.stop)
+    settings_ = Settings(
+        data_dir=tmp_path,
+        core=CoreSettings(measure_interval_s=0.05),
+        hardware=HardwareSettings(display=True),
+    )
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    async def start_later() -> None:
+        await asyncio.sleep(0.5)
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            await db.write(operation.start)  # reifeos control start
+        await asyncio.sleep(0.5)
+        stop.set()
+
+    starter = loop.create_task(start_later())
+    await run(settings_, stop)
+    await starter
+    assert "The control is stopped; start it with: reifeos control start" in caplog.text
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        events = await db.read(lambda c: history.events(c, limit=1000))
+        changes = await db.read(lambda c: history.relay_changes(c, 0, 2**40))
+    kinds = [e.kind for e in reversed(events)]
+    assert "control_started" in kinds and "task_crashed" not in kinds
+    started = next(e for e in events if e.kind == "control_started")
+    assert started.data == {"source": "command"}
+    switched = [c for c in changes if c.reason == "control" and c.state]
+    assert switched and min(c.ts for c in switched) >= started.ts  # nothing before the start
 
 
 async def test_every_alarm_can_be_triggered_in_the_simulator(

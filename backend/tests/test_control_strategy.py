@@ -46,6 +46,24 @@ def test_new_settings_apply_at_once() -> None:
     assert strategy.decide(status)[Relay.COOLING]
 
 
+def test_restart_begins_with_the_compressor_delay_again() -> None:
+    """Started again after a stop, as at the start of the service."""
+    now = 0.0
+    strategy = ClimateStrategy(
+        ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10, compressor_delay_s=60),
+        clock=lambda: now,
+    )
+    status = CabinetStatus(climate=ClimateReading(15.0, 70.0))
+    assert not strategy.decide(status)[Relay.COOLING]  # the delay at the start
+    now = 61.0
+    assert strategy.decide(status)[Relay.COOLING]
+    strategy.restart()
+    now = 100.0
+    assert not strategy.decide(status)[Relay.COOLING]
+    now = 161.0
+    assert strategy.decide(status)[Relay.COOLING]
+
+
 @dataclass(frozen=True)
 class Scenario:
     settings: ClimateSettings

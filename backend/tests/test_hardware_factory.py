@@ -11,6 +11,7 @@ from reifeos.config import (
     Settings,
     SimulatorSettings,
 )
+from reifeos.display import NextionDisplay
 from reifeos.hardware import HardwareUnavailableError, Relay, create_hardware, gpio
 from reifeos.hardware.climate import I2CClimateSensor
 from reifeos.hardware.factory import MirroredBuzzer, MirroredRelays, create_simulator
@@ -181,3 +182,12 @@ def test_pi_hardware_with_scales(
     assert requested == [1, 2]
     assert "Waage 2 ist nicht kalibriert: reifeos scale calibrate 2 GRAMM" in caplog.text
     assert "Waage 1" not in caplog.text
+
+
+def test_pi_hardware_with_display(opened: list[bool]) -> None:
+    hardware = create_hardware(
+        pi(display=True, display_port="/dev/ttyAMA0", display_baudrate=115200)
+    )
+    assert isinstance(hardware.display, NextionDisplay)
+    assert (hardware.display.port, hardware.display.baudrate) == ("/dev/ttyAMA0", 115200)
+    assert hardware.display.version
