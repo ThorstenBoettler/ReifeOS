@@ -7,7 +7,9 @@
 #   sudo bash install.sh [--no-start] reifeos-<version>.whl [requirements.txt]
 #
 # Was passiert:
-#   - Systembenutzer "reifeos" ohne Login, nur in den Gruppen gpio, i2c, spi, dialout
+#   - Systembenutzer "reifeos" ohne Login, nur in den Gruppen gpio, i2c, spi, dialout.
+#     Gibt es "reifeos" schon als normalen Login-Benutzer, bricht das Skript ab, ohne
+#     etwas zu ändern: Der Name ist für den Dienst reserviert.
 #   - Python-Umgebung /opt/reifeos/venv mit den Abhängigkeiten aus requirements.txt
 #     (exakte, per Hash geprüfte Versionen aus uv.lock) und dem ReifeOS-Paket
 #   - Konfiguration /etc/reifeos/reifeos.toml (nur beim ersten Mal, wird nie überschrieben)
@@ -36,7 +38,7 @@ info() { echo "==> $*"; }
 for arg in "$@"; do
     case "$arg" in
         --no-start) start=0 ;;
-        -h|--help) sed -n '3,17p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '3,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *.whl) wheel="$arg" ;;
         *.txt) requirements="$arg" ;;
         *) die "Unbekanntes Argument: $arg" ;;
@@ -62,6 +64,20 @@ import sys
 need = tuple(int(part) for part in sys.argv[1].split("."))
 sys.exit(0 if sys.version_info[:2] >= need else 1)
 EOF
+
+# Never take over a login account: usermod below replaces the groups of the user, a
+# person's account named "reifeos" would lose sudo and the service would run with it.
+if id "$SERVICE_USER" &> /dev/null; then
+    uid_min="$(awk '$1 == "UID_MIN" { print $2 }' /etc/login.defs 2> /dev/null || true)"
+    uid="$(id -u "$SERVICE_USER")"
+    shell="$(getent passwd "$SERVICE_USER" | cut -d: -f7)"
+    if (( uid >= ${uid_min:-1000} )) || [[ "$shell" != */nologin && "$shell" != */false ]]; then
+        die "$SERVICE_USER ist schon ein normaler Login-Benutzer (UID $uid, Shell $shell)." \
+            "Der Name ist für den Dienst reserviert. Bitte den Pi mit einem anderen" \
+            "Benutzernamen einrichten (docs/einrichtung.md, Schritt 0.2). Es wurde nichts geändert."
+    fi
+fi
+
 "$python" -c "import venv, ensurepip" 2>/dev/null || {
     info "Installiere python3-venv"
     apt-get update -qq

@@ -62,7 +62,9 @@ Testlauf am Schrank (Schritt 4.8) bereitlegen.
    ReifeOS braucht Python 3.13; der Imager bietet sie als aktuelle Version an.
 3. Bei *Einstellungen bearbeiten*:
    - Hostname `reifeos-test`
-   - Benutzername und Passwort nach Wahl
+   - Benutzername und Passwort nach Wahl, aber **nicht** `reifeos`: Unter diesem Namen
+     läuft später der Dienst als eigener Systembenutzer ohne Login. Das
+     Installationsskript bricht sonst ab.
    - WLAN mit Land `DE`, Zeitzone `Europe/Berlin`
    - SSH aktivieren, am besten mit deinem öffentlichen Schlüssel
      (`~/.ssh/id_ed25519.pub`, sonst vorher `ssh-keygen -t ed25519`)
