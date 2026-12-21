@@ -65,3 +65,27 @@ async def test_signal_handlers_are_removed_after_stop(tmp_path: Path) -> None:
     await run(Settings(data_dir=tmp_path), stop)
     loop = asyncio.get_running_loop()
     assert not loop.remove_signal_handler(signal.SIGTERM)
+
+
+async def test_service_fails_when_core_dies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """systemd must notice (exit code) when the core ends without being asked to."""
+
+    async def broken_run(self: object, stop: asyncio.Event) -> None:
+        raise ValueError("core broke")
+
+    monkeypatch.setattr("reifeos.service.Core.run", broken_run)
+    with pytest.raises(ValueError, match="core broke"):
+        await asyncio.wait_for(run(Settings(data_dir=tmp_path)), timeout=2)
+
+
+async def test_service_fails_when_core_returns_early(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def quitting_run(self: object, stop: asyncio.Event) -> None:
+        return None
+
+    monkeypatch.setattr("reifeos.service.Core.run", quitting_run)
+    with pytest.raises(RuntimeError, match="unexpectedly"):
+        await asyncio.wait_for(run(Settings(data_dir=tmp_path)), timeout=2)

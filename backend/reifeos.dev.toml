@@ -13,3 +13,7 @@ camera = true
 
 [simulator]
 speed = 1.0
+
+[core]
+measure_interval_s = 2.0
+store_interval_s = 10.0

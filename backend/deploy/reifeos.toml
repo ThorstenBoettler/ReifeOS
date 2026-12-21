@@ -28,3 +28,9 @@ ambient_temperature = 20.0   # Raumtemperatur in °C
 ambient_humidity = 55.0      # Raumfeuchte in %
 speed = 1.0                  # Zeitraffer: 60 = eine Minute ist eine simulierte Stunde
 noise = true                 # Messrauschen wie bei echten Sensoren
+
+[core]
+measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden
+store_interval_s = 60.0         # Messwert in die Datenbank schreiben, Sekunden
+sensor_timeout_s = 5.0          # länger dauernde Messung zählt als Fehler
+sensor_failure_threshold = 3    # Fehler in Folge, bis ein Sensor als ausgefallen gilt

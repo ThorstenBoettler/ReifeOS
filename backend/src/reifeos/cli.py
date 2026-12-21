@@ -10,6 +10,7 @@ from pathlib import Path
 
 from reifeos import __version__
 from reifeos.config import ConfigError, Settings, load_settings
+from reifeos.hardware import HardwareUnavailableError
 from reifeos.logsetup import setup_logging
 
 logger = logging.getLogger("reifeos")
@@ -44,6 +45,9 @@ def _run(settings: Settings) -> int:
     setup_logging(settings.log_level)
     try:
         asyncio.run(run(settings))
+    except HardwareUnavailableError as exc:
+        logger.critical("%s", exc)
+        return EXIT_CONFIG
     except OSError as exc:
         logger.critical("Cannot start: %s", exc)
         return EXIT_FAILURE

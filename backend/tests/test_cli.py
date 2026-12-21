@@ -79,3 +79,11 @@ def test_service_process_starts_and_stops_on_sigterm(tmp_path: Path) -> None:
     log = "".join(output)
     assert proc.returncode == 0, log
     assert "ReifeOS stopped" in log
+
+
+def test_pi_backend_before_phase_2_is_a_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "reifeos.toml"
+    path.write_text(
+        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\n', encoding="utf-8"
+    )
+    assert main(["--config", str(path), "run"]) == EXIT_CONFIG

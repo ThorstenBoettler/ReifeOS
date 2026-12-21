@@ -1,0 +1,288 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The core: measure, control and store, each in its own supervised task.
+
+* **measure** reads all sensors every ``measure_interval_s``. A read that fails or takes
+  longer than ``sensor_timeout_s`` counts as a failure. After
+  ``sensor_failure_threshold`` failures in a row the sensor counts as failed. If that is
+  the climate sensor of the cabinet, the cabinet goes into the safe state: every relay
+  off, an alarm event, and control pauses until the sensor delivers again.
+* **control** asks the control strategy after every measurement round which relays to
+  switch, switches them and records every change. The real strategies from Pi-Ager
+  arrive in phase 2 (step 2.3); until then everything stays off. If no measurement
+  arrives for too long (measure task stuck or crashing), control puts the cabinet into
+  the safe state as well, so a relay can never stay on unattended.
+* **store** writes the latest values to the database every ``store_interval_s``.
+
+Measuring and controlling never depend on the database: if writing fails, it is logged
+and the cabinet keeps running.
+"""
+
+import asyncio
+import logging
+import sqlite3
+import time
+from collections.abc import Awaitable, Mapping
+from typing import Protocol
+
+from reifeos.config import CoreSettings
+from reifeos.core.events import EventLog
+from reifeos.core.status import CabinetStatus, SensorHealth
+from reifeos.core.supervisor import Supervisor, TaskSpec
+from reifeos.db import Database, history
+from reifeos.db._common import JsonValue
+from reifeos.db.history import Measurement, Severity
+from reifeos.hardware import DisplayState, Hardware, Relay, SensorError
+
+logger = logging.getLogger(__name__)
+
+CLIMATE = "climate"
+
+# reasons for the safe state
+CLIMATE_SENSOR_FAILED = "climate_sensor_failed"
+MEASUREMENTS_STALE = "measurements_stale"
+
+
+class ControlStrategy(Protocol):
+    """Decides the relay states from the current status."""
+
+    def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
+        """Desired state of the relays it controls; relays not listed stay as they are."""
+        ...
+
+
+class HoldAllOff:
+    """Placeholder strategy until the control logic from Pi-Ager is ported (step 2.3)."""
+
+    def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
+        return dict.fromkeys(Relay, False)
+
+
+class Core:
+    def __init__(
+        self,
+        settings: CoreSettings,
+        hardware: Hardware,
+        db: Database,
+        strategy: ControlStrategy | None = None,
+        supervisor: Supervisor | None = None,
+    ) -> None:
+        self.settings = settings
+        self.hardware = hardware
+        self.db = db
+        self.strategy: ControlStrategy = strategy or HoldAllOff()
+        self.status = CabinetStatus()
+        self.events = EventLog(db)
+        self._supervisor = supervisor or Supervisor(on_crash=self._report_crash)
+        self._health: dict[str, SensorHealth] = {}
+        self._measured = asyncio.Event()
+        self._first_measurement = asyncio.Event()
+        self._relay_lock = asyncio.Lock()
+        self._display_ok = True
+
+    # --- lifecycle --------------------------------------------------------------------
+
+    async def run(self, stop: asyncio.Event) -> None:
+        """Run until ``stop`` is set. The relays are off before and after."""
+        await self._switch_all_off("startup")
+        try:
+            await self._supervisor.run(
+                [
+                    TaskSpec("measure", self._measure_loop),
+                    TaskSpec("control", self._control_loop),
+                    TaskSpec("store", self._store_loop),
+                ],
+                stop,
+            )
+        finally:
+            await self._switch_all_off("shutdown")
+
+    async def _report_crash(self, task: str, exc: BaseException) -> None:
+        await self.events.emit(
+            "task_crashed", "warning", f"{type(exc).__name__}: {exc}", {"task": task}
+        )
+
+    # --- measure ------------------------------------------------------------------------
+
+    async def _measure_loop(self) -> None:
+        while True:
+            await self.measure_once()
+            await asyncio.sleep(self.settings.measure_interval_s)
+
+    async def measure_once(self) -> None:
+        """Read every sensor once and update the status."""
+        hw, status = self.hardware, self.status
+        status.climate = await self._read(CLIMATE, hw.climate.read())
+        if hw.climate_external is not None:
+            status.climate_external = await self._read(
+                "climate_external", hw.climate_external.read()
+            )
+        if hw.meat_probes is not None:
+            meat = await self._read("meat_probes", hw.meat_probes.read())
+            status.meat = meat if meat is not None else (None,) * hw.meat_probes.channels
+        status.weights = tuple(
+            [await self._read(f"scale_{i}", scale.read()) for i, scale in enumerate(hw.scales, 1)]
+        )
+        status.measured_at = time.time()
+        await self._set_safe_state_reason(CLIMATE_SENSOR_FAILED, CLIMATE in status.failed_sensors)
+        await self._set_safe_state_reason(MEASUREMENTS_STALE, False)
+        await self._update_display()
+        logger.debug(
+            "Measured climate=%s external=%s meat=%s weights=%s",
+            status.climate,
+            status.climate_external,
+            status.meat,
+            status.weights,
+        )
+        self._measured.set()
+        self._first_measurement.set()
+
+    async def _read[T](self, sensor: str, reading: Awaitable[T]) -> T | None:
+        health = self._health.setdefault(
+            sensor, SensorHealth(self.settings.sensor_failure_threshold)
+        )
+        try:
+            value = await asyncio.wait_for(reading, timeout=self.settings.sensor_timeout_s)
+        except (SensorError, TimeoutError) as exc:
+            reason = str(exc) or type(exc).__name__
+            logger.warning("Reading %s failed: %s", sensor, reason)
+            if health.failure():
+                self.status.failed_sensors.add(sensor)
+                severity: Severity = "alarm" if sensor == CLIMATE else "warning"
+                await self.events.emit("sensor_failed", severity, reason, {"sensor": sensor})
+            return None
+        if health.success():
+            self.status.failed_sensors.discard(sensor)
+            await self.events.emit("sensor_recovered", "info", data={"sensor": sensor})
+        return value
+
+    async def _set_safe_state_reason(self, reason: str, active: bool) -> None:
+        """Add or remove a reason for the safe state and act on the transition."""
+        reasons = self.status.safe_state_reasons
+        was_safe = bool(reasons)
+        if active:
+            reasons.add(reason)
+        else:
+            reasons.discard(reason)
+        if reasons and not was_safe:
+            await self._switch_all_off("safe_state")
+            reason_list: list[JsonValue] = [*sorted(reasons)]
+            data: dict[str, JsonValue] = {"reasons": reason_list}
+            await self.events.emit("safe_state_entered", "alarm", data=data)
+        elif not reasons and was_safe:
+            await self.events.emit("safe_state_left", "info")
+
+    async def _update_display(self) -> None:
+        display = self.hardware.display
+        if display is None:
+            return
+        climate = self.status.climate
+        state = DisplayState(
+            temperature=climate.temperature if climate else None,
+            humidity=climate.humidity if climate else None,
+            relays=dict(self.status.relays),
+            status="Sensorfehler" if self.status.safe_state else "Läuft",
+        )
+        try:
+            await asyncio.wait_for(display.show(state), timeout=self.settings.sensor_timeout_s)
+        except (SensorError, TimeoutError) as exc:
+            if self._display_ok:
+                logger.warning("Display update failed: %s", exc or type(exc).__name__)
+            self._display_ok = False
+        else:
+            self._display_ok = True
+
+    # --- control ------------------------------------------------------------------------
+
+    def stale_after_s(self) -> float:
+        """Longest time without a measurement round before the safe state kicks in."""
+        hw = self.hardware
+        reads = 1 + (hw.climate_external is not None) + (hw.meat_probes is not None)
+        reads += len(hw.scales) + (hw.display is not None)
+        return 3 * self.settings.measure_interval_s + reads * self.settings.sensor_timeout_s
+
+    async def _control_loop(self) -> None:
+        while True:
+            try:
+                await asyncio.wait_for(self._measured.wait(), timeout=self.stale_after_s())
+            except TimeoutError:
+                logger.error("No measurement for %.0f s", self.stale_after_s())
+                await self._set_safe_state_reason(MEASUREMENTS_STALE, True)
+                continue
+            self._measured.clear()
+            await self.control_once()
+
+    async def control_once(self) -> None:
+        """Apply the strategy's decision once (nothing happens in the safe state)."""
+        if self.status.safe_state:
+            return
+        await self._apply(self.strategy.decide(self.status), "control")
+
+    async def _apply(self, desired: Mapping[Relay, bool], reason: str) -> None:
+        async with self._relay_lock:
+            relays = self.hardware.relays
+            changes = []
+            for relay, on in desired.items():
+                if relays.states()[relay] != on:
+                    await relays.set(relay, on)
+                    changes.append((relay, on))
+            self.status.relays = dict(relays.states())
+        await self._record_relay_changes(changes, reason)
+
+    async def _switch_all_off(self, reason: str) -> None:
+        async with self._relay_lock:
+            relays = self.hardware.relays
+            changes = [(relay, False) for relay, on in relays.states().items() if on]
+            await relays.all_off()
+            self.status.relays = dict(relays.states())
+        await self._record_relay_changes(changes, reason)
+
+    async def _record_relay_changes(self, changes: list[tuple[Relay, bool]], reason: str) -> None:
+        if not changes:
+            return
+        for relay, on in changes:
+            logger.info("Relay %s %s (%s)", relay, "on" if on else "off", reason)
+        ts = int(time.time())
+
+        def record(conn: sqlite3.Connection) -> None:
+            for relay, on in changes:
+                history.add_relay_change(conn, relay, on, reason, ts)
+
+        try:
+            await self.db.write(record)
+        except Exception:
+            logger.exception("Could not store relay changes %s", changes)
+
+    # --- store --------------------------------------------------------------------------
+
+    async def _store_loop(self) -> None:
+        await self._first_measurement.wait()
+        while True:
+            await self.store_once()
+            await asyncio.sleep(self.settings.store_interval_s)
+
+    async def store_once(self) -> None:
+        """Write the latest values to the database (raises if that fails)."""
+        measurement = self.snapshot()
+        if measurement is not None:
+            await self.db.write(lambda conn: history.add_measurement(conn, measurement))
+
+    def snapshot(self) -> Measurement | None:
+        status = self.status
+        if status.measured_at is None:
+            return None
+        climate, external = status.climate, status.climate_external
+        meat = (*status.meat, None, None, None, None)
+        weights = (*status.weights, None, None)
+        return Measurement(
+            ts=int(status.measured_at),
+            temperature=climate.temperature if climate else None,
+            humidity=climate.humidity if climate else None,
+            temperature_ext=external.temperature if external else None,
+            humidity_ext=external.humidity if external else None,
+            meat_1=meat[0],
+            meat_2=meat[1],
+            meat_3=meat[2],
+            meat_4=meat[3],
+            weight_1=weights[0],
+            weight_2=weights[1],
+        )

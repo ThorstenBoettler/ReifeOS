@@ -9,7 +9,9 @@ from collections.abc import Iterator
 
 from reifeos import __version__, systemd
 from reifeos.config import Settings
+from reifeos.core import Core
 from reifeos.db import Database, history
+from reifeos.hardware import create_hardware
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,7 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
         settings.hardware.backend,
         settings.data_dir,
     )
+    hardware = create_hardware(settings)
     with _stop_on_signals(stop):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         async with Database(settings.database_path) as db:
@@ -55,24 +58,35 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                     conn, "service_started", "info", data={"version": __version__}
                 )
             )
-            await _serve(stop)
+            await _serve(Core(settings.core, hardware, db), stop)
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")
 
 
-async def _serve(stop: asyncio.Event) -> None:
+async def _serve(core: Core, stop: asyncio.Event) -> None:
     watchdog: asyncio.Task[None] | None = None
     interval = systemd.watchdog_interval()
     if interval is not None:
         logger.debug("systemd watchdog active, ping every %.1f s", interval)
         watchdog = asyncio.create_task(_watchdog(interval), name="watchdog")
+    core_task = asyncio.create_task(core.run(stop), name="core")
+    stop_task = asyncio.create_task(stop.wait(), name="stop")
     try:
         systemd.notify("READY=1\nSTATUS=Läuft")
         logger.info("ReifeOS ready")
-        await stop.wait()
+        await asyncio.wait({core_task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+        if not stop.is_set():
+            # the core must only end on request; let systemd restart the service
+            core_task.result()
+            raise RuntimeError("core stopped unexpectedly")
         logger.info("Stop requested, shutting down")
         systemd.notify("STOPPING=1")
+        await core_task
     finally:
+        stop_task.cancel()
+        core_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await core_task
         if watchdog is not None:
             watchdog.cancel()
             with contextlib.suppress(asyncio.CancelledError):
