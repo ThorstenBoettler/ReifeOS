@@ -310,10 +310,13 @@ def _import_history(
             setattr(report, attribute, getattr(report, attribute) + 1)
             yield row
 
+    # Read in rowid order: "ORDER BY last_change" would let SQLite walk Pi-Ager's
+    # last_change index, and on real cabinets that index can miss rows (seen in a copy
+    # from Pi-Ager 4.0.0). The table itself is complete; ReifeOS indexes ts on its own.
     if "all_sensors" in tables:
         rows = source.execute(
             "SELECT last_change, tempint, humint, tempext, humext, ntc1, ntc2, ntc3, ntc4 "
-            "FROM all_sensors ORDER BY last_change, id"
+            "FROM all_sensors ORDER BY id"
         )
         conn.executemany(
             "INSERT INTO measurements (ts, temperature, humidity, temperature_ext, humidity_ext, "
@@ -321,9 +324,7 @@ def _import_history(
             counted((tuple(row) for row in rows), "measurements"),
         )
     if "all_scales" in tables:
-        rows = source.execute(
-            "SELECT last_change, scale1, scale2 FROM all_scales ORDER BY last_change, id"
-        )
+        rows = source.execute("SELECT last_change, scale1, scale2 FROM all_scales ORDER BY id")
         conn.executemany(
             "INSERT INTO measurements (ts, weight_1, weight_2) VALUES (?, ?, ?)",
             counted((tuple(row) for row in rows), "weights"),
@@ -331,7 +332,7 @@ def _import_history(
     for table, relay in PIAGER_RELAY_TABLES.items():
         if table not in tables:
             continue
-        rows = source.execute(f"SELECT last_change, value FROM {table} ORDER BY last_change, id")
+        rows = source.execute(f"SELECT last_change, value FROM {table} ORDER BY id")
         conn.executemany(
             "INSERT INTO relay_changes (ts, relay, state, reason) VALUES (?, ?, ?, 'pi-ager')",
             counted(((row[0], relay.value, int(row[1] != 0)) for row in rows), "relay_changes"),
