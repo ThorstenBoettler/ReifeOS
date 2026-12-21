@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-3.0-only
+import math
+from dataclasses import replace
+
+import pytest
+
+from reifeos.config import HardwareBackend, HardwareSettings, Settings, SimulatorSettings
+from reifeos.hardware import DisplayState, Relay, SensorError, create_hardware
+from reifeos.hardware.factory import HardwareUnavailableError, create_simulator
+from reifeos.hardware.simulator import (
+    CabinetParameters,
+    SimulatedCabinet,
+    build_simulated_hardware,
+)
+
+HOUR = 3600.0
+
+
+class ManualClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock() -> ManualClock:
+    return ManualClock()
+
+
+@pytest.fixture
+def cabinet(clock: ManualClock) -> SimulatedCabinet:
+    return SimulatedCabinet(clock=clock)
+
+
+def test_temperature_drifts_towards_room(cabinet: SimulatedCabinet) -> None:
+    cabinet.state.temperature = 5.0
+    cabinet.advance(12 * HOUR)
+    assert cabinet.state.temperature == pytest.approx(20.0, abs=0.1)
+
+
+def test_cooling_matches_the_exact_solution(cabinet: SimulatedCabinet) -> None:
+    cabinet.relays[Relay.COOLING] = True
+    cabinet.advance(HOUR)
+    # dT/dt = (20 - T)/7200 + (-15 - T)/3600  ->  T_inf = -10/3, rate = 1/2400 per second
+    expected = -10 / 3 + (20 + 10 / 3) * math.exp(-HOUR / 2400)
+    assert cabinet.state.temperature == pytest.approx(expected, abs=1e-9)
+
+
+def test_heater_raises_temperature(cabinet: SimulatedCabinet) -> None:
+    cabinet.relays[Relay.HEATING] = True
+    cabinet.advance(HOUR)
+    assert 30 < cabinet.state.temperature < 40
+
+
+def test_humidifier_and_dehumidifier(cabinet: SimulatedCabinet) -> None:
+    start = cabinet.state.humidity
+    cabinet.relays[Relay.HUMIDIFIER] = True
+    cabinet.advance(HOUR)
+    humidified = cabinet.state.humidity
+    assert humidified > start + 20
+    cabinet.advance(24 * HOUR)
+    assert cabinet.state.humidity == 100.0  # clamped
+
+    cabinet.relays[Relay.HUMIDIFIER] = False
+    cabinet.relays[Relay.DEHUMIDIFIER] = True
+    cabinet.advance(HOUR)
+    assert cabinet.state.humidity < 100.0 - 10
+
+
+def test_exhaust_fan_pulls_humidity_towards_room(cabinet: SimulatedCabinet) -> None:
+    cabinet.state.humidity = 90.0
+    cabinet.relays[Relay.EXHAUST_FAN] = True
+    cabinet.advance(4 * HOUR)
+    assert cabinet.state.humidity == pytest.approx(
+        55.0 + 2.0 / 3600 / (1 / (4 * HOUR) + 1 / 1800), abs=1
+    )
+
+
+def test_meat_core_lags_behind_cabinet(cabinet: SimulatedCabinet) -> None:
+    cabinet.relays[Relay.COOLING] = True
+    cabinet.advance(HOUR / 2)
+    assert cabinet.state.temperature < min(cabinet.state.meat) < 20.0
+    cabinet.advance(24 * HOUR)
+    assert cabinet.state.meat[0] == pytest.approx(cabinet.state.temperature, abs=0.1)
+
+
+def test_meat_loses_weight_faster_in_dry_air(clock: ManualClock) -> None:
+    def loss_after_a_day(humidity: float) -> float:
+        cab = SimulatedCabinet(clock=clock, scale_count=1)
+        cab.parameters = replace(cab.parameters, meat_moisture_rate=0.0)
+        cab.state.humidity = humidity
+        cab.parameters = replace(cab.parameters, ambient_humidity=humidity)
+        cab.advance(24 * HOUR)
+        return 1500.0 - cab.state.weights[0]
+
+    dry, humid = loss_after_a_day(60.0), loss_after_a_day(90.0)
+    assert 0 < humid < dry
+    assert dry == pytest.approx(1500 * (1 - math.exp(-0.004 * 0.4 * 24)), rel=1e-6)
+
+
+async def test_speed_factor_runs_time_faster(clock: ManualClock) -> None:
+    cabinet = SimulatedCabinet(clock=clock, speed=60)
+    hardware = build_simulated_hardware(cabinet)
+    clock.now += 60
+    await hardware.climate.read()
+    assert cabinet.elapsed_s == pytest.approx(HOUR)
+
+
+async def test_relay_change_integrates_the_old_state_first(
+    cabinet: SimulatedCabinet, clock: ManualClock
+) -> None:
+    relays = build_simulated_hardware(cabinet).relays
+    await relays.set(Relay.COOLING, True)
+    clock.now += HOUR
+    await relays.set(Relay.COOLING, False)
+    assert cabinet.state.temperature < 5  # one hour of cooling happened
+    assert relays.states()[Relay.COOLING] is False
+    await relays.set(Relay.LIGHT, True)
+    await relays.all_off()
+    assert not any(relays.states().values())
+
+
+async def test_sensor_failure_and_repair(cabinet: SimulatedCabinet) -> None:
+    hardware = build_simulated_hardware(cabinet)
+    cabinet.fail("climate")
+    with pytest.raises(SensorError):
+        await hardware.climate.read()
+    assert hardware.climate_external is not None
+    await hardware.climate_external.read()  # other sensors keep working
+    cabinet.repair("climate")
+    reading = await hardware.climate.read()
+    assert (reading.temperature, reading.humidity) == (20.0, 55.0)
+
+
+async def test_noise_is_reproducible_with_a_seed(clock: ManualClock) -> None:
+    def readings_with(seed: int) -> SimulatedCabinet:
+        return SimulatedCabinet(clock=clock, noise=True, seed=seed)
+
+    a = build_simulated_hardware(readings_with(7)).climate
+    b = build_simulated_hardware(readings_with(7)).climate
+    first = [await a.read() for _ in range(5)]
+    assert first == [await b.read() for _ in range(5)]
+    assert len({r.temperature for r in first}) > 1
+    assert all(abs(r.temperature - 20.0) < 0.5 for r in first)
+
+
+async def test_meat_probes_scales_display_and_camera(cabinet: SimulatedCabinet) -> None:
+    hardware = build_simulated_hardware(cabinet)
+    assert hardware.meat_probes is not None
+    assert hardware.meat_probes.channels == 4
+    assert await hardware.meat_probes.read() == (20.0, 20.0, 20.0, 20.0)
+
+    scale = hardware.scales[0]
+    assert await scale.read() == 1500.0
+    await scale.tare()
+    assert await scale.read() == 0.0
+    cabinet.fail("scale_2")
+    with pytest.raises(SensorError):
+        await hardware.scales[1].read()
+
+    assert hardware.display is not None
+    state = DisplayState(temperature=14.0, status="Reifen")
+    await hardware.display.show(state)
+    assert hardware.display.last == state  # type: ignore[attr-defined]
+
+    assert hardware.camera is not None
+    image = await hardware.camera.snapshot()
+    assert image[:2] == b"\xff\xd8"  # JPEG
+
+
+async def test_simple_thermostat_holds_setpoint_against_simulator(clock: ManualClock) -> None:
+    """The simulator is good enough to test control logic: a two-point controller
+    with 1 K hysteresis keeps 12 °C over a simulated day."""
+    cabinet = SimulatedCabinet(clock=clock, noise=True, seed=1, speed=1)
+    hardware = build_simulated_hardware(cabinet)
+    temperatures = []
+    for minute in range(24 * 60):
+        clock.now += 60
+        reading = await hardware.climate.read()
+        if reading.temperature > 13:
+            await hardware.relays.set(Relay.COOLING, True)
+        elif reading.temperature < 11:
+            await hardware.relays.set(Relay.COOLING, False)
+        if minute >= 3 * 60:  # after pulling down from room temperature
+            temperatures.append(reading.temperature)
+    assert min(temperatures) > 10 and max(temperatures) < 14
+    assert sum(temperatures) / len(temperatures) == pytest.approx(12, abs=0.7)
+
+
+def test_factory_builds_configured_simulator() -> None:
+    minimal = create_hardware(Settings())
+    assert minimal.climate_external is None
+    assert minimal.meat_probes is None
+    assert minimal.scales == ()
+    assert minimal.display is None and minimal.camera is None
+
+    full = Settings(
+        hardware=HardwareSettings(
+            external_sensor=True, meat_probes=2, scales=1, display=True, camera=True
+        ),
+        simulator=SimulatorSettings(ambient_temperature=25.0, speed=10, noise=False),
+    )
+    hardware, cabinet = create_simulator(full)
+    assert hardware.meat_probes is not None and hardware.meat_probes.channels == 2
+    assert len(hardware.scales) == 1
+    assert cabinet.parameters == CabinetParameters(ambient_temperature=25.0)
+    assert (cabinet.speed, cabinet.noise) == (10, False)
+
+
+def test_factory_refuses_pi_backend_until_phase_2() -> None:
+    settings = Settings(hardware=HardwareSettings(backend=HardwareBackend.RASPBERRY_PI))
+    with pytest.raises(HardwareUnavailableError, match="Phase 2"):
+        create_hardware(settings)
