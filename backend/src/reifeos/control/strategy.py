@@ -120,6 +120,16 @@ class ClimateStrategy:
             compressor_check.parameters() if compressor_check is not None else NO_COMPRESSOR_CHECK
         )
 
+    def stop(self) -> None:
+        """The control was stopped: a running defrost ends, as in Pi-Ager."""
+        if self.defrosting:
+            self._events.append(
+                ControlEvent(
+                    DefrostEvent.STOPPED, "info", "Abtauen beendet, die Regelung wurde angehalten"
+                )
+            )
+        self.defrost_state = None
+
     def restart(self) -> None:
         """Begin afresh (the control was stopped): timers, defrost cycle, delays."""
         self.state = ClimateState()

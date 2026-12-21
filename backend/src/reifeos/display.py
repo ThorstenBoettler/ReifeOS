@@ -95,7 +95,7 @@ NETWORK_REFRESH_S: Final = 15.0
 OFFLINE_TIMEOUT_S: Final = 2.0
 """At most this long for the offline page when the service stops."""
 COMMAND_TIMEOUT_S = 2.0
-"""At most this long for ``iwgetid`` and ``hostname``."""
+"""At most this long for ``iwgetid``, ``iw`` and ``hostname``."""
 NO_VALUE: Final = "--.-"
 MODE_MIN: Final = 0
 MODE_MAX: Final = 4
@@ -607,11 +607,20 @@ class PiSystem:
     async def network(self) -> tuple[str, str]:
         now = asyncio.get_running_loop().time()
         if self._network_until is None or now >= self._network_until:
-            ssid = await _output("iwgetid", "-r")
+            ssid = await _output("iwgetid", "-r") or await _ssid_from_iw()
             addresses = (await _output("hostname", "-I")).split()
             self._network = (ssid, addresses[0] if addresses else "")
             self._network_until = now + NETWORK_REFRESH_S
         return self._network
+
+
+async def _ssid_from_iw() -> str:
+    """The WLAN name from ``iw`` (always installed), if ``iwgetid`` (wireless-tools) is not."""
+    for line in (await _output("iw", "dev", "wlan0", "link")).splitlines():
+        name, _, value = line.strip().partition(": ")
+        if name == "SSID":
+            return value.strip()
+    return ""
 
 
 async def _output(*command: str) -> str:

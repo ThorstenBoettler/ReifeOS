@@ -276,7 +276,7 @@ def describe(setup: ControlSetup) -> list[str]:
     width = max(len(label) for label, _ in rows) + 2
     lines = [f"Regelung (Quelle: {setup.source})"]
     lines += [f"  {label:<{width}}{text}" for label, text in rows]
-    lines.append("Noch nicht dabei: Licht von Hand (Display und API, Schritte 2.10 und 3.2).")
+    lines.append("Licht-Taste am Display: Licht für 10 min an, auch bei angehaltener Regelung.")
     return lines
 
 

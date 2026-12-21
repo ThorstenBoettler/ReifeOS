@@ -191,3 +191,14 @@ def test_pi_hardware_with_display(opened: list[bool]) -> None:
     assert isinstance(hardware.display, NextionDisplay)
     assert (hardware.display.port, hardware.display.baudrate) == ("/dev/ttyAMA0", 115200)
     assert hardware.display.version
+
+
+def test_simulator_on_the_real_display(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        hardware=HardwareSettings(display_port="/dev/ttyAMA0"),
+        simulator=SimulatorSettings(real_display=True),
+    )
+    hardware, _ = create_simulator(settings)
+    assert isinstance(hardware.display, NextionDisplay)
+    assert hardware.display.port == "/dev/ttyAMA0"

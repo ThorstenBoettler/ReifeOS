@@ -97,7 +97,9 @@ def test_compressor_delay_defrost_and_compressor_check() -> None:
     assert "Kühlung         ein ab 8,3 °C, aus bei 6,7 °C, danach mindestens 60 s aus" in out
     assert "Abtauen         alle 6 h bis 11,0 °C: Kühlung aus, Heizung an, Umluft an" in out
     assert "Stromprüfung    aus" in out
-    assert "Abtauen" not in out.split("Noch nicht dabei")[1]
+    assert out.endswith(
+        "Licht-Taste am Display: Licht für 10 min an, auch bei angehaltener Regelung."
+    )
 
     warm = thorsten.model_copy(update={"setpoint_temperature": 12.0, "compressor_delay_s": 0})
     setup = ControlSetup(
@@ -160,7 +162,7 @@ def test_monitoring_switch_and_buzzer_in_words() -> None:
     assert "USV             fährt herunter, wenn der Akku schwach ist\n" in out
     assert "Schalter        offen: Licht an und UV-Licht aus\n" in out
     assert "Summer          short bei ups_battery_low, power_failed\n" in out
-    assert "Schalter" not in out.split("Noch nicht dabei")[1]
+    assert "Schalter" not in out.split("Licht-Taste am Display")[1]
 
     humid = ControlSetup(
         ClimateSettings(mode=Mode.COOLING_HUMIDIFYING),

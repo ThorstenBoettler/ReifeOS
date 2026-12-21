@@ -320,6 +320,14 @@ def test_program_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
         main([*base, "start", "Kurz", "--phase", "0"])
     assert "gezählt wird ab 1" in capsys.readouterr().err
 
+    # with the control stopped, a program only sets its values
+    assert main(["--config", str(config), "control", "stop"]) == 0
+    capsys.readouterr()
+    assert main(["--config", str(config), "climate"]) == 0
+    assert capsys.readouterr().out.startswith("Die Regelung ist angehalten")
+    assert main([*base, "start", "Kurz"]) == 0
+    assert "Hinweis: Die Regelung ist angehalten" in capsys.readouterr().out
+
 
 def test_program_status_while_it_runs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     import asyncio

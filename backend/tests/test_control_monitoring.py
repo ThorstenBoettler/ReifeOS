@@ -365,7 +365,7 @@ def test_while_stopped_only_the_means_and_the_inputs_go_on() -> None:
         return [MonitorEvent(e.kind) for e in monitor.check(status)]
 
     assert check(False, power_failed=True) == [MonitorEvent.POWER_FAILED]
-    assert monitor.temperature.value() == 12.0  # for the display
+    assert monitor.temperature.value() == 12.0  # the means go on
     now += 601
     assert check(False) == [MonitorEvent.POWER_RESTORED]  # no limit, no humidifier check
     assert monitor.humidifier == HumidifierCheckState()

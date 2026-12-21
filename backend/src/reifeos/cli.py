@@ -605,18 +605,21 @@ def _open_database(settings: Settings, command: str, *, read_only: bool) -> sqli
 
 
 def _climate(settings: Settings) -> int:
-    from reifeos.control import describe, program_commands
+    from reifeos.control import describe, operation, program_commands
     from reifeos.control import settings as control_settings
 
     conn = _open_database(settings, "climate", read_only=True)
     try:
         setup = control_settings.load(conn)
         note = program_commands.running_note(conn)
+        running = operation.is_running(conn)
     except sqlite3.Error as exc:
         print(f"reifeos: {settings.database_path} lässt sich nicht lesen: {exc}", file=sys.stderr)
         return EXIT_FAILURE
     finally:
         conn.close()
+    if not running:
+        print("Die Regelung ist angehalten, die Relais sind aus (reifeos control start).")
     for line in describe.describe(setup):
         print(line)
     if note is not None:

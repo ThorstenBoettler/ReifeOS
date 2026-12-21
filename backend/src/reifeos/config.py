@@ -189,6 +189,9 @@ class SimulatorSettings(BaseModel):
     a Pi without sensors (the simulated cabinet still decides what is measured)."""
     compressor_fault: CompressorFault = CompressorFault.NONE
     """Let the simulated compressor fail, for the check with the current sensor."""
+    real_display: bool = False
+    """Show the simulated cabinet on the real Nextion display (``display_port``), to try
+    pages and buttons on a Pi without sensors."""
 
 
 class CoreSettings(BaseModel):

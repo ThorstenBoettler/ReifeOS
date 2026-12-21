@@ -912,3 +912,140 @@ sudo systemctl restart reifeos
 ```
 
 **Fertig, wenn:** Ein bekanntes Gewicht wird auf beiden Waagen richtig angezeigt.
+
+## 2.10 Nextion-Display
+
+Dass ReifeOS mit dem Display genauso spricht und auf jede Taste dasselbe schickt wie
+Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers Originalcode, Taste für Taste.
+Am Test-Pi geht es um das echte Display: anschließen, finden, alle Seiten und Tasten
+einmal durchgehen. Damit das ohne Sensoren und Relaismodul geht, zeigt das Display dabei
+den simulierten Schrank.
+
+### Anschließen
+
+Bei ausgeschaltetem Pi. Das Display hat vier Adern:
+
+| Display      | Pi-Pin | Bedeutung              |
+| ------------ | ------ | ---------------------- |
+| +5V (rot)    | 2      | 5 V                    |
+| GND (schwarz)| 6      | Masse                  |
+| RX (gelb)    | 8      | GPIO 14, TX des Pi     |
+| TX (blau)    | 10     | GPIO 15, RX des Pi     |
+
+TX und RX werden gekreuzt: was der Pi sendet, empfängt das Display. Die UART ist seit
+der [Einrichtung](einrichtung.md) eingeschaltet (`enable_uart=1`,
+`dtoverlay=miniuart-bt`, serielle Konsole aus). Nach dem Einschalten:
+
+```sh
+ls -l /dev/serial0       # muss auf ttyAMA0 zeigen
+```
+
+Das Display braucht Pi-Agers Firmware. Ein Display aus einem Pi-Ager-Schrank hat sie.
+Ein neues Display bekommt sie über eine microSD-Karte (FAT32): die Datei `pi-ager.tft`
+aus Pi-Ager, Ordner `var/www/nextion/<Modell>/` (das Modell steht hinten auf dem
+Display, z. B. `NX3224T024`), als einzige Datei auf die Karte, Karte ins Display, Strom
+an, warten bis "Update successed" dasteht, Strom aus, Karte raus.
+
+### Display finden
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+ssh -t pi@reifeos-test.local
+reifeos display
+```
+
+Erwartet (Zahlen als Beispiel):
+
+```text
+Display an /dev/serial0, 9600 Baud
+  Modell:        NX3224T024_011R
+  Firmware:      163
+  Seriennummer:  D264B8204F0E1828
+  Speicher:      4194304 Byte
+  Seite:         0 (boot_fridge)
+```
+
+- `Kein Display an /dev/serial0: No baud rate suited` heißt, es antwortet nicht. Der
+  Befehl nennt, was zu prüfen ist; meist sind TX und RX vertauscht.
+- `Der Anschluss ist belegt` heißt, der Dienst spricht schon mit dem Display (nur wenn
+  `display = true` gesetzt ist). Dann erst `sudo systemctl stop reifeos`.
+
+Dann die Tasten:
+
+```sh
+reifeos display --watch      # Ende mit Ctrl+C
+```
+
+Jede Berührung einer Taste gibt eine Zeile wie
+`20:15:03  Seite 0, Taste 2 gedrückt: ohne Aufgabe`. Die Seiten wechseln dabei nicht,
+das macht erst der Dienst. Es reicht zu sehen, dass Berührungen ankommen.
+
+### Im Dienst mit dem simulierten Schrank
+
+In `/etc/reifeos/reifeos.toml` unter `[simulator]` eine Zeile ändern (`backend` bleibt
+`"simulator"`):
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   [simulator]  real_display = true
+sudo systemctl restart reifeos
+journalctl -u reifeos -f | grep -i display
+```
+
+Das Display springt auf die Hauptseite und zeigt Temperatur und Feuchte des simulierten
+Schranks. Sie kommen wie bei Pi-Ager aus dem Mittel der letzten 40 Minuten; direkt nach
+dem Start ist das die erste Messung, nach einer Minute die zweite dazu. Jetzt einmal
+alles durchgehen, wie man es von Pi-Ager kennt:
+
+- **Seiten:** Menü, Relais, Werte, Einstellungen, Info und zurück. Auf jeder Seite
+  stehen Werte, alle 3 Sekunden neu. Die Info-Seite zeigt Display-Modell, ReifeOS-Version,
+  Pi-Modell, WLAN-Name und IP-Adresse.
+- **Aussehen:** im Menü auf Steak und zurück auf Kühlschrank. Die Seiten wechseln mit.
+- **Licht:** Das Symbol wird hell, auf der Relais-Seite ist Licht an. Ein zweiter Druck
+  macht es aus, sonst geht es nach 10 Minuten von selbst aus (Log:
+  `Light turned off after 10 minutes`).
+- **Sollwerte:** Menü, dann die Seite mit Temperatur, Feuchte und Betriebsart. Werte
+  ändern und speichern. Danach zeigen Hauptseite und `sudo -u reifeos reifeos events`
+  die neuen Werte (`settings_changed: Am Display geändert: ...`), und
+  `sudo -u reifeos reifeos climate` auch. Feuchte über 95 % springt beim Speichern auf
+  95 zurück.
+- **Start/Stopp:** auf derselben Seite. Nach Stopp sind auf der Relais-Seite alle Relais
+  aus (nur das Licht folgt noch der Licht-Taste), die Hauptseite zeigt wie bei Pi-Ager
+  `--.-` statt Temperatur und Feuchte, und `sudo -u reifeos reifeos control` sagt
+  `Die Regelung ist angehalten`. Nach Start regelt der Schrank wieder, mit einer
+  Minute Verzögerung für den Kompressor. Umgekehrt: `sudo -u reifeos reifeos control stop`
+  in der Konsole, und spätestens nach 10 Sekunden steht die Taste auf Stopp.
+- **Schlafen:** 60 Sekunden nicht berühren, das Display wird dunkel; eine Berührung
+  weckt es, die Werte stimmen sofort wieder.
+- **Dienst stoppen:** `sudo systemctl stop reifeos` zeigt die Seite "offline", ein
+  Start wieder die Hauptseite.
+
+Mit dem Relaismodul aus 2.1 und `gpio_relays = true` schalten Licht-Taste und
+Start/Stopp auch die echten Relais.
+
+### Mit echter Hardware
+
+Sobald Klimasensor und Relais am Test-Pi hängen, dasselbe mit den echten Teilen:
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   [hardware]   backend = "raspberry_pi"
+#                display = true
+#   [simulator]  real_display = false
+sudo systemctl restart reifeos
+```
+
+Ohne Klimasensor geht der Dienst wie in 2.2 in den sicheren Zustand; das Display zeigt
+dann `--.-` statt Temperatur und Feuchte, und alle Relais bleiben aus, auch das Licht.
+
+### Zurückstellen
+
+```sh
+sudo -u reifeos reifeos control start    # falls die Regelung noch angehalten ist
+sudo nano /etc/reifeos/reifeos.toml
+#   [simulator]  real_display = false (oder lassen, solange das Display dranhängt)
+sudo systemctl restart reifeos
+```
+
+**Fertig, wenn:** Das Display zeigt die Werte und alle Tasten reagieren wie bei Pi-Ager.

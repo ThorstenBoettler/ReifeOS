@@ -90,6 +90,8 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
         camera=hw.camera,
         current_sensor=hw.current_sensor,
     )
+    if sim.real_display:
+        hardware = dataclasses.replace(hardware, display=nextion_display(settings))
     if sim.gpio_relays:
         real = gpio.open_gpio_relays(active_low=hw.relays_active_low)
         assert hardware.buzzer is not None
@@ -98,6 +100,15 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
             hardware, relays=MirroredRelays(hardware.relays, real), buzzer=buzzer
         )
     return hardware, cabinet
+
+
+def nextion_display(settings: Settings) -> Display:
+    """The Nextion display on the UART (``display_port``)."""
+    # the pages use the control's settings, which need this package: import late
+    from reifeos.display import NextionDisplay
+
+    hw = settings.hardware
+    return NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
 
 
 def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CClimateSensor | None]:
@@ -147,19 +158,13 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
     relays = gpio.open_gpio_relays(active_low=hw.relays_active_low)
     for problem in problems:
         logger.warning("%s", problem)
-    display: Display | None = None
-    if hw.display:
-        # the pages use the control's settings, which need this package: import late
-        from reifeos.display import NextionDisplay
-
-        display = NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
     return Hardware(
         climate=climate,
         relays=relays,
         climate_external=external,
         meat_probes=meat_probes,
         scales=tuple(scales),
-        display=display,
+        display=nextion_display(settings) if hw.display else None,
         current_sensor=current_sensor,
         inputs=gpio.open_gpio_inputs(),
         buzzer=gpio.open_gpio_buzzer(),

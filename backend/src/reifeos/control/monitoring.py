@@ -27,7 +27,7 @@ Unlike Pi-Ager, :class:`Monitor` checks the inputs also when the climate sensor 
 (Pi-Ager does all of this only after a good reading), so a power failure is reported
 in every case. While the control is stopped, the limits and the humidifier are not
 checked, as in Pi-Ager, whose main loop does not run then; the inputs are. The means go
-on (Pi-Ager does not even measure then), so the display shows the cabinet as it is.
+on (Pi-Ager does not even measure then), so they are current when the control starts.
 """
 
 from collections import deque

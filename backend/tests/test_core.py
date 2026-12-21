@@ -436,13 +436,24 @@ class RestartingLights(LightsStrategy):
     def __init__(self) -> None:
         self.calls = 0
         self.restarts = 0
+        self.stops = 0
+        self.reported = False
 
     def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
         self.calls += 1
         return super().decide(status)
 
+    def stop(self) -> None:
+        self.stops += 1
+
     def restart(self) -> None:
         self.restarts += 1
+
+    def take_events(self) -> list[ControlEvent]:
+        if self.stops and not self.reported:
+            self.reported = True
+            return [ControlEvent("defrost_stopped", "info", "Abtauen beendet")]
+        return []
 
 
 def quiet_hardware(tmp_path: Path) -> tuple[SimulatedCabinet, Hardware]:
@@ -476,8 +487,10 @@ async def test_stop_turns_the_relays_off_and_start_begins_afresh(
     assert strategy.restarts == 1
     await core.control_once()
     assert cabinet.relays[Relay.UV] and cabinet.relays[Relay.COOLING]
+    assert strategy.stops == 1
     events = [(e.kind, e.message, e.data) for e in reversed(await db.read(history.events))]
     assert events == [
+        ("defrost_stopped", "Abtauen beendet", {}),
         (
             "control_stopped",
             "Regelung angehalten (am Display): Relais aus, Licht-Taste und Schalter wirken weiter.",

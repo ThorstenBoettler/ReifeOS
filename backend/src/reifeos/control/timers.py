@@ -34,8 +34,9 @@ pass shorter and every pause one pass longer than set (the cycle keeps its lengt
 light and light in mode 1 are still on in a pass that falls exactly on the end of their
 time.
 
-Not here: the light that is switched on by hand for ten minutes and the switch on the
-cabinet (both from step 2.7 on, the display's light button with step 2.10).
+Not here: the switch on the cabinet (:mod:`reifeos.control.switch`) and the display's
+light button, which holds the light on for ten minutes (:meth:`Core.set_manual_light`);
+both lie over what the timers ask for.
 """
 
 import datetime

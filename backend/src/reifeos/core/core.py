@@ -99,9 +99,15 @@ class EventSource(Protocol):
 
 @runtime_checkable
 class Restartable(Protocol):
-    """A control strategy that can begin afresh when the control is started again."""
+    """A control strategy that can be stopped and begin afresh when started again."""
 
-    def restart(self) -> None: ...
+    def stop(self) -> None:
+        """The control was stopped: end what is under way (it may report events)."""
+        ...
+
+    def restart(self) -> None:
+        """The control was started again: begin afresh."""
+        ...
 
 
 class Monitor(Protocol):
@@ -355,6 +361,11 @@ class Core:
         self._desired = dict.fromkeys(Relay, False)
         if not self.status.safe_state:
             await self._switch_to(self._wanted(), "stopped")
+        if isinstance(self.strategy, Restartable):
+            self.strategy.stop()
+        if isinstance(self.strategy, EventSource):
+            for event in self.strategy.take_events():
+                await self.events.emit(event.kind, event.severity, event.message, event.data)
         logger.info("Control stopped (%s)", source)
         await self.events.emit(
             "control_stopped",

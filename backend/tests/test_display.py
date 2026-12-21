@@ -821,13 +821,32 @@ async def test_network_from_iwgetid_and_hostname(monkeypatch: pytest.MonkeyPatch
 
     async def output(*command: str) -> str:
         calls.append(command)
-        return outputs[command].strip()
+        return outputs.get(command, "").strip()
 
     monkeypatch.setattr(display_module, "_output", output)
     system = PiSystem()
     assert await system.network() == ("Keller", "192.168.1.20")
     assert await system.network() == ("Keller", "192.168.1.20")
     assert len(calls) == 2  # asked again only after 15 s
+
+
+async def test_without_iwgetid_the_wlan_name_comes_from_iw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    outputs = {
+        ("iw", "dev", "wlan0", "link"): (
+            "Connected to 3c:a6:2f:11:22:33 (on wlan0)\n\tSSID: Keller 2: Gewölbe\n\tfreq: 2412\n"
+        ),
+        ("hostname", "-I"): "192.168.1.20\n",
+    }
+
+    async def output(*command: str) -> str:
+        return outputs.get(command, "").strip()
+
+    monkeypatch.setattr(display_module, "_output", output)
+    assert await PiSystem().network() == ("Keller 2: Gewölbe", "192.168.1.20")
+    outputs[("iw", "dev", "wlan0", "link")] = "Not connected."
+    assert await PiSystem().network() == ("", "192.168.1.20")
 
 
 async def test_command_output() -> None:
