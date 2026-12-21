@@ -75,3 +75,65 @@ Erwartet:
 
 Falls ein Relais beim Start kurz anzieht, falsch herum schaltet oder `reifeos relay`
 einen Fehler meldet, die Ausgabe in den Thread kopieren.
+
+Ohne Relaismodul lässt sich das an den Pins selbst prüfen: In einer SSH-Sitzung
+`reifeos relay on cooling` laufen lassen und in einer zweiten
+`pinctrl get 3,4,7,8,18,23,24,25` aufrufen. Bei Modulen, die bei 0 V einschalten, zeigt
+ein eingeschaltetes Relais `lo` und ein ausgeschaltetes `hi`.
+
+## 2.2 Klimasensoren
+
+### Anschließen
+
+Der Klimasensor hängt seit der [Einrichtung](einrichtung.md) am I2C-Bus 3 (Pins 1, 9, 11
+und 13). `i2cdetect -y 3` zeigt ihn, ein SHT3x unter `44`.
+
+In `/etc/reifeos/reifeos.toml` steht unter `[hardware]`, welcher Sensor es ist. Ohne
+Eintrag gilt ein SHT3x an Adresse 0x44 auf Bus 3, also das, was bei Pi-Ager „SHT3x“ heißt.
+Ein anderer Sensor bekommt eine Zeile wie `sensor_type = "sht4x"` (Typen und Adressen
+stehen in den Kommentaren der [Vorlage](../backend/deploy/reifeos.toml)).
+
+### Sensor ablesen
+
+```sh
+ssh -t pi@reifeos-test.local
+
+reifeos sensor            # einmal ablesen
+reifeos sensor --watch    # alle 2 s, Ende mit Ctrl+C
+```
+
+Erwartet: Temperatur und Feuchte wie im Raum, z. B. `Innen  SHT3x an 0x44 (I2C-Bus 3):
+21,3 °C   48,2 %`. Wer den Sensor bei `--watch` kurz anhaucht, sieht die Feuchte steigen.
+
+### Dienst mit echter Hardware und abgezogener Sensor
+
+Den Dienst auf echte Hardware umstellen: in `/etc/reifeos/reifeos.toml` unter
+`[hardware]` die Zeile `backend = "simulator"` in `backend = "raspberry_pi"` ändern.
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml      # backend = "raspberry_pi"
+sudo systemctl restart reifeos
+journalctl -u reifeos -f                 # Log mitlesen, Ende mit Ctrl+C
+```
+
+Der Dienst startet und schaltet alle Relais aus. Solange der Sensor liefert, schreibt
+er mit `log_level = "INFO"` nichts weiter ins Log.
+
+Dann den Stecker des Sensors abziehen (die Stromversorgung des Pi bleibt an). Nach etwa
+30 Sekunden (drei Messungen im Abstand von 10 s) erscheinen:
+
+```text
+Reading climate failed: SHT3x an 0x44 (I2C-Bus 3) antwortet nicht. Kabel und Adresse prüfen.
+Event sensor_failed: SHT3x an 0x44 (I2C-Bus 3) antwortet nicht. ...
+Event safe_state_entered:  {'reasons': ['climate_sensor_failed']}
+```
+
+Der Dienst läuft weiter (`systemctl status reifeos` zeigt `active (running)`). Den Sensor
+wieder anstecken: Bei der nächsten Messung folgen `Event sensor_recovered` und
+`Event safe_state_left`.
+
+Solange der Dienst mit `backend = "raspberry_pi"` läuft, gehören ihm die Relais.
+`reifeos relay` geht dann erst nach `sudo systemctl stop reifeos`.
+
+**Fertig, wenn:** Der Test-Pi zeigt plausible Werte, und ein abgezogener Sensor löst einen
+Alarm aus statt eines Absturzes.

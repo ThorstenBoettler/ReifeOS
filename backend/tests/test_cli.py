@@ -10,6 +10,8 @@ import pytest
 
 from reifeos import __version__
 from reifeos.cli import EXIT_CONFIG, EXIT_FAILURE, main
+from reifeos.hardware import HardwareUnavailableError, gpio
+from reifeos.hardware.gpio import GpioRelayBoard
 
 
 def test_version_is_set() -> None:
@@ -81,9 +83,28 @@ def test_service_process_starts_and_stops_on_sigterm(tmp_path: Path) -> None:
     assert "ReifeOS stopped" in log
 
 
-def test_pi_backend_before_phase_2_is_a_config_error(tmp_path: Path) -> None:
+def test_pi_parts_without_driver_are_a_config_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "reifeos.toml"
+    path.write_text(
+        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\nscales = 2\n',
+        encoding="utf-8",
+    )
+    assert main(["--config", str(path), "run"]) == EXIT_CONFIG
+    assert "Waagen (scales, Schritt 2.9)" in capsys.readouterr().err
+
+
+def test_pi_backend_without_gpio_fails_and_may_be_restarted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def busy(*, active_low: bool = True, chip: object = None) -> GpioRelayBoard:
+        raise HardwareUnavailableError("Die Relais-GPIOs auf /dev/gpiochip0 sind belegt.")
+
+    monkeypatch.setattr(gpio, "open_gpio_relays", busy)
     path = tmp_path / "reifeos.toml"
     path.write_text(
         f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\n', encoding="utf-8"
     )
-    assert main(["--config", str(path), "run"]) == EXIT_CONFIG
+    # not EXIT_CONFIG: systemd restarts the service, e.g. once `reifeos relay` has ended
+    assert main(["--config", str(path), "run"]) == EXIT_FAILURE

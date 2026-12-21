@@ -12,12 +12,23 @@ log_level = "INFO"
 
 [hardware]
 # "simulator"     simulierter Schrank, läuft überall
-# "raspberry_pi"  echte Sensoren und Relais (ab Schritt 2.2)
+# "raspberry_pi"  echte Sensoren und Relais (Klimasensoren und Relais ab Schritt 2.2)
 backend = "simulator"
 
 # Relaismodul schaltet bei 0 V ein (wie die üblichen Pi-Ager-Module). Testen mit
 #   reifeos relay test
 relays_active_low = true
+
+# Klimasensoren am I2C-Bus. Pi-Ager nutzt Bus 3 (GPIO 17 und 27). Ablesen mit
+#   reifeos sensor
+# Typen: "sht3x", "sht85", "sht4x", "aht1x", "aht2x", "aht30". Die Adresse ist nur
+# nötig, wenn sie abweicht. Pi-Agers "SHT3x-mod" ist ein sht3x mit 0x45, "AHT1x-mod"
+# ein aht1x mit 0x39, "SHT4x-B" und "SHT4x-C" ein sht4x mit 0x45 bzw. 0x46.
+i2c_bus = 3
+sensor_type = "sht3x"             # Sensor im Schrank
+# sensor_address = 0x44
+external_sensor_type = "sht3x"    # zweiter Sensor, wenn external_sensor = true
+# external_sensor_address = 0x45
 
 # Was ist eingebaut? (gilt für Simulator und echte Hardware)
 external_sensor = false   # zweiter Klimasensor außerhalb des Schranks

@@ -12,11 +12,13 @@ Relative paths in the TOML file are resolved against the directory of that file,
 development config can point at ``../data`` and works from any working directory.
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal
+from types import MappingProxyType
+from typing import Any, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -45,6 +47,45 @@ class HardwareBackend(StrEnum):
     """Real sensors and relays on the GPIO header (available from phase 2)."""
 
 
+class ClimateSensorType(StrEnum):
+    """Climate sensors on the I2C bus, the ones Pi-Ager supports without DHT and SHT75."""
+
+    SHT3X = "sht3x"
+    SHT85 = "sht85"
+    SHT4X = "sht4x"
+    AHT1X = "aht1x"
+    AHT2X = "aht2x"
+    AHT30 = "aht30"
+
+    @property
+    def label(self) -> str:
+        """The name as printed on the sensor, e.g. ``SHT3x``."""
+        return self.value.upper().replace("X", "x")
+
+
+SENSOR_ADDRESSES: Final[Mapping[ClimateSensorType, tuple[int, ...]]] = MappingProxyType(
+    {
+        ClimateSensorType.SHT3X: (0x44, 0x45),
+        ClimateSensorType.SHT85: (0x44,),
+        ClimateSensorType.SHT4X: (0x44, 0x45, 0x46),
+        ClimateSensorType.AHT1X: (0x38, 0x39),
+        ClimateSensorType.AHT2X: (0x38,),
+        ClimateSensorType.AHT30: (0x38,),
+    }
+)
+"""The I2C addresses a sensor type can have, the usual one first.
+
+As in Pi-Ager (``pi_ager_names.I2C_SENSOR_ADDRESS``), where the second address has its
+own type name: "SHT3x-mod" is an SHT3x at 0x45, "AHT1x-mod" an AHT1x at 0x39 and
+"SHT4x-B"/"SHT4x-C" an SHT4x at 0x45/0x46.
+"""
+
+
+def sensor_address(sensor_type: ClimateSensorType, address: int | None) -> int:
+    """The I2C address of a sensor: the configured one or the usual one of its type."""
+    return SENSOR_ADDRESSES[sensor_type][0] if address is None else address
+
+
 class HardwareSettings(BaseModel):
     """Which hardware is used and which optional parts are installed."""
 
@@ -53,13 +94,64 @@ class HardwareSettings(BaseModel):
     backend: HardwareBackend = HardwareBackend.SIMULATOR
     relays_active_low: bool = True
     """The relay module switches on at 0 V (low), as with Pi-Ager's usual boards."""
+    i2c_bus: int = Field(default=3, ge=0, le=99)
+    """I2C bus of the climate sensors. Pi-Ager uses bus 3 (i2c-gpio on GPIO 17 and 27)."""
+    sensor_type: ClimateSensorType = ClimateSensorType.SHT3X
+    """Climate sensor in the cabinet."""
+    sensor_address: int | None = None
+    """Its I2C address; ``None`` is the usual address of the type."""
     external_sensor: bool = False
     """Second climate sensor outside the cabinet."""
+    external_sensor_type: ClimateSensorType = ClimateSensorType.SHT3X
+    external_sensor_address: int | None = None
     meat_probes: int = Field(default=0, ge=0, le=4)
     """Number of core temperature probes."""
     scales: int = Field(default=0, ge=0, le=2)
     display: bool = False
     camera: bool = False
+
+    @model_validator(mode="after")
+    def _check_parts(self) -> Self:
+        _check_address("sensor_address", self.sensor_type, self.sensor_address)
+        _check_address(
+            "external_sensor_address", self.external_sensor_type, self.external_sensor_address
+        )
+        if self.backend is not HardwareBackend.RASPBERRY_PI:
+            return self
+        internal = sensor_address(self.sensor_type, self.sensor_address)
+        external = sensor_address(self.external_sensor_type, self.external_sensor_address)
+        if self.external_sensor and internal == external:
+            raise ValueError(
+                f"Innen- und Außensensor haben beide die I2C-Adresse {internal:#04x}. "
+                "Einer braucht eine andere Adresse (sensor_address bzw. "
+                "external_sensor_address), wie bei Pi-Ager z. B. SHT3x-mod mit 0x45."
+            )
+        missing = [
+            name
+            for name, used in (
+                ("Fleischfühler (meat_probes, kommt in Schritt 2.8)", self.meat_probes),
+                ("Waagen (scales, Schritt 2.9)", self.scales),
+                ("Display (display, Schritt 2.10)", self.display),
+                ("Webcam (camera, Schritt 3.6)", self.camera),
+            )
+            if used
+        ]
+        if missing:
+            raise ValueError(
+                "Für den Raspberry Pi fehlen noch die Treiber für: "
+                + "; ".join(missing)
+                + ". Bis dahin bitte auf 0 bzw. false setzen."
+            )
+        return self
+
+
+def _check_address(field: str, sensor_type: ClimateSensorType, address: int | None) -> None:
+    allowed = SENSOR_ADDRESSES[sensor_type]
+    if address is not None and address not in allowed:
+        choices = " oder ".join(f"{a:#04x}" for a in allowed)
+        raise ValueError(
+            f"{field} = {address:#04x} passt nicht zu {sensor_type.label}, möglich ist {choices}."
+        )
 
 
 class SimulatorSettings(BaseModel):

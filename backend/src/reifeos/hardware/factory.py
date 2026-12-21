@@ -2,7 +2,10 @@
 """Builds the hardware described by the configuration."""
 
 from reifeos.config import HardwareBackend, Settings
-from reifeos.hardware.interfaces import Hardware, HardwareUnavailableError
+from reifeos.hardware import gpio
+from reifeos.hardware.climate import I2CClimateSensor
+from reifeos.hardware.i2c import I2CBus
+from reifeos.hardware.interfaces import Hardware
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
@@ -32,13 +35,33 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
     return hardware, cabinet
 
 
+def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CClimateSensor | None]:
+    """The climate sensor in the cabinet and, if configured, the one outside.
+
+    Nothing is opened yet: a missing sensor shows up on the first read, as a failed read
+    and an alarm, not as a service that does not start.
+    """
+    hw = settings.hardware
+    bus = I2CBus(hw.i2c_bus)
+    internal = I2CClimateSensor(hw.sensor_type, bus, hw.sensor_address)
+    external = (
+        I2CClimateSensor(hw.external_sensor_type, bus, hw.external_sensor_address)
+        if hw.external_sensor
+        else None
+    )
+    return internal, external
+
+
+def create_raspberry_pi(settings: Settings) -> Hardware:
+    """Real sensors and relays. Parts without a driver yet are refused by the config."""
+    climate, external = create_climate_sensors(settings)
+    relays = gpio.open_gpio_relays(active_low=settings.hardware.relays_active_low)
+    return Hardware(climate=climate, relays=relays, climate_external=external)
+
+
 def create_hardware(settings: Settings) -> Hardware:
     match settings.hardware.backend:
         case HardwareBackend.SIMULATOR:
             return create_simulator(settings)[0]
         case HardwareBackend.RASPBERRY_PI:
-            raise HardwareUnavailableError(
-                "Die Sensortreiber für den Raspberry Pi kommen ab Schritt 2.2. "
-                'Bis dahin bitte hardware.backend = "simulator" verwenden; '
-                "die Relais lassen sich schon mit `reifeos relay` testen."
-            )
+            return create_raspberry_pi(settings)

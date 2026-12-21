@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-3.0-only
+from collections.abc import Mapping
+
+import pytest
+
+from reifeos.config import ClimateSensorType, HardwareBackend, HardwareSettings, Settings
+from reifeos.hardware import HardwareUnavailableError, create_hardware, gpio
+from reifeos.hardware.climate import I2CClimateSensor
+from reifeos.hardware.gpio import GpioRelayBoard
+
+
+class Lines:
+    def set_values(self, values: Mapping[int, bool]) -> None:
+        pass
+
+    def release(self) -> None:
+        pass
+
+
+@pytest.fixture
+def opened(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Replaces the GPIO request; records the polarity it was asked for."""
+    calls: list[bool] = []
+
+    def fake_open(*, active_low: bool = True, chip: object = None) -> GpioRelayBoard:
+        calls.append(active_low)
+        return GpioRelayBoard(Lines())
+
+    monkeypatch.setattr(gpio, "open_gpio_relays", fake_open)
+    return calls
+
+
+def pi(**values: object) -> Settings:
+    return Settings(hardware=HardwareSettings.model_validate({"backend": "raspberry_pi", **values}))
+
+
+def test_pi_hardware_with_sensor_from_config(opened: list[bool]) -> None:
+    hardware = create_hardware(pi(relays_active_low=False))
+    assert isinstance(hardware.relays, GpioRelayBoard)
+    assert opened == [False]
+    assert isinstance(hardware.climate, I2CClimateSensor)
+    assert hardware.climate.name == "SHT3x an 0x44 (I2C-Bus 3)"
+    assert hardware.climate_external is None
+    assert hardware.meat_probes is None and hardware.scales == ()
+    assert hardware.display is None and hardware.camera is None
+
+
+def test_pi_hardware_with_external_sensor_on_the_same_bus(opened: list[bool]) -> None:
+    hardware = create_hardware(
+        pi(
+            i2c_bus=1,
+            sensor_type="sht85",
+            external_sensor=True,
+            external_sensor_type="sht3x",
+            external_sensor_address=0x45,
+        )
+    )
+    climate, external = hardware.climate, hardware.climate_external
+    assert isinstance(climate, I2CClimateSensor) and isinstance(external, I2CClimateSensor)
+    assert climate.sensor_type is ClimateSensorType.SHT85
+    assert external.name == "SHT3x an 0x45 (I2C-Bus 1)"
+    assert climate.bus is external.bus  # one lock for both
+
+
+def test_missing_sensor_does_not_stop_the_hardware_from_being_built(
+    opened: list[bool],
+) -> None:
+    # nothing is opened on the I2C bus yet: a missing sensor is a failed read later
+    settings = pi(i2c_bus=99)
+    assert settings.hardware.backend is HardwareBackend.RASPBERRY_PI
+    create_hardware(settings)
+
+
+def test_pi_hardware_needs_gpio(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_gpio(*, active_low: bool = True, chip: object = None) -> GpioRelayBoard:
+        raise HardwareUnavailableError("Kein GPIO-Controller")
+
+    monkeypatch.setattr(gpio, "open_gpio_relays", no_gpio)
+    with pytest.raises(HardwareUnavailableError, match="GPIO"):
+        create_hardware(pi())

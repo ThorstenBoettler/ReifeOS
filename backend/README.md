@@ -51,8 +51,22 @@ reifeos relay on cooling [--for 10]   # einzelne Relais an, bis Ctrl+C oder Abla
 ```
 
 Die Pins sind die von Pi-Ager. Angesteuert wird über libgpiod (Paket `gpiod`, nur unter
-Linux), der Benutzer braucht dafür nur die Gruppe `gpio`. Läuft der Dienst später mit
-echter Hardware, belegt er die Relais; dann vorher `sudo systemctl stop reifeos`.
+Linux), der Benutzer braucht dafür nur die Gruppe `gpio`. Läuft der Dienst mit echter
+Hardware (`backend = "raspberry_pi"`), belegt er die Relais; dann vorher
+`sudo systemctl stop reifeos`.
+
+## Klimasensoren ablesen
+
+```sh
+reifeos sensor              # eingestellte Sensoren einmal ablesen
+reifeos sensor --watch [2]  # alle 2 s, bis Ctrl+C
+```
+
+Unterstützt sind SHT3x, SHT85, SHT4x, AHT1x, AHT2x und AHT30 am I2C-Bus 3, wie bei
+Pi-Ager. Welcher Sensor an welcher Adresse sitzt, steht unter `[hardware]` in der
+Konfiguration (`sensor_type`, `sensor_address`, `external_sensor_type` ...). Der Befehl
+liest direkt am Bus, auch wenn der Dienst noch mit dem Simulator läuft. Zugriff über
+`/dev/i2c-3`, der Benutzer braucht die Gruppe `i2c`.
 
 ## Aufbau
 
@@ -61,8 +75,9 @@ echter Hardware, belegt er die Relais; dann vorher `sudo systemctl stop reifeos`
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit drei überwachten Aufgaben: Messen, Regeln, Speichern; sicherer Zustand bei Sensorausfall |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und die Relais am GPIO (`gpio.py`) |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank, die Relais am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
+| `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
 | `db/` | SQLite-Zugriff, Migrationen und die Tabellenfunktionen |
 
 **Sicherer Zustand:** Fällt der Klimasensor des Schranks dreimal in Folge aus (Fehler
