@@ -348,3 +348,30 @@ def test_inputs_are_watched_when_the_climate_sensor_fails() -> None:
     status = CabinetStatus(climate=None, inputs=InputReading(power_failed=True))
     assert [e.kind for e in monitor.check(status)] == [MonitorEvent.POWER_FAILED]
     assert monitor.temperature.value() is None  # no reading, no sample
+
+
+def test_while_stopped_only_the_means_and_the_inputs_go_on() -> None:
+    now = 0.0
+    parameters = MonitoringParameters(
+        limits=LimitParameters(low=2.0, high=10.0, hysteresis=1.0),
+        humidifier=HumidifierCheckParameters(active=True, delay_s=600, tolerance=5),
+    )
+    monitor = Monitor(parameters, Setpoint(mode=1, setpoint=80.0), clock=lambda: now)
+
+    def check(running: bool, **inputs: bool) -> list[MonitorEvent]:
+        status = CabinetStatus(
+            climate=ClimateReading(12.0, 60.0), inputs=InputReading(**inputs), running=running
+        )
+        return [MonitorEvent(e.kind) for e in monitor.check(status)]
+
+    assert check(False, power_failed=True) == [MonitorEvent.POWER_FAILED]
+    assert monitor.temperature.value() == 12.0  # the means go on
+    now += 601
+    assert check(False) == [MonitorEvent.POWER_RESTORED]  # no limit, no humidifier check
+    assert monitor.humidifier == HumidifierCheckState()
+    now += SAMPLE_INTERVAL_S
+    assert check(True) == [MonitorEvent.TEMPERATURE_HIGH]  # started again
+    now += 300
+    assert check(True) == []  # the humidifier's ten minutes begin with the start
+    now += 301
+    assert check(True) == [MonitorEvent.HUMIDIFIER_FAILURE]

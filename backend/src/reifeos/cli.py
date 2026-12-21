@@ -60,6 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_io_parsers(commands)
     _add_probes_parser(commands)
     _add_scale_parser(commands)
+    _add_display_parsers(commands)
     sensor = commands.add_parser(
         "sensor",
         help="Klimasensoren am I2C-Bus ablesen, zum Verdrahten und Testen",
@@ -76,6 +77,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="immer wieder ablesen, bis Ctrl+C (Standard alle 2 s)",
     )
     return parser
+
+
+def _add_display_parsers(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    control = commands.add_parser(
+        "control",
+        help="Regelung anhalten oder starten, wie die Start/Stopp-Taste am Display",
+        description="Angehalten bleiben die Relais aus, nur Licht-Taste und Schalter wirken "
+        "weiter; ein laufendes Reifeprogramm hält mit an. Der Dienst übernimmt es innerhalb "
+        "von 10 s und behält es auch nach einem Neustart. Als Dienstbenutzer aufrufen: "
+        "sudo -u reifeos reifeos control stop",
+    )
+    control.add_argument(
+        "action",
+        nargs="?",
+        choices=("start", "stop"),
+        metavar="AKTION",
+        help="start oder stop; ohne: anzeigen, ob die Regelung läuft",
+    )
+    display = commands.add_parser(
+        "display",
+        help="Nextion-Display direkt ansprechen, zum Verdrahten und Testen",
+        description="Sucht das Display am Anschluss aus [hardware] display_port, auf allen "
+        "Geschwindigkeiten, und zeigt Modell, Firmware und Seite. Läuft der Dienst mit "
+        "Display, gehört ihm der Anschluss, dann vorher sudo systemctl stop reifeos.",
+    )
+    display.add_argument(
+        "--watch",
+        action="store_true",
+        help="danach jede Berührung anzeigen und was die Taste tut, bis Ctrl+C",
+    )
 
 
 def _add_probes_parser(
@@ -389,6 +422,14 @@ def _relay(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _display(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import displaytest
+
+    hw = settings.hardware
+    ok = displaytest.run(hw.display_port, hw.display_baudrate, watch=args.watch, out=sys.stdout)
+    return EXIT_OK if ok else EXIT_FAILURE
+
+
 def _sensor(settings: Settings, args: argparse.Namespace) -> int:
     from reifeos import sensortest
 
@@ -564,18 +605,21 @@ def _open_database(settings: Settings, command: str, *, read_only: bool) -> sqli
 
 
 def _climate(settings: Settings) -> int:
-    from reifeos.control import describe, program_commands
+    from reifeos.control import describe, operation, program_commands
     from reifeos.control import settings as control_settings
 
     conn = _open_database(settings, "climate", read_only=True)
     try:
         setup = control_settings.load(conn)
         note = program_commands.running_note(conn)
+        running = operation.is_running(conn)
     except sqlite3.Error as exc:
         print(f"reifeos: {settings.database_path} lässt sich nicht lesen: {exc}", file=sys.stderr)
         return EXIT_FAILURE
     finally:
         conn.close()
+    if not running:
+        print("Die Regelung ist angehalten, die Relais sind aus (reifeos control start).")
     for line in describe.describe(setup):
         print(line)
     if note is not None:
@@ -604,6 +648,51 @@ def _program(settings: Settings, args: argparse.Namespace) -> int:
     except program_commands.ProgramCommandError as exc:
         print(f"reifeos: {exc}", file=sys.stderr)
         return EXIT_FAILURE
+    except sqlite3.Error as exc:
+        print(f"reifeos: {settings.database_path}: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        conn.close()
+    for line in lines:
+        print(line)
+    return EXIT_OK
+
+
+def _control(settings: Settings, action: str | None) -> int:
+    from reifeos.control import operation
+
+    command = f"control {action}" if action else "control"
+    conn = _open_database(settings, command, read_only=action is None)
+    try:
+        if action is None:
+            lines = ["Die Regelung läuft."]
+            if not operation.is_running(conn):
+                lines = [
+                    "Die Regelung ist angehalten, die Relais sind aus.",
+                    "Starten mit: sudo -u reifeos reifeos control start",
+                ]
+        else:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if action == "start":
+                    operation.start(conn)
+                    stopped = None
+                else:
+                    stopped = operation.stop(conn)
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+            if action == "start":
+                lines = ["Regelung gestartet."]
+            else:
+                lines = [
+                    "Regelung angehalten: die Relais gehen aus, Licht-Taste und Schalter "
+                    "wirken weiter."
+                ]
+                if stopped is not None:
+                    lines.append(f"Das Reifeprogramm „{stopped.program_name}“ ist mit angehalten.")
+            lines.append("Der laufende Dienst übernimmt es innerhalb von 10 s.")
     except sqlite3.Error as exc:
         print(f"reifeos: {settings.database_path}: {exc}", file=sys.stderr)
         return EXIT_FAILURE
@@ -758,7 +847,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _sensor(settings, args)
     if args.command == "inputs":
         return _inputs(args)
+    if args.command == "display":
+        return _display(settings, args)
     try:
+        if args.command == "control":
+            return _control(settings, args.action)
         if args.command == "probes":
             return _probes(settings, args)
         if args.command == "scale":

@@ -8,8 +8,9 @@ import signal
 from collections.abc import Iterator
 
 from reifeos import __version__, systemd
+from reifeos.cabinet import WATCH_INTERVAL_S, Cabinet
 from reifeos.config import HardwareBackend, Settings
-from reifeos.control import ClimateStrategy
+from reifeos.control import ClimateStrategy, operation
 from reifeos.control import settings as control_settings
 from reifeos.control.alarms import Alarms
 from reifeos.control.monitoring import Monitor
@@ -93,6 +94,8 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 events=events,
             )
             monitoring = setup.monitoring or MonitoringSettings()
+            monitor = Monitor(monitoring.parameters(), strategy, clock=hardware.clock)
+            running = await db.read(operation.is_running)
             core = Core(
                 settings.core,
                 hardware,
@@ -101,9 +104,24 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 humidity_offsets=setup.humidity_offsets,
                 tasks=[TaskSpec("program", program.run), TaskSpec("alarms", alarms.run)],
                 events=events,
-                monitor=Monitor(monitoring.parameters(), strategy, clock=hardware.clock),
+                monitor=monitor,
                 outputs=setup.switch.rule() if setup.switch is not None else None,
+                running=running,
             )
+            cabinet = Cabinet(
+                core,
+                strategy,
+                monitor,
+                db,
+                external_sensor=settings.hardware.external_sensor,
+                watch_interval_s=min(settings.core.measure_interval_s, WATCH_INTERVAL_S),
+            )
+            core.add_task(TaskSpec("control_state", cabinet.watch))
+            display = hardware.display
+            if display is not None:
+                core.add_task(TaskSpec("display", lambda: display.run(cabinet)))
+            if not running:
+                logger.warning("The control is stopped; start it with: reifeos control start")
             for problem in (setup.monitoring_problem, setup.switch_problem, setup.buzzer_problem):
                 if problem:
                     logger.warning("%s; the defaults apply", problem)

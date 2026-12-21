@@ -62,6 +62,9 @@ class ClimateStrategy:
 
     ``clock`` measures the intervals (monotonic, or the simulated time), ``wall_clock``
     gives the unix time for the timers that switch at a time of day.
+
+    When the control is started again after a stop (:meth:`restart`), everything begins
+    afresh as at the start of the service, like Pi-Ager's main loop when it starts.
     """
 
     def __init__(
@@ -77,6 +80,7 @@ class ClimateStrategy:
     ) -> None:
         self._clock = clock
         self._wall_clock = wall_clock
+        self._protect_compressor_at_start = protect_compressor_at_start
         self.state = ClimateState()
         self.timer_state: TimerState | None = None
         self.defrost_state: DefrostState | None = None
@@ -115,6 +119,24 @@ class ClimateStrategy:
         self.compressor_check_parameters = (
             compressor_check.parameters() if compressor_check is not None else NO_COMPRESSOR_CHECK
         )
+
+    def stop(self) -> None:
+        """The control was stopped: a running defrost ends, as in Pi-Ager."""
+        if self.defrosting:
+            self._events.append(
+                ControlEvent(
+                    DefrostEvent.STOPPED, "info", "Abtauen beendet, die Regelung wurde angehalten"
+                )
+            )
+        self.defrost_state = None
+
+    def restart(self) -> None:
+        """Begin afresh (the control was stopped): timers, defrost cycle, delays."""
+        self.state = ClimateState()
+        self.timer_state = None
+        self.defrost_state = None
+        self.compressor_check_state = CompressorCheckState()
+        self._compressor_on = self._protect_compressor_at_start
 
     @property
     def defrosting(self) -> bool:

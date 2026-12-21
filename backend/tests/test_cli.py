@@ -88,11 +88,11 @@ def test_pi_parts_without_driver_are_a_config_error(
 ) -> None:
     path = tmp_path / "reifeos.toml"
     path.write_text(
-        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\ndisplay = true\n',
+        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\ncamera = true\n',
         encoding="utf-8",
     )
     assert main(["--config", str(path), "run"]) == EXIT_CONFIG
-    assert "Display (display, kommt in Schritt 2.10)" in capsys.readouterr().err
+    assert "Webcam (camera, Schritt 3.6)" in capsys.readouterr().err
 
 
 def test_pi_backend_without_gpio_fails_and_may_be_restarted(
@@ -320,6 +320,14 @@ def test_program_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
         main([*base, "start", "Kurz", "--phase", "0"])
     assert "gezählt wird ab 1" in capsys.readouterr().err
 
+    # with the control stopped, a program only sets its values
+    assert main(["--config", str(config), "control", "stop"]) == 0
+    capsys.readouterr()
+    assert main(["--config", str(config), "climate"]) == 0
+    assert capsys.readouterr().out.startswith("Die Regelung ist angehalten")
+    assert main([*base, "start", "Kurz"]) == 0
+    assert "Hinweis: Die Regelung ist angehalten" in capsys.readouterr().out
+
 
 def test_program_status_while_it_runs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     import asyncio
@@ -397,3 +405,63 @@ def test_events_command_lists_the_newest_events(
     )
     assert main(base) == 0
     assert capsys.readouterr().out.splitlines()[0].endswith("Info     service_started")
+
+
+def test_control_stops_and_starts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import asyncio
+    import sqlite3
+
+    from reifeos.control import operation
+    from reifeos.db import Database, program_runs, programs
+    from reifeos.db.programs import Phase
+
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    base = ["--config", str(config), "control"]
+    assert main(base) == EXIT_FAILURE
+    assert "Keine Datenbank" in capsys.readouterr().err
+
+    async def create() -> None:
+        def write(conn: sqlite3.Connection) -> None:
+            program = programs.get(conn, programs.create(conn, "Salami", [Phase(24)]))
+            assert program is not None
+            program_runs.start(conn, program)
+
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            await db.write(write)
+
+    asyncio.run(create())
+    assert main(base) == 0
+    assert capsys.readouterr().out == "Die Regelung läuft.\n"
+    assert main([*base, "stop"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Regelung angehalten: die Relais gehen aus, Licht-Taste und Schalter wirken weiter.",
+        "Das Reifeprogramm „Salami“ ist mit angehalten.",
+        "Der laufende Dienst übernimmt es innerhalb von 10 s.",
+    ]
+    assert main(base) == 0
+    assert "angehalten" in capsys.readouterr().out
+    assert main([*base, "stop"]) == 0
+    assert "Reifeprogramm" not in capsys.readouterr().out
+    assert main([*base, "start"]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == "Regelung gestartet."
+
+    async def check() -> tuple[bool, object]:
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            return await db.read(operation.is_running), await db.read(program_runs.running)
+
+    assert asyncio.run(check()) == (True, None)
+
+
+def test_display_command_without_display(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "reifeos.toml"
+    port = tmp_path / "ttyAMA0"
+    config.write_text(
+        f'data_dir = "{tmp_path}"\n[hardware]\ndisplay_port = "{port}"\n', encoding="utf-8"
+    )
+    assert main(["--config", str(config), "display"]) == EXIT_FAILURE
+    out = capsys.readouterr().out
+    assert f"Kein Display an {port}" in out
+    assert "enable_uart=1" in out

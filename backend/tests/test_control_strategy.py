@@ -6,6 +6,7 @@ import pytest
 from reifeos.config import CoreSettings
 from reifeos.control import ClimateSettings, ClimateStrategy, Dehumidification, Mode
 from reifeos.control.climate import dehumidifying_on_at, humidifier_off_at, humidifier_on_at
+from reifeos.control.defrost import DefrostState
 from reifeos.core import CabinetStatus, Core
 from reifeos.db import Database
 from reifeos.hardware import ClimateReading, Relay
@@ -44,6 +45,38 @@ def test_new_settings_apply_at_once() -> None:
     strategy.apply(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10))
     assert strategy.parameters is not None and strategy.parameters.setpoint_temperature == 10
     assert strategy.decide(status)[Relay.COOLING]
+
+
+def test_restart_begins_with_the_compressor_delay_again() -> None:
+    """Started again after a stop, as at the start of the service."""
+    now = 0.0
+    strategy = ClimateStrategy(
+        ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10, compressor_delay_s=60),
+        clock=lambda: now,
+    )
+    status = CabinetStatus(climate=ClimateReading(15.0, 70.0))
+    assert not strategy.decide(status)[Relay.COOLING]  # the delay at the start
+    now = 61.0
+    assert strategy.decide(status)[Relay.COOLING]
+    strategy.restart()
+    now = 100.0
+    assert not strategy.decide(status)[Relay.COOLING]
+    now = 161.0
+    assert strategy.decide(status)[Relay.COOLING]
+
+
+def test_a_stop_ends_a_running_defrost() -> None:
+    strategy = ClimateStrategy(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=4))
+    strategy.stop()
+    assert strategy.take_events() == []  # nothing ran
+    strategy.defrost_state = DefrostState(cycle_start=0.0, cycle_s=6 * 3600, defrosting=True)
+    strategy.stop()
+    assert not strategy.defrosting
+    (event,) = strategy.take_events()
+    assert (event.kind, event.message) == (
+        "defrost_stopped",
+        "Abtauen beendet, die Regelung wurde angehalten",
+    )
 
 
 @dataclass(frozen=True)

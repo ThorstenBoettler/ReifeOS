@@ -158,10 +158,11 @@ Bewusst anders als bei Pi-Ager:
   beide die der vorigen Runde (das Abtauen läuft vor dem Lesen der Sensoren, der Strom
   kommt aus der Datenbank, bevor die Runde ihn neu schreibt). Ein Abtauen endet dadurch
   eine Runde (10 s) früher.
-- Pi-Agers Hauptschalter „Pi-Ager aus“, der ein laufendes Abtauen beendet, gibt es in
-  ReifeOS noch nicht.
-- Noch nicht dabei: das Licht von Hand für zehn Minuten (Display und API, Schritte 2.10
-  und 3.2). Den Schalter am Schrank gibt es seit Schritt 2.7 (siehe unten).
+- Pi-Agers Hauptschalter „Pi-Ager aus“ gibt es seit Schritt 2.10 als Start/Stopp am
+  Display und mit `reifeos control` (siehe unten). Wie dort endet angehalten ein
+  laufendes Abtauen; beim Start beginnt der Abtauzyklus neu.
+- Das Licht von Hand für zehn Minuten gibt es seit Schritt 2.10 mit der Licht-Taste am
+  Display, den Schalter am Schrank seit Schritt 2.7 (beides siehe unten).
 
 ## Reifeprogramme
 
@@ -375,6 +376,70 @@ Alarm einmal aus. Bewusst anders als bei Pi-Ager:
 - Im sicheren Zustand bleiben alle Relais aus, auch das Licht bei offenem Schalter.
 - Herunterfahren über systemd statt mit `shutdown -h now` als root.
 
+## Display, Start/Stopp und Licht-Taste
+
+Seit Schritt 2.10 spricht der Dienst mit Pi-Agers Nextion-Touch-Display, mit dessen
+vorhandener Firmware: dieselben Seiten, dieselben Tasten. Es hängt an der UART des Pi
+(`display_port`, Standard `/dev/serial0`: GPIO 14 an RX des Displays, GPIO 15 an TX) und
+braucht 5 V. Eingeschaltet wird es mit `display = true` unter `[hardware]`. Der Dienst
+sucht es zuerst mit `display_baudrate` (Standard 9600), dann wie Pi-Ager auf allen
+anderen Geschwindigkeiten. Fehlt es beim Start, versucht er es jede Minute wieder.
+
+Das Display zeigt wie bei Pi-Ager die Mittelwerte von Temperatur und Feuchte (Pi-Agers
+`temperature_avg`, 40 Minuten), Sollwerte, Betriebsart, Relais, den zweiten Sensor,
+Fleischfühler, Waagen, Modell, Version, WLAN und IP-Adresse, alle 3 Sekunden neu. Nach
+60 Sekunden ohne Berührung schläft es. Die Tasten:
+
+- **Licht:** Licht für 10 Minuten an, ein zweiter Druck macht es früher aus. Das gilt
+  auch bei angehaltener Regelung; der Schalter wirkt weiter, im sicheren Zustand bleibt
+  alles aus.
+- **Start/Stopp** (Seite mit den Sollwerten): hält die Regelung an oder startet sie.
+  Angehalten bleiben die Relais aus, ein laufendes Reifeprogramm hält mit an. Licht-Taste
+  und Schalter wirken weiter, Schalter, USV und Netzwächter werden weiter überwacht. Das
+  steht in der Datenbank und gilt auch nach einem Neustart. Beim Start beginnt die
+  Regelung neu wie beim Start des Dienstes, mit der Einschaltverzögerung des Kompressors.
+- **Speichern** (Seite mit den Sollwerten): Temperatur (-11 bis 70 °C), Feuchte (0 bis
+  95 %) und Betriebsart (0 bis 4) gelten sofort, werden gespeichert und stehen als
+  Ereignis `settings_changed` mit alten und neuen Werten im Protokoll. Während ein
+  Reifeprogramm läuft, geht das nicht, wie bei Pi-Ager.
+- **Aussehen:** wechselt zwischen Kühlschrank und Steak.
+
+```sh
+reifeos display [--watch]                      # Display suchen, Modell und Seite zeigen, Tasten verfolgen
+sudo -u reifeos reifeos control [start|stop]   # Regelung anzeigen, anhalten, starten
+```
+
+`reifeos display` braucht den Anschluss für sich: läuft der Dienst mit Display, vorher
+`sudo systemctl stop reifeos`, sonst meldet der Befehl "belegt". Der Benutzer braucht die
+Gruppe `dialout` (der Benutzer `pi` hat sie). `reifeos control` wirkt wie die Taste; der
+laufende Dienst übernimmt es innerhalb von 10 Sekunden. Mit `[simulator] real_display =
+true` zeigt das echte Display den simulierten Schrank, zum Ausprobieren ohne Sensoren.
+
+Protokoll, Seiten und Tasten sind aus Pi-Agers `pi_ager_nextion/` und
+`pi_ager_cl_nextion.py` übernommen. Die Tests vergleichen beide mit Pi-Agers
+Originalcode (`tests/piager_nextion_reference.py`): das Protokoll an einem
+nachgebildeten Display, die Seiten Taste für Taste und mit zufälligen Folgen von
+Berührungen. Bewusst anders als bei Pi-Ager:
+
+- Fehlt ein Wert (Sensor ausgefallen, nicht eingebaut), steht `--.-` da. Pi-Agers
+  Display-Thread bleibt dann stehen.
+- Die Feuchte lässt sich bis 95 % einstellen wie in den Einstellungen, nicht bis 99 %.
+- Berührungen warten in einer Schlange, statt dass die neueste die vorige ersetzt, und
+  eine Taste, die scheitert, beendet nicht die Bearbeitung aller weiteren.
+- Die Info-Seite zeigt das Modell, das das Display selbst meldet, nicht den
+  eingestellten Typ.
+- WLAN-Name und IP-Adresse werden alle 15 Sekunden gelesen statt alle 3; fehlt
+  `iwgetid`, kommt der WLAN-Name von `iw`.
+- Ohne Display beim Start sucht der Dienst es jede Minute wieder; Pi-Ager erst beim
+  nächsten Start.
+- Eine falsche Antwort auf `connect` gilt als keine Antwort, ein Display, das auf
+  `get sleep` nicht antwortet, als nicht verbunden (Pi-Ager verbindet sich dann immer
+  wieder neu), und ein belegter Anschluss oder fehlende Rechte beenden die Suche sofort.
+- Angehalten misst und speichert der Dienst weiter, und die Mittelwerte laufen mit;
+  Pi-Ager misst angehalten gar nicht. Das Display zeigt dann wie bei Pi-Ager `--.-` für
+  Temperatur und Feuchte.
+- Die Firmware des Displays spielt ReifeOS noch nicht auf, das kommt mit Schritt 3.5.
+
 ## Aufbau
 
 | Modul | Aufgabe |
@@ -383,7 +448,10 @@ Alarm einmal aus. Bewusst anders als bei Pi-Ager:
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`) |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`) |
+| `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
+| `cabinet.py` | was das Display vom Dienst sieht und ändern darf: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte |
+| `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
 | `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |

@@ -7,7 +7,8 @@ The core only talks to these protocols. There are two implementations:
 * the real drivers for the Raspberry Pi: relays, inputs and buzzer in
   :mod:`reifeos.hardware.gpio`, climate sensors in :mod:`reifeos.hardware.climate`, meat
   probes and current sensor in :mod:`reifeos.hardware.mcp3204`, scales in
-  :mod:`reifeos.hardware.hx711`; display and camera follow from step 2.10 on.
+  :mod:`reifeos.hardware.hx711`, the display in :mod:`reifeos.display` with
+  :mod:`reifeos.hardware.nextion`; the camera follows in step 3.6.
 
 All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
 and run it in a worker thread, so the event loop never stalls. Switching a GPIO line is
@@ -128,21 +129,61 @@ class Scale(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class DisplayState:
-    """What the cabinet display shows."""
+class DisplayValues:
+    """What the display shows, as the service sees it right now (step 2.10)."""
 
+    running: bool = True
+    """The control runs (Pi-Ager ``status_pi_ager``); stopped, Pi-Ager shows ``--.-``."""
     temperature: float | None = None
+    """Mean temperature in the cabinet, as Pi-Ager shows it (``temperature_avg``)."""
     humidity: float | None = None
+    """Mean humidity in the cabinet (Pi-Ager ``humidity_avg``)."""
+    humidity_abs: float | None = None
+    """Absolute humidity of the means, g/m³ (Pi-Ager ``humidity_abs_avg``)."""
     temperature_setpoint: float | None = None
     humidity_setpoint: float | None = None
+    mode: int | None = None
+    """Mode of the climate control, 0 to 4 as in Pi-Ager."""
+    external_sensor: bool = False
+    """An external climate sensor is configured (Pi-Ager ``secondsensortype`` > 0)."""
+    temperature_external: float | None = None
+    humidity_external: float | None = None
+    humidity_abs_external: float | None = None
+    meat: tuple[float | None, ...] = ()
+    """Meat probes 1 to 4, ``None`` where there is none or it failed."""
+    weights: tuple[float | None, ...] = ()
+    """One per configured scale, grams; ``None`` if it failed."""
     relays: Mapping[Relay, bool] = field(default_factory=dict)
-    status: str = ""
+
+
+class DisplayCabinet(Protocol):
+    """What the display may see and do in the running service."""
+
+    def display_values(self) -> DisplayValues: ...
+
+    async def set_light(self, on: bool) -> None:
+        """The light button: on, or back to the timer."""
+        ...
+
+    async def set_running(self, running: bool) -> None:
+        """Start or stop the control; stopping also stops an aging program."""
+        ...
+
+    async def program_running(self) -> bool:
+        """An aging program runs (then the display does not change the setpoints)."""
+        ...
+
+    async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+        """New setpoints and mode; ``False`` (nothing saved) while a program runs."""
+        ...
 
 
 class Display(Protocol):
-    """The display in the cabinet door (Nextion in the original)."""
+    """The touch display in the cabinet door (Nextion, as in Pi-Ager)."""
 
-    async def show(self, state: DisplayState) -> None: ...
+    async def run(self, cabinet: DisplayCabinet) -> None:
+        """Show the cabinet and react to the buttons until cancelled."""
+        ...
 
 
 class Camera(Protocol):

@@ -54,10 +54,12 @@ Stromprüfung aus `pi_ager_loop.py`), `backend/tests/piager_agingtable_reference
 `backend/tests/piager_monitoring_reference.py` (Grenzwerte, Befeuchterprüfung, USV,
 Netzwächter aus `pi_ager_loop.py` und der Schalter aus `pi_ager_cl_switch_control.py`),
 `backend/tests/piager_mcp3204_reference.py` (Wandler und Umrechnung der
-Fleischfühler und des Stromsensors aus `mcp3204.py` und `pi_ager_mcp3204.py`) und
+Fleischfühler und des Stromsensors aus `mcp3204.py` und `pi_ager_mcp3204.py`),
 `backend/tests/piager_hx711_reference.py` (Waagen aus `pi_ager_cl_sensor_hx711.py` und
-`pi_ager_cl_scale.py`), nur mit Ersatz für Datenbank, Uhr, GPIO und SPI drumherum; ruff
-lässt diese Dateien deshalb aus.
+`pi_ager_cl_scale.py`) und `backend/tests/piager_nextion_reference.py` (Protokoll aus
+`pi_ager_nextion/`, Seiten und Tasten aus `pi_ager_cl_nextion.py`), nur mit Ersatz für
+Datenbank, Uhr, GPIO, SPI und serielle Schnittstelle drumherum; ruff lässt diese
+Dateien deshalb aus.
 
 Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
 

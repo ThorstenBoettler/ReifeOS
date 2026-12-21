@@ -5,13 +5,14 @@ import dataclasses
 import logging
 from collections.abc import Mapping
 
+from reifeos import __version__
 from reifeos.config import HardwareBackend, Settings
 from reifeos.db._common import JsonValue
 from reifeos.hardware import gpio
 from reifeos.hardware.climate import I2CClimateSensor
 from reifeos.hardware.hx711 import Hx711Scale, open_scale, scale_calibration
 from reifeos.hardware.i2c import I2CBus
-from reifeos.hardware.interfaces import Buzzer, Hardware, Relay, RelayBoard
+from reifeos.hardware.interfaces import Buzzer, Display, Hardware, Relay, RelayBoard
 from reifeos.hardware.mcp3204 import (
     Mcp3204CurrentSensor,
     Mcp3204MeatProbes,
@@ -89,6 +90,8 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
         camera=hw.camera,
         current_sensor=hw.current_sensor,
     )
+    if sim.real_display:
+        hardware = dataclasses.replace(hardware, display=nextion_display(settings))
     if sim.gpio_relays:
         real = gpio.open_gpio_relays(active_low=hw.relays_active_low)
         assert hardware.buzzer is not None
@@ -97,6 +100,15 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
             hardware, relays=MirroredRelays(hardware.relays, real), buzzer=buzzer
         )
     return hardware, cabinet
+
+
+def nextion_display(settings: Settings) -> Display:
+    """The Nextion display on the UART (``display_port``)."""
+    # the pages use the control's settings, which need this package: import late
+    from reifeos.display import NextionDisplay
+
+    hw = settings.hardware
+    return NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
 
 
 def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CClimateSensor | None]:
@@ -117,7 +129,7 @@ def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CCli
 
 
 def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = None) -> Hardware:
-    """Real sensors and relays. Parts without a driver yet are refused by the config.
+    """Real sensors, relays and display. Parts without a driver yet are refused by the config.
 
     ``calibrations`` give the types of the meat probes and the current sensor and the
     calibration of the scales. Without them every probe reads nothing, the current sensor
@@ -152,6 +164,7 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
         climate_external=external,
         meat_probes=meat_probes,
         scales=tuple(scales),
+        display=nextion_display(settings) if hw.display else None,
         current_sensor=current_sensor,
         inputs=gpio.open_gpio_inputs(),
         buzzer=gpio.open_gpio_buzzer(),

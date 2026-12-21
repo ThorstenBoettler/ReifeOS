@@ -172,6 +172,11 @@ def dehumidifying_off_at(p: ClimateParameters) -> float:
 
 def absolute_humidity(temperature: float, humidity: float) -> float:
     """Absolute humidity in g/m³, rounded to 0.01 like Pi-Ager's sensors do."""
+    return round(absolute_humidity_exact(temperature, humidity), 2)
+
+
+def absolute_humidity_exact(temperature: float, humidity: float) -> float:
+    """Absolute humidity in g/m³, not rounded (Pi-Ager ``calc_humidity_abs``)."""
     if humidity == 0:
         humidity = 1
     if temperature >= 0:
@@ -185,7 +190,7 @@ def absolute_humidity(temperature: float, humidity: float) -> float:
     temperature_kelvin = temperature + 273.15
     sdd = 6.1078 * 10 ** ((a * temperature) / (b + temperature))
     dd = humidity / 100 * sdd
-    return round(10**5 * mw / r * dd / temperature_kelvin, 2)
+    return 10**5 * mw / r * dd / temperature_kelvin
 
 
 def interpolate(

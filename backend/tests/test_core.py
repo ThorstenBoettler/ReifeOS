@@ -430,3 +430,156 @@ async def test_the_inputs_task_runs_with_the_core(tmp_path: Path, db: Database) 
     async with running(core):
         await wait_until(lambda: core.status.measured_at is not None)
     assert core.status.inputs is None
+
+
+class RestartingLights(LightsStrategy):
+    def __init__(self) -> None:
+        self.calls = 0
+        self.restarts = 0
+        self.stops = 0
+        self.reported = False
+
+    def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
+        self.calls += 1
+        return super().decide(status)
+
+    def stop(self) -> None:
+        self.stops += 1
+
+    def restart(self) -> None:
+        self.restarts += 1
+
+    def take_events(self) -> list[ControlEvent]:
+        if self.stops and not self.reported:
+            self.reported = True
+            return [ControlEvent("defrost_stopped", "info", "Abtauen beendet")]
+        return []
+
+
+def quiet_hardware(tmp_path: Path) -> tuple[SimulatedCabinet, Hardware]:
+    control = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, control_file=control)
+    write_control(control, SimulatorControl(switch_closed=True))
+    return cabinet, build_simulated_hardware(cabinet, display=False, camera=False)
+
+
+async def test_stop_turns_the_relays_off_and_start_begins_afresh(
+    tmp_path: Path, db: Database
+) -> None:
+    cabinet, hardware = quiet_hardware(tmp_path)
+    strategy = RestartingLights()
+    core = make_core(hardware, db, strategy=strategy)
+    await core.measure_once()
+    await core.control_once()
+    assert cabinet.relays[Relay.UV] and cabinet.relays[Relay.COOLING]
+
+    await core.set_running(False, "display")
+    assert not core.status.running
+    assert not any(cabinet.relays.values())
+    calls = strategy.calls
+    await core.measure_once()
+    await core.control_once()  # stopped: the strategy is not asked
+    assert strategy.calls == calls
+    assert not any(cabinet.relays.values())
+    await core.set_running(False, "display")  # already stopped: nothing happens
+
+    await core.set_running(True, "command")
+    assert strategy.restarts == 1
+    await core.control_once()
+    assert cabinet.relays[Relay.UV] and cabinet.relays[Relay.COOLING]
+    assert strategy.stops == 1
+    events = [(e.kind, e.message, e.data) for e in reversed(await db.read(history.events))]
+    assert events == [
+        ("defrost_stopped", "Abtauen beendet", {}),
+        (
+            "control_stopped",
+            "Regelung angehalten (am Display): Relais aus, Licht-Taste und Schalter wirken weiter.",
+            {"source": "display"},
+        ),
+        ("control_started", "Regelung gestartet (mit reifeos control).", {"source": "command"}),
+    ]
+    assert (await relay_reasons(db))[2:] == [
+        ("cooling", False, "stopped"),
+        ("uv", False, "stopped"),
+        ("cooling", True, "control"),
+        ("uv", True, "control"),
+    ]
+
+
+async def test_a_stopped_core_switches_nothing(tmp_path: Path, db: Database) -> None:
+    _, hardware = quiet_hardware(tmp_path)
+    strategy = RestartingLights()
+    core = make_core(hardware, db, strategy=strategy, running=False)
+    async with running(core):
+        await wait_until(lambda: core.status.measured_at is not None)
+        await asyncio.sleep(0.05)
+    assert strategy.calls == 0
+    assert await relay_reasons(db) == []
+
+
+async def test_the_light_button_holds_the_light_on(tmp_path: Path, db: Database) -> None:
+    cabinet, hardware = quiet_hardware(tmp_path)
+    core = make_core(hardware, db, strategy=LightsStrategy())  # asks for the light off
+    await core.measure_once()
+    await core.control_once()
+    await core.set_manual_light(True)
+    assert cabinet.relays[Relay.LIGHT]
+    await core.control_once()
+    assert cabinet.relays[Relay.LIGHT]  # the strategy does not turn it off
+
+    await core.set_running(False, "display")
+    assert cabinet.relays[Relay.LIGHT]  # also while stopped
+    assert not cabinet.relays[Relay.UV]
+    await core.control_once()
+    assert cabinet.relays[Relay.LIGHT]
+
+    await core.set_manual_light(False)  # back to what the control asks for
+    assert not any(cabinet.relays.values())
+    assert await relay_reasons(db) == [
+        ("cooling", True, "control"),
+        ("uv", True, "control"),
+        ("light", True, "light_button"),
+        ("cooling", False, "stopped"),
+        ("uv", False, "stopped"),
+        ("light", False, "light_button"),
+    ]
+
+
+async def test_while_stopped_the_switch_still_turns_the_light_on(
+    tmp_path: Path, db: Database
+) -> None:
+    control = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, control_file=control)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    rule = SwitchRule(light=SwitchAction.OPEN)
+    core = make_core(hardware, db, strategy=LightsStrategy(), outputs=rule, running=False)
+    write_control(control, SimulatorControl(switch_closed=True))
+    await core.read_inputs()
+    await core.measure_once()
+    await core.control_once()
+    assert not any(cabinet.relays.values())
+    write_control(control, SimulatorControl(switch_closed=False))
+    await core.read_inputs()  # the door opens
+    assert cabinet.relays[Relay.LIGHT]
+
+
+async def test_the_light_button_does_nothing_in_the_safe_state(
+    tmp_path: Path, db: Database
+) -> None:
+    cabinet, hardware = quiet_hardware(tmp_path)
+    core = make_core(hardware, db, strategy=LightsStrategy(), running=False)
+    cabinet.fail("climate")
+    for _ in range(3):
+        await core.measure_once()
+    assert core.status.safe_state
+    await core.set_manual_light(True)
+    await core.control_once()
+    assert not any(cabinet.relays.values())
+    await core.set_running(True, "display")
+    await core.control_once()
+    assert not any(cabinet.relays.values())
+
+    cabinet.repair("climate")
+    await core.measure_once()
+    await core.control_once()
+    assert cabinet.relays[Relay.LIGHT] and cabinet.relays[Relay.UV]

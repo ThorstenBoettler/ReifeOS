@@ -123,6 +123,12 @@ class HardwareSettings(BaseModel):
     """Number of scales, each a load cell with an HX711 on Pi-Ager's GPIOs (scale 1: data 5,
     clock 6; scale 2: data 10, clock 9). Calibrated with ``reifeos scale calibrate``."""
     display: bool = False
+    """Nextion touch display with Pi-Ager's firmware, on the UART."""
+    display_port: str = "/dev/serial0"
+    """Serial port of the display. Pi-Ager: ``/dev/serial0`` (GPIO 14 and 15, with
+    ``dtoverlay=miniuart-bt``)."""
+    display_baudrate: Literal[2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400] = 9600
+    """Tried first; if the display does not answer, all other speeds follow."""
     camera: bool = False
     current_sensor: bool = False
     """Current transducer on the compressor's supply line, on channel 4 of the MCP3204
@@ -150,19 +156,10 @@ class HardwareSettings(BaseModel):
                 "Mit current_sensor = true ist Kanal 4 des MCP3204 der Stromsensor, wie bei "
                 "Pi-Ager. Dann gehen höchstens 3 Fleischfühler (meat_probes = 3)."
             )
-        missing = [
-            name
-            for name, used in (
-                ("Display (display, kommt in Schritt 2.10)", self.display),
-                ("Webcam (camera, Schritt 3.6)", self.camera),
-            )
-            if used
-        ]
-        if missing:
+        if self.camera:
             raise ValueError(
-                "Für den Raspberry Pi fehlen noch die Treiber für: "
-                + "; ".join(missing)
-                + ". Bis dahin bitte auf 0 bzw. false setzen."
+                "Für den Raspberry Pi fehlt noch der Treiber für: Webcam (camera, Schritt "
+                "3.6). Bis dahin bitte auf false setzen."
             )
         return self
 
@@ -192,6 +189,9 @@ class SimulatorSettings(BaseModel):
     a Pi without sensors (the simulated cabinet still decides what is measured)."""
     compressor_fault: CompressorFault = CompressorFault.NONE
     """Let the simulated compressor fail, for the check with the current sensor."""
+    real_display: bool = False
+    """Show the simulated cabinet on the real Nextion display (``display_port``), to try
+    pages and buttons on a Pi without sensors."""
 
 
 class CoreSettings(BaseModel):

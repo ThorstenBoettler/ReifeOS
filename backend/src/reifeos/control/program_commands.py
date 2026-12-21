@@ -12,6 +12,7 @@ import sqlite3
 from collections.abc import Sequence
 
 from reifeos.control import describe
+from reifeos.control.operation import is_running
 from reifeos.control.program import check_phases
 from reifeos.control.settings import SettingsError, load
 from reifeos.db import program_runs, programs
@@ -146,6 +147,14 @@ def start(
         f"{len(program.phases)}, Stunde {hour}, noch {_total(rest)}.",
         "Der Dienst übernimmt es innerhalb von 10 s (läuft er nicht, bei seinem nächsten "
         "Start) und stellt die Werte der Phase ein. Verfolgen: reifeos program status",
+        *(
+            []
+            if is_running(conn)
+            else [
+                "Hinweis: Die Regelung ist angehalten, das Programm stellt nur die Werte ein. "
+                "Regeln mit: reifeos control start"
+            ]
+        ),
     ]
 
 
