@@ -33,8 +33,10 @@ class Supervisor:
         min_backoff_s: float = 1.0,
         max_backoff_s: float = 60.0,
         healthy_after_s: float = 300.0,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._on_crash = on_crash
+        self._sleep = sleep  # replaceable so tests can check the pauses without waiting
         self._min_backoff = min_backoff_s
         self._max_backoff = max_backoff_s
         self._healthy_after = healthy_after_s
@@ -69,6 +71,6 @@ class Supervisor:
                 logger.error("Task %s ended unexpectedly, restarting in %.0f s", spec.name, backoff)
             if loop.time() - started >= self._healthy_after:
                 backoff = self._min_backoff
-            await asyncio.sleep(backoff)
+            await self._sleep(backoff)
             backoff = min(backoff * 2, self._max_backoff)
             self.restarts[spec.name] += 1
