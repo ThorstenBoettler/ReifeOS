@@ -173,6 +173,49 @@ async def test_history_is_imported(db: Database, piager: Path) -> None:
     ]
 
 
+def break_index(path: Path, table: str, index: str) -> None:
+    """Make Pi-Ager's last_change index on ``table`` miss the row with the smallest id.
+
+    Seen in a real copy (Pi-Ager 4.0.0): integrity_check reports "wrong # of entries in
+    index all_sensors_index". Reproduced by building the index as a partial index and then
+    declaring it a full one.
+    """
+    with sqlite3.connect(path) as conn:
+        first = conn.execute(f"SELECT min(id) FROM {table}").fetchone()[0]
+        conn.execute(f"DROP INDEX {index}")
+        conn.execute(f"CREATE INDEX {index} ON {table} (last_change) WHERE id > {first}")
+        conn.execute("PRAGMA writable_schema = ON")
+        conn.execute(
+            "UPDATE sqlite_schema SET sql = ? WHERE name = ?",
+            (f"CREATE INDEX {index} ON {table} (last_change)", index),
+        )
+    conn.close()
+    with sqlite3.connect(path) as conn:
+        problems = conn.execute("PRAGMA integrity_check").fetchall()
+    conn.close()
+    assert (f"wrong # of entries in index {index}",) in problems
+
+
+@pytest.mark.parametrize(
+    ("table", "index"),
+    [("all_sensors", "all_sensors_index"), ("all_scales", "all_scales_index")],
+)
+async def test_history_does_not_depend_on_pi_agers_indexes(
+    db: Database, piager: Path, table: str, index: str
+) -> None:
+    break_index(piager, table, index)
+    report = await db.write(lambda c: import_piager(c, piager))
+    assert (report.measurements, report.weights) == (3, 2)
+    rows = await db.read(lambda c: history.measurements(c, 0, 2**40))
+    assert [m.ts for m in rows] == [
+        1_700_000_000,
+        1_700_000_030,
+        1_700_000_060,
+        1_700_000_120,
+        1_700_000_180,
+    ]
+
+
 async def test_failed_import_changes_nothing(db: Database, piager: Path) -> None:
     await db.write(lambda c: import_piager(c, piager))
     salami = next(p for p in await db.read(programs.list_all) if p.name == "Salami")

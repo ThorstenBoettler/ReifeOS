@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import asyncio
-import itertools
 
 import pytest
 
@@ -17,24 +16,33 @@ async def run_for(supervisor: Supervisor, specs: list[TaskSpec], seconds: float)
 
 async def test_crashing_task_is_restarted_with_growing_backoff() -> None:
     crashes: list[str] = []
-    starts = []
+    pauses: list[float] = []
+    enough = asyncio.Event()
 
     async def flaky() -> None:
-        starts.append(asyncio.get_running_loop().time())
         raise ValueError("boom")
 
     async def on_crash(name: str, exc: BaseException) -> None:
         crashes.append(f"{name}: {exc}")
 
-    supervisor = Supervisor(on_crash=on_crash, min_backoff_s=0.01, max_backoff_s=0.04)
-    await run_for(supervisor, [TaskSpec("flaky", flaky)], 0.2)
+    async def pause(seconds: float) -> None:
+        # records the backoff instead of waiting, so the test does not depend on timing
+        pauses.append(seconds)
+        if len(pauses) == 6:
+            enough.set()
+        await asyncio.sleep(0)
 
-    assert len(starts) >= 4
+    supervisor = Supervisor(on_crash=on_crash, min_backoff_s=1, max_backoff_s=8, sleep=pause)
+    stop = asyncio.Event()
+    runner = asyncio.create_task(supervisor.run([TaskSpec("flaky", flaky)], stop))
+    await asyncio.wait_for(enough.wait(), timeout=1)
+    stop.set()
+    await asyncio.wait_for(runner, timeout=1)
+
+    assert pauses[:6] == [1, 2, 4, 8, 8, 8]  # doubles with every crash, but is capped
     assert crashes[0] == "flaky: boom"
-    gaps = [b - a for a, b in itertools.pairwise(starts)]
-    assert gaps[1] > gaps[0] * 1.5  # backoff doubles
-    assert max(gaps) < 0.04 * 3  # but is capped
-    assert supervisor.restarts["flaky"] == len(starts) - 1
+    assert len(crashes) == len(pauses)
+    assert supervisor.restarts["flaky"] in (len(pauses) - 1, len(pauses))
 
 
 async def test_other_tasks_keep_running_when_one_crashes() -> None:
