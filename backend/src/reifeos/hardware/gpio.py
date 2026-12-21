@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager),
 # Datei opt/pi-ager/pi_ager_gpio_config.py, Commit 9caf293.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""Relays on the GPIO header of the Raspberry Pi.
+"""Relays, inputs and buzzer on the GPIO header of the Raspberry Pi.
 
 The pin assignment is Pi-Ager's (``pi_ager_gpio_config.py``), so ReifeOS runs on an
 existing cabinet without rewiring. Pi-Ager drives the lines with RPi.GPIO; ReifeOS uses
@@ -18,16 +18,23 @@ Before that, from power-on, the line ``gpio=3,4,7,8,18,23,24,25=op,dh`` in
 ``config.txt`` keeps the relays off (see ``docs/test-am-pi.md``). After ReifeOS gives
 the lines back, the Raspberry Pi kernel keeps driving them with the last value
 (``pinctrl_bcm2835.persist_gpio_outputs``, on by default), i.e. off.
+
+The inputs of switch, UPS and power monitor (step 2.7) are active low as in Pi-Ager:
+the switch closes to ground, UPS and power monitor pull their line to ground when the
+battery is low or the power fails. Pi-Ager does not set a pull resistor; ReifeOS turns
+on the internal pull-up, so an input with nothing connected reads "open" and "ok"
+instead of floating (the Raspberry Pi pulls GPIO 11, 22 and 26 down after power-on).
+The buzzer is active high and starts off.
 """
 
 import errno
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
-from reifeos.hardware.interfaces import HardwareUnavailableError, Relay
+from reifeos.hardware.interfaces import HardwareUnavailableError, InputReading, Relay
 
 if TYPE_CHECKING:
     import gpiod
@@ -49,10 +56,16 @@ RELAY_PINS: Final[Mapping[Relay, int]] = MappingProxyType(
 )
 """BCM GPIO number per relay, as in Pi-Ager."""
 
+SWITCH_PIN: Final = 22  # gpio_switch
+UPS_BATTERY_PIN: Final = 11  # gpio_ups_bat_low
+POWER_MONITOR_PIN: Final = 26  # gpio_power_monitor
+INPUT_PINS: Final = (SWITCH_PIN, UPS_BATTERY_PIN, POWER_MONITOR_PIN)
+BUZZER_PIN: Final = 13  # gpio_alarm
+
 HEADER_PINS: Final[Mapping[int, int]] = MappingProxyType(
-    {3: 5, 4: 7, 18: 12, 23: 16, 24: 18, 25: 22, 8: 24, 7: 26}
+    {3: 5, 4: 7, 18: 12, 23: 16, 24: 18, 25: 22, 8: 24, 7: 26, 22: 15, 11: 23, 26: 37, 13: 33}
 )
-"""Physical pin on the 40-pin header for each relay GPIO, for wiring."""
+"""Physical pin on the 40-pin header for each GPIO ReifeOS uses here, for wiring."""
 
 PINCTRL_LABELS: Final = ("pinctrl-bcm2835", "pinctrl-bcm2711", "pinctrl-rp1")
 """GPIO controllers of the Zero 2 W and Pi 3, the Pi 4 and the Pi 5."""
@@ -98,6 +111,48 @@ class GpioRelayBoard:
             self._lines.release()
 
 
+class InputLines(Protocol):
+    """Requested input lines; ``True`` = high."""
+
+    def get_values(self, pins: Sequence[int]) -> list[bool]: ...
+
+    def release(self) -> None: ...
+
+
+class GpioInputs:
+    """Switch, UPS and power monitor on their GPIO lines (implements ``Inputs``)."""
+
+    def __init__(self, lines: InputLines) -> None:
+        self._lines = lines
+
+    async def read(self) -> InputReading:
+        switch, battery, power = self._lines.get_values(INPUT_PINS)
+        # every input is active low: a low line means closed, battery low, power failed
+        return InputReading(
+            switch_closed=not switch, battery_low=not battery, power_failed=not power
+        )
+
+    def close(self) -> None:
+        self._lines.release()
+
+
+class GpioBuzzer:
+    """The buzzer on its GPIO line (implements ``Buzzer``)."""
+
+    def __init__(self, lines: OutputLines) -> None:
+        self._lines = lines
+
+    async def set(self, on: bool) -> None:
+        self._lines.set_values({BUZZER_PIN: on})
+
+    def close(self) -> None:
+        """Silence the buzzer and give the line back to the kernel."""
+        try:
+            self._lines.set_values({BUZZER_PIN: False})
+        finally:
+            self._lines.release()
+
+
 @dataclass(slots=True)
 class _GpiodLines:
     request: "gpiod.LineRequest"
@@ -108,6 +163,11 @@ class _GpiodLines:
         self.request.set_values(
             {pin: Value.ACTIVE if on else Value.INACTIVE for pin, on in values.items()}
         )
+
+    def get_values(self, pins: Sequence[int]) -> list[bool]:
+        from gpiod.line import Value
+
+        return [value == Value.ACTIVE for value in self.request.get_values(list(pins))]
 
     def release(self) -> None:
         self.request.release()
@@ -147,6 +207,25 @@ def find_gpio_chip(candidates: Iterable[Path] | None = None) -> str:
     )
 
 
+def _request(path: str, pins: Sequence[int], settings: "gpiod.LineSettings", what: str) -> Any:
+    import gpiod
+
+    try:
+        return gpiod.request_lines(path, consumer=CONSUMER, config={tuple(pins): settings})
+    except OSError as exc:
+        if exc.errno == errno.EBUSY:
+            raise HardwareUnavailableError(
+                f"Die GPIOs für {what} auf {path} sind belegt. Läuft der ReifeOS-Dienst mit "
+                "echter Hardware (sudo systemctl stop reifeos) oder sind I2C-Bus 1 bzw. "
+                "SPI0 eingeschaltet (dtparam=i2c_arm bzw. dtparam=spi in config.txt)?"
+            ) from exc
+        if exc.errno in (errno.EACCES, errno.EPERM):
+            raise HardwareUnavailableError(
+                f"Kein Zugriff auf {path}. Der Benutzer muss in der Gruppe gpio sein."
+            ) from exc
+        raise HardwareUnavailableError(f"GPIO {path}: {exc.strerror or exc}") from exc
+
+
 def open_gpio_relays(*, active_low: bool = True, chip: str | None = None) -> GpioRelayBoard:
     """Request the relay lines, all switched off, and return the board."""
     _import_gpiod()
@@ -157,20 +236,28 @@ def open_gpio_relays(*, active_low: bool = True, chip: str | None = None) -> Gpi
     settings = gpiod.LineSettings(
         direction=Direction.OUTPUT, output_value=Value.INACTIVE, active_low=active_low
     )
-    try:
-        request = gpiod.request_lines(
-            path, consumer=CONSUMER, config={tuple(RELAY_PINS.values()): settings}
-        )
-    except OSError as exc:
-        if exc.errno == errno.EBUSY:
-            raise HardwareUnavailableError(
-                f"Die Relais-GPIOs auf {path} sind belegt. Läuft der ReifeOS-Dienst mit "
-                "echter Hardware (sudo systemctl stop reifeos) oder sind I2C-Bus 1 bzw. "
-                "SPI0 eingeschaltet (dtparam=i2c_arm bzw. dtparam=spi in config.txt)?"
-            ) from exc
-        if exc.errno in (errno.EACCES, errno.EPERM):
-            raise HardwareUnavailableError(
-                f"Kein Zugriff auf {path}. Der Benutzer muss in der Gruppe gpio sein."
-            ) from exc
-        raise HardwareUnavailableError(f"GPIO {path}: {exc.strerror or exc}") from exc
-    return GpioRelayBoard(_GpiodLines(request))
+    return GpioRelayBoard(
+        _GpiodLines(_request(path, list(RELAY_PINS.values()), settings, "die Relais"))
+    )
+
+
+def open_gpio_inputs(*, chip: str | None = None) -> GpioInputs:
+    """Request the lines of switch, UPS and power monitor, with the internal pull-up."""
+    _import_gpiod()
+    import gpiod
+    from gpiod.line import Bias, Direction
+
+    path = chip or find_gpio_chip()
+    settings = gpiod.LineSettings(direction=Direction.INPUT, bias=Bias.PULL_UP)
+    return GpioInputs(_GpiodLines(_request(path, INPUT_PINS, settings, "die Eingänge")))
+
+
+def open_gpio_buzzer(*, chip: str | None = None) -> GpioBuzzer:
+    """Request the buzzer line, silent."""
+    _import_gpiod()
+    import gpiod
+    from gpiod.line import Direction, Value
+
+    path = chip or find_gpio_chip()
+    settings = gpiod.LineSettings(direction=Direction.OUTPUT, output_value=Value.INACTIVE)
+    return GpioBuzzer(_GpiodLines(_request(path, (BUZZER_PIN,), settings, "den Summer")))

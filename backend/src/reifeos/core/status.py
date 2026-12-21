@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass, field
 
-from reifeos.hardware import ClimateReading, Relay
+from reifeos.hardware import ClimateReading, InputReading, Relay
 
 
 @dataclass(slots=True)
@@ -18,6 +18,8 @@ class CabinetStatus:
     weights: tuple[float | None, ...] = ()
     compressor_current: float | None = None
     """Amperes, from the current sensor if there is one."""
+    inputs: InputReading | None = None
+    """Switch, UPS and power monitor; ``None`` without them or before the first read."""
     relays: dict[Relay, bool] = field(default_factory=lambda: dict.fromkeys(Relay, False))
     failed_sensors: set[str] = field(default_factory=set)
     safe_state_reasons: set[str] = field(default_factory=set)

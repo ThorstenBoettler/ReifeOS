@@ -37,6 +37,9 @@ scales = 0                # Waagen, 0 bis 2
 display = false           # Display in der Tür
 camera = false            # Webcam
 current_sensor = false    # Stromsensor am Kompressor (Pi-Ager: Fleischfühler 4 als LEM)
+# Schalter (GPIO 22), USV (GPIO 11), Netzwächter (GPIO 26) und Summer (GPIO 13) sind wie
+# bei Pi-Ager immer dabei; ein Eingang ohne Kabel gilt als offen bzw. in Ordnung.
+# Ablesen mit  reifeos inputs --watch,  Summer testen mit  reifeos buzzer
 
 [simulator]
 # Nur für backend = "simulator"
@@ -44,11 +47,13 @@ ambient_temperature = 20.0   # Raumtemperatur in °C
 ambient_humidity = 55.0      # Raumfeuchte in %
 speed = 1.0                  # Zeitraffer: 60 = eine Minute ist eine simulierte Stunde
 noise = true                 # Messrauschen wie bei echten Sensoren
-gpio_relays = false          # echte Relais am GPIO mitschalten (Test-Pi ohne Sensoren)
+gpio_relays = false          # echte Relais und Summer am GPIO mitschalten (Test-Pi ohne Sensoren)
 compressor_fault = "none"    # Kompressor ausfallen lassen: "none", "no_start", "no_stop"
+# Schalter, USV, Stromausfall und Defekte im laufenden Betrieb:  reifeos simulate
 
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden
 store_interval_s = 60.0         # Messwert in die Datenbank schreiben, Sekunden
 sensor_timeout_s = 5.0          # länger dauernde Messung zählt als Fehler
 sensor_failure_threshold = 3    # Fehler in Folge, bis ein Sensor als ausgefallen gilt
+input_interval_s = 0.4          # Schalter, USV und Netzwächter lesen (Pi-Ager: 0,4 s)

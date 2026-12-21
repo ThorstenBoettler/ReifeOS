@@ -53,10 +53,11 @@ class ProgramRunner:
         clock: Callable[[], float] = time.monotonic,
         interval_s: float = 10.0,
         hour_s: float = HOUR_S,
+        events: EventLog | None = None,
     ) -> None:
         self.db = db
         self.strategy = strategy
-        self.events = EventLog(db)
+        self.events = events or EventLog(db)
         self.interval_s = interval_s
         self.hour_s = hour_s
         self._clock = clock

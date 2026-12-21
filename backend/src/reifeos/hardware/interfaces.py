@@ -4,9 +4,10 @@
 The core only talks to these protocols. There are two implementations:
 
 * :mod:`reifeos.hardware.simulator`: a simulated cabinet for the PC, CI and tests,
-* the real drivers for the Raspberry Pi: relays in :mod:`reifeos.hardware.gpio`, climate
-  sensors in :mod:`reifeos.hardware.climate`, the other parts (meat probes and current
-  sensor on the MCP3204, scales, display, camera) from step 2.8 on.
+* the real drivers for the Raspberry Pi: relays, inputs and buzzer in
+  :mod:`reifeos.hardware.gpio`, climate sensors in :mod:`reifeos.hardware.climate`, the
+  other parts (meat probes and current sensor on the MCP3204, scales, display, camera)
+  from step 2.8 on.
 
 All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
 and run it in a worker thread, so the event loop never stalls. Switching a GPIO line is
@@ -70,6 +71,30 @@ class RelayBoard(Protocol):
     async def all_off(self) -> None:
         """Switch everything off: the safe state of the cabinet."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class InputReading:
+    """The three inputs Pi-Ager watches, each by what it means (step 2.7)."""
+
+    switch_closed: bool = False
+    """The manual switch, usually a door contact: closed connects the input to ground."""
+    battery_low: bool = False
+    """The UPS reports a low battery."""
+    power_failed: bool = False
+    """The power monitor reports that the mains supply failed."""
+
+
+class Inputs(Protocol):
+    """Switch, UPS and power monitor (GPIO 22, 11 and 26 in Pi-Ager)."""
+
+    async def read(self) -> InputReading: ...
+
+
+class Buzzer(Protocol):
+    """The piezo buzzer for alarms (GPIO 13 in Pi-Ager)."""
+
+    async def set(self, on: bool) -> None: ...
 
 
 class CurrentSensor(Protocol):
@@ -139,6 +164,8 @@ class Hardware:
     camera: Camera | None = None
     current_sensor: CurrentSensor | None = None
     """Tells whether the compressor really runs (step 2.5)."""
+    inputs: Inputs | None = None
+    buzzer: Buzzer | None = None
     clock: Callable[[], float] = time.monotonic
     """Seconds in the cabinet's time, for the timers of the control: real time on the
     Pi, simulated time with the simulator (which can run in time-lapse)."""

@@ -49,9 +49,12 @@ Die Originalfunktion dient im Test als Referenz: Bei gleichen Eingaben muss die 
 Funktion dieselben Entscheidungen treffen. Abweichungen sind nur erlaubt, wenn sie
 einen Fehler beheben, und werden im Test begründet. Größere Teile des Originals liegen
 unverändert in `backend/tests/piager_reference.py` (Regelung, Timer, Abtauen und
-Stromprüfung aus `pi_ager_loop.py`) und `backend/tests/piager_agingtable_reference.py`
-(Reifetabellen aus `pi_ager_cl_agingtable.py`), nur mit Ersatz für Datenbank, Uhr und
-GPIO drumherum; ruff lässt diese Dateien deshalb aus.
+Stromprüfung aus `pi_ager_loop.py`), `backend/tests/piager_agingtable_reference.py`
+(Reifetabellen aus `pi_ager_cl_agingtable.py`) und
+`backend/tests/piager_monitoring_reference.py` (Grenzwerte, Befeuchterprüfung, USV,
+Netzwächter aus `pi_ager_loop.py` und der Schalter aus `pi_ager_cl_switch_control.py`),
+nur mit Ersatz für Datenbank, Uhr und GPIO drumherum; ruff lässt diese Dateien deshalb
+aus.
 
 Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
 

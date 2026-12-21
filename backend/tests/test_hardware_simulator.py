@@ -1,16 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import json
+import logging
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from reifeos.config import CompressorFault, HardwareSettings, Settings, SimulatorSettings
-from reifeos.hardware import DisplayState, Relay, SensorError, create_hardware
+from reifeos.hardware import DisplayState, InputReading, Relay, SensorError, create_hardware
 from reifeos.hardware.factory import create_simulator
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
     build_simulated_hardware,
+)
+from reifeos.hardware.simulator_control import (
+    CONTROL_FILENAME,
+    SimulatorControl,
+    SimulatorControlError,
+    read_control,
+    write_control,
 )
 
 HOUR = 3600.0
@@ -274,3 +284,92 @@ def test_factory_builds_the_current_sensor_with_the_configured_fault() -> None:
     hardware, cabinet = create_simulator(settings)
     assert hardware.current_sensor is not None
     assert cabinet.compressor_fault is CompressorFault.NO_START
+
+
+def test_control_file_round_trip(tmp_path: Path) -> None:
+    path = tmp_path / CONTROL_FILENAME
+    assert read_control(path) == SimulatorControl()
+    control = SimulatorControl(
+        switch_closed=True, power_failed=True, compressor_fault=CompressorFault.NO_STOP
+    )
+    write_control(path, control)
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "switch_closed": True,
+        "power_failed": True,
+        "compressor_fault": "no_stop",
+    }
+    assert read_control(path) == control
+    assert not list(tmp_path.glob(".*.tmp"))
+    write_control(path, SimulatorControl())  # everything normal again: no file
+    assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("{", "kein gültiges JSON"),
+        ("[]", "JSON-Objekt"),
+        ('{"door": true}', "unbekannte Schlüssel door"),
+        ('{"battery_low": 1}', "battery_low muss true oder false sein"),
+        ('{"compressor_fault": "smoke"}', "compressor_fault muss none, no_start, no_stop"),
+    ],
+)
+def test_invalid_control_files_are_explained(tmp_path: Path, text: str, message: str) -> None:
+    path = tmp_path / CONTROL_FILENAME
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(SimulatorControlError, match=message):
+        read_control(path)
+
+
+async def test_the_control_file_changes_inputs_and_faults(
+    clock: ManualClock, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="reifeos")
+    path = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(
+        clock=clock, compressor_fault=CompressorFault.NO_START, control_file=path
+    )
+    hardware = build_simulated_hardware(cabinet)
+    assert hardware.inputs is not None and hardware.buzzer is not None
+    assert await hardware.inputs.read() == InputReading()
+
+    await hardware.relays.set(Relay.HUMIDIFIER, True)
+    write_control(path, SimulatorControl(battery_low=True, humidifier_broken=True))
+    clock.now += HOUR  # an hour with a working humidifier, taken over before the change
+    assert await hardware.inputs.read() == InputReading(battery_low=True)
+    humid = cabinet.state.humidity
+    assert humid > 80
+    clock.now += HOUR
+    cabinet.update()
+    assert cabinet.state.humidity < humid  # the relay is on, but nothing comes out
+    assert cabinet.compressor_fault == "no_start"  # as configured
+
+    write_control(path, SimulatorControl(switch_closed=True, compressor_fault=CompressorFault.NONE))
+    assert await hardware.inputs.read() == InputReading(switch_closed=True)
+    assert not cabinet.humidifier_fault
+    assert cabinet.compressor_fault == "none"
+    assert "Simulator: switch closed, UPS battery ok, power ok" in caplog.text
+
+    path.unlink()  # back to normal, the compressor as configured
+    assert await hardware.inputs.read() == InputReading()
+    assert cabinet.compressor_fault == "no_start"
+
+    caplog.clear()
+    path.write_text("{", encoding="utf-8")
+    for _ in range(3):
+        assert await hardware.inputs.read() == InputReading()  # the last valid state
+    assert caplog.text.count("Simulator control file ignored") == 1
+
+    cabinet.fail("inputs")
+    with pytest.raises(SensorError):
+        await hardware.inputs.read()
+
+
+async def test_the_simulated_buzzer_counts_beeps(cabinet: SimulatedCabinet) -> None:
+    buzzer = build_simulated_hardware(cabinet).buzzer
+    assert buzzer is not None
+    for on in (True, True, False, True, False, False):
+        await buzzer.set(on)
+    assert cabinet.beeps == 2 and not cabinet.buzzer_on
+    hardware = build_simulated_hardware(cabinet, inputs=False, buzzer=False)
+    assert hardware.inputs is None and hardware.buzzer is None

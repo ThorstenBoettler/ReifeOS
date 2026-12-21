@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Reporting events: to the log and to the database.
+"""Reporting events: to the log, to the database and to whoever listens.
 
 Writing an event must never break the caller. If the database is unavailable the
-event still appears in the journal and the core carries on.
+event still appears in the journal and the core carries on. A listener (the buzzer,
+later the messages) is told about every event; if it fails, that is logged as well.
 """
 
 import logging
+from collections.abc import Callable, Mapping, Sequence
 
 from reifeos.db import Database, history
 from reifeos.db._common import JsonValue
@@ -15,10 +17,14 @@ logger = logging.getLogger(__name__)
 
 _LOG_LEVEL = {"info": logging.INFO, "warning": logging.WARNING, "alarm": logging.ERROR}
 
+type EventListener = Callable[[str, Severity, str, Mapping[str, JsonValue] | None], None]
+"""Called with kind, severity, message and data of every event; must not block."""
+
 
 class EventLog:
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, listeners: Sequence[EventListener] = ()) -> None:
         self._db = db
+        self._listeners = list(listeners)
 
     async def emit(
         self,
@@ -34,3 +40,8 @@ class EventLog:
             )
         except Exception:
             logger.exception("Could not store event %s", kind)
+        for listener in self._listeners:
+            try:
+                listener(kind, severity, message, data)
+            except Exception:
+                logger.exception("Listener %r failed on event %s", listener, kind)

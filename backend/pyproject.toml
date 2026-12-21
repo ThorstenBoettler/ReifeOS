@@ -42,7 +42,11 @@ target-version = "py313"
 line-length = 100
 src = ["src", "tests"]
 # Pi-Ager's original code, kept unchanged as the reference for the tests
-extend-exclude = ["tests/piager_reference.py", "tests/piager_agingtable_reference.py"]
+extend-exclude = [
+    "tests/piager_reference.py",
+    "tests/piager_agingtable_reference.py",
+    "tests/piager_monitoring_reference.py",
+]
 
 [tool.ruff.lint]
 select = [

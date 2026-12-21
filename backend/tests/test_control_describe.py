@@ -9,7 +9,14 @@ from reifeos.control import (
     TimerSettings,
 )
 from reifeos.control.describe import describe
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    EventKind,
+    MonitoringSettings,
+    SwitchSettings,
+)
 from reifeos.control.settings import ControlSetup, FanTimerSettings, LightTimerSettings
+from reifeos.control.switch import SwitchAction
 
 
 def text(climate: ClimateSettings) -> str:
@@ -132,4 +139,57 @@ def test_phases_and_their_changes_in_words() -> None:
     after = phase_values(new_climate, timers)
     assert texts.changes_text(before, after) == (
         "Umluft immer an (vorher ohne Timer), Abluft aus (vorher ohne Timer)"
+    )
+
+
+def test_monitoring_switch_and_buzzer_in_words() -> None:
+    thorsten = ControlSetup(
+        ClimateSettings(mode=Mode.COOLING, setpoint_temperature=7),
+        monitoring=MonitoringSettings(humidifier_check=True, shutdown_on_battery_low=True),
+        switch=SwitchSettings(light=SwitchAction.OPEN, uv=SwitchAction.OPEN),
+        buzzer=BuzzerSettings(
+            events={EventKind.UPS_BATTERY_LOW: "short", EventKind.POWER_FAILED: "short"}
+        ),
+    )
+    out = "\n".join(describe(thorsten))
+    assert (
+        "Grenzwerte      Alarm unter 0,0 °C und über 35,0 °C (Mittel von 40 min), erneut erst "
+        "nach 3,0 °C Abstand\n"
+    ) in out
+    assert "Feuchteprüfung  aus in dieser Betriebsart (ohne Befeuchter)\n" in out
+    assert "USV             fährt herunter, wenn der Akku schwach ist\n" in out
+    assert "Schalter        offen: Licht an und UV-Licht aus\n" in out
+    assert "Summer          short bei ups_battery_low, power_failed\n" in out
+    assert "Schalter" not in out.split("Noch nicht dabei")[1]
+
+    humid = ControlSetup(
+        ClimateSettings(mode=Mode.COOLING_HUMIDIFYING),
+        monitoring=MonitoringSettings(humidifier_check=True, humidifier_check_tolerance=5),
+        switch=SwitchSettings(light=SwitchAction.CLOSED, uv=SwitchAction.OPEN),
+        buzzer=BuzzerSettings(
+            events={EventKind.DEFROST_STARTED: "long", EventKind.POWER_FAILED: "short"}
+        ),
+    )
+    out = "\n".join(describe(humid))
+    assert (
+        "Feuchteprüfung  Warnung, wenn die Feuchte 10 min lang mehr als 5,0 % unter dem Sollwert "
+        "bleibt (Mittel von 40 min)\n"
+    ) in out
+    assert "USV             meldet einen schwachen Akku, fährt nicht herunter\n" in out
+    assert "Schalter        geschlossen: Licht an, offen: UV-Licht aus\n" in out
+    assert "Summer          long bei defrost_started; short bei power_failed\n" in out
+
+    defaults = ControlSetup(
+        ClimateSettings(),
+        monitoring_problem="kaputt",
+        switch_problem="2 ist zu viel",
+        buzzer_problem="tröt",
+    )
+    out = "\n".join(describe(defaults))
+    assert "Feuchteprüfung  aus\n" in out
+    assert "kaputt; es gelten die Standardwerte" in out
+    assert "Schalter        schaltet nichts (2 ist zu viel)\n" in out
+    assert "Summer          still\n" in out and "tröt; der Summer bleibt still" in out
+    assert "Schalter        schaltet nichts\n" in "\n".join(
+        describe(ControlSetup(ClimateSettings()))
     )

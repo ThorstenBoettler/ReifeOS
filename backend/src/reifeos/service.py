@@ -8,11 +8,15 @@ import signal
 from collections.abc import Iterator
 
 from reifeos import __version__, systemd
-from reifeos.config import Settings
+from reifeos.config import HardwareBackend, Settings
 from reifeos.control import ClimateStrategy
 from reifeos.control import settings as control_settings
+from reifeos.control.alarms import Alarms
+from reifeos.control.monitoring import Monitor
+from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
+from reifeos.core.events import EventLog
 from reifeos.db import Database, history
 from reifeos.hardware import create_hardware
 
@@ -64,6 +68,13 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 )
             )
             setup = await db.read(control_settings.load)
+            on_pi = settings.hardware.backend is HardwareBackend.RASPBERRY_PI
+            alarms = Alarms(
+                hardware.buzzer,
+                (setup.buzzer or BuzzerSettings()).beep_patterns(),
+                poweroff=systemd.request_poweroff if on_pi else None,
+            )
+            events = EventLog(db, listeners=[alarms.notify])
             strategy = ClimateStrategy(
                 setup.climate,
                 setup.timers,
@@ -77,15 +88,23 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 strategy,
                 clock=hardware.clock,
                 interval_s=min(settings.core.measure_interval_s, PROGRAM_INTERVAL_S),
+                events=events,
             )
+            monitoring = setup.monitoring or MonitoringSettings()
             core = Core(
                 settings.core,
                 hardware,
                 db,
                 strategy=strategy,
                 humidity_offsets=setup.humidity_offsets,
-                tasks=[TaskSpec("program", program.run)],
+                tasks=[TaskSpec("program", program.run), TaskSpec("alarms", alarms.run)],
+                events=events,
+                monitor=Monitor(monitoring.parameters(), strategy, clock=hardware.clock),
+                outputs=setup.switch.rule() if setup.switch is not None else None,
             )
+            for problem in (setup.monitoring_problem, setup.switch_problem, setup.buzzer_problem):
+                if problem:
+                    logger.warning("%s; the defaults apply", problem)
             if setup.climate is None:
                 await core.events.emit("control_inactive", "warning", setup.problem)
             else:

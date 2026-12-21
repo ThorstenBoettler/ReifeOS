@@ -3,6 +3,7 @@
 
 from reifeos.hardware.factory import create_hardware
 from reifeos.hardware.interfaces import (
+    Buzzer,
     Camera,
     ClimateReading,
     ClimateSensor,
@@ -11,6 +12,8 @@ from reifeos.hardware.interfaces import (
     DisplayState,
     Hardware,
     HardwareUnavailableError,
+    InputReading,
+    Inputs,
     MeatProbes,
     Relay,
     RelayBoard,
@@ -19,6 +22,7 @@ from reifeos.hardware.interfaces import (
 )
 
 __all__ = [
+    "Buzzer",
     "Camera",
     "ClimateReading",
     "ClimateSensor",
@@ -27,6 +31,8 @@ __all__ = [
     "DisplayState",
     "Hardware",
     "HardwareUnavailableError",
+    "InputReading",
+    "Inputs",
     "MeatProbes",
     "Relay",
     "RelayBoard",

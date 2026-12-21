@@ -200,6 +200,8 @@ class CoreSettings(BaseModel):
     sensor_failure_threshold: int = Field(default=3, ge=1, le=100)
     """Consecutive failed reads until a sensor counts as failed. If it is the climate
     sensor of the cabinet, the cabinet goes into the safe state."""
+    input_interval_s: float = Field(default=0.4, gt=0, le=60)
+    """How often switch, UPS and power monitor are read (Pi-Ager's switch thread: 0.4 s)."""
 
 
 class Settings(BaseSettings):
