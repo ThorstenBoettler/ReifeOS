@@ -35,3 +35,25 @@ uv run mypy                 # Typprüfung
 oder Zeitüberschreitung) oder kommen keine Messungen mehr an, schaltet der Kern alle
 Relais aus, meldet einen Alarm und regelt erst wieder, wenn der Sensor liefert. Der
 Dienst läuft dabei weiter.
+
+## Import aus Pi-Ager
+
+Übernimmt Reifeprogramme, Einstellungen, Kalibrierungen und den Verlauf aus einer Kopie
+der Pi-Ager-Datenbank (wie man sie zieht: [Einrichtung, Schritt 0.3](../docs/einrichtung.md)).
+Die Kopie wird nur gelesen. Zugangsdaten (Mail, Pushover, Telegram, MQTT, NFS) werden
+bewusst nicht übernommen.
+
+```sh
+# am PC, in eine Entwicklungsdatenbank
+uv run reifeos -c reifeos.dev.toml import-piager ~/ReifeOS-Daten/pi-ager-2026-12-21.sqlite3
+
+# auf dem Pi: Dienst vorher stoppen
+sudo systemctl stop reifeos
+sudo -u reifeos /opt/reifeos/venv/bin/reifeos -c /etc/reifeos/reifeos.toml import-piager kopie.sqlite3
+sudo systemctl start reifeos
+```
+
+Der Verlauf wird nur in eine Datenbank ohne eigenen Verlauf übernommen; sonst mit
+`--no-history` nur Programme, Einstellungen und Kalibrierungen. Ein fehlgeschlagener
+Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*` und
+werden in Phase 2 den ReifeOS-Einstellungen zugeordnet.

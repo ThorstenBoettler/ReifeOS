@@ -1,0 +1,338 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Import from a copy of a Pi-Ager database (``/var/www/config/pi-ager.sqlite3``).
+
+Reads the schema of Pi-Ager 4.1.3 (https://github.com/Tronje-the-Falconer/Pi-Ager,
+commit 9caf293). The copy is opened read-only and never changed.
+
+What is taken over:
+
+* **Aging programs** ("Reifetabellen", ``agingtables`` + ``agingtable_<name>``) become
+  programs with phases. A program with the same name is replaced.
+* **Settings**: the ``config`` table and the parameter tables (control offsets,
+  defrost, alarms, messenger events, sensor types, humidity offsets) are stored
+  unchanged under ``piager.*`` keys. Phase 2 defines ReifeOS' own settings and maps
+  them from there, so nothing is lost or guessed now.
+* **Calibrations** of both scales and of the configured meat probes.
+* **History**: measurements (``all_sensors``), weights (``all_scales``) and relay
+  changes (``*_status``), only into a database without history of its own.
+
+Credentials (mail, Pushover, Telegram, MQTT, NFS) are deliberately **not** imported;
+from step 3.4 on they live in a file only the service can read.
+
+Everything happens in one transaction: a failing import leaves the ReifeOS database
+exactly as it was.
+"""
+
+import sqlite3
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from reifeos.db import calibrations, programs, settings
+from reifeos.db._common import JsonValue, now
+from reifeos.db.programs import Phase
+from reifeos.hardware import Relay
+
+PIAGER_RELAY_TABLES = {
+    "cooling_compressor_status": Relay.COOLING,
+    "heater_status": Relay.HEATING,
+    "humidifier_status": Relay.HUMIDIFIER,
+    "dehumidifier_status": Relay.DEHUMIDIFIER,
+    "circulating_air_status": Relay.CIRCULATION_FAN,
+    "exhaust_air_status": Relay.EXHAUST_FAN,
+    "light_status": Relay.LIGHT,
+    "uv_status": Relay.UV,
+}
+
+CREDENTIAL_TABLES = (
+    "config_email_server",
+    "config_email_recipient",
+    "config_pushover",
+    "config_telegram",
+    "config_mqtt",
+    "config_nfs_backup",
+)
+
+# parameter tables stored as a list of rows
+LIST_TABLES = (
+    "temperature_control_params",
+    "humidifier_params",
+    "dehumidifier_params",
+    "config_alarm",
+    "config_messenger_event",
+    "config_messenger_exception",
+    "meat_sensortypes",
+)
+# parameter tables with a single row, stored as one object
+SINGLE_ROW_TABLES = ("config_defrost", "config_current_check", "humidity_offset")
+
+MEAT_PROBE_FIELDS = {
+    "a": "a",
+    "b": "b",
+    "c": "c",
+    "Rn": "rn",
+    "Mode": "mode",
+    "RefVoltage": "ref_voltage",
+    "Sensitivity": "sensitivity",
+    "Turns": "turns",
+    "nAverage": "n_average",
+}
+
+PROGRAM_DESCRIPTION = "Aus Pi-Ager übernommen"
+
+
+class PiAgerImportError(Exception):
+    """The file is not a usable Pi-Ager database or cannot be imported."""
+
+
+@dataclass(slots=True)
+class ImportReport:
+    pi_ager_version: str = ""
+    programs: dict[str, int] = field(default_factory=dict)
+    """Program name -> number of phases."""
+    settings: list[str] = field(default_factory=list)
+    calibrations: list[str] = field(default_factory=list)
+    measurements: int = 0
+    weights: int = 0
+    relay_changes: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+
+def _quote(identifier: str) -> str:
+    return '"' + identifier.replace('"', '""') + '"'
+
+
+def open_copy(path: Path) -> sqlite3.Connection:
+    """Open a Pi-Ager database copy strictly read-only."""
+    if not path.is_file():
+        raise PiAgerImportError(f"Datei nicht gefunden: {path}")
+    uri = path.resolve().as_uri() + "?mode=ro&immutable=1"
+    source = sqlite3.connect(uri, uri=True)
+    source.row_factory = sqlite3.Row
+    try:
+        tables = _tables(source)
+    except sqlite3.DatabaseError as exc:
+        source.close()
+        raise PiAgerImportError(f"{path} ist keine SQLite-Datenbank: {exc}") from exc
+    if not {"config", "agingtables"} <= tables:
+        source.close()
+        raise PiAgerImportError(f"{path} ist keine Pi-Ager-Datenbank (Tabellen fehlen)")
+    return source
+
+
+def _tables(source: sqlite3.Connection) -> set[str]:
+    return {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def _rows(source: sqlite3.Connection, table: str) -> list[dict[str, JsonValue]]:
+    return [dict(row) for row in source.execute(f"SELECT * FROM {_quote(table)} ORDER BY rowid")]
+
+
+def _key_values(source: sqlite3.Connection, table: str) -> dict[str, JsonValue]:
+    """Newest value per key of a Pi-Ager key/value table (as Pi-Ager itself reads it)."""
+    rows = source.execute(
+        f"SELECT key, value FROM {_quote(table)} "
+        f"WHERE id IN (SELECT max(id) FROM {_quote(table)} GROUP BY key) ORDER BY key"
+    )
+    return {row["key"]: row["value"] for row in rows}
+
+
+def import_piager(
+    conn: sqlite3.Connection, path: Path, *, history: bool = True, ts: int | None = None
+) -> ImportReport:
+    """Import ``path`` into the ReifeOS database. Run inside ``Database.write``."""
+    timestamp = now() if ts is None else ts
+    report = ImportReport()
+    source = open_copy(path)
+    try:
+        tables = _tables(source)
+        if "system" in tables:
+            version = _key_values(source, "system").get("pi_ager_version")
+            report.pi_ager_version = str(version) if version is not None else ""
+        program_ids = _import_programs(conn, source, tables, report, timestamp)
+        config = _key_values(source, "config")
+        _import_settings(conn, source, tables, config, report, timestamp, program_ids, path)
+        _import_calibrations(conn, source, tables, config, report, timestamp)
+        if history:
+            _import_history(conn, source, tables, report)
+        skipped = [t for t in CREDENTIAL_TABLES if t in tables]
+        if skipped:
+            report.warnings.append(
+                "Zugangsdaten nicht übernommen (" + ", ".join(skipped) + "), "
+                "sie werden ab Schritt 3.4 getrennt gespeichert"
+            )
+    finally:
+        source.close()
+    return report
+
+
+def _import_programs(
+    conn: sqlite3.Connection,
+    source: sqlite3.Connection,
+    tables: set[str],
+    report: ImportReport,
+    timestamp: int,
+) -> dict[str, JsonValue]:
+    program_ids: dict[str, JsonValue] = {}
+    for row in source.execute("SELECT id, name FROM agingtables ORDER BY id").fetchall():
+        name = str(row["name"])
+        table = f"agingtable_{name}"
+        if table not in tables:
+            report.warnings.append(f"Reifetabelle {name!r} fehlt ({table}), ausgelassen")
+            continue
+        phases = []
+        for position, phase in enumerate(_rows(source, table), 1):
+            hours = _int(phase["hours"])
+            if hours is None or hours <= 0:
+                report.warnings.append(
+                    f"Reifetabelle {name!r}, Phase {position}: Dauer {phase['hours']!r} h, "
+                    "ausgelassen"
+                )
+                continue
+            phases.append(
+                Phase(
+                    duration_hours=hours,
+                    mode=_int(phase["modus"]),
+                    temperature=_float(phase["setpoint_temperature"]),
+                    humidity=_float(phase["setpoint_humidity"]),
+                    circulation_duration_s=_int(phase["circulation_air_duration"]),
+                    circulation_period_s=_int(phase["circulation_air_period"]),
+                    exhaust_duration_s=_int(phase["exhaust_air_duration"]),
+                    exhaust_period_s=_int(phase["exhaust_air_period"]),
+                    comment=str(phase["comment"] or ""),
+                )
+            )
+        existing = conn.execute("SELECT id FROM programs WHERE name = ?", (name,)).fetchone()
+        try:
+            if existing is None:
+                program_id = programs.create(conn, name, phases, PROGRAM_DESCRIPTION, timestamp)
+            else:
+                program_id = existing["id"]
+                programs.update(conn, program_id, name, phases, PROGRAM_DESCRIPTION, timestamp)
+        except sqlite3.IntegrityError as exc:
+            raise PiAgerImportError(f"Reifetabelle {name!r} ist ungültig: {exc}") from exc
+        program_ids[str(row["id"])] = program_id
+        report.programs[name] = len(phases)
+    return program_ids
+
+
+def _float(value: JsonValue) -> float | None:
+    """A number from Pi-Ager (stored as INTEGER, REAL or numeric text), or ``None``."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        raise PiAgerImportError(f"Kein Zahlenwert: {value!r}")
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise PiAgerImportError(f"Kein Zahlenwert: {value!r}") from exc
+
+
+def _int(value: JsonValue) -> int | None:
+    number = _float(value)
+    return None if number is None else round(number)
+
+
+def _import_settings(
+    conn: sqlite3.Connection,
+    source: sqlite3.Connection,
+    tables: set[str],
+    config: dict[str, JsonValue],
+    report: ImportReport,
+    timestamp: int,
+    program_ids: dict[str, JsonValue],
+    path: Path,
+) -> None:
+    values: dict[str, JsonValue] = {"piager.config": config}
+    for table in LIST_TABLES:
+        if table in tables:
+            values[f"piager.{table}"] = list(_rows(source, table))
+    for table in SINGLE_ROW_TABLES:
+        if table in tables:
+            rows = _rows(source, table)
+            if rows:
+                values[f"piager.{table}"] = {k: v for k, v in rows[0].items() if k != "id"}
+    values["piager.import"] = {
+        "source": path.name,
+        "imported_at": timestamp,
+        "pi_ager_version": report.pi_ager_version,
+        "program_ids": program_ids,
+    }
+    settings.save(conn, values, timestamp)
+    report.settings = sorted(values)
+
+
+def _import_calibrations(
+    conn: sqlite3.Connection,
+    source: sqlite3.Connection,
+    tables: set[str],
+    config: dict[str, JsonValue],
+    report: ImportReport,
+    timestamp: int,
+) -> None:
+    for number in (1, 2):
+        table = f"scale{number}_settings"
+        if table in tables:
+            calibrations.save(conn, f"scale_{number}", _key_values(source, table), timestamp)
+            report.calibrations.append(f"scale_{number}")
+
+    if "meat_sensortypes" not in tables:
+        return
+    types = {_int(row["id"]): row for row in _rows(source, "meat_sensortypes")}
+    for number in (1, 2, 3, 4):
+        type_id = _int(config.get(f"meat{number}_sensortype"))
+        if not type_id:
+            continue  # 0 = "------": no probe configured
+        sensor_type = types.get(type_id)
+        if sensor_type is None:
+            report.warnings.append(f"Fühler {number}: unbekannter Sensortyp {type_id}")
+            continue
+        value: dict[str, JsonValue] = {"type_id": type_id, "name": sensor_type["name"]}
+        for column, key in MEAT_PROBE_FIELDS.items():
+            if sensor_type.get(column) is not None:
+                value[key] = sensor_type[column]
+        calibrations.save(conn, f"meat_probe_{number}", value, timestamp)
+        report.calibrations.append(f"meat_probe_{number}")
+
+
+def _import_history(
+    conn: sqlite3.Connection, source: sqlite3.Connection, tables: set[str], report: ImportReport
+) -> None:
+    for table in ("measurements", "relay_changes"):
+        if conn.execute(f"SELECT EXISTS (SELECT 1 FROM {table})").fetchone()[0]:
+            raise PiAgerImportError(
+                "Die ReifeOS-Datenbank enthält schon einen Verlauf. Den Verlauf nur in eine "
+                "neue Datenbank importieren oder mit --no-history nur die Einstellungen."
+            )
+
+    def counted[T](rows: Iterator[T], attribute: str) -> Iterator[T]:
+        for row in rows:
+            setattr(report, attribute, getattr(report, attribute) + 1)
+            yield row
+
+    if "all_sensors" in tables:
+        rows = source.execute(
+            "SELECT last_change, tempint, humint, tempext, humext, ntc1, ntc2, ntc3, ntc4 "
+            "FROM all_sensors ORDER BY last_change, id"
+        )
+        conn.executemany(
+            "INSERT INTO measurements (ts, temperature, humidity, temperature_ext, humidity_ext, "
+            "meat_1, meat_2, meat_3, meat_4) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            counted((tuple(row) for row in rows), "measurements"),
+        )
+    if "all_scales" in tables:
+        rows = source.execute(
+            "SELECT last_change, scale1, scale2 FROM all_scales ORDER BY last_change, id"
+        )
+        conn.executemany(
+            "INSERT INTO measurements (ts, weight_1, weight_2) VALUES (?, ?, ?)",
+            counted((tuple(row) for row in rows), "weights"),
+        )
+    for table, relay in PIAGER_RELAY_TABLES.items():
+        if table not in tables:
+            continue
+        rows = source.execute(f"SELECT last_change, value FROM {table} ORDER BY last_change, id")
+        conn.executemany(
+            "INSERT INTO relay_changes (ts, relay, state, reason) VALUES (?, ?, ?, 'pi-ager')",
+            counted(((row[0], relay.value, int(row[1] != 0)) for row in rows), "relay_changes"),
+        )

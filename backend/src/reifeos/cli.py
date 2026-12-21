@@ -36,6 +36,16 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", metavar="BEFEHL")
     commands.add_parser("run", help="Dienst starten (läuft bis SIGTERM oder Ctrl+C)")
     commands.add_parser("config", help="wirksame Konfiguration anzeigen")
+    importer = commands.add_parser(
+        "import-piager",
+        help="Daten aus einer Kopie der Pi-Ager-Datenbank übernehmen (Dienst vorher stoppen)",
+    )
+    importer.add_argument("source", type=Path, metavar="KOPIE", help="Kopie von pi-ager.sqlite3")
+    importer.add_argument(
+        "--no-history",
+        action="store_true",
+        help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
+    )
     return parser
 
 
@@ -51,6 +61,38 @@ def _run(settings: Settings) -> int:
     except OSError as exc:
         logger.critical("Cannot start: %s", exc)
         return EXIT_FAILURE
+    return EXIT_OK
+
+
+def _import_piager(settings: Settings, source: Path, history: bool) -> int:
+    from reifeos.db import Database, MigrationError
+    from reifeos.piager_import import ImportReport, PiAgerImportError, import_piager
+
+    setup_logging("WARNING")
+
+    async def run_import() -> ImportReport:
+        async with Database(settings.database_path) as db:
+            return await db.write(lambda conn: import_piager(conn, source, history=history))
+
+    try:
+        report = asyncio.run(run_import())
+    except (PiAgerImportError, MigrationError, OSError) as exc:
+        print(f"reifeos: Import fehlgeschlagen, nichts wurde geändert: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+
+    version = f" {report.pi_ager_version}" if report.pi_ager_version else ""
+    print(f"Pi-Ager{version} übernommen nach {settings.database_path}")
+    phases = ", ".join(f"{name} ({count} Phasen)" for name, count in report.programs.items())
+    print(f"  Reifeprogramme: {len(report.programs)}: {phases or '-'}")
+    print(f"  Einstellungen:  {len(report.settings)} Gruppen")
+    print(f"  Kalibrierungen: {', '.join(report.calibrations) or '-'}")
+    if history:
+        print(
+            f"  Verlauf:        {report.measurements} Messwerte, {report.weights} Gewichte, "
+            f"{report.relay_changes} Relaiswechsel"
+        )
+    for warning in report.warnings:
+        print(f"  Hinweis: {warning}")
     return EXIT_OK
 
 
@@ -75,4 +117,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "run":
         return _run(settings)
+    if args.command == "import-piager":
+        return _import_piager(settings, args.source, history=not args.no_history)
     return _show_config(settings)
