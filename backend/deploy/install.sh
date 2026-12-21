@@ -10,6 +10,7 @@
 #   - Systembenutzer "reifeos" ohne Login, nur in den Gruppen gpio, i2c, spi, dialout.
 #     Gibt es "reifeos" schon als normalen Login-Benutzer, bricht das Skript ab, ohne
 #     etwas zu ändern: Der Name ist für den Dienst reserviert.
+#   - Kernelmodul i2c-dev wird geladen, auch nach jedem Neustart (für /dev/i2c-3)
 #   - Python-Umgebung /opt/reifeos/venv mit den Abhängigkeiten aus requirements.txt
 #     (exakte, per Hash geprüfte Versionen aus uv.lock) und dem ReifeOS-Paket,
 #     der Befehl reifeos zusätzlich unter /usr/local/bin
@@ -39,7 +40,7 @@ info() { echo "==> $*"; }
 for arg in "$@"; do
     case "$arg" in
         --no-start) start=0 ;;
-        -h|--help) sed -n '3,19p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '3,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *.whl) wheel="$arg" ;;
         *.txt) requirements="$arg" ;;
         *) die "Unbekanntes Argument: $arg" ;;
@@ -97,6 +98,14 @@ if ! id "$SERVICE_USER" &> /dev/null; then
         --shell /usr/sbin/nologin --comment "ReifeOS" "$SERVICE_USER"
 fi
 usermod --groups "$(IFS=,; echo "${HARDWARE_GROUPS[*]}")" "$SERVICE_USER"
+
+# --- Kernelmodul für I2C ---------------------------------------------------------------
+
+# /dev/i2c-3 for the climate sensors exists only with the module i2c-dev. raspi-config
+# would load it, but I2C is deliberately not switched on there (see docs/einrichtung.md).
+install -d -m 0755 /etc/modules-load.d
+printf '%s\n' "# ReifeOS: /dev/i2c-N für die Klimasensoren" i2c-dev > /etc/modules-load.d/reifeos.conf
+modprobe i2c-dev || echo "Warnung: Kernelmodul i2c-dev ließ sich nicht laden" >&2
 
 # --- Python-Umgebung -------------------------------------------------------------------
 

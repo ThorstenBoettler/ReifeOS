@@ -2,9 +2,17 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from reifeos import config
-from reifeos.config import ConfigError, HardwareBackend, load_settings
+from reifeos.config import (
+    ClimateSensorType,
+    ConfigError,
+    HardwareBackend,
+    HardwareSettings,
+    load_settings,
+    sensor_address,
+)
 
 
 def write(path: Path, text: str) -> Path:
@@ -87,3 +95,64 @@ def test_example_configs_are_valid() -> None:
     backend = Path(__file__).parent.parent
     assert load_settings(backend / "deploy" / "reifeos.toml").data_dir == Path("/var/lib/reifeos")
     assert load_settings(backend / "reifeos.dev.toml").data_dir == backend.parent / "data"
+
+
+def test_climate_sensors_from_toml(tmp_path: Path) -> None:
+    path = write(
+        tmp_path / "reifeos.toml",
+        '[hardware]\nbackend = "raspberry_pi"\ni2c_bus = 4\nsensor_type = "sht4x"\n'
+        'sensor_address = 0x45\nexternal_sensor = true\nexternal_sensor_type = "aht2x"\n',
+    )
+    hw = load_settings(path).hardware
+    assert (hw.i2c_bus, hw.sensor_type, hw.sensor_address) == (4, ClimateSensorType.SHT4X, 0x45)
+    assert sensor_address(hw.external_sensor_type, hw.external_sensor_address) == 0x38
+
+
+def test_default_climate_sensor_is_pi_agers_sht3x_on_bus_3() -> None:
+    hw = HardwareSettings()
+    assert (hw.i2c_bus, hw.sensor_type, hw.external_sensor) == (3, ClimateSensorType.SHT3X, False)
+    assert sensor_address(hw.sensor_type, hw.sensor_address) == 0x44
+    assert [t.label for t in ClimateSensorType] == [
+        "SHT3x",
+        "SHT85",
+        "SHT4x",
+        "AHT1x",
+        "AHT2x",
+        "AHT30",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        (
+            {"sensor_type": "aht2x", "sensor_address": 0x45},
+            "passt nicht zu AHT2x, möglich ist 0x38",
+        ),
+        ({"external_sensor_type": "sht85", "external_sensor_address": 0x45}, "SHT85"),
+        (
+            {"backend": "raspberry_pi", "external_sensor": True},
+            "beide die I2C-Adresse 0x44",
+        ),
+        (
+            {"backend": "raspberry_pi", "meat_probes": 2, "display": True},
+            r"Fleischfühler \(meat_probes, kommt in Schritt 2\.8\); Display",
+        ),
+        ({"backend": "raspberry_pi", "scales": 1}, r"Waagen \(scales, Schritt 2\.9\)"),
+        ({"backend": "raspberry_pi", "camera": True}, r"Webcam \(camera, Schritt 3\.6\)"),
+    ],
+)
+def test_invalid_hardware_is_rejected(values: dict[str, object], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        HardwareSettings.model_validate(values)
+
+
+def test_simulator_does_not_care_about_addresses_or_missing_drivers() -> None:
+    hw = HardwareSettings(external_sensor=True, meat_probes=4, scales=2, display=True)
+    assert hw.backend is HardwareBackend.SIMULATOR
+    second = HardwareSettings(
+        backend=HardwareBackend.RASPBERRY_PI,
+        external_sensor=True,
+        external_sensor_address=0x45,
+    )
+    assert second.external_sensor_address == 0x45

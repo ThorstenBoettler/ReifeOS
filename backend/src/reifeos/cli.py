@@ -48,6 +48,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
     )
     _add_relay_parser(commands)
+    sensor = commands.add_parser(
+        "sensor",
+        help="Klimasensoren am I2C-Bus ablesen, zum Verdrahten und Testen",
+        description="Liest die unter [hardware] eingestellten Sensoren (sensor_type, "
+        "external_sensor) direkt am I2C-Bus, egal welches backend eingestellt ist.",
+    )
+    sensor.add_argument(
+        "--watch",
+        dest="interval",
+        nargs="?",
+        const=2.0,
+        type=_seconds,
+        metavar="SEKUNDEN",
+        help="immer wieder ablesen, bis Ctrl+C (Standard alle 2 s)",
+    )
     return parser
 
 
@@ -92,8 +107,10 @@ def _run(settings: Settings) -> int:
     try:
         asyncio.run(run(settings))
     except HardwareUnavailableError as exc:
+        # e.g. the relay lines are still held by `reifeos relay`: worth a restart, unlike
+        # a config error (parts without a driver are refused when the config is loaded)
         logger.critical("%s", exc)
-        return EXIT_CONFIG
+        return EXIT_FAILURE
     except OSError as exc:
         logger.critical("Cannot start: %s", exc)
         return EXIT_FAILURE
@@ -158,6 +175,13 @@ def _relay(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _sensor(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import sensortest
+
+    ok = sensortest.run(settings, interval=args.interval, out=sys.stdout)
+    return EXIT_OK if ok else EXIT_FAILURE
+
+
 def _show_config(settings: Settings) -> int:
     print(settings.model_dump_json(indent=2))
     print(f"# Datenbank: {settings.database_path}")
@@ -183,4 +207,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _import_piager(settings, args.source, history=not args.no_history)
     if args.command == "relay":
         return _relay(settings, args)
+    if args.command == "sensor":
+        return _sensor(settings, args)
     return _show_config(settings)

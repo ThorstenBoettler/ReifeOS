@@ -102,6 +102,10 @@ gpio=3,4,7,8,18,23,24,25=op,dh
 total_mem=512
 EOF
 
+# /dev/i2c-3 gibt es nur mit dem Modul i2c-dev (raspi-config würde es sonst laden)
+printf '%s\n' "# ReifeOS: /dev/i2c-N für die Klimasensoren" i2c-dev \
+    | sudo tee /etc/modules-load.d/reifeos.conf > /dev/null
+
 sudo raspi-config nonint do_serial_cons 1   # serielle Konsole aus, UART bleibt frei fürs Display
 sudo reboot
 ```
