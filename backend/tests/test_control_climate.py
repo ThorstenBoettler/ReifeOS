@@ -64,7 +64,27 @@ def piager_config(p: ClimateParameters) -> dict[str, float]:
         "dewpoint_check": float(p.humidity_check),
         "humidity_check_hysteresis": p.humidity_check_hysteresis,
         "delay_cooler": 0.0,  # compressor delay: step 2.5
-    }
+    } | TIMERS_OFF
+
+
+TIMERS_OFF = {
+    # Pi-Ager's timer settings with every timer off (tested in test_control_timers.py)
+    "circulation_air_period": 0.0,
+    "circulation_air_duration": 0.0,
+    "exhaust_air_period": 0.0,
+    "exhaust_air_duration": 0.0,
+    "uv_modus": 0.0,
+    "uv_period": 0.0,
+    "uv_duration": 0.0,
+    "switch_on_uv_hour": 0.0,
+    "switch_on_uv_minute": 0.0,
+    "uv_check": 0.0,
+    "light_modus": 0.0,
+    "light_period": 0.0,
+    "light_duration": 0.0,
+    "switch_on_light_hour": 0.0,
+    "switch_on_light_minute": 0.0,
+}
 
 
 class Pair:
@@ -75,6 +95,7 @@ class Pair:
         self.reference.second_sensor_name = "SHT3x" if external_sensor else "disabled"
         self.state = ClimateState()
         self.relays = dict.fromkeys(Relay, False)
+        self.started = False
         self.set_parameters(p)
 
     def set_parameters(self, p: ClimateParameters) -> None:
@@ -85,6 +106,9 @@ class Pair:
         self, now: int, climate: ClimateReading, external: ClimateReading | None
     ) -> tuple[dict[Relay, bool], dict[Relay, bool]]:
         ref = self.reference
+        if not self.started:
+            ref.start(now)
+            self.started = True
         ref.current_time = now
         if external is None:
             ref.set_sensors(climate.temperature, climate.humidity)

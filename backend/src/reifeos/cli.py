@@ -4,6 +4,7 @@
 import argparse
 import asyncio
 import logging
+import sqlite3
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -53,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Zeigt, womit der Dienst beim nächsten Start regelt: die gespeicherten "
         "Einstellungen oder die aus dem Pi-Ager-Import.",
     )
+    _add_settings_parser(commands)
     _add_relay_parser(commands)
     sensor = commands.add_parser(
         "sensor",
@@ -80,6 +82,28 @@ def _seconds(text: str) -> float:
     if not 0 < value <= 3600:
         raise argparse.ArgumentTypeError("zwischen 0 und 3600 Sekunden")
     return value
+
+
+def _add_settings_parser(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    keys = ("climate", "timers")
+    parser = commands.add_parser(
+        "settings",
+        help="Einstellungen der Regelung und der Zeitsteuerung als JSON anzeigen oder ändern",
+        description="Bis es die Oberfläche gibt, lassen sich hiermit einzelne Werte ändern. "
+        "Der Dienst übernimmt sie beim nächsten Start (sudo systemctl restart reifeos).",
+    )
+    actions = parser.add_subparsers(dest="settings_action", metavar="AKTION", required=True)
+    show = actions.add_parser("show", help="wirksame Einstellungen anzeigen")
+    show.add_argument("key", nargs="?", choices=keys, metavar="BEREICH", help=", ".join(keys))
+    change = actions.add_parser(
+        "set",
+        help="Werte ändern, nur die genannten, z. B. "
+        """reifeos settings set timers '{"exhaust": {"on_s": 60, "off_s": 120}}'""",
+    )
+    change.add_argument("key", choices=keys, metavar="BEREICH", help=", ".join(keys))
+    change.add_argument("change", metavar="JSON", help="die geänderten Werte als JSON-Objekt")
 
 
 def _add_relay_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -188,37 +212,69 @@ def _sensor(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK if ok else EXIT_FAILURE
 
 
-def _climate(settings: Settings) -> int:
-    import sqlite3
+class CommandError(Exception):
+    """A command cannot do its work; the message is printed for the user."""
 
-    from reifeos.control import describe
-    from reifeos.control import settings as control_settings
+
+def _open_database(settings: Settings, command: str, *, read_only: bool) -> sqlite3.Connection:
+    """The service's database; :class:`CommandError` with a hint if it cannot be opened."""
     from reifeos.db.database import connect
 
     path = settings.database_path
     try:
         path.stat()
+        if not read_only:
+            path.open("r+b").close()
     except FileNotFoundError:
-        print(f"reifeos: Keine Datenbank unter {path}, der Dienst legt sie an.", file=sys.stderr)
-        return EXIT_FAILURE
+        raise CommandError(f"Keine Datenbank unter {path}, der Dienst legt sie an.") from None
     except PermissionError:
-        print(
-            f"reifeos: Keine Leserechte für {path}, bitte als Dienstbenutzer aufrufen: "
-            "sudo -u reifeos reifeos climate",
-            file=sys.stderr,
-        )
-        return EXIT_FAILURE
+        raise CommandError(
+            f"Keine Rechte für {path}, bitte als Dienstbenutzer aufrufen: "
+            f"sudo -u reifeos reifeos {command}"
+        ) from None
     try:
-        conn = connect(path, read_only=True)
-        try:
-            setup = control_settings.load(conn)
-        finally:
-            conn.close()
+        return connect(path, read_only=read_only)
     except sqlite3.Error as exc:
-        print(f"reifeos: {path} lässt sich nicht lesen: {exc}", file=sys.stderr)
+        raise CommandError(f"{path} lässt sich nicht öffnen: {exc}") from None
+
+
+def _climate(settings: Settings) -> int:
+    from reifeos.control import describe
+    from reifeos.control import settings as control_settings
+
+    conn = _open_database(settings, "climate", read_only=True)
+    try:
+        setup = control_settings.load(conn)
+    except sqlite3.Error as exc:
+        print(f"reifeos: {settings.database_path} lässt sich nicht lesen: {exc}", file=sys.stderr)
         return EXIT_FAILURE
+    finally:
+        conn.close()
     for line in describe.describe(setup):
         print(line)
+    return EXIT_OK
+
+
+def _settings(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos.control import edit
+
+    command = f"settings {args.settings_action}"
+    conn = _open_database(settings, command, read_only=args.settings_action == "show")
+    try:
+        if args.settings_action == "show":
+            print(edit.show(conn, args.key))
+            return EXIT_OK
+        new = edit.update(conn, args.key, args.change)
+    except edit.EditError as exc:
+        print(f"reifeos: {args.key} nicht geändert: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    except sqlite3.Error as exc:
+        print(f"reifeos: {settings.database_path}: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        conn.close()
+    print(new.model_dump_json(indent=2))
+    print("Gespeichert. Der Dienst übernimmt es beim Neustart: sudo systemctl restart reifeos")
     return EXIT_OK
 
 
@@ -249,6 +305,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _relay(settings, args)
     if args.command == "sensor":
         return _sensor(settings, args)
-    if args.command == "climate":
-        return _climate(settings)
+    try:
+        if args.command == "climate":
+            return _climate(settings)
+        if args.command == "settings":
+            return _settings(settings, args)
+    except CommandError as exc:
+        print(f"reifeos: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
     return _show_config(settings)

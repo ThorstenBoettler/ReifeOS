@@ -4,7 +4,7 @@
 # opt/pi-ager/sensors/pi_ager_cl_sensor.py.
 # Copyright (C) 2019 The Pi-Ager Project (Claus Fischer) und Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's original control code, the reference for the tests of step 2.3.
+"""Pi-Ager's original control code, the reference for the tests of steps 2.3 and 2.4.
 
 Everything between the markers "(unverändert ...)" and "Ende" is copied from Pi-Ager
 without any change; lines from inside ``doMainLoop`` are only indented less, because
@@ -16,15 +16,22 @@ surrounds those blocks is new:
   ``pi_ager_names`` turns ``xyz_key`` into ``"xyz"``;
 * :func:`set_sensors` does what ``get_sensordata`` does with the values of the sensors
   (rounding, dew point and absolute humidity from the sensor class);
+* :func:`start` is what Pi-Ager does before the first pass: ``set_system_starttime``
+  and the start of ``doMainLoop``, which reads the timer settings;
 * :func:`run_pass` is the control part of one pass of ``doMainLoop``: reading the
-  settings, the operating modes, humidifier and dehumidifier, circulation fan and
-  exhaust fan. Timers, light, UV and defrost are not part of step 2.3: their status
-  variables stay off, ``delay_cooler`` is 0 and ``defrost_status`` is False.
+  settings, the timers of the fans, UV light and light, the operating modes,
+  humidifier and dehumidifier, UV light, light, circulation fan and exhaust fan.
+  Defrost and the compressor delay come with step 2.5: ``delay_cooler`` is 0 and
+  ``defrost_status`` is False;
+* UV light and light: the switch control thread (``pi_ager_cl_switch_control.py``)
+  copies the requested states to the pins; here reading the UV pin returns the
+  requested state at once, as with ``switch_control_uv_light = 0`` (no switch).
 
 Load a fresh copy for every run with ``tests/test_control_climate.py:load_reference``,
 the module keeps its state in globals like Pi-Ager does.
 """
 
+import datetime as _datetime
 import math
 import types
 
@@ -39,6 +46,9 @@ class _Names:
     humidifier_params_table = "humidifier_params"
     temperature_control_params_table = "temperature_control_params"
     sensorsecondtype_key = "secondsensortype"
+    defrost_table = "config_defrost"
+    defrost_cycle_hours_field = "cycle_hours"
+    logspacer2 = "--"
 
     def __getattr__(self, name):
         if name.endswith("_key"):
@@ -63,12 +73,42 @@ config = {}
 """Pi-Ager's config table, key -> value."""
 tables = {}
 """Pi-Ager's parameter tables, name -> rows as tuples (id, setpoint_temp, a, b)."""
+current_values = {"status_uv_manual": 1, "status_light_manual": 0}
+"""The switches of Pi-Ager's current_values table."""
+defrost_cycle_hours = 6
 current_time = 0
 pins = {pin: pi_ager_names.relay_off for pin in vars(pi_ager_gpio_config).values()}
+
+globals = types.SimpleNamespace(
+    hands_off_light_switch=False,
+    switch_control_uv_light=0,
+    switch_control_light=0,
+    requested_state_uv_light=pi_ager_names.relay_off,
+    requested_state_light=pi_ager_names.relay_off,
+)
+"""Pi-Ager's globals module after globals.init()."""
+
+pi_ager_init = types.SimpleNamespace()
+"""The start times Pi-Ager keeps in pi_ager_init, set by :func:`start`."""
+
+
+class _Datetime(_datetime.datetime):
+    """datetime.datetime whose now() is the local time of ``current_time``."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return _datetime.datetime.fromtimestamp(current_time, tz)
+
+
+datetime = types.SimpleNamespace(datetime=_Datetime)
 
 
 class _Gpio:
     def input(self, pin):
+        if pin == pi_ager_gpio_config.gpio_uv:  # what the switch control thread sets
+            return globals.requested_state_uv_light
+        if pin == pi_ager_gpio_config.gpio_light:
+            return globals.requested_state_light
         return pins[pin]
 
     def output(self, pin, value):
@@ -90,8 +130,18 @@ class _Database:
     def get_current(self, table, all_rows):
         return tables[table]
 
+    def get_table_value_from_field(self, table, field):
+        assert (table, field) == ("config_defrost", "cycle_hours"), (table, field)
+        return defrost_cycle_hours
+
     def get_current_time(self):
         return current_time
+
+    def get_status_uv_manual(self):
+        return current_values["status_uv_manual"]
+
+    def get_status_light_manual(self):
+        return current_values["status_light_manual"]
 
     def write_current_value(self, key, value):
         pass
@@ -207,7 +257,7 @@ def set_sensors(temperature, humidity, external_temperature=None, external_humid
         second_sensor_humidity = round(external_humidity, 2)
 
 
-# --- pi_ager_loop.py, Zeilen 258-281 (unverändert) ---
+# --- pi_ager_loop.py, Zeilen 258-297 (unverändert) ---
 def control_heater(relay_state):
     """
     setting gpio for heater
@@ -232,7 +282,23 @@ def control_circulating_air(relay_state):
     if not defrost_status:
         gpio.output(pi_ager_gpio_config.gpio_circulating_air, relay_state)
 
-# --- Ende pi_ager_loop.py, Zeilen 258-281 ---
+def switch_light(relay_state):
+    """
+    setting gpio for light
+    """
+    if not globals.hands_off_light_switch:
+        #set_gpio_value(pi_ager_gpio_config.gpio_light, relay_state)
+        globals.requested_state_light = relay_state
+        # cl_fact_logger.get_instance().info(f"switch light state = {relay_state}")
+
+def switch_uv_light(relay_state):
+    """
+    setting gpio for uv_light
+    """
+    # if globals.switch_control_uv_light == 0:
+        # set_gpio_value(pi_ager_gpio_config.gpio_uv, relay_state)
+    globals.requested_state_uv_light = relay_state
+# --- Ende pi_ager_loop.py, Zeilen 258-297 ---
 
 # --- pi_ager_loop.py, Zeilen 868-971 (unverändert) ---
 humidifier_block_timer_running = False
@@ -538,6 +604,55 @@ def simple_humidity_control():
 # --- Ende pi_ager_loop.py, Zeilen 1108-1215 ---
 
 
+def start(now):
+    """What Pi-Ager does before the first pass, at the time ``now``."""
+    global current_time
+    current_time = now
+    # pi_ager_init.set_system_starttime()
+    for name in (
+        "system_starttime", "circulation_air_start", "exhaust_air_start", "uv_starttime",
+        "uv_stoptime", "light_starttime", "light_stoptime", "defrost_cycle_start",
+    ):
+        setattr(pi_ager_init, name, now)
+    _init_loop()
+
+
+def _init_loop():
+    """The part of doMainLoop before the loop that reads the timer settings."""
+    global uv_period, uv_duration, uv_modus, switch_on_uv_hour, switch_on_uv_minute
+    global uv_settings_changed, light_period, light_duration, light_modus
+    global switch_on_light_hour, switch_on_light_minute, light_settings_changed
+    global exhaust_air_period, exhaust_air_duration, circulation_air_period
+    global circulation_air_duration, defrost_cycle_seconds, defrost_cycle_elapsed
+
+# --- pi_ager_loop.py, Zeilen 1380-1393 (unverändert) ---
+    # Here init uv_period and light_period to detect change in loop
+    uv_period = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_period_key))
+    uv_duration = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_duration_key))
+    uv_modus = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_modus_key))
+    switch_on_uv_hour = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_uv_hour_key))
+    switch_on_uv_minute = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_uv_minute_key))
+    uv_settings_changed = True
+
+    light_period = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.light_period_key))
+    light_duration = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.light_duration_key))
+    light_modus = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.light_modus_key))
+    switch_on_light_hour = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_light_hour_key))
+    switch_on_light_minute = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_light_minute_key))
+    light_settings_changed = True
+# --- Ende pi_ager_loop.py, Zeilen 1380-1393 ---
+# --- pi_ager_loop.py, Zeilen 1410-1414 (unverändert) ---
+    # init settings to detect change
+    exhaust_air_period = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.exhaust_air_period_key))
+    exhaust_air_duration = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.exhaust_air_duration_key))
+    circulation_air_period = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.circulation_air_period_key))
+    circulation_air_duration = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.circulation_air_duration_key))
+# --- Ende pi_ager_loop.py, Zeilen 1410-1414 ---
+# --- pi_ager_loop.py, Zeilen 1417-1418 (unverändert) ---
+    defrost_cycle_seconds = int(pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_cycle_hours_field)) * 3600
+    defrost_cycle_elapsed = False
+# --- Ende pi_ager_loop.py, Zeilen 1417-1418 ---
+
 
 def run_pass():
     """The control part of one pass of doMainLoop."""
@@ -552,15 +667,27 @@ def run_pass():
     global status_exhaust_fan, status_dehumidifier, status_humidifier
     global block_humidifier, keep_dehumidifier_active, status_circulating_air
     global check_result, status_exhaust_air, humidity_high, humidity_low, logstring
-    status_circulating_air = False  # timer of the circulation fan, step 2.4
+    global uv_period, uv_duration, uv_modus, switch_on_uv_hour, switch_on_uv_minute
+    global uv_settings_changed, light_period, light_duration, light_modus
+    global switch_on_light_hour, switch_on_light_minute, light_settings_changed
+    global exhaust_air_period, exhaust_air_duration, circulation_air_period
+    global circulation_air_duration, defrost_cycle_seconds, defrost_cycle_elapsed
+    global status_exhaust_air_timer, status_uv, status_light
+    logstring = ""  # Pi-Ager starts it anew in every pass
 
-# --- pi_ager_loop.py, Zeilen 1521-1524 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+# --- pi_ager_loop.py, Zeilen 1521-1602 (unverändert, 12 Leerzeichen weniger eingerückt) ---
     modus = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.modus_key)
 
     setpoint_temperature = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.setpoint_temperature_key)
     setpoint_humidity = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.setpoint_humidity_key))
-# --- Ende pi_ager_loop.py, Zeilen 1521-1524 ---
-# --- pi_ager_loop.py, Zeilen 1533-1546 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+
+    circulation_air_period_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.circulation_air_period_key))
+    circulation_air_duration_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.circulation_air_duration_key))
+
+    exhaust_air_period_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.exhaust_air_period_key))
+    exhaust_air_duration_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.exhaust_air_duration_key))
+    defrost_cycle_seconds_temp = int(pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_cycle_hours_field)) * 3600
+
     cooling_hysteresis = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.cooling_hysteresis_key)
     heating_hysteresis = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.heating_hysteresis_key)
     cooling_hysteresis_offset = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.cooling_hysteresis_offset_key)
@@ -575,11 +702,266 @@ def run_pass():
     humidifier_hysteresis_offset = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.humidifier_hysteresis_offset_key)
     dehumidifier_hysteresis_offset = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.dehumidifier_hysteresis_offset_key)
     saturation_point = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.saturation_point_key)
-# --- Ende pi_ager_loop.py, Zeilen 1533-1546 ---
-# --- pi_ager_loop.py, Zeilen 1602-1602 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+
+    uv_modus_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_modus_key))
+    switch_on_uv_hour_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_uv_hour_key))
+    switch_on_uv_minute_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_uv_minute_key))
+    uv_duration_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_duration_key))
+    uv_period_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_period_key))
+    uv_check = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_check_key))
+
+    current_time = pi_ager_database.get_current_time()
+
+    # check if uv settings changed
+    if (uv_period_temp != uv_period or uv_duration_temp != uv_duration or uv_modus_temp != uv_modus or switch_on_uv_hour_temp != switch_on_uv_hour or switch_on_uv_minute_temp != switch_on_uv_minute):
+        uv_period = uv_period_temp
+        uv_modus = uv_modus_temp
+        uv_duration = uv_duration_temp
+        switch_on_uv_hour = switch_on_uv_hour_temp
+        switch_on_uv_minute = switch_on_uv_minute_temp
+        pi_ager_init.uv_starttime = current_time
+        pi_ager_init.uv_stoptime = pi_ager_init.uv_starttime + uv_duration
+        uv_settings_changed = True
+
+    # check if exhaust_air period or duration changed
+    if (exhaust_air_period_temp != exhaust_air_period or exhaust_air_duration_temp != exhaust_air_duration):
+        exhaust_air_period = exhaust_air_period_temp
+        exhaust_air_duration = exhaust_air_duration_temp
+        pi_ager_init.exhaust_air_start = current_time   # Timer-Timestamp aktualisiert
+
+    # check if circulation_air period or duration changed
+    if (circulation_air_period_temp != circulation_air_period or circulation_air_duration_temp != circulation_air_duration):
+        circulation_air_period = circulation_air_period_temp
+        circulation_air_duration = circulation_air_duration_temp
+        pi_ager_init.circulation_air_start = current_time   # Timer-Timestamp aktualisiert
+
+    # check if defrost_cycle_seconds changed
+    if (defrost_cycle_seconds_temp != defrost_cycle_seconds):
+        defrost_cycle_seconds = defrost_cycle_seconds_temp
+        pi_ager_init.defrost_cycle_start = current_time   # Timer-Timestamp aktualisiert
+
+    light_modus_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.light_modus_key))
+    switch_on_light_hour_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_light_hour_key))
+    switch_on_light_minute_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_light_minute_key))
+    light_duration_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.light_duration_key))
+    light_period_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.light_period_key))
+
+    # check if light settings changed
+    if (light_period_temp != light_period or light_duration_temp != light_duration or light_modus_temp != light_modus or switch_on_light_hour_temp != switch_on_light_hour or switch_on_light_minute_temp != switch_on_light_minute):
+        light_period = light_period_temp
+        light_modus = light_modus_temp
+        light_duration = light_duration_temp
+        switch_on_light_hour = switch_on_light_hour_temp
+        switch_on_light_minute = switch_on_light_minute_temp
+        pi_ager_init.light_starttime = current_time
+        pi_ager_init.light_stoptime = pi_ager_init.light_starttime + light_duration
+        light_settings_changed = True
+
     dehumidifier_modus = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.dehumidifier_modus_key))
-# --- Ende pi_ager_loop.py, Zeilen 1602-1602 ---
-# --- pi_ager_loop.py, Zeilen 1871-1981 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+# --- Ende pi_ager_loop.py, Zeilen 1521-1602 ---
+# --- pi_ager_loop.py, Zeilen 1662-1861 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+    # Durch den folgenden Timer laeuft der Ventilator in den vorgegebenen Intervallen zusaetzlich zur generellen Umluft bei aktivem Heizen, Kuehlen oder Befeuchten
+    # Timer fuer Luftumwaelzung-Ventilator
+    if (circulation_air_period == 0 and circulation_air_duration == 0):
+        status_circulating_air = False  # no timer
+        logstring = logstring + ' \n ' +  _('circulation air timer inactive') + ' (' + _('fan permanent off') +')'
+    elif circulation_air_period == 0:                          # gleich 0 ist an,  Dauer-EIN
+        status_circulating_air = True
+        logstring = logstring + ' \n ' +  _('circulation air timer inactive') + ' (' + _('fan permanent on') +')'
+    elif circulation_air_duration == 0:                        # gleich 0 ist aus, Dauer-AUS
+        status_circulating_air = False
+        logstring = logstring + ' \n ' +  _('circulation air timer inactive') + ' (' + _('fan permanent off') +')'
+    else:
+        if current_time < pi_ager_init.circulation_air_start + circulation_air_duration:
+            status_circulating_air = True                       # Umluft - Ventilator an
+            logstring = logstring + ' \n ' +  _('circulation air timer active') + ' (' + _('fan on') +')'
+            # cl_fact_logger.get_instance().debug(logstring)
+        if current_time >= pi_ager_init.circulation_air_start + circulation_air_duration:
+            status_circulating_air = False                      # Umluft - Ventilator aus
+            logstring = logstring + ' \n ' +  _('circulation air timer active') + ' (' + _('fan off') +')'
+            # cl_fact_logger.get_instance().debug(logstring)
+        if current_time >= pi_ager_init.circulation_air_start + circulation_air_period + circulation_air_duration:
+            pi_ager_init.circulation_air_start = current_time    # Timer-Timestamp aktualisiert
+
+    # Timer fuer (Abluft-)Luftaustausch-Ventilator
+    if (exhaust_air_period == 0 and exhaust_air_duration == 0):
+        status_exhaust_air_timer = False
+        logstring = logstring + ' \n ' +  _('exhaust air timer inactive') + ' (' + _('fan permanent off') +')'
+    elif exhaust_air_period == 0:                      # gleich 0 ist an,  Dauer-Timer
+        status_exhaust_air_timer = True
+        logstring = logstring + ' \n ' +  _('exhaust air timer inactive') + ' (' + _('fan permanent on') +')'
+    elif exhaust_air_duration == 0:                        # gleich 0 ist aus, kein Timer
+        status_exhaust_air_timer = False
+        logstring = logstring + ' \n ' +  _('exhaust air timer inactive') + ' (' + _('fan permanent off') +')'
+    else:
+        if current_time < pi_ager_init.exhaust_air_start + exhaust_air_duration:
+            status_exhaust_air_timer = True                      # (Abluft-)Luftaustausch-Ventilator aus
+            logstring = logstring + ' \n ' +  _('exhaust air timer active') + ' (' + _('fan on') +')'
+            # cl_fact_logger.get_instance().debug(logstring)
+        if current_time >= pi_ager_init.exhaust_air_start + exhaust_air_duration:
+            status_exhaust_air_timer = False                     # (Abluft-)Luftaustausch-Ventilator an
+            logstring = logstring + ' \n ' +  _('exhaust air timer active') + ' (' + _('fan off') +')'
+            # cl_fact_logger.get_instance().debug(logstring)
+        if current_time >= pi_ager_init.exhaust_air_start + exhaust_air_period + exhaust_air_duration:
+            pi_ager_init.exhaust_air_start = current_time       # Timer-Timestamp aktualisiert
+
+    logstring = logstring + ' \n ' + pi_ager_names.logspacer2
+    # Timer fuer UV-Licht
+    if uv_modus == 0:                               # Modus 0 UV-Licht aus
+        status_uv = False                           # UV-Licht aus
+        logstring = logstring + ' \n ' +  _('modus uv-light') + ': ' + _('off')
+        # cl_fact_logger.get_instance().debug(logstring)
+
+    if uv_modus == 1:                               # Modus 1 = EIN/AUS Dauer
+        logstring = logstring + ' \n ' +  _('modus uv-light') + ': ' + _('on')
+        if (uv_period == 0 and uv_duration == 0):   # beide 0: kein Timer
+            status_uv = False
+            logstring = logstring + ' \n ' +  _('uv-light timer inactive') + ' (' + _('uv-light permanent off') +')'
+        elif uv_duration == 0:                      # EIN Dauer gleich 0, kein Timer, dauernd AUS
+            status_uv = False
+            logstring = logstring + ' \n ' +  _('uv-light timer inactive') + ' (' + _('uv-light permanent off') +')'
+        elif uv_period == 0:                        # AUS Dauer gleich 0, kein Timer, dauernd EIN
+            status_uv = True
+            logstring = logstring + ' \n ' +  _('uv-light timer inactive') + ' (' + _('uv-light permanent on') +')'
+        else:                                       # beide nicht null, Timer
+            if pi_ager_init.uv_stoptime == pi_ager_init.system_starttime:           # first run
+                pi_ager_init.uv_stoptime = pi_ager_init.uv_starttime + uv_duration
+                status_uv = False
+            if current_time >= pi_ager_init.uv_starttime and current_time <= pi_ager_init.uv_stoptime:
+                status_uv = True                     # UV-Licht an
+                logstring = logstring + ' \n ' +  _('uv-light timer active') + ' (' + _('uv-light on') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+                # cl_fact_logger.get_instance().debug('UV-Licht Startzeit: ' + convert(pi_ager_init.uv_starttime))
+                # cl_fact_logger.get_instance().debug('UV-Licht Stoppzeit: ' + convert(pi_ager_init.uv_stoptime))
+                # cl_fact_logger.get_instance().debug('UV-Licht duration: ' + str(uv_duration))
+            else:
+                status_uv = False                      # UV-Licht aus
+                logstring = logstring + ' \n ' +  _('uv-light timer active') + ' (' + _('uv-light off') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+                # cl_fact_logger.get_instance().debug('UV-Licht Stoppzeit: ' + convert(pi_ager_init.uv_stoptime))
+                # cl_fact_logger.get_instance().debug('UV-Licht Startzeit: ' + convert(pi_ager_init.uv_starttime))
+                # cl_fact_logger.get_instance().debug('UV-Licht period: ' + str(uv_period))
+
+            if current_time > pi_ager_init.uv_stoptime:
+                pi_ager_init.uv_starttime = current_time + uv_period  # Timer-Timestamp aktualisiert
+                pi_ager_init.uv_stoptime = pi_ager_init.uv_starttime + uv_duration
+
+    if uv_modus == 2:                         # Modus 2 Zeitstempel/Dauer
+        if (uv_duration == 0):
+            status_uv = False                 # UV-Licht aus
+            logstring = logstring + ' \n ' +  _('uv-light timestamp inactive') + ' (' + _('uv-light permanent off') +')'
+        else:
+            now = datetime.datetime.now()
+            year_now = now.year
+            month_now = now.month
+            day_now = now.day
+
+            if (uv_settings_changed == True):
+                pi_ager_init.uv_starttime = datetime.datetime(year_now, month_now, day_now, switch_on_uv_hour, switch_on_uv_minute, 0, 0).timestamp()
+                pi_ager_init.uv_stoptime = pi_ager_init.uv_starttime + uv_duration
+                uv_settings_changed = False
+
+            if current_time >= pi_ager_init.uv_starttime and current_time <= pi_ager_init.uv_stoptime:
+                status_uv = True                     # UV-Licht an
+                logstring = logstring + ' \n ' +  _('uv-light timestamp active') + ' (' + _('uv-light on') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+            else:
+                status_uv = False                      # UV-Licht aus
+                logstring = logstring + ' \n ' +  _('uv-light timestamp active') + ' (' + _('uv-light off') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+
+            if (current_time > pi_ager_init.uv_stoptime):   # begin a new cycle
+                pi_ager_init.uv_starttime = datetime.datetime(year_now, month_now, day_now, switch_on_uv_hour, switch_on_uv_minute, 0, 0).timestamp()
+                pi_ager_init.uv_stoptime = pi_ager_init.uv_starttime + uv_duration
+
+    status_uv_manual = pi_ager_database.get_status_uv_manual()
+    if (status_uv_manual == 0):
+        logstring = logstring + ' \n ' +  _('UV light manual off')
+    else:
+        logstring = logstring + ' \n ' +  _('UV light automatic mode on')
+    logstring = logstring + ' \n ' + pi_ager_names.logspacer2
+
+    # Timer fuer Licht
+    if light_modus == 0:                            # Modus 0 Licht aus
+        status_light = False                        # Licht aus
+        logstring = logstring + ' \n ' +  _('modus light') + ': ' + _('off')
+        # cl_fact_logger.get_instance().debug(logstring)
+
+    if light_modus == 1:                            # Modus 1 = EIN/AUS Dauer
+        logstring = logstring + ' \n ' +  _('modus light') + ': ' + _('on')
+        if (light_period == 0 and light_duration == 0):   # beide 0: kein Timer
+            status_light = False
+            logstring = logstring + ' \n ' +  _('light timer inactive') + ' (' + _('light permanent off') +')'
+            # cl_fact_logger.get_instance().info("Light period and duration are both 0")
+        elif light_duration == 0:                   # EIN Dauer gleich 0, kein Timer, dauernd AUS
+            status_light = False
+            logstring = logstring + ' \n ' +  _('light timer inactive') + ' (' + _('light permanent off') +')'
+            # cl_fact_logger.get_instance().info("Only duration is 0")
+        elif light_period == 0:                     # AUS Dauer gleich 0, kein Timer, dauernd EIN
+            status_light = True
+            logstring = logstring + ' \n ' +  _('light timer inactive') + ' (' + _('light permanent on') +')'
+            # cl_fact_logger.get_instance().info("Only period is 0")
+        else:                                       # beide nicht null, Timer
+            if pi_ager_init.light_stoptime == pi_ager_init.system_starttime:         # first run
+                pi_ager_init.light_stoptime = pi_ager_init.light_starttime + light_duration
+                status_light = False
+            if current_time >= pi_ager_init.light_starttime and current_time <= pi_ager_init.light_stoptime:
+                status_light = True                     # Licht an
+                logstring = logstring + ' \n ' +  _('light timer active') + ' (' + _('light on') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+                # cl_fact_logger.get_instance().debug('Licht Startzeit: ' + str(pi_ager_init.light_starttime))
+                # cl_fact_logger.get_instance().debug('Licht Stoppzeit: ' + str(pi_ager_init.light_stoptime))
+                # cl_fact_logger.get_instance().debug('Licht duration: ' + str(light_duration))
+            else:
+                status_light = False                    # Licht aus
+                logstring = logstring + ' \n ' +  _('light timer active') + ' (' + _('light off') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+                # cl_fact_logger.get_instance().debug('Licht Stoppzeit: ' + str(pi_ager_init.light_stoptime))
+                # cl_fact_logger.get_instance().debug('Licht Startzeit: ' + str(pi_ager_init.light_starttime))
+                # cl_fact_logger.get_instance().debug('Licht period: ' + str(light_period))
+
+            if current_time > pi_ager_init.light_stoptime:
+                pi_ager_init.light_starttime = current_time + light_period  # Timer-Timestamp aktualisiert
+                pi_ager_init.light_stoptime = pi_ager_init.light_starttime + light_duration
+
+            # cl_fact_logger.get_instance().info(f"Both not 0, state is {status_light}")
+
+    if light_modus == 2:                         # Modus 2 Zeitstempel/Dauer
+        if (light_duration == 0):
+            status_light = False                 # Licht aus
+            logstring = logstring + ' \n ' +  _('light timestamp inactive') + ' (' + _('light permanent off') +')'
+        else:
+            now = datetime.datetime.now()
+            year_now = now.year
+            month_now = now.month
+            day_now = now.day
+
+            if (light_settings_changed == True):
+                pi_ager_init.light_starttime = datetime.datetime(year_now, month_now, day_now, switch_on_light_hour, switch_on_light_minute, 0, 0).timestamp()
+                pi_ager_init.light_stoptime = pi_ager_init.light_starttime + light_duration
+                light_settings_changed = False
+
+            if current_time >= pi_ager_init.light_starttime and current_time <= pi_ager_init.light_stoptime:
+                status_light = True                     # Licht an
+                logstring = logstring + ' \n ' +  _('light timestamp active') + ' (' + _('light on') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+            else:
+                status_light = False                      # Licht aus
+                logstring = logstring + ' \n ' +  _('light timestamp active') + ' (' + _('light off') +')'
+                # cl_fact_logger.get_instance().debug(logstring)
+
+            if (current_time > pi_ager_init.light_stoptime):    # begin a new cycle
+                pi_ager_init.light_starttime = datetime.datetime(year_now, month_now, day_now, switch_on_light_hour, switch_on_light_minute, 0, 0).timestamp()
+                pi_ager_init.light_stoptime = pi_ager_init.light_starttime + light_duration
+
+    status_light_manual = pi_ager_database.get_status_light_manual()
+    if (status_light_manual == 1):
+        logstring = logstring + ' \n ' +  _('light manual on')
+    else:
+        logstring = logstring + ' \n ' +  _('light automatic mode on')
+
+# --- Ende pi_ager_loop.py, Zeilen 1662-1861 ---
+# --- pi_ager_loop.py, Zeilen 1871-2033 (unverändert, 12 Leerzeichen weniger eingerückt) ---
     if (modus != 4):
         last_humidity_check_state = False
         pi_ager_database.write_current_value(pi_ager_names.status_humidity_check_key, 0)
@@ -691,8 +1073,30 @@ def run_pass():
         gpio.output(pi_ager_gpio_config.gpio_humidifier, pi_ager_names.relay_on)
         gpio.output(pi_ager_gpio_config.gpio_dehumidifier, pi_ager_names.relay_off)
 
-# --- Ende pi_ager_loop.py, Zeilen 1871-1981 ---
-# --- pi_ager_loop.py, Zeilen 2006-2033 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+    # Schalten des UV_Licht
+    if status_uv == True and status_uv_manual == 1:
+        switch_uv_light(pi_ager_names.relay_on)
+        # gpio.output(pi_ager_gpio_config.gpio_uv, pi_ager_names.relay_on)
+    else:   #if status_uv == False or pi_ager_database.get_status_uv_manual() == 0:
+        switch_uv_light(pi_ager_names.relay_off)
+        status_uv = False
+        # gpio.output(pi_ager_gpio_config.gpio_uv, pi_ager_names.relay_off)
+
+    # Schalten des Licht
+    # cl_fact_logger.get_instance().info(f"Status light check befor switch_light is {status_light}")
+    if status_light == True or status_light_manual == 1:
+        switch_light(pi_ager_names.relay_on)
+        # gpio.output(pi_ager_names.gpio_light, pi_ager_names.relay_on)
+    else:   #if status_light == False:   #  and pi_ager_database.get_status_light_manual() == 0:
+        switch_light(pi_ager_names.relay_off)
+        status_light = False
+        # gpio.output(pi_ager_names.gpio_light, pi_ager_names.relay_off)
+
+    # turn on circulation air when uv_check is true and UV-Light is ON
+    if (gpio.input(pi_ager_gpio_config.gpio_uv) == False and uv_check == True):
+        status_circulating_air = True
+
+    # Schalten des Umluft - Ventilators
     if not gpio.input(pi_ager_gpio_config.gpio_heater) or not gpio.input(pi_ager_gpio_config.gpio_cooling_compressor) or not gpio.input(pi_ager_gpio_config.gpio_humidifier) or status_circulating_air == True:
         # gpio.output(pi_ager_gpio_config.gpio_circulating_air, pi_ager_names.relay_on)               # Umluft - Ventilator an
         control_circulating_air( pi_ager_names.relay_on )
@@ -721,7 +1125,7 @@ def run_pass():
     else:
         gpio.output(pi_ager_gpio_config.gpio_exhausting_air, pi_ager_names.relay_off)
         status_exhaust_air = False
-# --- Ende pi_ager_loop.py, Zeilen 2006-2033 ---
+# --- Ende pi_ager_loop.py, Zeilen 1871-2033 ---
 
 # --- pi_ager_helper.py, Zeilen 11-74 (unverändert) ---
 # Read humidity parameter table

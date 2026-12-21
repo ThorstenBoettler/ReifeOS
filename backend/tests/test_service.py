@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from reifeos.config import Settings
-from reifeos.control import ClimateSettings, Mode
+from reifeos.control import ClimateSettings, Mode, TimerSettings
 from reifeos.control import settings as control_settings
 from reifeos.db import Database, history
 from reifeos.service import run
@@ -117,3 +117,10 @@ async def test_stored_climate_settings_are_used(
     caplog.set_level("INFO", logger="reifeos.service")
     await run(Settings(data_dir=tmp_path), stop)
     assert "Climate control: mode 0, 12.5 °C, 80 % (settings from ReifeOS)" in caplog.text
+    assert "No timers" in caplog.text and "no timer settings" in caplog.text
+
+    caplog.clear()
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        await db.write(lambda conn: control_settings.save_timers(conn, TimerSettings()))
+    await run(Settings(data_dir=tmp_path), stop)
+    assert "Climate control" in caplog.text and "No timers" not in caplog.text

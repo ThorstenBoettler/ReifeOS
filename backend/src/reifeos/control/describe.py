@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """``reifeos climate``: the control settings in words, with every switching point.
 
+Covers the climate control and the timers of fans, light and UV light.
+
 Meant for checking on the Pi that an import arrived as intended. The switching points
 are computed from the same parameters the control uses.
 """
@@ -15,6 +17,7 @@ from reifeos.control.climate import (
     humidifier_on_at,
 )
 from reifeos.control.settings import ControlSetup
+from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
 
 MODE_NAMES = {
     Mode.COOLING: "Kühlen",
@@ -90,6 +93,47 @@ def humidity_lines(p: ClimateParameters) -> list[tuple[str, str]]:
     return lines
 
 
+def _duration(seconds: int) -> str:
+    if seconds >= 3600 and seconds % 3600 == 0:
+        return f"{seconds // 3600} h"
+    if seconds % 60 == 0:
+        return f"{seconds // 60} min"
+    return f"{seconds} s"
+
+
+def fan_timer_text(timer: FanTimer) -> str:
+    if timer.on_s == 0:
+        return "Timer: aus"
+    if timer.off_s == 0:
+        return "Timer: immer an"
+    return f"Timer: {_duration(timer.on_s)} an, {_duration(timer.off_s)} Pause"
+
+
+def light_timer_text(timer: LightTimer) -> str:
+    if timer.mode == LightMode.OFF or timer.on_s == 0:
+        return "aus"
+    if timer.mode == LightMode.DAILY:
+        at = f"{timer.switch_on_hour:02d}:{timer.switch_on_minute:02d}"
+        return f"täglich ab {at} Uhr für {_duration(timer.on_s)}"
+    if timer.off_s == 0:
+        return "immer an"
+    return f"{_duration(timer.on_s)} an, {_duration(timer.off_s)} aus, beginnt beim Start mit „an“"
+
+
+def timer_lines(p: TimerParameters) -> list[tuple[str, str]]:
+    uv = light_timer_text(p.uv)
+    if not p.uv_enabled:
+        uv = f"pausiert, bleibt aus (Timer: {uv})"
+    elif p.uv_circulation and uv != "aus":
+        uv += ", die Umluft läuft mit"
+    return [
+        ("Umluft", f"läuft mit Kühlung, Heizung und Befeuchter; {fan_timer_text(p.circulation)}"),
+        ("Abluft", fan_timer_text(p.exhaust)),
+        ("UV-Licht", uv),
+        ("Licht", light_timer_text(p.light)),
+    ]
+
+
 def describe(setup: ControlSetup) -> list[str]:
     """The lines ``reifeos climate`` prints."""
     if setup.climate is None:
@@ -100,8 +144,17 @@ def describe(setup: ControlSetup) -> list[str]:
         ("Sollwerte", f"{_temp(p.setpoint_temperature)}, {_number(p.setpoint_humidity, 0)} %"),
         *temperature_lines(p),
         *humidity_lines(p),
-        ("Umluft", "läuft mit Kühlung, Heizung und Befeuchter"),
     ]
+    if setup.timers is not None:
+        rows += timer_lines(setup.timers.parameters())
+    else:
+        rows += [
+            ("Umluft", "läuft mit Kühlung, Heizung und Befeuchter"),
+            ("Abluft", "nur zum Entfeuchten"),
+            ("UV-Licht", OFF),
+            ("Licht", OFF),
+            ("", setup.timers_problem or "Es gibt keine Einstellungen für die Zeitsteuerung."),
+        ]
     offsets = setup.humidity_offsets
     rows.append(
         (
@@ -114,7 +167,8 @@ def describe(setup: ControlSetup) -> list[str]:
     lines = [f"Regelung (Quelle: {setup.source})"]
     lines += [f"  {label:<{width}}{text}" for label, text in rows]
     lines.append(
-        "Noch nicht dabei: Zeitsteuerung von Umluft, Abluft, Licht und UV (Schritt 2.4), "
-        "Einschaltverzögerung des Kompressors und Abtauen (Schritt 2.5)."
+        "Noch nicht dabei: Einschaltverzögerung des Kompressors und Abtauen (Schritt 2.5), "
+        "Schalter am Schrank (Schritt 2.7), Licht von Hand (Display und API, Schritte 2.10 "
+        "und 3.2)."
     )
     return lines

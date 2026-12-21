@@ -130,3 +130,6 @@ class Hardware:
     clock: Callable[[], float] = time.monotonic
     """Seconds in the cabinet's time, for the timers of the control: real time on the
     Pi, simulated time with the simulator (which can run in time-lapse)."""
+    wall_clock: Callable[[], float] = time.time
+    """Unix time in the cabinet's time, for the timers that switch at a time of day
+    (light and UV light); with the simulator it runs in time-lapse as well."""

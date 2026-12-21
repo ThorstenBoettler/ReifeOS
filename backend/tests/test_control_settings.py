@@ -6,13 +6,16 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from reifeos.control import ClimateSettings, Dehumidification, Mode
+from reifeos.control import ClimateSettings, Dehumidification, LightMode, Mode, TimerSettings
 from reifeos.control import settings as control_settings
 from reifeos.control.settings import (
+    FanTimerSettings,
     HumidityOffsets,
+    LightTimerSettings,
     SettingsError,
     humidity_offsets_from_piager,
     settings_from_piager,
+    timers_from_piager,
 )
 from reifeos.db import Database, calibrations, settings
 from reifeos.db._common import JsonValue
@@ -190,3 +193,116 @@ async def test_load_without_or_with_broken_settings(db: Database) -> None:
     setup = await db.read(control_settings.load)
     assert setup.climate is None
     assert "saturation_point" in setup.problem
+
+
+# --- timers (step 2.4) ----------------------------------------------------------------------
+
+# Thorsten's cabinet: circulation fan always on, no exhaust timer, UV light "always on"
+# but paused, light off
+PIAGER_400_TIMERS: dict[str, JsonValue] = {
+    "circulation_air_period": 0.0,
+    "circulation_air_duration": 86400.0,
+    "exhaust_air_period": 86400.0,
+    "exhaust_air_duration": 0.0,
+    "uv_modus": 1.0,
+    "uv_duration": 86400.0,
+    "uv_period": 0.0,
+    "switch_on_uv_hour": 11.0,
+    "switch_on_uv_minute": 30.0,
+    "uv_check": 0.0,
+    "light_modus": 1.0,
+    "light_duration": 0.0,
+    "light_period": 86400.0,
+    "switch_on_light_hour": 12.0,
+    "switch_on_light_minute": 30.0,
+}
+
+
+def test_timers_of_thorstens_cabinet() -> None:
+    values: dict[str, JsonValue] = {
+        "piager.config": PIAGER_400 | PIAGER_400_TIMERS,
+        "piager.current_values": {"status_uv_manual": 0},
+    }
+    timers = timers_from_piager(values)
+    assert timers.circulation == FanTimerSettings(on_s=86400, off_s=0)
+    assert timers.exhaust == FanTimerSettings(on_s=0, off_s=86400)
+    assert timers.uv == LightTimerSettings(
+        mode=LightMode.INTERVAL, on_s=86400, off_s=0, switch_on_hour=11, switch_on_minute=30
+    )
+    assert timers.light.mode == LightMode.INTERVAL and timers.light.on_s == 0
+    assert (timers.uv_enabled, timers.uv_circulation) == (False, False)
+    p = timers.parameters()
+    assert (p.circulation.on_s, p.light.switch_on_hour, p.uv_enabled) == (86400, 12, False)
+
+
+def test_uv_light_stays_paused_without_its_switch_in_the_import() -> None:
+    """Imports from before step 2.4 have no piager.current_values."""
+    values: dict[str, JsonValue] = {"piager.config": PIAGER_400 | PIAGER_400_TIMERS}
+    assert timers_from_piager(values).uv_enabled is False
+    values["piager.current_values"] = {"status_uv_manual": 1.0}
+    assert timers_from_piager(values).uv_enabled is True
+
+
+def test_missing_timer_keys_keep_the_defaults() -> None:
+    values: dict[str, JsonValue] = {
+        "piager.config": {"uv_check": 1.0, "light_modus": 2.0},
+        "piager.current_values": {"status_uv_manual": 1},
+    }
+    timers = timers_from_piager(values)
+    assert timers == TimerSettings(
+        uv_circulation=True, light=TimerSettings().light.model_copy(update={"mode": 2})
+    )
+
+
+def test_invalid_pi_ager_timers_are_reported() -> None:
+    with pytest.raises(SettingsError, match=r"uv\.mode"):
+        timers_from_piager({"piager.config": {"uv_modus": 5.0}})
+    with pytest.raises(SettingsError, match=r"exhaust\.on_s"):
+        timers_from_piager({"piager.config": {"exhaust_air_duration": -60.0}})
+    with pytest.raises(ValidationError):
+        LightTimerSettings(switch_on_hour=24)
+
+
+async def test_import_of_a_new_pi_ager_gives_the_default_timers(db: Database, piager: Path) -> None:
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert {"timers", "piager.current_values"} <= set(report.settings)
+    stored = await db.read(lambda c: settings.get(c, "piager.current_values"))
+    assert stored == {"status_uv_manual": 1.0}
+    setup = await db.read(control_settings.load)
+    assert setup.timers == TimerSettings()
+    assert setup.timers_problem == ""
+
+
+async def test_import_with_unusable_timers_keeps_the_climate_control(
+    db: Database, piager: Path
+) -> None:
+    with sqlite3.connect(piager) as conn:
+        conn.execute("INSERT INTO config (key, value, last_change) VALUES ('light_modus', 7, 2)")
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert any("Zeitsteuerung nicht übernommen" in w for w in report.warnings)
+    assert "timers" not in report.settings and "climate" in report.settings
+    setup = await db.read(control_settings.load)
+    assert setup.climate is not None and setup.timers is None
+    assert "light.mode" in setup.timers_problem
+
+
+async def test_load_timers_own_before_imported(db: Database) -> None:
+    values: dict[str, JsonValue] = {"piager.config": PIAGER_400 | PIAGER_400_TIMERS}
+    await db.write(lambda c: settings.save(c, values))
+    setup = await db.read(control_settings.load)
+    assert setup.timers == timers_from_piager(values)
+
+    own = TimerSettings(exhaust=FanTimerSettings(on_s=60, off_s=120))
+    await db.write(lambda c: control_settings.save_timers(c, own))
+    assert (await db.read(control_settings.load)).timers == own
+
+    await db.write(lambda c: settings.save(c, {"timers": {"exhaust": {"on_s": "lang"}}}))
+    setup = await db.read(control_settings.load)
+    assert setup.timers is None and setup.climate is not None
+    assert "ungültig" in setup.timers_problem
+
+
+async def test_no_timers_without_any_settings(db: Database) -> None:
+    setup = await db.read(control_settings.load)
+    assert (setup.timers, setup.timers_problem) == (None, "")

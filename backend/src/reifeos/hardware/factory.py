@@ -1,16 +1,42 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Builds the hardware described by the configuration."""
 
+import dataclasses
+from collections.abc import Mapping
+
 from reifeos.config import HardwareBackend, Settings
 from reifeos.hardware import gpio
 from reifeos.hardware.climate import I2CClimateSensor
 from reifeos.hardware.i2c import I2CBus
-from reifeos.hardware.interfaces import Hardware
+from reifeos.hardware.interfaces import Hardware, Relay, RelayBoard
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
     build_simulated_hardware,
 )
+
+
+class MirroredRelays:
+    """Relays that switch a second board along with the first one.
+
+    The simulator with ``gpio_relays``: the simulated cabinet reacts to the relays, and
+    the real ones on the GPIO header click along. The states are the first board's.
+    """
+
+    def __init__(self, primary: RelayBoard, mirror: RelayBoard) -> None:
+        self.primary = primary
+        self.mirror = mirror
+
+    async def set(self, relay: Relay, on: bool) -> None:
+        await self.primary.set(relay, on)
+        await self.mirror.set(relay, on)
+
+    def states(self) -> Mapping[Relay, bool]:
+        return self.primary.states()
+
+    async def all_off(self) -> None:
+        await self.primary.all_off()
+        await self.mirror.all_off()
 
 
 def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
@@ -32,6 +58,9 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
         display=hw.display,
         camera=hw.camera,
     )
+    if sim.gpio_relays:
+        real = gpio.open_gpio_relays(active_low=hw.relays_active_low)
+        hardware = dataclasses.replace(hardware, relays=MirroredRelays(hardware.relays, real))
     return hardware, cabinet
 
 

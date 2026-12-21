@@ -157,3 +157,55 @@ def test_climate_command_without_settings(
     config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
     assert main(["--config", str(config), "climate"]) == 0
     assert "Regelung aus: Es gibt noch keine Regelungseinstellungen" in capsys.readouterr().out
+
+
+def test_settings_command_shows_and_changes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import asyncio
+    import json
+
+    from reifeos.control import settings as control_settings
+    from reifeos.db import Database
+
+    async def create() -> None:
+        async with Database(tmp_path / "reifeos.sqlite3"):
+            pass
+
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    base = ["--config", str(config), "settings"]
+    assert main([*base, "show"]) == EXIT_FAILURE
+    assert "Keine Datenbank" in capsys.readouterr().err
+
+    asyncio.run(create())
+    assert main([*base, "show"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"climate": None, "timers": None}
+
+    change = '{"exhaust": {"on_s": 60, "off_s": 120}, "uv_enabled": false}'
+    assert main([*base, "set", "timers", change]) == 0
+    out = capsys.readouterr().out
+    assert "sudo systemctl restart reifeos" in out
+    assert main([*base, "show", "timers"]) == 0
+    timers = json.loads(capsys.readouterr().out)
+    assert timers["exhaust"] == {"on_s": 60, "off_s": 120}
+    assert timers["uv_enabled"] is False
+    assert timers["circulation"] == {"on_s": 86400, "off_s": 0}  # the default stays
+
+    assert main([*base, "set", "timers", '{"light": {"mode": 9}}']) == EXIT_FAILURE
+    assert "timers nicht geändert: light.mode" in capsys.readouterr().err
+    assert main([*base, "set", "climate", "{setpoint: 3}"]) == EXIT_FAILURE
+    assert "Kein gültiges JSON" in capsys.readouterr().err
+    assert main([*base, "set", "climate", "[1]"]) == EXIT_FAILURE
+    assert "JSON-Objekt" in capsys.readouterr().err
+
+    assert main([*base, "set", "climate", '{"setpoint_temperature": 3.5}']) == 0
+    capsys.readouterr()
+
+    async def load() -> control_settings.ControlSetup:
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            return await db.read(control_settings.load)
+
+    setup = asyncio.run(load())
+    assert setup.climate is not None and setup.climate.setpoint_temperature == 3.5
+    assert setup.timers is not None and setup.timers.exhaust.on_s == 60
