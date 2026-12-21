@@ -9,6 +9,9 @@ from pathlib import Path
 import pytest
 
 from reifeos.config import Settings
+from reifeos.control import ClimateSettings, Mode
+from reifeos.control import settings as control_settings
+from reifeos.db import Database, history
 from reifeos.service import run
 
 
@@ -89,3 +92,28 @@ async def test_service_fails_when_core_returns_early(
     monkeypatch.setattr("reifeos.service.Core.run", quitting_run)
     with pytest.raises(RuntimeError, match="unexpectedly"):
         await asyncio.wait_for(run(Settings(data_dir=tmp_path)), timeout=2)
+
+
+async def test_without_climate_settings_the_control_stays_off(tmp_path: Path) -> None:
+    stop = asyncio.Event()
+    stop.set()
+    await run(Settings(data_dir=tmp_path), stop)
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        events = await db.read(history.events)
+    inactive = [e for e in events if e.kind == "control_inactive"]
+    assert len(inactive) == 1
+    assert inactive[0].severity == "warning"
+    assert "import-piager" in inactive[0].message
+
+
+async def test_stored_climate_settings_are_used(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        climate = ClimateSettings(mode=Mode.COOLING, setpoint_temperature=12.5)
+        await db.write(lambda conn: control_settings.save_climate(conn, climate))
+    stop = asyncio.Event()
+    stop.set()
+    caplog.set_level("INFO", logger="reifeos.service")
+    await run(Settings(data_dir=tmp_path), stop)
+    assert "Climate control: mode 0, 12.5 °C, 80 % (settings from ReifeOS)" in caplog.text

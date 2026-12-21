@@ -116,6 +116,11 @@ class SimulatedCabinet:
         self.advance((now - self._last_clock) * self.speed)
         self._last_clock = now
 
+    def now(self) -> float:
+        """Simulated seconds since the start (follows ``speed`` and :meth:`advance`)."""
+        self.update()
+        return self.elapsed_s
+
     def advance(self, seconds: float) -> None:
         """Advance the model by ``seconds`` of simulated time with the current relays."""
         remaining = max(0.0, seconds)
@@ -291,4 +296,5 @@ def build_simulated_hardware(
         scales=tuple(SimScale(cabinet, i) for i in range(cabinet.scale_count)),
         display=SimDisplay(cabinet) if display else None,
         camera=SimCamera(cabinet) if camera else None,
+        clock=cabinet.now,
     )

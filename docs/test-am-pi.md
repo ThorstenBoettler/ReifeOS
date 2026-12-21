@@ -138,3 +138,74 @@ Solange der Dienst mit `backend = "raspberry_pi"` läuft, gehören ihm die Relai
 
 **Fertig, wenn:** Der Test-Pi zeigt plausible Werte, und ein abgezogener Sensor löst einen
 Alarm aus statt eines Absturzes.
+
+## 2.3 Regelung von Temperatur und Feuchte
+
+Ob die Regelung richtig schaltet, prüfen die automatischen Tests: In jeder Betriebsart
+trifft sie dieselben Entscheidungen wie Pi-Agers Originalcode, und im Simulator hält sie
+die Sollwerte. Am Test-Pi geht es darum, dass die eigenen Pi-Ager-Einstellungen ankommen
+und der Dienst damit regelt. Dafür läuft der Dienst mit dem Simulator, ein Sensor ist
+nicht nötig.
+
+### Einstellungen aus Pi-Ager übernehmen
+
+Die Kopie der Pi-Ager-Datenbank aus [Schritt 0.3](einrichtung.md) auf den Test-Pi
+kopieren (am Mac) und dort importieren:
+
+```sh
+scp kopie.sqlite3 pi@reifeos-test.local:/tmp/pi-ager.sqlite3
+ssh -t pi@reifeos-test.local
+
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo -u reifeos reifeos climate
+```
+
+`reifeos climate` zeigt, womit der Dienst regeln wird. Mit den Einstellungen aus dem
+Schrank (Stand der Kopie vom 21.12.2026):
+
+```text
+Regelung (Quelle: ReifeOS)
+  Betriebsart     0 Kühlen
+  Sollwerte       7,0 °C, 75 %
+  Kühlung         ein ab 8,0 °C, aus bei 7,0 °C
+  Heizung         bleibt aus
+  Befeuchter      bleibt aus
+  Entfeuchten     bleibt aus
+  Umluft          läuft mit Kühlung, Heizung und Befeuchter
+  Feuchte-Offset  innen 0,0 %, außen 0,0 %
+```
+
+Die Werte müssen zu dem passen, was Pi-Ager auf der Einstellungsseite zeigt.
+
+### Dienst regeln lassen
+
+In `/etc/reifeos/reifeos.toml` unter `[hardware]` muss `backend = "simulator"` stehen
+(nach der Prüfung von 2.2 steht dort vielleicht noch `raspberry_pi`). Damit es nicht eine
+halbe Stunde dauert, bis der simulierte Schrank von 20 °C auf 7 °C abgekühlt ist, unter
+`[simulator]` den Zeitraffer einschalten: `speed = 60`, eine Minute ist dann eine
+simulierte Stunde.
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml      # backend = "simulator", speed = 60
+sudo systemctl start reifeos
+journalctl -u reifeos -f                 # Log mitlesen, Ende mit Ctrl+C
+```
+
+Erwartet, gleich nach dem Start:
+
+```text
+Climate control: mode 0, 7.0 °C, 75 % (settings from ReifeOS)
+Relay cooling on (control)
+Relay circulation_fan on (control)
+```
+
+Nach etwa 40 Sekunden folgen `Relay cooling off (control)` und `Relay circulation_fan
+off (control)`, danach schaltet die Kühlung etwa jede halbe Minute wieder ein und aus.
+Im Zeitraffer liegen zwischen zwei Messungen zehn simulierte Minuten, deshalb schwingt
+die Temperatur dabei weiter als im echten Schrank. Zum Schluss `speed` wieder auf `1.0`
+setzen und den Dienst neu starten.
+
+**Fertig, wenn:** Für jede Betriebsart liefert die neue Funktion bei gleichen Eingaben
+dieselben Schaltentscheidungen wie das Original (Tests in der CI), und der Simulator hält
+die Sollwerte.

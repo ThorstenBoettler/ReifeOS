@@ -47,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
     )
+    commands.add_parser(
+        "climate",
+        help="Regelung anzeigen: Betriebsart, Sollwerte und alle Schaltpunkte",
+        description="Zeigt, womit der Dienst beim nächsten Start regelt: die gespeicherten "
+        "Einstellungen oder die aus dem Pi-Ager-Import.",
+    )
     _add_relay_parser(commands)
     sensor = commands.add_parser(
         "sensor",
@@ -182,6 +188,40 @@ def _sensor(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK if ok else EXIT_FAILURE
 
 
+def _climate(settings: Settings) -> int:
+    import sqlite3
+
+    from reifeos.control import describe
+    from reifeos.control import settings as control_settings
+    from reifeos.db.database import connect
+
+    path = settings.database_path
+    try:
+        path.stat()
+    except FileNotFoundError:
+        print(f"reifeos: Keine Datenbank unter {path}, der Dienst legt sie an.", file=sys.stderr)
+        return EXIT_FAILURE
+    except PermissionError:
+        print(
+            f"reifeos: Keine Leserechte für {path}, bitte als Dienstbenutzer aufrufen: "
+            "sudo -u reifeos reifeos climate",
+            file=sys.stderr,
+        )
+        return EXIT_FAILURE
+    try:
+        conn = connect(path, read_only=True)
+        try:
+            setup = control_settings.load(conn)
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        print(f"reifeos: {path} lässt sich nicht lesen: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    for line in describe.describe(setup):
+        print(line)
+    return EXIT_OK
+
+
 def _show_config(settings: Settings) -> int:
     print(settings.model_dump_json(indent=2))
     print(f"# Datenbank: {settings.database_path}")
@@ -209,4 +249,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _relay(settings, args)
     if args.command == "sensor":
         return _sensor(settings, args)
+    if args.command == "climate":
+        return _climate(settings)
     return _show_config(settings)

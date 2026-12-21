@@ -103,7 +103,7 @@ async def test_scale_calibrations_match_pi_ager(db: Database, piager: Path) -> N
 async def test_meat_probe_types_become_calibrations(db: Database, piager: Path) -> None:
     report = await db.write(lambda c: import_piager(c, piager))
     stored = await db.read(calibrations.get_all)
-    assert report.calibrations == ["scale_1", "scale_2", "meat_probe_1", "meat_probe_4"]
+    assert report.calibrations == ["climate", "scale_1", "scale_2", "meat_probe_1", "meat_probe_4"]
     assert stored["meat_probe_1"] == {
         "type_id": 3,
         "name": "iGrill2",

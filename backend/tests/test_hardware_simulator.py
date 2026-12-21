@@ -207,3 +207,14 @@ def test_factory_builds_configured_simulator() -> None:
     assert len(hardware.scales) == 1
     assert cabinet.parameters == CabinetParameters(ambient_temperature=25.0)
     assert (cabinet.speed, cabinet.noise) == (10, False)
+
+
+def test_clock_runs_in_simulated_time() -> None:
+    now = [100.0]
+    cabinet = SimulatedCabinet(speed=60, clock=lambda: now[0])
+    hardware = build_simulated_hardware(cabinet)
+    assert hardware.clock() == 0.0
+    now[0] += 10  # ten real seconds are ten simulated minutes
+    assert hardware.clock() == 600.0
+    cabinet.advance(30)
+    assert hardware.clock() == 630.0

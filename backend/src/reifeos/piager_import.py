@@ -10,8 +10,10 @@ What is taken over:
   programs with phases. A program with the same name is replaced.
 * **Settings**: the ``config`` table and the parameter tables (control offsets,
   defrost, alarms, messenger events, sensor types, humidity offsets) are stored
-  unchanged under ``piager.*`` keys. Phase 2 defines ReifeOS' own settings and maps
-  them from there, so nothing is lost or guessed now.
+  unchanged under ``piager.*`` keys, so nothing is lost. ReifeOS' own settings are
+  mapped from there as each step defines them: from step 2.3 the climate control
+  (key ``climate``) and the humidity offsets of the climate sensors (calibrations
+  ``climate`` and ``climate_external``), see :mod:`reifeos.control.settings`.
 * **Calibrations** of both scales and of the configured meat probes.
 * **History**: measurements (``all_sensors``), weights (``all_scales``) and relay
   changes (``*_status``), only into a database without history of its own.
@@ -28,6 +30,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from reifeos.control import settings as control_settings
 from reifeos.db import calibrations, programs, settings
 from reifeos.db._common import JsonValue, now
 from reifeos.db.programs import Phase
@@ -258,8 +261,17 @@ def _import_settings(
         "pi_ager_version": report.pi_ager_version,
         "program_ids": program_ids,
     }
+    try:
+        climate = control_settings.settings_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(f"Regelung nicht übernommen, sie bleibt aus: {exc}")
+    else:
+        values[control_settings.CLIMATE_KEY] = climate.model_dump(mode="json")
     settings.save(conn, values, timestamp)
     report.settings = sorted(values)
+    offsets = control_settings.humidity_offsets_from_piager(values)
+    control_settings.save_humidity_offsets(conn, offsets, timestamp)
+    report.calibrations.extend(sorted(offsets))
 
 
 def _import_calibrations(

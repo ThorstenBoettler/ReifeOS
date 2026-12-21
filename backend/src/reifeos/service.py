@@ -9,6 +9,8 @@ from collections.abc import Iterator
 
 from reifeos import __version__, systemd
 from reifeos.config import Settings
+from reifeos.control import ClimateStrategy
+from reifeos.control import settings as control_settings
 from reifeos.core import Core
 from reifeos.db import Database, history
 from reifeos.hardware import create_hardware
@@ -58,7 +60,25 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                     conn, "service_started", "info", data={"version": __version__}
                 )
             )
-            await _serve(Core(settings.core, hardware, db), stop)
+            setup = await db.read(control_settings.load)
+            core = Core(
+                settings.core,
+                hardware,
+                db,
+                strategy=ClimateStrategy(setup.climate, clock=hardware.clock),
+                humidity_offsets=setup.humidity_offsets,
+            )
+            if setup.climate is None:
+                await core.events.emit("control_inactive", "warning", setup.problem)
+            else:
+                logger.info(
+                    "Climate control: mode %d, %.1f °C, %.0f %% (settings from %s)",
+                    setup.climate.mode,
+                    setup.climate.setpoint_temperature,
+                    setup.climate.setpoint_humidity,
+                    setup.source,
+                )
+            await _serve(core, stop)
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")
 

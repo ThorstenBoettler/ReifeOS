@@ -108,3 +108,52 @@ def test_pi_backend_without_gpio_fails_and_may_be_restarted(
     )
     # not EXIT_CONFIG: systemd restarts the service, e.g. once `reifeos relay` has ended
     assert main(["--config", str(path), "run"]) == EXIT_FAILURE
+
+
+def test_climate_command_shows_the_switching_points(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import asyncio
+
+    from reifeos.control import ClimateSettings, Mode
+    from reifeos.control import settings as control_settings
+    from reifeos.db import Database
+
+    async def store() -> None:
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            climate = ClimateSettings(mode=Mode.COOLING_HUMIDIFYING, setpoint_temperature=7)
+            await db.write(lambda conn: control_settings.save_climate(conn, climate))
+            await db.write(
+                lambda conn: control_settings.save_humidity_offsets(conn, {"climate": 1.5})
+            )
+
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    assert main(["--config", str(config), "climate"]) == EXIT_FAILURE
+    assert "Keine Datenbank" in capsys.readouterr().err
+
+    asyncio.run(store())
+    assert main(["--config", str(config), "climate"]) == 0
+    out = capsys.readouterr().out
+    assert "Regelung (Quelle: ReifeOS)" in out
+    assert "1 Kühlen mit Befeuchtung" in out
+    assert "Kühlung         ein ab 8,3 °C, aus bei 6,7 °C" in out
+    assert "Feuchte-Offset  innen 1,5 %, außen 0,0 %" in out
+
+
+def test_climate_command_without_settings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import asyncio
+
+    from reifeos.db import Database
+
+    async def create() -> None:
+        async with Database(tmp_path / "reifeos.sqlite3"):
+            pass
+
+    asyncio.run(create())
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    assert main(["--config", str(config), "climate"]) == 0
+    assert "Regelung aus: Es gibt noch keine Regelungseinstellungen" in capsys.readouterr().out

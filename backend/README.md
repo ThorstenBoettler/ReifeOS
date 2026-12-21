@@ -68,6 +68,40 @@ Konfiguration (`sensor_type`, `sensor_address`, `external_sensor_type` ...). Der
 liest direkt am Bus, auch wenn der Dienst noch mit dem Simulator läuft. Zugriff über
 `/dev/i2c-3`, der Benutzer braucht die Gruppe `i2c`.
 
+## Regelung
+
+Der Dienst regelt Temperatur und Feuchte wie Pi-Ager: fünf Betriebsarten (Kühlen,
+Kühlen mit Befeuchtung, Heizen mit Befeuchtung, Automatik mit Befeuchtung, Automatik mit
+Be- und Entfeuchtung), Hysteresen, Offsets und Verzögerungen nach Solltemperatur aus den
+Pi-Ager-Tabellen, die Befeuchter-Sperre nach der Kühlung, der Nachlauf des Entfeuchters
+und der Vergleich der absoluten Feuchte innen und außen vor dem Einschalten der Abluft.
+Die Umluft läuft mit Kühlung, Heizung und Befeuchter. Die Feuchte-Offsets der
+Klimasensoren rechnet der Kern auf jede Messung auf.
+
+Die Einstellungen kommen aus dem Pi-Ager-Import (ab Schritt 3.2 auch aus der Oberfläche)
+und werden beim Start des Dienstes gelesen. Ohne Einstellungen bleiben alle Relais aus,
+und das Log meldet `control_inactive`. Was der Dienst damit macht:
+
+```sh
+sudo -u reifeos reifeos climate   # Betriebsart, Sollwerte und alle Schaltpunkte
+```
+
+Die Tests vergleichen die Schaltentscheidungen in jeder Betriebsart mit Pi-Agers
+Originalcode, der dafür unverändert in `tests/piager_reference.py` liegt. Bewusst anders
+als bei Pi-Ager:
+
+- Offsets und Verzögerungen werden für jeden Sollwert neu aus den drei Tabellen
+  berechnet, auch die des Entfeuchters. Pi-Ager rechnet diese nur beim Speichern der
+  Einstellungsseite um, nicht beim Phasenwechsel einer Reifetabelle, und rundet dort die
+  Offsets auf eine Nachkommastelle.
+- Pi-Ager 4.0 hat keine Tabellen, nur einzelne Werte. Sie werden zu Tabellen mit einer
+  Zeile, die für jeden Sollwert gilt.
+- Fällt eine Messung aus, bleiben die Relais, wie sie sind. Nach drei Ausfällen in Folge
+  geht der Schrank in den sicheren Zustand, alle Relais aus. Pi-Ager lässt sie stehen.
+- Noch nicht dabei: die Zeitsteuerung von Umluft, Abluft, Licht und UV (Schritt 2.4, bis
+  dahin bleiben Licht und UV aus) sowie die Einschaltverzögerung des Kompressors und das
+  Abtauen (Schritt 2.5).
+
 ## Aufbau
 
 | Modul | Aufgabe |
@@ -75,6 +109,7 @@ liest direkt am Bus, auch wenn der Dienst noch mit dem Simulator läuft. Zugriff
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit drei überwachten Aufgaben: Messen, Regeln, Speichern; sicherer Zustand bei Sensorausfall |
+| `control/` | Regelung aus Pi-Ager als reine Funktionen (`climate.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`), die Strategie für den Kern und `reifeos climate` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank, die Relais am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
@@ -104,5 +139,6 @@ sudo systemctl start reifeos
 
 Der Verlauf wird nur in eine Datenbank ohne eigenen Verlauf übernommen; sonst mit
 `--no-history` nur Programme, Einstellungen und Kalibrierungen. Ein fehlgeschlagener
-Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*` und
-werden in Phase 2 den ReifeOS-Einstellungen zugeordnet.
+Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*`.
+Was ReifeOS davon schon nutzt, ordnet der Import gleich den eigenen Einstellungen zu,
+seit Schritt 2.3 die Regelung und die Feuchte-Offsets der Klimasensoren.
