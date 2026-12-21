@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# systemd-Unit für den ReifeOS-Kerndienst.
+# Installiert nach /etc/systemd/system/reifeos.service (Installationsskript ab Schritt 1.7).
+
+[Unit]
+Description=ReifeOS Reifeschrank-Steuerung
+Documentation=https://github.com/ThorstenBoettler/ReifeOS
+After=network.target time-sync.target
+# Nie aufgeben: Ein Reifeschrank soll nach einem Fehler immer wieder anlaufen.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/opt/reifeos/venv/bin/reifeos --config /etc/reifeos/reifeos.toml run
+Restart=always
+RestartSec=5
+# Hängt die Ereignisschleife länger als 30 s, startet systemd den Dienst neu.
+WatchdogSec=30
+TimeoutStopSec=20
+
+User=reifeos
+Group=reifeos
+SupplementaryGroups=gpio i2c spi dialout
+StateDirectory=reifeos
+StateDirectoryMode=0750
+ConfigurationDirectory=reifeos
+Environment=PYTHONUNBUFFERED=1
+
+# Härtung: Der Dienst braucht nur sein Datenverzeichnis und die Hardware-Geräte.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

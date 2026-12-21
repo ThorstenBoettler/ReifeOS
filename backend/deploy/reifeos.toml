@@ -1,0 +1,16 @@
+# ReifeOS-Konfiguration (auf dem Pi unter /etc/reifeos/reifeos.toml).
+#
+# Jeder Wert lässt sich auch per Umgebungsvariable setzen, z. B.
+#   REIFEOS_LOG_LEVEL=DEBUG  oder  REIFEOS_HARDWARE__BACKEND=simulator
+# Wirksame Werte anzeigen:  reifeos --config /etc/reifeos/reifeos.toml config
+
+# Verzeichnis für Datenbank und Zustand. Relative Pfade gelten ab dieser Datei.
+data_dir = "/var/lib/reifeos"
+
+# DEBUG, INFO, WARNING oder ERROR
+log_level = "INFO"
+
+[hardware]
+# "simulator"     simulierter Schrank, läuft überall
+# "raspberry_pi"  echte Sensoren und Relais (ab Phase 2)
+backend = "simulator"
