@@ -26,7 +26,9 @@ def notify(state: str, environ: dict[str, str] | None = None) -> bool:
     if address.startswith("@"):  # abstract namespace socket
         address = "\0" + address[1:]
     try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM | socket.SOCK_CLOEXEC) as sock:
+        # Python sockets are close-on-exec anyway (PEP 446); SOCK_CLOEXEC would only
+        # break the development run on macOS, which lacks the flag.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
             sock.connect(address)
             sock.sendall(state.encode())
     except OSError as exc:

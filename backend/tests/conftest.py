@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
+import shutil
+import tempfile
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -32,3 +34,15 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> It
 async def db(tmp_path: Path) -> AsyncIterator[Database]:
     async with Database(tmp_path / "test.sqlite3") as database:
         yield database
+
+
+@pytest.fixture
+def socket_dir() -> Iterator[Path]:
+    """A short directory for unix sockets.
+
+    Socket paths are limited to 104 bytes on macOS (108 on Linux), and pytest's tmp_path
+    under /var/folders/... on macOS is already longer than that.
+    """
+    path = Path(tempfile.mkdtemp(prefix="reifeos-", dir="/tmp"))
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
