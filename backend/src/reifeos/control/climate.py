@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Dateien opt/pi-ager/pi_ager_loop.py (Betriebsarten, Temperatur- und Feuchteregelung,
-# Befeuchter-Sperre, Entfeuchter-Verzögerung, Vergleich der absoluten Feuchte innen und
-# außen) und opt/pi-ager/pi_ager_helper.py (Interpolation der Offsets).
+# Einschaltverzögerung des Kompressors, Sperre beim Abtauen, Befeuchter-Sperre,
+# Entfeuchter-Verzögerung, Vergleich der absoluten Feuchte innen und außen) und
+# opt/pi-ager/pi_ager_helper.py (Interpolation der Offsets).
 # Copyright (C) 2019 The Pi-Ager Project (Claus Fischer) und Pi-Ager-Autoren, siehe README.
 """Control of temperature and humidity, as in Pi-Ager's main loop.
 
 :func:`control_step` is one pass of the control part of Pi-Ager's ``doMainLoop``. It
 works on plain values: the effective :class:`ClimateParameters`, the latest readings,
 the current relay states and the time. What Pi-Ager keeps in global variables between
-two passes (the humidifier's two-point memory, the timers of the humidifier block and
-the dehumidifier delay, the result of the humidity comparison) lives in
-:class:`ClimateState`. Thresholds, the order of the checks and every quirk are
+two passes (the humidifier's two-point memory, the timers of the compressor delay, the
+humidifier block and the dehumidifier delay, the result of the humidity comparison)
+lives in :class:`ClimateState`. Thresholds, the order of the checks and every quirk are
 Pi-Ager's, so the same inputs give the same switching decisions; the tests check that
 against the original functions.
 
@@ -27,14 +28,16 @@ Operating modes (``modus``):
   run on for a while after it is no longer needed. If the outside air is at least as
   humid (absolute humidity) as the inside air, the exhaust fan stays off.
 
-In every mode except 0 the humidifier is blocked while the compressor runs and for
-a few minutes (``delay_humidify``) after it stopped. The circulation fan runs whenever the
-heater, the compressor or the humidifier runs; the timers of the fans, light and UV
-light are in :mod:`reifeos.control.timers`.
+Once the control has switched the compressor off, it stays off for ``delay_cooler``
+seconds, however warm it gets; the pressure in the refrigerant circuit needs that time
+to even out. In every mode except 0 the humidifier is blocked while the compressor runs
+and for a few minutes (``delay_humidify``) after it stopped. The circulation fan runs
+whenever the heater, the compressor or the humidifier runs; the timers of the fans,
+light and UV light are in :mod:`reifeos.control.timers`.
 
-Not here yet: the compressor's switch-on delay and defrosting (step 2.5). Pi-Ager's
-``delay_cooling_compressor`` therefore switches the compressor directly here, as it
-does with ``delay_cooler = 0``.
+While the cabinet defrosts (:mod:`reifeos.control.defrost`), the control does not touch
+the compressor, the heater and the circulation fan: they keep the states the defrosting
+gave them. Everything else, the compressor delay's timer included, carries on.
 """
 
 from collections.abc import Mapping, Sequence
@@ -106,6 +109,9 @@ class ClimateParameters:
     humidity_check_hysteresis: float = 0.2
     """g/m³ the outside air must be drier than the inside air to release the exhaust fan
     again."""
+    compressor_delay_s: int = 60
+    """Seconds the compressor stays off after the control switched it off (Pi-Ager
+    ``delay_cooler``); 0 switches it on again at once."""
 
 
 @dataclass(slots=True)
@@ -120,6 +126,9 @@ class ClimateState:
     """Demand for the exhaust fan to lower the humidity (``status_exhaust_fan``)."""
     humidity_check: bool = False
     """Outside air too humid, exhaust fan blocked (``last_humidity_check_state``)."""
+    compressor_delay_running: bool = False
+    """The compressor was switched off and must not start yet (``cooler_delay_timer_running``)."""
+    compressor_delay_start: float = 0.0
     last_cooling: bool = False
     humidifier_block_running: bool = False
     humidifier_block_start: float = 0.0
@@ -214,19 +223,23 @@ def control_step(
     external: ClimateReading | None,
     relays: Mapping[Relay, bool],
     now: float,
+    *,
+    defrosting: bool = False,
 ) -> dict[Relay, bool]:
     """Decide the climate relays for the current readings.
 
     ``relays`` are the current relay states (Pi-Ager reads them back from the GPIO
     pins), ``now`` is a time in seconds for the timers, e.g. :func:`time.monotonic`.
-    Returns compressor, heater, humidifier, dehumidifier, circulation and exhaust fan.
+    While ``defrosting``, compressor, heater and circulation fan keep their state from
+    ``relays``. Returns compressor, heater, humidifier, dehumidifier, circulation and
+    exhaust fan.
     """
     # Pi-Ager rounds the readings before it compares them; the absolute humidity comes
     # from the unrounded values, as in its sensor classes
     temperature = round(climate.temperature, 2)
     humidity = round(climate.humidity, 2)
     external_temperature = round(external.temperature, 2) if external is not None else None
-    cooling, heating = relays[Relay.COOLING], relays[Relay.HEATING]
+    out = _Outputs(p, state, now, defrosting, relays[Relay.COOLING], relays[Relay.HEATING])
     mode = p.mode
 
     if mode != Mode.AUTOMATIC_DEHUMIDIFYING:
@@ -235,29 +248,30 @@ def control_step(
         state.exhaust_fan = False
         state.dehumidifier = False
         state.humidifier = False
-        heating = False
-        cooling = _simple_cooling(p, temperature, cooling)
+        out.heater(False)
+        _simple_cooling(p, temperature, out)
     elif mode == Mode.COOLING_HUMIDIFYING:
         state.exhaust_fan = False
         state.dehumidifier = False
-        heating = False
-        cooling = _simple_cooling(p, temperature, cooling)
+        out.heater(False)
+        _simple_cooling(p, temperature, out)
         _simple_humidity_control(p, state, humidity)
     elif mode == Mode.HEATING_HUMIDIFYING:
         state.exhaust_fan = False
         state.dehumidifier = False
-        cooling = False
-        heating = _simple_heating(p, temperature, heating)
+        out.compressor(False)
+        _simple_heating(p, temperature, out)
         _simple_humidity_control(p, state, humidity)
     elif mode == Mode.AUTOMATIC:
         state.exhaust_fan = False
         state.dehumidifier = False
-        cooling, heating = _auto_temperature(p, temperature, external_temperature, cooling, heating)
+        _auto_temperature(p, temperature, external_temperature, out)
         _simple_humidity_control(p, state, humidity)
     else:
-        cooling, heating = _auto_temperature(p, temperature, external_temperature, cooling, heating)
+        _auto_temperature(p, temperature, external_temperature, out)
         _simple_humidity_control(p, state, humidity)
         _dehumidity_control(p, state, humidity)
+    cooling, heating = out.cooling, out.heating
 
     blocked = _humidifier_block(p, state, cooling, now)  # every pass, it tracks the compressor
     if state.humidifier and blocked:
@@ -268,6 +282,8 @@ def control_step(
     humidifier = state.humidifier
     dehumidifier = state.dehumidifier and not state.humidifier
     circulation = heating or cooling or humidifier
+    if defrosting:  # control_circulating_air does nothing while defrosting
+        circulation = relays[Relay.CIRCULATION_FAN]
 
     internal_abs = absolute_humidity(climate.temperature, climate.humidity)
     external_abs = (
@@ -289,35 +305,76 @@ def control_step(
 # --- temperature (simple_cooler_temperature_control and friends) ---------------------------
 
 
-def _simple_cooling(p: ClimateParameters, temperature: float, cooling: bool) -> bool:
+@dataclass(slots=True)
+class _Outputs:
+    """Compressor and heater during one pass.
+
+    Pi-Ager's control functions switch the pins one call after the other and later
+    calls read them back, so the order of the calls matters; these methods are those
+    functions, the attributes are the pins.
+    """
+
+    p: ClimateParameters
+    state: ClimateState
+    now: float
+    defrosting: bool
+    cooling: bool
+    heating: bool
+
+    def heater(self, on: bool) -> None:
+        """control_heater"""
+        if not self.defrosting:
+            self.heating = on
+
+    def compressor(self, on: bool) -> None:
+        """delay_cooling_compressor: switching off starts the delay, during which every
+        request to switch on is ignored."""
+        state, delay = self.state, self.p.compressor_delay_s
+        if delay == 0:
+            state.compressor_delay_running = False
+            self._switch_compressor(on)
+            return
+        if self.cooling and not on and not state.compressor_delay_running:
+            state.compressor_delay_start = self.now
+            state.compressor_delay_running = True
+            self._switch_compressor(False)
+        if state.compressor_delay_running and self.now >= state.compressor_delay_start + delay:
+            state.compressor_delay_running = False
+        if not state.compressor_delay_running:
+            self._switch_compressor(on)
+
+    def _switch_compressor(self, on: bool) -> None:
+        """control_cooling_compressor"""
+        if not self.defrosting:
+            self.cooling = on
+
+
+def _simple_cooling(p: ClimateParameters, temperature: float, out: _Outputs) -> None:
     """Two-point control of the compressor with the primary hysteresis (modes 0 and 1)."""
     sp, offset = p.setpoint_temperature, p.cooling_hysteresis_offset
     switch_on, switch_off = p.cooling_hysteresis / 2, -p.cooling_hysteresis / 2
     if temperature >= sp + switch_on + offset:
-        cooling = True
+        out.compressor(True)
     if temperature <= sp + switch_off + offset:
-        cooling = False
-    return cooling
+        out.compressor(False)
 
 
-def _simple_heating(p: ClimateParameters, temperature: float, heating: bool) -> bool:
+def _simple_heating(p: ClimateParameters, temperature: float, out: _Outputs) -> None:
     """Two-point control of the heater with the primary hysteresis (mode 2)."""
     sp, offset = p.setpoint_temperature, p.heating_hysteresis_offset
     switch_on, switch_off = p.cooling_hysteresis / 2, -p.cooling_hysteresis / 2
     if temperature <= sp - switch_on + offset:
-        heating = True
+        out.heater(True)
     if temperature >= sp - switch_off + offset:
-        heating = False
-    return heating
+        out.heater(False)
 
 
 def _auto_temperature(
     p: ClimateParameters,
     temperature: float,
     external_temperature: float | None,
-    cooling: bool,
-    heating: bool,
-) -> tuple[bool, bool]:
+    out: _Outputs,
+) -> None:
     """Compressor and heater together (modes 3 and 4).
 
     Without an external sensor, or if it is warmer than the setpoint, the cabinet is a
@@ -334,16 +391,17 @@ def _auto_temperature(
         on_heater, off_heater = p.cooling_hysteresis / 2, -p.cooling_hysteresis / 2
 
     if temperature <= sp + off_cooling + c_offset or temperature <= sp + h_offset + off_heater:
-        cooling = False
+        out.compressor(False)
     if temperature >= sp - off_heater + h_offset or temperature >= sp - off_cooling + c_offset:
-        heating = False
+        out.heater(False)
     if temperature >= sp + on_cooling + c_offset:
-        cooling = True
-        heating = False
+        out.compressor(True)
+        if out.heating:
+            out.heater(False)
     if temperature <= sp - on_heater + h_offset:
-        heating = True
-        cooling = False
-    return cooling, heating
+        out.heater(True)
+        if out.cooling:
+            out.compressor(False)
 
 
 # --- humidity -----------------------------------------------------------------------------

@@ -24,7 +24,10 @@ def test_a_missing_reading_keeps_the_relays() -> None:
 
 
 def test_decides_every_relay_light_and_uv_stay_off() -> None:
-    strategy = ClimateStrategy(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10))
+    strategy = ClimateStrategy(
+        ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10),
+        protect_compressor_at_start=False,
+    )
     decision = strategy.decide(CabinetStatus(climate=ClimateReading(15.0, 70.0)))
     assert set(decision) == set(Relay)
     assert decision[Relay.COOLING] and decision[Relay.CIRCULATION_FAN]
@@ -32,7 +35,10 @@ def test_decides_every_relay_light_and_uv_stay_off() -> None:
 
 
 def test_new_settings_apply_at_once() -> None:
-    strategy = ClimateStrategy(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=20))
+    strategy = ClimateStrategy(
+        ClimateSettings(mode=Mode.COOLING, setpoint_temperature=20),
+        protect_compressor_at_start=False,
+    )
     status = CabinetStatus(climate=ClimateReading(15.0, 70.0))
     assert not strategy.decide(status)[Relay.COOLING]
     strategy.apply(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10))

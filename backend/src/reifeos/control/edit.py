@@ -15,9 +15,13 @@ from pydantic import BaseModel, ValidationError
 
 from reifeos.control.settings import (
     CLIMATE_KEY,
+    COMPRESSOR_CHECK_KEY,
+    DEFROST_KEY,
     TIMERS_KEY,
     ClimateSettings,
+    CompressorCheckSettings,
     ControlSetup,
+    DefrostSettings,
     TimerSettings,
     load,
     validation_message,
@@ -25,9 +29,17 @@ from reifeos.control.settings import (
 from reifeos.db import settings
 from reifeos.db._common import JsonValue
 
-EDITABLE: dict[str, type[ClimateSettings] | type[TimerSettings]] = {
+EDITABLE: dict[
+    str,
+    type[ClimateSettings]
+    | type[TimerSettings]
+    | type[DefrostSettings]
+    | type[CompressorCheckSettings],
+] = {
     CLIMATE_KEY: ClimateSettings,
     TIMERS_KEY: TimerSettings,
+    DEFROST_KEY: DefrostSettings,
+    COMPRESSOR_CHECK_KEY: CompressorCheckSettings,
 }
 
 
@@ -36,7 +48,13 @@ class EditError(ValueError):
 
 
 def _effective(setup: ControlSetup, key: str) -> BaseModel | None:
-    return setup.climate if key == CLIMATE_KEY else setup.timers
+    models: dict[str, BaseModel | None] = {
+        CLIMATE_KEY: setup.climate,
+        TIMERS_KEY: setup.timers,
+        DEFROST_KEY: setup.defrost,
+        COMPRESSOR_CHECK_KEY: setup.compressor_check,
+    }
+    return models[key]
 
 
 def show(conn: sqlite3.Connection, key: str | None = None) -> str:

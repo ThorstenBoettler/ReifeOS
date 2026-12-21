@@ -68,6 +68,8 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 strategy=ClimateStrategy(
                     setup.climate,
                     setup.timers,
+                    setup.defrost,
+                    setup.compressor_check,
                     clock=hardware.clock,
                     wall_clock=hardware.wall_clock,
                 ),
@@ -89,6 +91,15 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                         "UV light stay off: %s",
                         setup.timers_problem or "no timer settings",
                     )
+                if setup.defrost_problem:
+                    logger.warning("No defrosting: %s", setup.defrost_problem)
+                if setup.compressor_check_problem:
+                    logger.warning(
+                        "The compressor is not checked: %s", setup.compressor_check_problem
+                    )
+                check = setup.compressor_check
+                if check is not None and check.active and hardware.current_sensor is None:
+                    logger.info("No current sensor configured, the compressor is not checked")
             await _serve(core, stop)
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")

@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from reifeos.config import HardwareSettings, Settings, SimulatorSettings
+from reifeos.config import CompressorFault, HardwareSettings, Settings, SimulatorSettings
 from reifeos.hardware import DisplayState, Relay, SensorError, create_hardware
 from reifeos.hardware.factory import create_simulator
 from reifeos.hardware.simulator import (
@@ -227,3 +227,50 @@ def test_wall_clock_runs_in_simulated_time() -> None:
     assert hardware.wall_clock() == 1_766_000_000.0
     now[0] += 60  # one real minute is one simulated hour
     assert hardware.wall_clock() == 1_766_003_600.0
+
+
+async def test_current_sensor_and_compressor_faults(clock: ManualClock) -> None:
+    cabinet = SimulatedCabinet(clock=clock)
+    hardware = build_simulated_hardware(cabinet)
+    sensor = hardware.current_sensor
+    assert sensor is not None
+    assert await sensor.read() == 0.0
+    await hardware.relays.set(Relay.COOLING, True)
+    assert await sensor.read() == 1.4
+    clock.now += HOUR
+    cabinet.update()
+    assert cabinet.state.temperature < 10  # it cools
+
+    cabinet.compressor_fault = CompressorFault.NO_START
+    cabinet.update()
+    cold = cabinet.state.temperature
+    clock.now += HOUR
+    assert await sensor.read() == 0.0
+    assert cabinet.state.temperature > cold + 2  # relay on, but no cooling
+
+    cabinet.compressor_fault = CompressorFault.NO_STOP
+    await hardware.relays.set(Relay.COOLING, False)
+    assert await sensor.read() == 1.4
+    cabinet.fail("current_sensor")
+    with pytest.raises(SensorError):
+        await sensor.read()
+    assert build_simulated_hardware(cabinet, current_sensor=False).current_sensor is None
+
+
+async def test_current_sensor_noise_stays_positive(clock: ManualClock) -> None:
+    cabinet = SimulatedCabinet(clock=clock, noise=True, seed=3)
+    sensor = build_simulated_hardware(cabinet).current_sensor
+    assert sensor is not None
+    readings = [await sensor.read() for _ in range(50)]
+    assert all(0 <= r < 0.1 for r in readings) and len(set(readings)) > 1
+
+
+def test_factory_builds_the_current_sensor_with_the_configured_fault() -> None:
+    assert create_hardware(Settings()).current_sensor is None
+    settings = Settings(
+        hardware=HardwareSettings(current_sensor=True),
+        simulator=SimulatorSettings(compressor_fault=CompressorFault.NO_START),
+    )
+    hardware, cabinet = create_simulator(settings)
+    assert hardware.current_sensor is not None
+    assert cabinet.compressor_fault is CompressorFault.NO_START

@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 import pytest
 
 from reifeos.config import CoreSettings
-from reifeos.core import CabinetStatus, Core, Supervisor
+from reifeos.core import CabinetStatus, ControlEvent, Core, Supervisor
 from reifeos.db import Database, history
 from reifeos.hardware import ClimateReading, Hardware, Relay, SensorError
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
@@ -263,3 +263,37 @@ async def test_humidity_offsets_are_added_to_the_climate_readings(db: Database) 
     assert core.status.climate_external == ClimateReading(20.0, 0.0)  # never below 0 %
     snapshot = core.snapshot()
     assert snapshot is not None and snapshot.humidity == 57.5
+
+
+async def test_core_reads_the_current_sensor_and_logs_strategy_events(db: Database) -> None:
+    class Reporter:
+        def __init__(self) -> None:
+            self.currents: list[float | None] = []
+
+        def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
+            self.currents.append(status.compressor_current)
+            return {Relay.COOLING: True}
+
+        def take_events(self) -> list[ControlEvent]:
+            return [ControlEvent("test_event", "warning", "hallo", {"n": len(self.currents)})]
+
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    strategy = Reporter()
+    core = make_core(hardware, db, strategy=strategy)
+    await core.measure_once()
+    await core.control_once()
+    await core.measure_once()
+    await core.control_once()
+    assert strategy.currents == [0.0, 1.4]
+    events = await db.read(history.events)
+    assert [(e.kind, e.severity, e.message, e.data) for e in events] == [
+        ("test_event", "warning", "hallo", {"n": 2}),
+        ("test_event", "warning", "hallo", {"n": 1}),
+    ]
+    cabinet.fail("current_sensor")
+    for _ in range(3):
+        await core.measure_once()
+    assert core.status.compressor_current is None
+    assert core.status.failed_sensors == {"current_sensor"}
+    assert not core.status.safe_state

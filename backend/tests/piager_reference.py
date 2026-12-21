@@ -4,7 +4,7 @@
 # opt/pi-ager/sensors/pi_ager_cl_sensor.py.
 # Copyright (C) 2019 The Pi-Ager Project (Claus Fischer) und Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's original control code, the reference for the tests of steps 2.3 and 2.4.
+"""Pi-Ager's original control code, the reference for the tests of steps 2.3 to 2.5.
 
 Everything between the markers "(unverändert ...)" and "Ende" is copied from Pi-Ager
 without any change; lines from inside ``doMainLoop`` are only indented less, because
@@ -12,17 +12,26 @@ they run in a function of their own here. That is why ruff skips this file. Only
 surrounds those blocks is new:
 
 * stand-ins for Pi-Ager's modules: the database is a dict of config values and tables,
-  the GPIO pins are a dict (active low, as in Pi-Ager), the logger does nothing, and
-  ``pi_ager_names`` turns ``xyz_key`` into ``"xyz"``;
+  the GPIO pins are a dict (active low, as in Pi-Ager), the logger does nothing, the
+  messenger collects the events in :data:`events`, ``time.time()`` is
+  :data:`current_time`, and ``pi_ager_names`` turns ``xyz_key`` into ``"xyz"``;
 * :func:`set_sensors` does what ``get_sensordata`` does with the values of the sensors
   (rounding, dew point and absolute humidity from the sensor class);
 * :func:`start` is what Pi-Ager does before the first pass: ``set_system_starttime``
-  and the start of ``doMainLoop``, which reads the timer settings;
-* :func:`run_pass` is the control part of one pass of ``doMainLoop``: reading the
-  settings, the timers of the fans, UV light and light, the operating modes,
-  humidifier and dehumidifier, UV light, light, circulation fan and exhaust fan.
-  Defrost and the compressor delay come with step 2.5: ``delay_cooler`` is 0 and
-  ``defrost_status`` is False;
+  and the start of ``doMainLoop``, which reads the timer and defrost settings and sets
+  up the compressor check;
+* :func:`run_pass` is the control part of one pass of ``doMainLoop``: the defrost check,
+  reading the current of the compressor, reading the settings, the timers of the fans,
+  UV light and light, the defrost cycle, the operating modes (with the compressor
+  delay), humidifier and dehumidifier, UV light, light, circulation fan, exhaust fan
+  and the compressor check.
+  Call :func:`set_sensors` before it, and set ``current_values["temperature_meat4"]``
+  to the current of the pass (``None``: no reading). In Pi-Ager both the defrost check
+  and the compressor check see the values of the previous pass (the defrost check runs
+  before the sensors are read, the current comes from the database before the pass
+  writes it); ReifeOS uses the values of the current pass, and so does this harness.
+  Meat probe 4 is a current sensor (type 18), ``defrost["active"]`` and
+  ``current_check["current_check_active"]`` are 0 unless a test sets them;
 * UV light and light: the switch control thread (``pi_ager_cl_switch_control.py``)
   copies the requested states to the pins; here reading the UV pin returns the
   requested state at once, as with ``switch_control_uv_light = 0`` (no switch).
@@ -34,6 +43,7 @@ the module keeps its state in globals like Pi-Ager does.
 import datetime as _datetime
 import math
 import types
+from collections import deque
 
 
 class _Names:
@@ -47,7 +57,15 @@ class _Names:
     temperature_control_params_table = "temperature_control_params"
     sensorsecondtype_key = "secondsensortype"
     defrost_table = "config_defrost"
+    defrost_active_field = "active"
+    defrost_temperature_field = "temperature"
     defrost_cycle_hours_field = "cycle_hours"
+    defrost_temp_limit_field = "temp_limit"
+    defrost_circulate_air_field = "circulate_air"
+    config_current_check_table = "config_current_check"
+    current_check_active_field = "current_check_active"
+    current_threshold_field = "current_threshold"
+    repeat_event_cycle_field = "repeat_event_cycle"
     logspacer2 = "--"
 
     def __getattr__(self, name):
@@ -69,14 +87,25 @@ pi_ager_gpio_config = types.SimpleNamespace(
     gpio_dehumidifier=7,
 )
 
-config = {}
+config = {"meat4_sensortype": 18}
 """Pi-Ager's config table, key -> value."""
 tables = {}
 """Pi-Ager's parameter tables, name -> rows as tuples (id, setpoint_temp, a, b)."""
-current_values = {"status_uv_manual": 1, "status_light_manual": 0}
-"""The switches of Pi-Ager's current_values table."""
-defrost_cycle_hours = 6
+current_values = {
+    "status_uv_manual": 1,
+    "status_light_manual": 0,
+    "status_defrost": 0,
+    "temperature_meat4": None,
+}
+"""The values of Pi-Ager's current_values table the loop reads."""
+defrost = {"active": 0, "temperature": 4.0, "cycle_hours": 6, "temp_limit": 8.0, "circulate_air": 1}
+"""Pi-Ager's config_defrost row."""
+current_check = {"current_check_active": 0, "current_threshold": 1.0, "repeat_event_cycle": 15}
+"""Pi-Ager's config_current_check row."""
+events = []
+"""The names of the events the loop handed to the messenger."""
 current_time = 0
+status_pi_ager = 1
 pins = {pin: pi_ager_names.relay_off for pin in vars(pi_ager_gpio_config).values()}
 
 globals = types.SimpleNamespace(
@@ -120,6 +149,8 @@ gpio = _Gpio()
 
 class _Database:
     def get_table_value(self, table, key):
+        if table == "current_values":
+            return current_values[key]
         assert table == "config", table
         return config[key]
 
@@ -131,8 +162,12 @@ class _Database:
         return tables[table]
 
     def get_table_value_from_field(self, table, field):
-        assert (table, field) == ("config_defrost", "cycle_hours"), (table, field)
-        return defrost_cycle_hours
+        assert table == "config_defrost", table
+        return defrost[field]
+
+    def get_table_row(self, table, row_id):
+        assert (table, row_id) == ("config_current_check", 1), (table, row_id)
+        return current_check
 
     def get_current_time(self):
         return current_time
@@ -165,6 +200,20 @@ class _LoggerFactory:
 
 
 cl_fact_logger = _LoggerFactory()
+
+
+class _Messenger:
+    def handle_event(self, event):
+        events.append(event)
+
+
+class cl_fact_logic_messenger:
+    @staticmethod
+    def get_instance():
+        return _Messenger()
+
+
+time = types.SimpleNamespace(time=lambda: current_time)
 second_sensor_name = "disabled"
 
 
@@ -257,7 +306,7 @@ def set_sensors(temperature, humidity, external_temperature=None, external_humid
         second_sensor_humidity = round(external_humidity, 2)
 
 
-# --- pi_ager_loop.py, Zeilen 258-297 (unverändert) ---
+# --- pi_ager_loop.py, Zeilen 258-379 (unverändert) ---
 def control_heater(relay_state):
     """
     setting gpio for heater
@@ -298,7 +347,182 @@ def switch_uv_light(relay_state):
     # if globals.switch_control_uv_light == 0:
         # set_gpio_value(pi_ager_gpio_config.gpio_uv, relay_state)
     globals.requested_state_uv_light = relay_state
-# --- Ende pi_ager_loop.py, Zeilen 258-297 ---
+
+def get_global_switch_setting():
+    globals.switch_control_light = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_control_light_key))
+    globals.switch_control_uv_light = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_control_uv_light_key))
+
+def control_defrost():
+    """
+    control defrost process
+    """
+    global defrost_status
+    global status_pi_ager
+    global defrost_cycle_elapsed
+    global sensor_temperature
+
+    if (status_pi_ager == 0):
+        if (defrost_status == 1):
+            cl_fact_logger.get_instance().info(_('defrost process stopped'))
+            cl_fact_logic_messenger().get_instance().handle_event('Defrost_stopped')
+        defrost_status = 0
+        defrost_cycle_elapsed = False
+        pi_ager_database.write_current_value(pi_ager_names.status_defrost_key, 0)
+        return
+
+    defrost_active = int(pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_active_field))
+    if (defrost_active == 0):
+        if (defrost_status == 1):
+            cl_fact_logger.get_instance().info(_('defrost process stopped'))
+            cl_fact_logic_messenger().get_instance().handle_event('Defrost_stopped')
+        defrost_status = 0
+        defrost_cycle_elapsed = False
+        pi_ager_database.write_current_value(pi_ager_names.status_defrost_key, 0)
+        return
+
+# check if setpoint temperature greater than defrost_temp_limit, then stop defrost cycle
+    defrost_temp_limit =  pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_temp_limit_field)  # defrost temperature limit
+    setpoint_temperature = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.setpoint_temperature_key)    # setpoint temperature
+    if (setpoint_temperature >= defrost_temp_limit):
+        if (defrost_status == 1):
+            cl_fact_logger.get_instance().info(_('defrost process stopped'))
+            cl_fact_logic_messenger().get_instance().handle_event('Defrost_stopped')
+        defrost_status = 0
+        defrost_cycle_elapsed = False
+        pi_ager_database.write_current_value(pi_ager_names.status_defrost_key, 0)
+        return
+
+    if (defrost_cycle_elapsed == False):
+        if (defrost_status == 1):
+            cl_fact_logger.get_instance().info(_('defrost process stopped'))
+            cl_fact_logic_messenger().get_instance().handle_event('Defrost_stopped')
+        defrost_status = 0
+        pi_ager_database.write_current_value(pi_ager_names.status_defrost_key, 0)
+        return
+
+    #  here defrost cycle elapsed and defrost is active and status_pi_ager is True: check if control can be taken over
+    defrost_temperature = pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_temperature_field)     # defrost temperature offset
+    defrost_temperature += pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.setpoint_temperature_key)        # absolute value defrost temperature = offset + setpoint_temperature
+    if (sensor_temperature == None):    # check on valid temperature
+        return
+    if (sensor_temperature >= defrost_temperature): # can now finish defrost
+        if (defrost_status == 1):
+            cl_fact_logger.get_instance().info(_('defrost process stopped'))
+            cl_fact_logic_messenger().get_instance().handle_event('Defrost_stopped')
+        defrost_status = 0
+        pi_ager_database.write_current_value(pi_ager_names.status_defrost_key, 0)
+        defrost_cycle_elapsed = False
+        cl_fact_logger.get_instance().debug('defrost finished')
+        return
+
+    # here set defrost_status to 1,  turn on circulation air, turn on heater, turn off cooler: defrost now active
+    if (defrost_status == 0):
+        cl_fact_logger.get_instance().info(_('defrost process started'))
+        cl_fact_logic_messenger().get_instance().handle_event('Defrost_started')
+    defrost_status = 1
+    pi_ager_database.write_current_value(pi_ager_names.status_defrost_key, 1)
+    gpio.output(pi_ager_gpio_config.gpio_heater, pi_ager_names.relay_on)
+    gpio.output(pi_ager_gpio_config.gpio_cooling_compressor, pi_ager_names.relay_off)
+    circulate_air = int(pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_circulate_air_field))
+    if (circulate_air == 1):
+        gpio.output(pi_ager_gpio_config.gpio_circulating_air, pi_ager_names.relay_on)
+    else:
+        gpio.output(pi_ager_gpio_config.gpio_circulating_air, pi_ager_names.relay_off)
+    cl_fact_logger.get_instance().debug('defrost in progress')
+# --- Ende pi_ager_loop.py, Zeilen 258-379 ---
+
+# --- pi_ager_loop.py, Zeilen 621-710 (unverändert) ---
+def invoke_off_failure_event(repeat_event_cycle):
+    global next_start_time_off_failure
+    global cooler_failure_off_repeat_counter
+
+    current_time = time.time()
+    if cooler_failure_off_repeat_counter == False:
+        cooler_failure_off_repeat_counter = True
+        cl_fact_logic_messenger().get_instance().handle_event('cooler_turned_off_failure')
+        next_start_time_off_failure = current_time + repeat_event_cycle # every n seconds repeat event
+    else:
+        if (current_time >= next_start_time_off_failure):
+            next_start_time_off_failure = current_time + repeat_event_cycle
+            cl_fact_logic_messenger().get_instance().handle_event('cooler_turned_off_failure')
+
+def invoke_on_failure_event(repeat_event_cycle):
+    global next_start_time_on_failure
+    global cooler_failure_on_repeat_counter
+
+    current_time = time.time()
+    if cooler_failure_on_repeat_counter == False:
+        cooler_failure_on_repeat_counter = True
+        cl_fact_logic_messenger().get_instance().handle_event('cooler_turned_on_failure')
+        next_start_time_on_failure = current_time + repeat_event_cycle # every n seconds repeat event
+    else:
+        if (current_time >= next_start_time_on_failure):
+            next_start_time_on_failure = current_time + repeat_event_cycle
+            cl_fact_logic_messenger().get_instance().handle_event('cooler_turned_on_failure')
+
+#-----------------------------------------------------
+last_ac_current = None
+
+def generate_cooler_failure_events():
+    global cooler_failure_off_repeat_counter
+    global cooler_failure_on_repeat_counter
+    global cooler_state_fifo
+    global cooler_state_fifo_maxlen
+    global last_ac_current
+
+    # with each measure cycle update cooler state fifo, relais = off -> -1, relais = on -> +1
+    cooler_pio_status = gpio.input(pi_ager_gpio_config.gpio_cooling_compressor) # false --> relay_on, true --> relay_off
+    if (cooler_pio_status == True): # relais off
+        cooler_state_fifo.appendleft( -1 )
+    else:
+        cooler_state_fifo.appendleft( 1 )
+
+    if (last_ac_current == None):
+        cooler_state_fifo.clear()
+        return
+
+    meat4_sensortype = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.meat4_sensortype_key))
+    if (meat4_sensortype != 18):    # must be ac current sensor
+        cooler_state_fifo.clear()
+        return
+
+    current_check_row = pi_ager_database.get_table_row(pi_ager_names.config_current_check_table, 1)
+    status_current_check = current_check_row[pi_ager_names.current_check_active_field]
+
+    if (status_current_check == 0): # current check must be enabled
+        cooler_failure_off_repeat_counter = False
+        cooler_failure_on_repeat_counter = False
+        cooler_state_fifo.clear()
+        return
+
+    current_threshold = current_check_row[pi_ager_names.current_threshold_field]
+    repeat_event_cycle = current_check_row[pi_ager_names.repeat_event_cycle_field] * 60     # convert to seconds
+    ac_current = last_ac_current
+    # cl_fact_logger.get_instance().info(f"cooler check parameter : status = {status_current_check}, threshold = {current_threshold}, repeat cycle = {repeat_event_cycle}")
+
+    sum_of_states = sum(cooler_state_fifo)
+    # check on cooler turned off for cooler_state_fifo_maxlen states
+    if (sum_of_states == -cooler_state_fifo_maxlen):
+        if (ac_current > current_threshold):
+            # cl_fact_logger.get_instance().info(f"cooler should be turned off but is not. AC current is {ac_current} A")
+            invoke_off_failure_event(repeat_event_cycle)
+            return
+        else:
+            cooler_failure_off_repeat_counter = False
+    else:
+        cooler_failure_off_repeat_counter = False
+
+    # check on cooler turned on for cooler_state_fifo_maxlen states
+    if (sum_of_states == cooler_state_fifo_maxlen):
+        if (ac_current <= current_threshold):
+            # cl_fact_logger.get_instance().info(f"cooler should be turned on but is not. AC current is {ac_current} A")
+            invoke_on_failure_event(repeat_event_cycle)
+            return
+        else:
+            cooler_failure_on_repeat_counter = False
+    else:
+        cooler_failure_on_repeat_counter = False
+# --- Ende pi_ager_loop.py, Zeilen 621-710 ---
 
 # --- pi_ager_loop.py, Zeilen 868-971 (unverändert) ---
 humidifier_block_timer_running = False
@@ -618,12 +842,15 @@ def start(now):
 
 
 def _init_loop():
-    """The part of doMainLoop before the loop that reads the timer settings."""
+    """The part of doMainLoop before the loop: timer and defrost settings, compressor check."""
     global uv_period, uv_duration, uv_modus, switch_on_uv_hour, switch_on_uv_minute
     global uv_settings_changed, light_period, light_duration, light_modus
     global switch_on_light_hour, switch_on_light_minute, light_settings_changed
     global exhaust_air_period, exhaust_air_duration, circulation_air_period
     global circulation_air_duration, defrost_cycle_seconds, defrost_cycle_elapsed
+    global defrost_status, cooler_failure_off_repeat_counter, cooler_failure_on_repeat_counter
+    global next_start_time_off_failure, next_start_time_on_failure
+    global cooler_state_fifo, cooler_state_fifo_maxlen
 
 # --- pi_ager_loop.py, Zeilen 1380-1393 (unverändert) ---
     # Here init uv_period and light_period to detect change in loop
@@ -641,17 +868,26 @@ def _init_loop():
     switch_on_light_minute = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_light_minute_key))
     light_settings_changed = True
 # --- Ende pi_ager_loop.py, Zeilen 1380-1393 ---
-# --- pi_ager_loop.py, Zeilen 1410-1414 (unverändert) ---
+# --- pi_ager_loop.py, Zeilen 1410-1427 (unverändert) ---
     # init settings to detect change
     exhaust_air_period = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.exhaust_air_period_key))
     exhaust_air_duration = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.exhaust_air_duration_key))
     circulation_air_period = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.circulation_air_period_key))
     circulation_air_duration = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.circulation_air_duration_key))
-# --- Ende pi_ager_loop.py, Zeilen 1410-1414 ---
-# --- pi_ager_loop.py, Zeilen 1417-1418 (unverändert) ---
+
+    defrost_status = int(pi_ager_database.get_table_value(pi_ager_names.current_values_table, pi_ager_names.status_defrost_key))
     defrost_cycle_seconds = int(pi_ager_database.get_table_value_from_field(pi_ager_names.defrost_table, pi_ager_names.defrost_cycle_hours_field)) * 3600
     defrost_cycle_elapsed = False
-# --- Ende pi_ager_loop.py, Zeilen 1417-1418 ---
+
+    cooler_failure_off_repeat_counter = False
+    cooler_failure_on_repeat_counter = False
+    next_start_time_off_failure = 0
+    next_start_time_on_failure = 0
+
+    state_list = []
+    cooler_state_fifo_maxlen = 3                                         # number of cycles to store in fifo
+    cooler_state_fifo  = deque(state_list, cooler_state_fifo_maxlen)     # cooler relais states, initially empty
+# --- Ende pi_ager_loop.py, Zeilen 1410-1427 ---
 
 
 def run_pass():
@@ -672,9 +908,16 @@ def run_pass():
     global switch_on_light_hour, switch_on_light_minute, light_settings_changed
     global exhaust_air_period, exhaust_air_duration, circulation_air_period
     global circulation_air_duration, defrost_cycle_seconds, defrost_cycle_elapsed
-    global status_exhaust_air_timer, status_uv, status_light
+    global status_exhaust_air_timer, status_uv, status_light, last_ac_current
     logstring = ""  # Pi-Ager starts it anew in every pass
 
+# --- pi_ager_loop.py, Zeilen 1460-1461 (unverändert, 8 Leerzeichen weniger eingerückt) ---
+    # control defrost process
+    control_defrost()
+# --- Ende pi_ager_loop.py, Zeilen 1460-1461 ---
+# --- pi_ager_loop.py, Zeilen 1478-1478 (unverändert, 8 Leerzeichen weniger eingerückt) ---
+    last_ac_current = pi_ager_database.get_table_value(pi_ager_names.current_values_table, pi_ager_names.temperature_meat4_key)
+# --- Ende pi_ager_loop.py, Zeilen 1478-1478 ---
 # --- pi_ager_loop.py, Zeilen 1521-1602 (unverändert, 12 Leerzeichen weniger eingerückt) ---
     modus = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.modus_key)
 
@@ -759,7 +1002,7 @@ def run_pass():
 
     dehumidifier_modus = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.dehumidifier_modus_key))
 # --- Ende pi_ager_loop.py, Zeilen 1521-1602 ---
-# --- pi_ager_loop.py, Zeilen 1662-1861 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+# --- pi_ager_loop.py, Zeilen 1662-2033 (unverändert, 12 Leerzeichen weniger eingerückt) ---
     # Durch den folgenden Timer laeuft der Ventilator in den vorgegebenen Intervallen zusaetzlich zur generellen Umluft bei aktivem Heizen, Kuehlen oder Befeuchten
     # Timer fuer Luftumwaelzung-Ventilator
     if (circulation_air_period == 0 and circulation_air_duration == 0):
@@ -960,8 +1203,15 @@ def run_pass():
     else:
         logstring = logstring + ' \n ' +  _('light automatic mode on')
 
-# --- Ende pi_ager_loop.py, Zeilen 1662-1861 ---
-# --- pi_ager_loop.py, Zeilen 1871-2033 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+    # timer for defrost
+    if current_time >= pi_ager_init.defrost_cycle_start + defrost_cycle_seconds:
+        pi_ager_init.defrost_cycle_start = current_time    # Timer-Timestamp aktualisiert
+        defrost_cycle_elapsed = True
+        cl_fact_logger.get_instance().debug('defrost cycle elapsed')
+
+    #-------------------------------
+    # Dry aging mode processing
+    #-------------------------------
     if (modus != 4):
         last_humidity_check_state = False
         pi_ager_database.write_current_value(pi_ager_names.status_humidity_check_key, 0)
@@ -1125,7 +1375,11 @@ def run_pass():
     else:
         gpio.output(pi_ager_gpio_config.gpio_exhausting_air, pi_ager_names.relay_off)
         status_exhaust_air = False
-# --- Ende pi_ager_loop.py, Zeilen 1871-2033 ---
+# --- Ende pi_ager_loop.py, Zeilen 1662-2033 ---
+# --- pi_ager_loop.py, Zeilen 2090-2091 (unverändert, 12 Leerzeichen weniger eingerückt) ---
+    # check on cooler failure
+    generate_cooler_failure_events()
+# --- Ende pi_ager_loop.py, Zeilen 2090-2091 ---
 
 # --- pi_ager_helper.py, Zeilen 11-74 (unverändert) ---
 # Read humidity parameter table

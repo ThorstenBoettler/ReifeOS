@@ -87,10 +87,11 @@ def _seconds(text: str) -> float:
 def _add_settings_parser(
     commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
-    keys = ("climate", "timers")
+    keys = ("climate", "timers", "defrost", "compressor_check")
     parser = commands.add_parser(
         "settings",
-        help="Einstellungen der Regelung und der Zeitsteuerung als JSON anzeigen oder ändern",
+        help="Einstellungen von Regelung, Zeitsteuerung, Abtauen und Stromprüfung als JSON "
+        "anzeigen oder ändern",
         description="Bis es die Oberfläche gibt, lassen sich hiermit einzelne Werte ändern. "
         "Der Dienst übernimmt sie beim nächsten Start (sudo systemctl restart reifeos).",
     )

@@ -13,28 +13,35 @@ The humidity offset of a climate sensor is a calibration: ``calibrations`` entry
 to every reading, as Pi-Ager's sensor classes do.
 
 The timers of fans, light and UV light (step 2.4) are stored under ``timers``
-(:class:`TimerSettings`), in seconds like in Pi-Ager.
+(:class:`TimerSettings`), in seconds like in Pi-Ager. Defrosting (step 2.5) is stored
+under ``defrost`` (:class:`DefrostSettings`), the check of the compressor with the
+current sensor under ``compressor_check`` (:class:`CompressorCheckSettings`).
 
 All of them come from the Pi-Ager import (:func:`settings_from_piager`,
-:func:`timers_from_piager`). A database that was imported before a step only has the
-``piager.*`` keys; :func:`load` then maps them on the fly.
+:func:`timers_from_piager`, :func:`defrost_from_piager`,
+:func:`compressor_check_from_piager`). A database that was imported before a step only
+has the ``piager.*`` keys; :func:`load` then maps them on the fly.
 """
 
 import itertools
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from reifeos.control.climate import ClimateParameters, Dehumidification, Mode, interpolate
+from reifeos.control.compressor_check import CompressorCheckParameters
+from reifeos.control.defrost import DefrostParameters
 from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
 from reifeos.db import calibrations, settings
 from reifeos.db._common import JsonValue
 
 CLIMATE_KEY = "climate"
 TIMERS_KEY = "timers"
+DEFROST_KEY = "defrost"
+COMPRESSOR_CHECK_KEY = "compressor_check"
 CLIMATE_SENSORS = ("climate", "climate_external")
 """Calibration entries of the two climate sensors (named like the core's sensors)."""
 
@@ -117,6 +124,8 @@ class ClimateSettings(_Model):
     dehumidification: Dehumidification = Dehumidification.EXHAUST_AND_DEHUMIDIFIER
     humidity_check: bool = True
     humidity_check_hysteresis: float = Field(default=0.2, ge=0, le=10)
+    compressor_delay_s: int = Field(default=60, ge=0, le=600)
+    """Switch-on delay of the compressor; Pi-Ager's settings page allows 0 to 120 s."""
     temperature_offsets: tuple[TemperatureOffsets, ...] = DEFAULT_TEMPERATURE_OFFSETS
     """Compressor and heater offsets by setpoint temperature."""
     humidifier_offsets: tuple[HumidityOffsets, ...] = DEFAULT_HUMIDIFIER_OFFSETS
@@ -175,6 +184,7 @@ class ClimateSettings(_Model):
             dehumidifier_delay_min=int(dehumidifier_delay),
             humidity_check=self.humidity_check,
             humidity_check_hysteresis=self.humidity_check_hysteresis,
+            compressor_delay_s=self.compressor_delay_s,
         )
 
 
@@ -236,6 +246,43 @@ class TimerSettings(_Model):
             light=light(self.light),
             uv_enabled=self.uv_enabled,
             uv_circulation=self.uv_circulation,
+        )
+
+
+class DefrostSettings(_Model):
+    """Defrosting the evaporator. Defaults as in a new Pi-Ager 4.1.3."""
+
+    active: bool = True
+    temperature_offset: float = Field(default=4.0, ge=0, le=30)
+    """Defrosting ends this much above the setpoint (Pi-Ager allows 1 to 22 K)."""
+    cycle_hours: int = Field(default=6, ge=1, le=24)
+    temperature_limit: float = Field(default=8.0, ge=-11, le=70)
+    """Only defrost while the setpoint is below this."""
+    circulation: bool = True
+    """Run the circulation fan while defrosting."""
+
+    def parameters(self) -> DefrostParameters:
+        return DefrostParameters(
+            active=self.active,
+            temperature_offset=self.temperature_offset,
+            cycle_hours=self.cycle_hours,
+            temperature_limit=self.temperature_limit,
+            circulation=self.circulation,
+        )
+
+
+class CompressorCheckSettings(_Model):
+    """Checking the compressor with the current sensor. Defaults as in a new Pi-Ager 4.1.3."""
+
+    active: bool = True
+    threshold_a: float = Field(default=1.0, ge=0.1, le=25)
+    """Above this many amperes the compressor counts as running."""
+    repeat_min: int = Field(default=15, ge=1, le=1440)
+    """Minutes between repeated alarms."""
+
+    def parameters(self) -> CompressorCheckParameters:
+        return CompressorCheckParameters(
+            active=self.active, threshold_a=self.threshold_a, repeat_min=self.repeat_min
         )
 
 
@@ -302,6 +349,7 @@ def settings_from_piager(values: Mapping[str, JsonValue]) -> ClimateSettings:
         "mode": "modus",
         "setpoint_humidity": "setpoint_humidity",
         "dehumidification": "dehumidifier_modus",
+        "compressor_delay_s": "delay_cooler",
     }
     for name, key in integers.items():
         if (value := number(key)) is not None:
@@ -408,6 +456,67 @@ def timers_from_piager(values: Mapping[str, JsonValue]) -> TimerSettings:
         raise SettingsError(validation_message(exc)) from None
 
 
+def _table_fields(
+    values: Mapping[str, JsonValue], table: str, columns: Mapping[str, tuple[str, type]]
+) -> dict[str, JsonValue] | None:
+    """The fields of a single-row Pi-Ager table (``piager.<table>``), ``None`` without it."""
+    row = values.get(f"piager.{table}")
+    if not isinstance(row, dict):
+        return None
+    fields: dict[str, JsonValue] = {}
+    for name, (column, kind) in columns.items():
+        value = _number(row.get(column))
+        if value is None:
+            continue
+        if kind is bool:
+            fields[name] = int(value) != 0
+        elif kind is int:
+            fields[name] = int(value)  # Pi-Ager reads them with int()
+        else:
+            fields[name] = value
+    return fields
+
+
+def defrost_from_piager(values: Mapping[str, JsonValue]) -> DefrostSettings | None:
+    """Map Pi-Ager's ``config_defrost``; ``None`` if the import does not have it."""
+    columns = {
+        "active": ("active", bool),
+        "temperature_offset": ("temperature", float),
+        "cycle_hours": ("cycle_hours", int),
+        "temperature_limit": ("temp_limit", float),
+        "circulation": ("circulate_air", bool),
+    }
+    fields = _table_fields(values, "config_defrost", columns)
+    if fields is None:
+        return None
+    try:
+        return DefrostSettings.model_validate(fields)
+    except ValidationError as exc:
+        raise SettingsError(validation_message(exc)) from None
+
+
+def compressor_check_from_piager(
+    values: Mapping[str, JsonValue],
+) -> CompressorCheckSettings | None:
+    """Map Pi-Ager's ``config_current_check``; ``None`` if the import does not have it.
+
+    Whether there is a current sensor at all is part of the hardware configuration
+    (``current_sensor``); Pi-Ager has it as type 18 of meat probe 4.
+    """
+    columns = {
+        "active": ("current_check_active", bool),
+        "threshold_a": ("current_threshold", float),
+        "repeat_min": ("repeat_event_cycle", int),
+    }
+    fields = _table_fields(values, "config_current_check", columns)
+    if fields is None:
+        return None
+    try:
+        return CompressorCheckSettings.model_validate(fields)
+    except ValidationError as exc:
+        raise SettingsError(validation_message(exc)) from None
+
+
 def humidity_offsets_from_piager(values: Mapping[str, JsonValue]) -> dict[str, float]:
     """Humidity offsets of the sensors Pi-Ager had configured (table ``humidity_offset``)."""
     config, offsets = values.get("piager.config"), values.get("piager.humidity_offset")
@@ -451,6 +560,12 @@ class ControlSetup:
     and UV light stay off."""
     timers_problem: str = ""
     """Why there are no timer settings although there should be."""
+    defrost: DefrostSettings | None = None
+    """``None``: no defrosting."""
+    defrost_problem: str = ""
+    compressor_check: CompressorCheckSettings | None = None
+    """``None``: the compressor is not checked, even with a current sensor."""
+    compressor_check_problem: str = ""
 
 
 def load(conn: sqlite3.Connection) -> ControlSetup:
@@ -464,11 +579,32 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
             offsets[sensor] = value if value is not None else 0.0
     offsets = {sensor: value for sensor, value in offsets.items() if value}
 
-    timers, timers_problem = _load_timers(stored)
-    setup = ControlSetup(None, offsets, timers=timers, timers_problem=timers_problem)
+    timers, timers_problem = _load_optional(
+        stored, TIMERS_KEY, TimerSettings, timers_from_piager, "die Zeitsteuerung"
+    )
+    defrost, defrost_problem = _load_optional(
+        stored, DEFROST_KEY, DefrostSettings, defrost_from_piager, "das Abtauen"
+    )
+    check, check_problem = _load_optional(
+        stored,
+        COMPRESSOR_CHECK_KEY,
+        CompressorCheckSettings,
+        compressor_check_from_piager,
+        "die Prüfung des Kompressors",
+    )
+    setup = ControlSetup(
+        None,
+        offsets,
+        timers=timers,
+        timers_problem=timers_problem,
+        defrost=defrost,
+        defrost_problem=defrost_problem,
+        compressor_check=check,
+        compressor_check_problem=check_problem,
+    )
     if CLIMATE_KEY in stored:
         try:
-            climate = ClimateSettings.model_validate(stored[CLIMATE_KEY])
+            climate = ClimateSettings.model_validate(_with_compressor_delay(stored))
         except ValidationError as exc:
             problem = (
                 f"Die gespeicherten Regelungseinstellungen sind ungültig: {validation_message(exc)}"
@@ -489,17 +625,36 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
     )
 
 
-def _load_timers(stored: Mapping[str, JsonValue]) -> tuple[TimerSettings | None, str]:
-    if TIMERS_KEY in stored:
+def _with_compressor_delay(stored: Mapping[str, JsonValue]) -> JsonValue:
+    """The stored climate settings; those stored before step 2.5 get Pi-Ager's delay."""
+    climate = stored[CLIMATE_KEY]
+    config = stored.get("piager.config")
+    if isinstance(climate, dict) and "compressor_delay_s" not in climate:
+        delay = _number(config.get("delay_cooler")) if isinstance(config, dict) else None
+        if delay is not None:
+            return {**climate, "compressor_delay_s": int(delay)}
+    return climate
+
+
+def _load_optional[M: _Model](
+    stored: Mapping[str, JsonValue],
+    key: str,
+    model: type[M],
+    from_piager: Callable[[Mapping[str, JsonValue]], M | None],
+    what: str,
+) -> tuple[M | None, str]:
+    """Settings from their own key, else mapped from a Pi-Ager import, plus a problem."""
+    if key in stored:
         try:
-            return TimerSettings.model_validate(stored[TIMERS_KEY]), ""
+            return model.model_validate(stored[key]), ""
         except ValidationError as exc:
-            return None, f"Die gespeicherte Zeitsteuerung ist ungültig: {validation_message(exc)}"
+            problem = validation_message(exc)
+            return None, f"Die gespeicherten Einstellungen für {what} sind ungültig: {problem}"
     if "piager.config" in stored:
         try:
-            return timers_from_piager(stored), ""
+            return from_piager(stored), ""
         except SettingsError as exc:
-            return None, f"Die Pi-Ager-Zeitsteuerung lässt sich nicht übernehmen: {exc}"
+            return None, f"Die Pi-Ager-Einstellungen für {what} lassen sich nicht übernehmen: {exc}"
     return None, ""
 
 
@@ -509,6 +664,16 @@ def save_climate(conn: sqlite3.Connection, climate: ClimateSettings, ts: int | N
 
 def save_timers(conn: sqlite3.Connection, timers: TimerSettings, ts: int | None = None) -> None:
     settings.save(conn, {TIMERS_KEY: timers.model_dump(mode="json")}, ts)
+
+
+def save_defrost(conn: sqlite3.Connection, defrost: DefrostSettings, ts: int | None = None) -> None:
+    settings.save(conn, {DEFROST_KEY: defrost.model_dump(mode="json")}, ts)
+
+
+def save_compressor_check(
+    conn: sqlite3.Connection, check: CompressorCheckSettings, ts: int | None = None
+) -> None:
+    settings.save(conn, {COMPRESSOR_CHECK_KEY: check.model_dump(mode="json")}, ts)
 
 
 def save_humidity_offsets(

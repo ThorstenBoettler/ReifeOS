@@ -14,7 +14,8 @@ What is taken over:
   the switches the user sets (:data:`CURRENT_VALUE_SWITCHES`). ReifeOS' own settings
   are mapped from there as each step defines them: from step 2.3 the climate control
   (key ``climate``) and the humidity offsets of the climate sensors (calibrations
-  ``climate`` and ``climate_external``), from step 2.4 the timers (key ``timers``), see
+  ``climate`` and ``climate_external``), from step 2.4 the timers (key ``timers``), from
+  step 2.5 defrosting (``defrost``) and the compressor check (``compressor_check``), see
   :mod:`reifeos.control.settings`.
 * **Calibrations** of both scales and of the configured meat probes.
 * **History**: measurements (``all_sensors``), weights (``all_scales``) and relay
@@ -73,6 +74,8 @@ SINGLE_ROW_TABLES = ("config_defrost", "config_current_check", "humidity_offset"
 CURRENT_VALUE_SWITCHES = ("status_uv_manual",)
 """Keys of ``current_values`` that are settings rather than readings: whether the UV
 light is paused (0) or runs by its timer (1)."""
+PIAGER_CURRENT_SENSOR = 18
+"""Pi-Ager's meat probe type for the current transducer (LEM-HO6P-AC)."""
 
 MEAT_PROBE_FIELDS = {
     "a": "a",
@@ -285,6 +288,26 @@ def _import_settings(
         )
     else:
         values[control_settings.TIMERS_KEY] = timers.model_dump(mode="json")
+    try:
+        defrost = control_settings.defrost_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(f"Abtauen nicht übernommen, der Schrank taut nicht ab: {exc}")
+    else:
+        if defrost is not None:
+            values[control_settings.DEFROST_KEY] = defrost.model_dump(mode="json")
+    try:
+        check = control_settings.compressor_check_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(f"Prüfung des Kompressors nicht übernommen, sie bleibt aus: {exc}")
+    else:
+        if check is not None:
+            values[control_settings.COMPRESSOR_CHECK_KEY] = check.model_dump(mode="json")
+    if _int(config.get("meat4_sensortype")) == PIAGER_CURRENT_SENSOR:
+        report.warnings.append(
+            "Pi-Ager misst den Strom des Kompressors (Fleischfühler 4 als Stromsensor). In "
+            "ReifeOS ist das ein eigener Sensor (current_sensor), sein Treiber kommt mit "
+            "Schritt 2.8; bis dahin wird der Kompressor nicht geprüft"
+        )
     settings.save(conn, values, timestamp)
     report.settings = sorted(values)
     offsets = control_settings.humidity_offsets_from_piager(values)

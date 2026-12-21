@@ -1,5 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
-from reifeos.control import ClimateSettings, Dehumidification, LightMode, Mode, TimerSettings
+from reifeos.control import (
+    ClimateSettings,
+    CompressorCheckSettings,
+    DefrostSettings,
+    Dehumidification,
+    LightMode,
+    Mode,
+    TimerSettings,
+)
 from reifeos.control.describe import describe
 from reifeos.control.settings import ControlSetup, FanTimerSettings, LightTimerSettings
 
@@ -68,3 +76,40 @@ def test_without_timers() -> None:
     out = "\n".join(describe(setup))
     assert "Licht           bleibt aus" in out and "Zeit kaputt" in out
     assert "Es gibt keine Einstellungen" in "\n".join(describe(ControlSetup(ClimateSettings())))
+
+
+def test_compressor_delay_defrost_and_compressor_check() -> None:
+    thorsten = ClimateSettings(mode=Mode.COOLING, setpoint_temperature=7)
+    setup = ControlSetup(
+        thorsten,
+        source="Pi-Ager-Import",
+        defrost=DefrostSettings(),
+        compressor_check=CompressorCheckSettings(active=False),
+    )
+    out = "\n".join(describe(setup))
+    assert "Kühlung         ein ab 8,3 °C, aus bei 6,7 °C, danach mindestens 60 s aus" in out
+    assert "Abtauen         alle 6 h bis 11,0 °C: Kühlung aus, Heizung an, Umluft an" in out
+    assert "Stromprüfung    aus" in out
+    assert "Abtauen" not in out.split("Noch nicht dabei")[1]
+
+    warm = thorsten.model_copy(update={"setpoint_temperature": 12.0, "compressor_delay_s": 0})
+    setup = ControlSetup(
+        warm,
+        defrost=DefrostSettings(circulation=False),
+        compressor_check=CompressorCheckSettings(),
+    )
+    out = "\n".join(describe(setup))
+    assert "Kühlung         ein ab 13,3 °C, aus bei 11,7 °C\n" in out
+    assert "Abtauen         aus, weil der Sollwert nicht unter 8,0 °C liegt" in out
+    assert (
+        "Stromprüfung    Alarm, wenn der Kompressor nicht dem Relais folgt (Grenze 1,00 A)" in out
+    )
+    assert "nur mit Stromsensor (current_sensor)" in out
+
+    heating = ClimateSettings(mode=Mode.HEATING_HUMIDIFYING, setpoint_temperature=26)
+    out = "\n".join(describe(ControlSetup(heating, defrost_problem="kaputt")))
+    assert "mindestens" not in out
+    assert "Abtauen         aus (kaputt)" in out
+    assert "Stromprüfung    aus (keine Einstellungen)" in out
+    out = "\n".join(describe(ControlSetup(heating, defrost=DefrostSettings(active=False))))
+    assert "Abtauen         aus\n" in out

@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 
 from reifeos.config import Settings
-from reifeos.control import ClimateSettings, Mode, TimerSettings
+from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings
 from reifeos.control import settings as control_settings
-from reifeos.db import Database, history
+from reifeos.db import Database, history, settings
+from reifeos.db._common import JsonValue
 from reifeos.service import run
 
 
@@ -124,3 +125,29 @@ async def test_stored_climate_settings_are_used(
         await db.write(lambda conn: control_settings.save_timers(conn, TimerSettings()))
     await run(Settings(data_dir=tmp_path), stop)
     assert "Climate control" in caplog.text and "No timers" not in caplog.text
+
+
+async def test_defrost_and_compressor_check_problems_are_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        climate = ClimateSettings(mode=Mode.COOLING, setpoint_temperature=4.0)
+        await db.write(lambda conn: control_settings.save_climate(conn, climate))
+        broken: dict[str, JsonValue] = {
+            "defrost": {"cycle_hours": 0},
+            "compressor_check": {"repeat_min": 0},
+        }
+        await db.write(lambda conn: settings.save(conn, broken))
+    stop = asyncio.Event()
+    stop.set()
+    caplog.set_level("INFO", logger="reifeos.service")
+    await run(Settings(data_dir=tmp_path), stop)
+    assert "No defrosting" in caplog.text and "cycle_hours" in caplog.text
+    assert "The compressor is not checked" in caplog.text and "repeat_min" in caplog.text
+
+    caplog.clear()
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        check = CompressorCheckSettings()
+        await db.write(lambda conn: control_settings.save_compressor_check(conn, check))
+    await run(Settings(data_dir=tmp_path), stop)
+    assert "No current sensor configured" in caplog.text
