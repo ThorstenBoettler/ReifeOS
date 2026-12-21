@@ -30,6 +30,9 @@ uv run mypy                 # Typprüfung (strict)
 uv run pytest               # Tests
 ```
 
+Wer die Skripte in `backend/deploy/` ändert, prüft sie zusätzlich mit
+`shellcheck backend/deploy/*.sh` (am Mac: `brew install shellcheck`).
+
 ## Code aus Pi-Ager übernehmen
 
 Pi-Ager steht unter der GPL v3, ReifeOS deshalb auch (`GPL-3.0-only`, weil Pi-Ager

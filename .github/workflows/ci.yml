@@ -45,3 +45,15 @@ jobs:
 
       - name: pytest
         run: uv run --no-sync pytest
+
+  scripts:
+    name: Skripte (shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: shellcheck
+        run: shellcheck --version && shellcheck backend/deploy/*.sh
