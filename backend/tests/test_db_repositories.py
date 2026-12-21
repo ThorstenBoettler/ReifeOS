@@ -30,6 +30,9 @@ async def test_calibrations(db: Database) -> None:
     }
     assert await db.read(lambda c: calibrations.get(c, "scale_2")) is None
     assert list(await db.read(calibrations.get_all)) == ["meat_probe_1", "scale_1"]
+    assert await db.write(lambda c: calibrations.delete(c, "meat_probe_1"))
+    assert not await db.write(lambda c: calibrations.delete(c, "meat_probe_1"))
+    assert list(await db.read(calibrations.get_all)) == ["scale_1"]
 
 
 async def test_programs_crud(db: Database) -> None:

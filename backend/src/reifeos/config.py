@@ -115,13 +115,17 @@ class HardwareSettings(BaseModel):
     external_sensor_type: ClimateSensorType = ClimateSensorType.SHT3X
     external_sensor_address: int | None = None
     meat_probes: int = Field(default=0, ge=0, le=4)
-    """Number of core temperature probes."""
+    """Number of core temperature probes, on channels 1 to N of the MCP3204. Their types
+    are calibrations (``reifeos probes set``, or taken over by the Pi-Ager import)."""
+    spi_bus: int = Field(default=1, ge=0, le=9)
+    """SPI bus of the MCP3204, chip select 0. Pi-Ager uses bus 1 (CS on GPIO 16)."""
     scales: int = Field(default=0, ge=0, le=2)
     display: bool = False
     camera: bool = False
     current_sensor: bool = False
-    """Current transducer on the compressor's supply line (Pi-Ager: LEM HO 6-P as meat
-    probe 4); with it the control notices when the cooling fails."""
+    """Current transducer on the compressor's supply line, on channel 4 of the MCP3204
+    (Pi-Ager: LEM HO 6-P as meat probe 4); with it the control notices when the cooling
+    fails."""
 
     @model_validator(mode="after")
     def _check_parts(self) -> Self:
@@ -139,14 +143,17 @@ class HardwareSettings(BaseModel):
                 "Einer braucht eine andere Adresse (sensor_address bzw. "
                 "external_sensor_address), wie bei Pi-Ager z. B. SHT3x-mod mit 0x45."
             )
+        if self.current_sensor and self.meat_probes == 4:
+            raise ValueError(
+                "Mit current_sensor = true ist Kanal 4 des MCP3204 der Stromsensor, wie bei "
+                "Pi-Ager. Dann gehen höchstens 3 Fleischfühler (meat_probes = 3)."
+            )
         missing = [
             name
             for name, used in (
-                ("Fleischfühler (meat_probes, kommt in Schritt 2.8)", self.meat_probes),
-                ("Waagen (scales, Schritt 2.9)", self.scales),
+                ("Waagen (scales, kommt in Schritt 2.9)", self.scales),
                 ("Display (display, Schritt 2.10)", self.display),
                 ("Webcam (camera, Schritt 3.6)", self.camera),
-                ("Stromsensor (current_sensor, Schritt 2.8)", self.current_sensor),
             )
             if used
         ]

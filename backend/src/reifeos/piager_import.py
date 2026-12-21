@@ -31,7 +31,7 @@ exactly as it was.
 """
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -76,8 +76,8 @@ SINGLE_ROW_TABLES = ("config_defrost", "config_current_check", "humidity_offset"
 CURRENT_VALUE_SWITCHES = ("status_uv_manual",)
 """Keys of ``current_values`` that are settings rather than readings: whether the UV
 light is paused (0) or runs by its timer (1)."""
-PIAGER_CURRENT_SENSOR = 18
-"""Pi-Ager's meat probe type for the current transducer (LEM-HO6P-AC)."""
+PIAGER_CURRENT_SENSORS = frozenset({18, 19})
+"""Pi-Ager's meat probe types for the current transducer (LEM-HO6P-AC and -DC)."""
 
 MEAT_PROBE_FIELDS = {
     "a": "a",
@@ -170,7 +170,7 @@ def import_piager(
         _import_program_run(conn, source, tables, config, program_ids, incomplete, report)
         _import_calibrations(conn, source, tables, config, report, timestamp)
         if history:
-            _import_history(conn, source, tables, report)
+            _import_history(conn, source, tables, config, report)
         skipped = [t for t in CREDENTIAL_TABLES if t in tables]
         if skipped:
             report.warnings.append(
@@ -368,11 +368,11 @@ def _import_settings(
     else:
         if buzzer is not None:
             values[control_settings.BUZZER_KEY] = buzzer.model_dump(mode="json")
-    if _int(config.get("meat4_sensortype")) == PIAGER_CURRENT_SENSOR:
+    if _current_sensor_type(config):
         report.warnings.append(
             "Pi-Ager misst den Strom des Kompressors (Fleischfühler 4 als Stromsensor). In "
-            "ReifeOS ist das ein eigener Sensor (current_sensor), sein Treiber kommt mit "
-            "Schritt 2.8; bis dahin wird der Kompressor nicht geprüft"
+            "ReifeOS dafür in der Konfiguration unter [hardware] current_sensor = true setzen "
+            "und meat_probes höchstens 3"
         )
     settings.save(conn, values, timestamp)
     report.settings = sorted(values)
@@ -414,8 +414,17 @@ def _import_calibrations(
         report.calibrations.append(f"meat_probe_{number}")
 
 
+def _current_sensor_type(config: Mapping[str, JsonValue]) -> bool:
+    """Whether Pi-Ager's probe 4 is a current transducer."""
+    return _int(config.get("meat4_sensortype")) in PIAGER_CURRENT_SENSORS
+
+
 def _import_history(
-    conn: sqlite3.Connection, source: sqlite3.Connection, tables: set[str], report: ImportReport
+    conn: sqlite3.Connection,
+    source: sqlite3.Connection,
+    tables: set[str],
+    config: Mapping[str, JsonValue],
+    report: ImportReport,
 ) -> None:
     for table in ("measurements", "relay_changes"):
         if conn.execute(f"SELECT EXISTS (SELECT 1 FROM {table})").fetchone()[0]:
@@ -437,9 +446,12 @@ def _import_history(
             "SELECT last_change, tempint, humint, tempext, humext, ntc1, ntc2, ntc3, ntc4 "
             "FROM all_sensors ORDER BY id"
         )
+        # with a current sensor as probe 4, Pi-Ager's ntc4 holds amperes (as of the
+        # copy: earlier rows may have been a probe, Pi-Ager does not record the change)
+        fourth = "compressor_current" if _current_sensor_type(config) else "meat_4"
         conn.executemany(
             "INSERT INTO measurements (ts, temperature, humidity, temperature_ext, humidity_ext, "
-            "meat_1, meat_2, meat_3, meat_4) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"meat_1, meat_2, meat_3, {fourth}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             counted((tuple(row) for row in rows), "measurements"),
         )
     if "all_scales" in tables:

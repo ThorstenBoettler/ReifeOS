@@ -131,3 +131,28 @@ async def test_simulated_inputs_follow_the_control_file(tmp_path: Path) -> None:
     assert await hardware.inputs.read() == InputReading()
     (tmp_path / "simulator.json").write_text('{"switch_closed": true, "power_failed": true}')
     assert await hardware.inputs.read() == InputReading(switch_closed=True, power_failed=True)
+
+
+def test_pi_hardware_with_probes_and_current_sensor(opened: list[bool]) -> None:
+    from reifeos.hardware.mcp3204 import (
+        PROBE_TYPES,
+        Mcp3204CurrentSensor,
+        Mcp3204MeatProbes,
+        ProbeSetup,
+    )
+
+    probes = ProbeSetup(meat=(PROBE_TYPES[3], None), current=PROBE_TYPES[18])  # type: ignore[arg-type]
+    hardware = create_hardware(pi(meat_probes=2, current_sensor=True, spi_bus=0), probes)
+    assert isinstance(hardware.meat_probes, Mcp3204MeatProbes)
+    assert hardware.meat_probes.types == (PROBE_TYPES[3], None)
+    assert isinstance(hardware.current_sensor, Mcp3204CurrentSensor)
+    spi = hardware.current_sensor._adc.spi
+    assert str(getattr(spi, "path", "")) == "/dev/spidev0.0"
+
+    hardware = create_hardware(pi(meat_probes=1))  # no types known: the probe reads nothing
+    assert isinstance(hardware.meat_probes, Mcp3204MeatProbes)
+    assert hardware.meat_probes.types == (None,) and hardware.current_sensor is None
+    hardware = create_hardware(pi(current_sensor=True))
+    assert hardware.meat_probes is None
+    assert isinstance(hardware.current_sensor, Mcp3204CurrentSensor)
+    assert hardware.current_sensor.probe == PROBE_TYPES[18]

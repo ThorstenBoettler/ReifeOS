@@ -396,4 +396,5 @@ class Core:
             meat_4=meat[3],
             weight_1=weights[0],
             weight_2=weights[1],
+            compressor_current=status.compressor_current,
         )

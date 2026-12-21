@@ -25,6 +25,8 @@ class Measurement:
     meat_4: float | None = None
     weight_1: float | None = None
     weight_2: float | None = None
+    compressor_current: float | None = None
+    """Amperes, from the current sensor (step 2.8)."""
 
 
 @dataclass(frozen=True, slots=True)

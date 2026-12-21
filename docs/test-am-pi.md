@@ -697,3 +697,117 @@ Der Import stellt Betriebsart und Überwachung wieder auf die Werte aus dem Schr
 
 **Fertig, wenn:** Die Tests für Überwachung und Ereignisse sind grün (CI), und am Test-Pi
 erscheint jeder Alarm, den `reifeos simulate` auslöst, im Log und in `reifeos events`.
+
+## 2.8 Fleischfühler und Stromsensor
+
+Dass ReifeOS aus den Rohwerten des Wandlers dieselben Temperaturen und Ströme ausrechnet
+wie Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers Originalcode, für alle 19
+Fühlertypen. Am Test-Pi geht es um die echten Teile: Wandler und Fühler anschließen,
+ablesen und schauen, ob die Werte stimmen.
+
+### Anschließen
+
+Bei ausgeschaltetem Pi. Der Wandler MCP3204 hängt wie im Schrank am SPI-Bus 1, mit
+Chip-Select auf GPIO 16 (GPIO 18, der übliche Chip-Select von SPI1, schaltet bei
+Pi-Ager den Befeuchter):
+
+| MCP3204 (Pin)       | Pi-Pin | Bedeutung              |
+| ------------------- | ------ | ---------------------- |
+| VDD (14), VREF (13) | 17     | 3,3 V                  |
+| AGND (12), DGND (7) | 39     | Masse                  |
+| CLK (11)            | 40     | GPIO 21, SPI1 SCLK     |
+| DOUT (10)           | 35     | GPIO 19, SPI1 MISO     |
+| DIN (9)             | 38     | GPIO 20, SPI1 MOSI     |
+| CS (8)              | 36     | GPIO 16, Chip-Select   |
+| CH0 bis CH3 (1 bis 4) | –    | Fühler 1 bis 4         |
+
+Jeder Fühler bildet mit einem Widerstand von 47 kΩ einen Spannungsteiler: 47 kΩ von
+3,3 V zum Kanal, der Fühler vom Kanal nach Masse. So rechnet Pi-Ager; wer Pi-Agers
+Platine oder ein Ersatzteil davon hat, hat das schon. Ohne eingesteckten Fühler zieht
+der Widerstand den Kanal auf 3,3 V, der Rohwert ist dann 4095.
+
+Die Einstellung für SPI1 steht seit der [Einrichtung](einrichtung.md) in
+`/boot/firmware/config.txt` (`dtoverlay=spi1-1cs,cs0_pin=16`). Nach dem Einschalten:
+
+```sh
+ls /dev/spidev1.0        # muss es geben
+```
+
+Den Stromwandler (LEM HO 6-P) braucht nur, wer die Stromprüfung des Kompressors nutzt.
+Am Test-Pi bitte keinen Netzstrom durch ihn führen; wer ihn prüfen mag, nimmt einen
+Gleichstrom aus einem Netzteil mit Kleinspannung (Typ `LEM-HO6P-DC`, Nummer 19).
+
+### Aufspielen und Fühlertypen einstellen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+ssh -t pi@reifeos-test.local
+sudo -u reifeos reifeos probes types          # die 19 Typen von Pi-Ager
+sudo -u reifeos reifeos probes set 1 Fantast  # je Kanal den Typ, der dort steckt
+sudo -u reifeos reifeos probes set 2 ...
+```
+
+Der Import aus 2.7 hat Kanal 1 schon auf `Fantast` gestellt, wie im Schrank. Die
+anderen Kanäle bekommen den Typ der Fühler, die am Test-Pi stecken (Name oder Nummer
+aus der Liste, `0` für keinen).
+
+### Ablesen
+
+```sh
+sudo -u reifeos reifeos probes --watch        # alle 2 s, Ende mit Ctrl+C
+```
+
+Erwartet, mit vier Fühlern bei Raumtemperatur (Zahlen als Beispiel):
+
+```text
+MCP3204 an /dev/spidev1.0 (Rohwert von 0 bis 4095)
+Kanal 1  Fantast         2274/4095     58,7 kΩ  21,4 °C
+Kanal 2  iGrill2         2928/4095    118,0 kΩ  21,2 °C
+...
+```
+
+- Alle Fühler zeigen ungefähr dieselbe Temperatur, und die passt zum Raum (ein, zwei
+  Grad Abweichung sind bei solchen Fühlern normal).
+- Eine Fühlerspitze in der Hand steigt innerhalb einer halben Minute auf über 30 °C,
+  in Eiswasser fällt sie auf etwa 0 °C.
+- Ein abgezogener Fühler zeigt `nicht eingesteckt`.
+- Eine deutlich falsche Temperatur bei plausiblem Widerstand heißt meist: falscher Typ
+  eingestellt. Der Widerstand bei 25 °C steht in `probes types` (z. B. 50,08 kΩ beim
+  Fantast).
+- `Fehler: SPI-Bus 1 fehlt` heißt, die Zeile in `config.txt` fehlt oder der Pi wurde
+  danach nicht neu gestartet. Lauter Rohwerte von 0 oder 4095 auf allen Kanälen sprechen
+  für ein Verdrahtungsproblem (Masse, 3,3 V oder Chip-Select).
+
+Wer weniger als vier Fühler hat, steckt einen nacheinander an jeden Kanal.
+
+### Im Dienst
+
+In `/etc/reifeos/reifeos.toml` drei Zeilen ändern; `log_level` steht oben, die anderen
+beiden unter `[hardware]`. `DEBUG` ist nur zum Prüfen da, damit jede Messung im Log
+steht.
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   log_level = "DEBUG"
+#   [hardware]  backend = "raspberry_pi"
+#               meat_probes = 4     (mit current_sensor = true höchstens 3)
+sudo systemctl restart reifeos
+journalctl -u reifeos -f | grep -E "Measured|Fühler"
+```
+
+Fehlt einem Kanal der Typ, steht beim Start eine Warnung wie `Fühler 3 hat keinen Typ
+und zeigt nichts an`. Alle 10 Sekunden folgt eine Zeile mit `meat=(21.4, 21.2, ...)`,
+dieselben Werte wie bei `probes`. Ohne Klimasensor geht der Dienst wie in 2.2 in den
+sicheren Zustand, die Fühler liest und speichert er trotzdem.
+
+### Zurückstellen
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   log_level = "INFO"
+#   [hardware]  backend = "simulator" (oder raspberry_pi lassen, wenn alles da ist)
+sudo systemctl restart reifeos
+```
+
+**Fertig, wenn:** Alle vier Fühler zeigen am Test-Pi plausible Werte.

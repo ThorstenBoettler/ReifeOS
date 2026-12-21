@@ -58,6 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_program_parser(commands)
     _add_relay_parser(commands)
     _add_io_parsers(commands)
+    _add_probes_parser(commands)
     sensor = commands.add_parser(
         "sensor",
         help="Klimasensoren am I2C-Bus ablesen, zum Verdrahten und Testen",
@@ -74,6 +75,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="immer wieder ablesen, bis Ctrl+C (Standard alle 2 s)",
     )
     return parser
+
+
+def _add_probes_parser(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    probes = commands.add_parser(
+        "probes",
+        help="Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen",
+        description="Liest alle vier Kanäle des MCP3204 direkt am SPI-Bus (spi_bus), egal "
+        "welches backend eingestellt ist. Die Fühlertypen stehen in der Datenbank, deshalb "
+        "als Dienstbenutzer aufrufen: sudo -u reifeos reifeos probes",
+    )
+    probes.add_argument(
+        "--watch",
+        dest="interval",
+        nargs="?",
+        const=2.0,
+        type=_seconds,
+        metavar="SEKUNDEN",
+        help="immer wieder ablesen, bis Ctrl+C (Standard alle 2 s)",
+    )
+    actions = probes.add_subparsers(dest="probes_action", metavar="AKTION")
+    actions.add_parser("types", help="die Fühlertypen (wie Pi-Ager) mit ihren Nummern")
+    change = actions.add_parser(
+        "set",
+        help="den Fühlertyp eines Kanals speichern",
+        description="Speichert den Fühlertyp für Kanal 1 bis 4. Ein Stromsensor (LEM) geht "
+        "nur an Kanal 4. Der Dienst übernimmt es beim Neustart.",
+    )
+    change.add_argument("channel", type=int, metavar="KANAL", help="1 bis 4")
+    change.add_argument(
+        "type", metavar="TYP", help="Nummer oder Name aus  reifeos probes types,  0 für keinen"
+    )
 
 
 def _seconds(text: str) -> float:
@@ -321,6 +355,78 @@ class CommandError(Exception):
     """A command cannot do its work; the message is printed for the user."""
 
 
+def _probes(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import probetest
+    from reifeos.db import calibrations
+    from reifeos.hardware.mcp3204 import open_mcp3204
+
+    if args.probes_action == "types":
+        for line in probetest.type_lines():
+            print(line)
+        return EXIT_OK
+    if args.probes_action == "set":
+        return _probes_set(settings, args.channel, args.type)
+    stored = {}
+    try:
+        conn = _open_database(settings, "probes", read_only=True)
+        try:
+            stored = calibrations.get_all(conn)
+        finally:
+            conn.close()
+    except (CommandError, sqlite3.Error, ValueError) as exc:
+        print(f"Hinweis: Fühlertypen nicht lesbar, nur Rohwerte. {exc}")
+    hw = settings.hardware
+    types = probetest.channel_types(stored, current_sensor=hw.current_sensor)
+    print(f"MCP3204 an /dev/spidev{hw.spi_bus}.0 (Rohwert von 0 bis 4095)")
+    adc = open_mcp3204(hw.spi_bus)
+    ok = probetest.run(adc, types, interval=args.interval, out=sys.stdout)
+    return EXIT_OK if ok else EXIT_FAILURE
+
+
+def _probes_set(settings: Settings, channel: int, type_text: str) -> int:
+    from reifeos import probetest
+    from reifeos.db import calibrations
+    from reifeos.hardware.mcp3204 import CURRENT_CHANNEL
+
+    try:
+        value = probetest.calibration_for(channel, type_text)
+    except probetest.ProbeTypeError as exc:
+        raise CommandError(str(exc)) from None
+    device = f"meat_probe_{channel}"
+    conn = _open_database(settings, f"probes set {channel} {type_text}", read_only=False)
+    try:
+        with conn:
+            if value is None:
+                calibrations.delete(conn, device)
+            else:
+                calibrations.save(conn, device, value)
+    except sqlite3.Error as exc:
+        raise CommandError(f"{settings.database_path}: {exc}") from None
+    finally:
+        conn.close()
+    hw = settings.hardware
+    if value is None:
+        print(f"Kanal {channel}: kein Fühler mehr eingestellt.")
+    else:
+        print(f"Kanal {channel}: {value['name']} gespeichert.")
+    is_current = value is not None and "mode" in value
+    if is_current and not hw.current_sensor:
+        print("Hinweis: Der Strom wird erst mit current_sensor = true unter [hardware] gemessen.")
+    elif not is_current and value is not None:
+        if channel == CURRENT_CHANNEL and hw.current_sensor:
+            print(
+                f"Hinweis: Mit current_sensor = true misst Kanal {CURRENT_CHANNEL} den Strom, "
+                "dieser Fühler wird nicht gelesen."
+            )
+        elif channel > hw.meat_probes:
+            print(
+                f"Hinweis: Der Dienst liest nur Kanal 1 bis {hw.meat_probes} "
+                f"(meat_probes = {hw.meat_probes} unter [hardware])."
+            )
+    print("Der Dienst übernimmt es beim Neustart: sudo systemctl restart reifeos")
+    return EXIT_OK
+
+
 def _open_database(settings: Settings, command: str, *, read_only: bool) -> sqlite3.Connection:
     """The service's database; :class:`CommandError` with a hint if it cannot be opened."""
     from reifeos.db.database import connect
@@ -539,6 +645,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "inputs":
         return _inputs(args)
     try:
+        if args.command == "probes":
+            return _probes(settings, args)
         if args.command == "simulate":
             return _simulate(settings, args)
         if args.command == "buzzer":

@@ -32,3 +32,8 @@ def get(conn: sqlite3.Connection, device: str) -> dict[str, JsonValue] | None:
 def get_all(conn: sqlite3.Connection) -> dict[str, dict[str, JsonValue]]:
     rows = conn.execute("SELECT device, value FROM calibrations ORDER BY device").fetchall()
     return {row["device"]: _decode(row["device"], row["value"]) for row in rows}
+
+
+def delete(conn: sqlite3.Connection, device: str) -> bool:
+    """Remove the calibration of ``device``; ``True`` if there was one."""
+    return conn.execute("DELETE FROM calibrations WHERE device = ?", (device,)).rowcount > 0

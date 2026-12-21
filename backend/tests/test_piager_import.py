@@ -9,6 +9,7 @@ import pytest
 from reifeos.cli import EXIT_FAILURE, main
 from reifeos.db import Database, calibrations, history, program_runs, programs, settings
 from reifeos.db.programs import Phase
+from reifeos.hardware.mcp3204 import PROBE_TYPES, probe_setup
 from reifeos.piager_import import PiAgerImportError, import_piager
 
 SAMPLE = Path(__file__).parent / "data" / "pi-ager-9caf293.sqlite3"
@@ -122,6 +123,9 @@ async def test_meat_probe_types_become_calibrations(db: Database, piager: Path) 
         "n_average": 100,
     }
     assert "meat_probe_2" not in stored
+    # the service reads them as Pi-Ager's types (step 2.8)
+    setup = probe_setup(3, True, stored)
+    assert setup.meat == (PROBE_TYPES[3], None, None) and setup.current == PROBE_TYPES[18]
 
 
 async def test_settings_are_kept_unchanged_without_credentials(db: Database, piager: Path) -> None:
@@ -163,7 +167,9 @@ async def test_history_is_imported(db: Database, piager: Path) -> None:
         (1_700_000_120, None, None),
         (1_700_000_180, None, 1519.9),
     ]
-    assert rows[2].meat_4 == 0.4 and rows[2].temperature_ext == 21.1
+    # probe 4 is a current sensor in this copy (meat4_sensortype 18): ntc4 are amperes
+    assert (rows[2].meat_4, rows[2].compressor_current) == (None, 0.4)
+    assert rows[2].temperature_ext == 21.1
 
     changes = await db.read(lambda c: history.relay_changes(c, 0, 2**40))
     assert [(c.relay, c.state, c.reason) for c in changes] == [
@@ -329,3 +335,12 @@ async def test_no_running_aging_table_without_status(db: Database, piager: Path)
     report = await db.write(lambda c: import_piager(c, piager, history=False))
     assert report.program_run == ""
     assert await db.read(program_runs.latest) is None
+
+
+async def test_probe_4_stays_a_probe_without_a_current_sensor(db: Database, piager: Path) -> None:
+    with sqlite3.connect(piager) as conn:
+        conn.execute("UPDATE config SET value = 3 WHERE key = 'meat4_sensortype'")
+    conn.close()
+    await db.write(lambda c: import_piager(c, piager))
+    rows = await db.read(lambda c: history.measurements(c, 0, 2**40))
+    assert (rows[2].meat_4, rows[2].compressor_current) == (0.4, None)
