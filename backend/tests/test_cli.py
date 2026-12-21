@@ -37,7 +37,7 @@ def test_config_command_shows_effective_settings(
     out = capsys.readouterr().out
     shown = json.loads(out.split("\n# ")[0])
     assert shown["data_dir"] == str(tmp_path / "state")
-    assert shown["hardware"] == {"backend": "simulator"}
+    assert shown["hardware"]["backend"] == "simulator"
     assert f"# Datenbank: {tmp_path / 'state' / 'reifeos.sqlite3'}" in out
 
 

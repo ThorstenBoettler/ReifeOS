@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Interfaces between the core and the hardware.
+
+The core only talks to these protocols. There are two implementations:
+
+* :mod:`reifeos.hardware.simulator`: a simulated cabinet for the PC, CI and tests,
+* the real drivers for the Raspberry Pi (from phase 2 on).
+
+All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
+and run it in a worker thread, so the event loop never stalls.
+
+A failing sensor raises :class:`SensorError`. It never returns made-up values; the core
+decides what to do (see step 1.5: safe state and alarm after repeated failures).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Protocol
+
+
+class SensorError(Exception):
+    """A sensor could not be read (missing, bus error, checksum error, implausible value)."""
+
+
+class Relay(StrEnum):
+    """The switchable outputs of the cabinet, named like their function."""
+
+    COOLING = "cooling"
+    HEATING = "heating"
+    HUMIDIFIER = "humidifier"
+    DEHUMIDIFIER = "dehumidifier"
+    CIRCULATION_FAN = "circulation_fan"
+    EXHAUST_FAN = "exhaust_fan"
+    LIGHT = "light"
+    UV = "uv"
+
+
+@dataclass(frozen=True, slots=True)
+class ClimateReading:
+    temperature: float
+    """Degrees Celsius."""
+    humidity: float
+    """Relative humidity in percent."""
+
+
+class ClimateSensor(Protocol):
+    """Temperature and humidity sensor (SHT3x, SHT4x, SHT85, AHT, MiThermometer)."""
+
+    async def read(self) -> ClimateReading: ...
+
+
+class RelayBoard(Protocol):
+    """All relays of the cabinet."""
+
+    async def set(self, relay: Relay, on: bool) -> None: ...
+
+    def states(self) -> Mapping[Relay, bool]:
+        """Current state of every relay."""
+        ...
+
+    async def all_off(self) -> None:
+        """Switch everything off: the safe state of the cabinet."""
+        ...
+
+
+class MeatProbes(Protocol):
+    """Up to four core temperature probes (MCP3204 with NTCs in the original)."""
+
+    @property
+    def channels(self) -> int: ...
+
+    async def read(self) -> tuple[float | None, ...]:
+        """Temperature per channel in degrees Celsius, ``None`` where nothing is plugged in."""
+        ...
+
+
+class Scale(Protocol):
+    """A load cell with HX711."""
+
+    async def read(self) -> float:
+        """Weight in grams."""
+        ...
+
+    async def tare(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class DisplayState:
+    """What the cabinet display shows."""
+
+    temperature: float | None = None
+    humidity: float | None = None
+    temperature_setpoint: float | None = None
+    humidity_setpoint: float | None = None
+    relays: Mapping[Relay, bool] = field(default_factory=dict)
+    status: str = ""
+
+
+class Display(Protocol):
+    """The display in the cabinet door (Nextion in the original)."""
+
+    async def show(self, state: DisplayState) -> None: ...
+
+
+class Camera(Protocol):
+    async def snapshot(self) -> bytes:
+        """A current picture as JPEG."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Hardware:
+    """Everything the core can talk to. Optional parts are ``None`` or empty."""
+
+    climate: ClimateSensor
+    relays: RelayBoard
+    climate_external: ClimateSensor | None = None
+    meat_probes: MeatProbes | None = None
+    scales: tuple[Scale, ...] = ()
+    display: Display | None = None
+    camera: Camera | None = None

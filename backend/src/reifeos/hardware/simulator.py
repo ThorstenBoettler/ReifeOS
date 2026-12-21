@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""A simulated aging cabinet.
+
+Good enough to develop and test the control logic without a Raspberry Pi, not a
+physical model of a real fridge. Each quantity follows a first-order equation whose
+inputs are the relay states:
+
+* temperature drifts towards the room temperature, the compressor pulls it towards
+  the evaporator temperature, the heater adds a constant rate, the exhaust fan
+  exchanges air with the room;
+* relative humidity rises through moisture released by the meat and the humidifier,
+  falls through the dehumidifier and condensation while the compressor runs, and the
+  exhaust fan and leaks pull it towards the room humidity;
+* core temperatures of the meat follow the cabinet temperature with a delay;
+* the meat on the scales loses weight faster the drier the air is.
+
+Between two relay changes the inputs are constant, so every step uses the exact
+solution of the linear equations; sub-steps of at most a minute keep the coupling
+between temperature, meat and weight accurate. Time can run faster than real time
+(``speed``) for quick runs of whole aging programs.
+"""
+
+import math
+import random
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from importlib import resources
+from types import MappingProxyType
+
+from reifeos.hardware.interfaces import (
+    ClimateReading,
+    DisplayState,
+    Hardware,
+    Relay,
+    SensorError,
+)
+
+MAX_STEP_S = 60.0
+
+
+@dataclass(frozen=True, slots=True)
+class CabinetParameters:
+    ambient_temperature: float = 20.0
+    ambient_humidity: float = 55.0
+    evaporator_temperature: float = -15.0
+    tau_leak_s: float = 2 * 3600
+    """Time constant of the temperature drift towards the room."""
+    tau_cooling_s: float = 3600
+    heating_rate: float = 0.3 / 60
+    """Kelvin per second while the heater is on."""
+    tau_exhaust_s: float = 30 * 60
+    tau_humidity_leak_s: float = 4 * 3600
+    meat_moisture_rate: float = 2.0 / 3600
+    """Percent RH per second released by the meat."""
+    humidifier_rate: float = 0.5 / 60
+    dehumidifier_rate: float = 0.3 / 60
+    condensation_rate: float = 0.2 / 60
+    """Percent RH per second removed at the evaporator while the compressor runs."""
+    tau_meat_s: float = 1.5 * 3600
+    weight_loss_per_hour: float = 0.004
+    """Relative weight loss per hour in completely dry air."""
+    initial_weights: tuple[float, ...] = (1500.0, 2500.0)
+    temperature_noise: float = 0.05
+    humidity_noise: float = 0.3
+    weight_noise: float = 0.5
+
+
+@dataclass(slots=True)
+class CabinetState:
+    temperature: float
+    humidity: float
+    meat: list[float]
+    weights: list[float]
+
+
+def _relax(value: float, target: float, rate: float, dt: float) -> float:
+    """Exact solution of dx/dt = rate * (target - x) after dt seconds."""
+    return target + (value - target) * math.exp(-rate * dt)
+
+
+@dataclass
+class SimulatedCabinet:
+    """The physical state of the simulated cabinet and its simulated devices."""
+
+    parameters: CabinetParameters = field(default_factory=CabinetParameters)
+    meat_probe_count: int = 4
+    scale_count: int = 2
+    noise: bool = False
+    seed: int | None = None
+    speed: float = 1.0
+    clock: Callable[[], float] = time.monotonic
+
+    def __post_init__(self) -> None:
+        p = self.parameters
+        self.state = CabinetState(
+            temperature=p.ambient_temperature,
+            humidity=p.ambient_humidity,
+            meat=[p.ambient_temperature] * self.meat_probe_count,
+            weights=[
+                p.initial_weights[i % len(p.initial_weights)] for i in range(self.scale_count)
+            ],
+        )
+        self.relays: dict[Relay, bool] = dict.fromkeys(Relay, False)
+        self.elapsed_s = 0.0
+        self._random = random.Random(self.seed)
+        self._failed: set[str] = set()
+        self.tare_offsets = [0.0] * self.scale_count
+        self._last_clock = self.clock()
+
+    # --- time ----------------------------------------------------------------
+
+    def update(self) -> None:
+        """Advance the model to "now" according to the clock and the speed factor."""
+        now = self.clock()
+        self.advance((now - self._last_clock) * self.speed)
+        self._last_clock = now
+
+    def advance(self, seconds: float) -> None:
+        """Advance the model by ``seconds`` of simulated time with the current relays."""
+        remaining = max(0.0, seconds)
+        while remaining > 0:
+            dt = min(remaining, MAX_STEP_S)
+            self._step(dt)
+            remaining -= dt
+            self.elapsed_s += dt
+
+    def _step(self, dt: float) -> None:
+        p, s, on = self.parameters, self.state, self.relays
+        cooling, heating = on[Relay.COOLING], on[Relay.HEATING]
+        exhaust = on[Relay.EXHAUST_FAN]
+
+        # temperature: dT/dt = sum of rate_i * (target_i - T) + heating
+        rate = 1 / p.tau_leak_s
+        weighted = p.ambient_temperature / p.tau_leak_s
+        if cooling:
+            rate += 1 / p.tau_cooling_s
+            weighted += p.evaporator_temperature / p.tau_cooling_s
+        if exhaust:
+            rate += 1 / p.tau_exhaust_s
+            weighted += p.ambient_temperature / p.tau_exhaust_s
+        if heating:
+            weighted += p.heating_rate
+        previous_temperature = s.temperature
+        s.temperature = _relax(s.temperature, weighted / rate, rate, dt)
+
+        # humidity: same form, sources and sinks as constant rates
+        rate = 1 / p.tau_humidity_leak_s
+        weighted = p.ambient_humidity / p.tau_humidity_leak_s + p.meat_moisture_rate
+        if exhaust:
+            rate += 1 / p.tau_exhaust_s
+            weighted += p.ambient_humidity / p.tau_exhaust_s
+        if on[Relay.HUMIDIFIER]:
+            weighted += p.humidifier_rate
+        if on[Relay.DEHUMIDIFIER]:
+            weighted -= p.dehumidifier_rate
+        if cooling:
+            weighted -= p.condensation_rate
+        s.humidity = min(100.0, max(0.0, _relax(s.humidity, weighted / rate, rate, dt)))
+
+        # meat follows the mean cabinet temperature of this step
+        mean_temperature = (previous_temperature + s.temperature) / 2
+        s.meat = [_relax(m, mean_temperature, 1 / p.tau_meat_s, dt) for m in s.meat]
+
+        dryness = 1 - s.humidity / 100
+        factor = math.exp(-p.weight_loss_per_hour * dryness * dt / 3600)
+        s.weights = [w * factor for w in s.weights]
+
+    # --- failures -----------------------------------------------------------------
+
+    def fail(self, device: str) -> None:
+        """Let a device fail, e.g. ``"climate"``, ``"scale_1"`` or ``"display"``."""
+        self._failed.add(device)
+
+    def repair(self, device: str) -> None:
+        self._failed.discard(device)
+
+    def check(self, device: str) -> None:
+        if device in self._failed:
+            raise SensorError(f"simulated failure of {device}")
+
+    def jitter(self, value: float, sigma: float) -> float:
+        return value + self._random.gauss(0, sigma) if self.noise else value
+
+
+class SimClimateSensor:
+    def __init__(self, cabinet: SimulatedCabinet, *, external: bool = False) -> None:
+        self._cabinet = cabinet
+        self._external = external
+        self._device = "climate_external" if external else "climate"
+
+    async def read(self) -> ClimateReading:
+        cab = self._cabinet
+        cab.check(self._device)
+        cab.update()
+        p = cab.parameters
+        if self._external:
+            temperature, humidity = p.ambient_temperature, p.ambient_humidity
+        else:
+            temperature, humidity = cab.state.temperature, cab.state.humidity
+        return ClimateReading(
+            temperature=round(cab.jitter(temperature, p.temperature_noise), 2),
+            humidity=round(min(100.0, max(0.0, cab.jitter(humidity, p.humidity_noise))), 1),
+        )
+
+
+class SimRelayBoard:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+
+    async def set(self, relay: Relay, on: bool) -> None:
+        # integrate up to now with the old state before switching
+        self._cabinet.update()
+        self._cabinet.relays[relay] = on
+
+    def states(self) -> Mapping[Relay, bool]:
+        return MappingProxyType(self._cabinet.relays)
+
+    async def all_off(self) -> None:
+        for relay in Relay:
+            await self.set(relay, False)
+
+
+class SimMeatProbes:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+
+    @property
+    def channels(self) -> int:
+        return self._cabinet.meat_probe_count
+
+    async def read(self) -> tuple[float | None, ...]:
+        cab = self._cabinet
+        cab.check("meat_probes")
+        cab.update()
+        sigma = cab.parameters.temperature_noise
+        return tuple(round(cab.jitter(m, sigma), 1) for m in cab.state.meat)
+
+
+class SimScale:
+    def __init__(self, cabinet: SimulatedCabinet, index: int) -> None:
+        self._cabinet = cabinet
+        self._index = index
+
+    async def read(self) -> float:
+        cab = self._cabinet
+        cab.check(f"scale_{self._index + 1}")
+        cab.update()
+        raw = cab.jitter(cab.state.weights[self._index], cab.parameters.weight_noise)
+        return round(raw - cab.tare_offsets[self._index], 1)
+
+    async def tare(self) -> None:
+        cab = self._cabinet
+        cab.check(f"scale_{self._index + 1}")
+        cab.update()
+        cab.tare_offsets[self._index] = cab.state.weights[self._index]
+
+
+class SimDisplay:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+        self.last: DisplayState | None = None
+
+    async def show(self, state: DisplayState) -> None:
+        self._cabinet.check("display")
+        self.last = state
+
+
+class SimCamera:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+
+    async def snapshot(self) -> bytes:
+        self._cabinet.check("camera")
+        return (resources.files("reifeos.hardware") / "simulator_camera.jpg").read_bytes()
+
+
+def build_simulated_hardware(
+    cabinet: SimulatedCabinet,
+    *,
+    external_sensor: bool = True,
+    display: bool = True,
+    camera: bool = True,
+) -> Hardware:
+    """Wire up simulated devices around ``cabinet``."""
+    return Hardware(
+        climate=SimClimateSensor(cabinet),
+        relays=SimRelayBoard(cabinet),
+        climate_external=SimClimateSensor(cabinet, external=True) if external_sensor else None,
+        meat_probes=SimMeatProbes(cabinet) if cabinet.meat_probe_count else None,
+        scales=tuple(SimScale(cabinet, i) for i in range(cabinet.scale_count)),
+        display=SimDisplay(cabinet) if display else None,
+        camera=SimCamera(cabinet) if camera else None,
+    )

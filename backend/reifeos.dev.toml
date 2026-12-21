@@ -5,3 +5,11 @@ log_level = "DEBUG"
 
 [hardware]
 backend = "simulator"
+external_sensor = true
+meat_probes = 4
+scales = 2
+display = true
+camera = true
+
+[simulator]
+speed = 1.0

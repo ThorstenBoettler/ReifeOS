@@ -46,9 +46,31 @@ class HardwareBackend(StrEnum):
 
 
 class HardwareSettings(BaseModel):
+    """Which hardware is used and which optional parts are installed."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     backend: HardwareBackend = HardwareBackend.SIMULATOR
+    external_sensor: bool = False
+    """Second climate sensor outside the cabinet."""
+    meat_probes: int = Field(default=0, ge=0, le=4)
+    """Number of core temperature probes."""
+    scales: int = Field(default=0, ge=0, le=2)
+    display: bool = False
+    camera: bool = False
+
+
+class SimulatorSettings(BaseModel):
+    """Parameters of the simulated cabinet (only used with ``backend = "simulator"``)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ambient_temperature: float = Field(default=20.0, ge=-20, le=45)
+    ambient_humidity: float = Field(default=55.0, ge=0, le=100)
+    speed: float = Field(default=1.0, gt=0, le=10_000)
+    """Time-lapse factor: 60 lets one real minute pass as one simulated hour."""
+    noise: bool = True
+    """Add measurement noise like real sensors."""
 
 
 class Settings(BaseSettings):
@@ -67,6 +89,7 @@ class Settings(BaseSettings):
     )
     log_level: LogLevel = "INFO"
     hardware: HardwareSettings = HardwareSettings()
+    simulator: SimulatorSettings = SimulatorSettings()
 
     @property
     def database_path(self) -> Path:
