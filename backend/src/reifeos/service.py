@@ -5,11 +5,27 @@ import asyncio
 import contextlib
 import logging
 import signal
+from collections.abc import Iterator
 
 from reifeos import __version__, systemd
 from reifeos.config import Settings
+from reifeos.db import Database, history
 
 logger = logging.getLogger(__name__)
+
+_STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+
+
+@contextlib.contextmanager
+def _stop_on_signals(stop: asyncio.Event) -> Iterator[None]:
+    loop = asyncio.get_running_loop()
+    for sig in _STOP_SIGNALS:
+        loop.add_signal_handler(sig, stop.set)
+    try:
+        yield
+    finally:
+        for sig in _STOP_SIGNALS:
+            loop.remove_signal_handler(sig)
 
 
 async def _watchdog(interval: float) -> None:
@@ -31,18 +47,25 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
         settings.hardware.backend,
         settings.data_dir,
     )
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    with _stop_on_signals(stop):
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        async with Database(settings.database_path) as db:
+            await db.write(
+                lambda conn: history.add_event(
+                    conn, "service_started", "info", data={"version": __version__}
+                )
+            )
+            await _serve(stop)
+            await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
+    logger.info("ReifeOS stopped")
 
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
 
+async def _serve(stop: asyncio.Event) -> None:
     watchdog: asyncio.Task[None] | None = None
     interval = systemd.watchdog_interval()
     if interval is not None:
         logger.debug("systemd watchdog active, ping every %.1f s", interval)
         watchdog = asyncio.create_task(_watchdog(interval), name="watchdog")
-
     try:
         systemd.notify("READY=1\nSTATUS=Läuft")
         logger.info("ReifeOS ready")
@@ -54,6 +77,3 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
             watchdog.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await watchdog
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.remove_signal_handler(sig)
-    logger.info("ReifeOS stopped")

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 
 from reifeos import config
+from reifeos.db import Database
 
 
 @pytest.fixture(autouse=True)
@@ -25,3 +26,9 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> It
             monkeypatch.delenv(name)
     monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", tmp_path / "missing" / "reifeos.toml")
     yield
+
+
+@pytest.fixture
+async def db(tmp_path: Path) -> AsyncIterator[Database]:
+    async with Database(tmp_path / "test.sqlite3") as database:
+        yield database
