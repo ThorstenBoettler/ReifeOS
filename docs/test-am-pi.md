@@ -209,3 +209,97 @@ setzen und den Dienst neu starten.
 **Fertig, wenn:** Für jede Betriebsart liefert die neue Funktion bei gleichen Eingaben
 dieselben Schaltentscheidungen wie das Original (Tests in der CI), und der Simulator hält
 die Sollwerte.
+
+## 2.4 Lüftung, Licht und UV
+
+Dass die Timer wie bei Pi-Ager schalten, prüfen die automatischen Tests: Mit laufenden
+Timern schaltet jeder Durchlauf alle Relais wie Pi-Agers Originalcode, auch wenn sich
+Einstellungen ändern. Am Test-Pi geht es darum, dass die Relais im eingestellten Takt
+schalten. Ein Sensor ist dafür nicht nötig: Der Dienst läuft mit dem Simulator und
+schaltet die echten Relais am GPIO mit.
+
+### Einstellungen neu übernehmen
+
+Der Import nimmt seit diesem Schritt auch die Timer mit und ob das UV-Licht pausiert ist.
+Deshalb die Kopie aus 2.3 noch einmal importieren:
+
+```sh
+ssh -t pi@reifeos-test.local
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo -u reifeos reifeos climate
+```
+
+Liegt die Kopie nicht mehr unter `/tmp` (nach einem Neustart des Pi ist sie weg), wie in
+2.3 noch einmal mit `scp` hinüberkopieren. Mit den Einstellungen aus dem Schrank stehen
+jetzt unter den Schaltpunkten auch die Timer:
+
+```text
+  Umluft          läuft mit Kühlung, Heizung und Befeuchter; Timer: immer an
+  Abluft          Timer: aus
+  UV-Licht        pausiert, bleibt aus (Timer: immer an)
+  Licht           aus
+```
+
+Das muss zu Pi-Ager passen: auf der Einstellungsseite Umluft mit 0 Minuten Pause, Abluft
+mit 0 Minuten Laufzeit, auf der Konfigurationsseite UV-Licht und Licht, und auf der
+Admin-Seite „UV-Licht manuell aus“.
+
+### Takt einstellen und Relais beobachten
+
+Zum Beobachten kurze Takte setzen: Abluft 30 Sekunden an und 60 Sekunden Pause, Licht
+20 Sekunden an und 40 Sekunden aus. Die Werte stehen in Sekunden.
+
+```sh
+sudo -u reifeos reifeos settings set timers '{"exhaust": {"on_s": 30, "off_s": 60}, "light": {"mode": 1, "on_s": 20, "off_s": 40}}'
+```
+
+In `/etc/reifeos/reifeos.toml` muss `backend = "simulator"` stehen, unter `[simulator]`
+`speed = 1.0` (der Takt soll in echten Sekunden laufen) und neu `gpio_relays = true`:
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml      # [simulator]: speed = 1.0, gpio_relays = true
+sudo systemctl start reifeos
+journalctl -u reifeos -f                 # Log mitlesen, Ende mit Ctrl+C
+```
+
+Erwartet, gleich nach dem Start:
+
+```text
+Relay cooling on (control)
+Relay circulation_fan on (control)
+Relay exhaust_fan on (control)
+Relay light on (control)
+```
+
+Danach geht das Licht nach 20 Sekunden aus und nach weiteren 40 wieder an, die Abluft nach
+30 Sekunden aus und nach etwa 70 wieder an. Die Timer schauen wie bei Pi-Ager einmal pro
+Messrunde (alle 10 Sekunden) auf die Uhr, deshalb dauert die Pause der Abluft eine Runde
+länger, der Lauf danach eine Runde kürzer. Kühlung und Umluft bleiben an, weil der
+simulierte Schrank in den drei Minuten nicht auf 7 °C kommt.
+
+Am GPIO lässt sich das in einer zweiten SSH-Sitzung auch ohne Relaismodul sehen, Licht
+ist GPIO 8, Abluft GPIO 23:
+
+```sh
+watch -n 1 pinctrl get 8,23
+```
+
+`lo` heißt Relais an (das Modul schaltet bei 0 V), `hi` aus. Mit Relaismodul zeigen es
+die LEDs.
+
+### Zurückstellen
+
+Der erneute Import stellt die Timer wieder auf die Werte aus dem Schrank:
+
+```sh
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo systemctl start reifeos
+```
+
+`gpio_relays = true` kann stehen bleiben, solange kein anderes Programm die Relais
+braucht. Für `reifeos relay` den Dienst vorher stoppen.
+
+**Fertig, wenn:** Die Timer-Tests sind grün (CI) und die Relais am Test-Pi schalten im
+eingestellten Takt.

@@ -90,6 +90,8 @@ class SimulatedCabinet:
     seed: int | None = None
     speed: float = 1.0
     clock: Callable[[], float] = time.monotonic
+    started_at: float = field(default_factory=time.time)
+    """Unix time at the start of the simulation, the base of :meth:`wall_time`."""
 
     def __post_init__(self) -> None:
         p = self.parameters
@@ -120,6 +122,10 @@ class SimulatedCabinet:
         """Simulated seconds since the start (follows ``speed`` and :meth:`advance`)."""
         self.update()
         return self.elapsed_s
+
+    def wall_time(self) -> float:
+        """Unix time in the simulation: the start plus the simulated seconds since then."""
+        return self.started_at + self.now()
 
     def advance(self, seconds: float) -> None:
         """Advance the model by ``seconds`` of simulated time with the current relays."""
@@ -297,4 +303,5 @@ def build_simulated_hardware(
         display=SimDisplay(cabinet) if display else None,
         camera=SimCamera(cabinet) if camera else None,
         clock=cabinet.now,
+        wall_clock=cabinet.wall_time,
     )

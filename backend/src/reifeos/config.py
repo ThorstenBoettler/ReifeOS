@@ -165,6 +165,9 @@ class SimulatorSettings(BaseModel):
     """Time-lapse factor: 60 lets one real minute pass as one simulated hour."""
     noise: bool = True
     """Add measurement noise like real sensors."""
+    gpio_relays: bool = False
+    """Switch the real relays on the GPIO header as well, to watch the control at work on
+    a Pi without sensors (the simulated cabinet still decides what is measured)."""
 
 
 class CoreSettings(BaseModel):

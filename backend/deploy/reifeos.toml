@@ -43,6 +43,7 @@ ambient_temperature = 20.0   # Raumtemperatur in °C
 ambient_humidity = 55.0      # Raumfeuchte in %
 speed = 1.0                  # Zeitraffer: 60 = eine Minute ist eine simulierte Stunde
 noise = true                 # Messrauschen wie bei echten Sensoren
+gpio_relays = false          # echte Relais am GPIO mitschalten (Test-Pi ohne Sensoren)
 
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden

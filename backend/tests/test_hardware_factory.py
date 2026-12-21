@@ -3,15 +3,25 @@ from collections.abc import Mapping
 
 import pytest
 
-from reifeos.config import ClimateSensorType, HardwareBackend, HardwareSettings, Settings
-from reifeos.hardware import HardwareUnavailableError, create_hardware, gpio
+from reifeos.config import (
+    ClimateSensorType,
+    HardwareBackend,
+    HardwareSettings,
+    Settings,
+    SimulatorSettings,
+)
+from reifeos.hardware import HardwareUnavailableError, Relay, create_hardware, gpio
 from reifeos.hardware.climate import I2CClimateSensor
+from reifeos.hardware.factory import MirroredRelays, create_simulator
 from reifeos.hardware.gpio import GpioRelayBoard
 
 
 class Lines:
+    def __init__(self) -> None:
+        self.values: dict[int, bool] = {}
+
     def set_values(self, values: Mapping[int, bool]) -> None:
-        pass
+        self.values.update(values)
 
     def release(self) -> None:
         pass
@@ -78,3 +88,23 @@ def test_pi_hardware_needs_gpio(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gpio, "open_gpio_relays", no_gpio)
     with pytest.raises(HardwareUnavailableError, match="GPIO"):
         create_hardware(pi())
+
+
+async def test_simulator_can_switch_the_real_relays_too(opened: list[bool]) -> None:
+    hardware = create_hardware(Settings())
+    assert not isinstance(hardware.relays, MirroredRelays) and opened == []
+
+    settings = Settings(
+        hardware=HardwareSettings(relays_active_low=False),
+        simulator=SimulatorSettings(gpio_relays=True),
+    )
+    hardware, cabinet = create_simulator(settings)
+    assert opened == [False]
+    relays = hardware.relays
+    assert isinstance(relays, MirroredRelays) and isinstance(relays.mirror, GpioRelayBoard)
+    await relays.set(Relay.EXHAUST_FAN, True)
+    assert cabinet.relays[Relay.EXHAUST_FAN] and relays.mirror.states()[Relay.EXHAUST_FAN]
+    assert relays.states()[Relay.EXHAUST_FAN]
+    await relays.all_off()
+    assert not cabinet.relays[Relay.EXHAUST_FAN]
+    assert not any(relays.mirror.states().values())

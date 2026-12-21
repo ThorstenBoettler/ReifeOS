@@ -65,7 +65,12 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 settings.core,
                 hardware,
                 db,
-                strategy=ClimateStrategy(setup.climate, clock=hardware.clock),
+                strategy=ClimateStrategy(
+                    setup.climate,
+                    setup.timers,
+                    clock=hardware.clock,
+                    wall_clock=hardware.wall_clock,
+                ),
                 humidity_offsets=setup.humidity_offsets,
             )
             if setup.climate is None:
@@ -78,6 +83,12 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                     setup.climate.setpoint_humidity,
                     setup.source,
                 )
+                if setup.timers is None:
+                    logger.warning(
+                        "No timers, the fans run only for the climate control, light and "
+                        "UV light stay off: %s",
+                        setup.timers_problem or "no timer settings",
+                    )
             await _serve(core, stop)
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")

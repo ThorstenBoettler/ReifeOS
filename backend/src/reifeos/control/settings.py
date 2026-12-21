@@ -12,24 +12,29 @@ The humidity offset of a climate sensor is a calibration: ``calibrations`` entry
 ``climate`` or ``climate_external`` with ``{"humidity_offset": ...}``. The core adds it
 to every reading, as Pi-Ager's sensor classes do.
 
-Both come from the Pi-Ager import (:func:`settings_from_piager`). A database that was
-imported before this step only has the ``piager.*`` keys; :func:`load` then maps them on
-the fly.
+The timers of fans, light and UV light (step 2.4) are stored under ``timers``
+(:class:`TimerSettings`), in seconds like in Pi-Ager.
+
+All of them come from the Pi-Ager import (:func:`settings_from_piager`,
+:func:`timers_from_piager`). A database that was imported before a step only has the
+``piager.*`` keys; :func:`load` then maps them on the fly.
 """
 
 import itertools
 import sqlite3
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from reifeos.control.climate import ClimateParameters, Dehumidification, Mode, interpolate
+from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
 from reifeos.db import calibrations, settings
 from reifeos.db._common import JsonValue
 
 CLIMATE_KEY = "climate"
+TIMERS_KEY = "timers"
 CLIMATE_SENSORS = ("climate", "climate_external")
 """Calibration entries of the two climate sensors (named like the core's sensors)."""
 
@@ -173,6 +178,67 @@ class ClimateSettings(_Model):
         )
 
 
+Seconds = Annotated[int, Field(ge=0, le=86_400)]
+"""A timer duration; Pi-Ager's settings page allows 0 to 1440 minutes."""
+
+
+class FanTimerSettings(_Model):
+    """Circulation or exhaust fan: ``on_s`` on, then ``off_s`` pause."""
+
+    on_s: Seconds = 0
+    off_s: Seconds = 0
+    """0 means always on (unless ``on_s`` is 0 as well)."""
+
+
+class LightTimerSettings(_Model):
+    """UV light or light: off, intervals or daily at a time (see :class:`LightMode`)."""
+
+    mode: LightMode = LightMode.OFF
+    on_s: Seconds = 0
+    off_s: Seconds = 0
+    switch_on_hour: int = Field(default=0, ge=0, le=23)
+    switch_on_minute: int = Field(default=0, ge=0, le=59)
+
+
+class TimerSettings(_Model):
+    """What the user sets for the timers. Defaults as in a new Pi-Ager 4.1.3."""
+
+    circulation: FanTimerSettings = FanTimerSettings(on_s=86_400, off_s=0)
+    exhaust: FanTimerSettings = FanTimerSettings(on_s=0, off_s=86_400)
+    uv: LightTimerSettings = LightTimerSettings(
+        mode=LightMode.INTERVAL, on_s=86_400, off_s=0, switch_on_hour=11, switch_on_minute=30
+    )
+    light: LightTimerSettings = LightTimerSettings(
+        mode=LightMode.OFF, on_s=0, off_s=86_400, switch_on_hour=12, switch_on_minute=30
+    )
+    uv_enabled: bool = True
+    """``False`` pauses the UV light (Pi-Ager's button "UV-Licht aus")."""
+    uv_circulation: bool = False
+    """The circulation fan runs while the UV light is on (Pi-Ager ``uv_check``)."""
+
+    def parameters(self) -> TimerParameters:
+        def fan(timer: FanTimerSettings) -> FanTimer:
+            return FanTimer(on_s=timer.on_s, off_s=timer.off_s)
+
+        def light(timer: LightTimerSettings) -> LightTimer:
+            return LightTimer(
+                mode=timer.mode,
+                on_s=timer.on_s,
+                off_s=timer.off_s,
+                switch_on_hour=timer.switch_on_hour,
+                switch_on_minute=timer.switch_on_minute,
+            )
+
+        return TimerParameters(
+            circulation=fan(self.circulation),
+            exhaust=fan(self.exhaust),
+            uv=light(self.uv),
+            light=light(self.light),
+            uv_enabled=self.uv_enabled,
+            uv_circulation=self.uv_circulation,
+        )
+
+
 class SettingsError(ValueError):
     """Stored or imported settings cannot be used."""
 
@@ -287,7 +353,59 @@ def settings_from_piager(values: Mapping[str, JsonValue]) -> ClimateSettings:
     try:
         return ClimateSettings.model_validate(fields)
     except ValidationError as exc:
-        raise SettingsError(_describe(exc)) from None
+        raise SettingsError(validation_message(exc)) from None
+
+
+PIAGER_FAN_TIMERS = {"circulation": "circulation_air", "exhaust": "exhaust_air"}
+PIAGER_LIGHT_TIMERS = {"uv": "uv", "light": "light"}
+
+
+def timers_from_piager(values: Mapping[str, JsonValue]) -> TimerSettings:
+    """Map Pi-Ager's timer settings (``piager.config``) to ReifeOS'.
+
+    Whether the UV light is paused is not a setting in Pi-Ager but the value
+    ``status_uv_manual`` in ``current_values`` (``piager.current_values``). An import
+    from before step 2.4 does not have it; then the UV light stays paused rather than
+    switching on unasked.
+    """
+    config = values.get("piager.config")
+    if not isinstance(config, dict):
+        raise SettingsError("Keine Pi-Ager-Einstellungen (piager.config) vorhanden.")
+
+    def integer(key: str) -> int | None:
+        value = _number(config.get(key))
+        return None if value is None else int(value)  # Pi-Ager reads them with int()
+
+    def timer(default: _Model, keys: Mapping[str, str]) -> dict[str, JsonValue]:
+        fields: dict[str, JsonValue] = default.model_dump(mode="json")
+        for name, key in keys.items():
+            if (value := integer(key)) is not None:
+                fields[name] = value
+        return fields
+
+    defaults = TimerSettings()
+    fields: dict[str, JsonValue] = {}
+    for name, prefix in PIAGER_FAN_TIMERS.items():
+        keys = {"on_s": f"{prefix}_duration", "off_s": f"{prefix}_period"}
+        fields[name] = timer(getattr(defaults, name), keys)
+    for name, prefix in PIAGER_LIGHT_TIMERS.items():
+        keys = {
+            "mode": f"{prefix}_modus",
+            "on_s": f"{prefix}_duration",
+            "off_s": f"{prefix}_period",
+            "switch_on_hour": f"switch_on_{prefix}_hour",
+            "switch_on_minute": f"switch_on_{prefix}_minute",
+        }
+        fields[name] = timer(getattr(defaults, name), keys)
+    if (value := integer("uv_check")) is not None:
+        fields["uv_circulation"] = value != 0
+    current = values.get("piager.current_values")
+    paused = _number(current.get("status_uv_manual")) if isinstance(current, dict) else None
+    fields["uv_enabled"] = paused is not None and int(paused) != 0
+    try:
+        return TimerSettings.model_validate(fields)
+    except ValidationError as exc:
+        raise SettingsError(validation_message(exc)) from None
 
 
 def humidity_offsets_from_piager(values: Mapping[str, JsonValue]) -> dict[str, float]:
@@ -308,7 +426,8 @@ def humidity_offsets_from_piager(values: Mapping[str, JsonValue]) -> dict[str, f
     return result
 
 
-def _describe(exc: ValidationError) -> str:
+def validation_message(exc: ValidationError) -> str:
+    """A validation error as one line: field: message; field: message."""
     parts = []
     for error in exc.errors():
         where = ".".join(str(part) for part in error["loc"])
@@ -327,6 +446,11 @@ class ControlSetup:
     """Where the climate settings came from (for the log)."""
     problem: str = ""
     """Why there are no climate settings."""
+    timers: TimerSettings | None = None
+    """``None``: no timers, the fans run only when the climate control needs them, light
+    and UV light stay off."""
+    timers_problem: str = ""
+    """Why there are no timer settings although there should be."""
 
 
 def load(conn: sqlite3.Connection) -> ControlSetup:
@@ -340,29 +464,51 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
             offsets[sensor] = value if value is not None else 0.0
     offsets = {sensor: value for sensor, value in offsets.items() if value}
 
+    timers, timers_problem = _load_timers(stored)
+    setup = ControlSetup(None, offsets, timers=timers, timers_problem=timers_problem)
     if CLIMATE_KEY in stored:
         try:
             climate = ClimateSettings.model_validate(stored[CLIMATE_KEY])
         except ValidationError as exc:
-            problem = f"Die gespeicherten Regelungseinstellungen sind ungültig: {_describe(exc)}"
-            return ControlSetup(None, offsets, problem=problem)
-        return ControlSetup(climate, offsets, source="ReifeOS")
+            problem = (
+                f"Die gespeicherten Regelungseinstellungen sind ungültig: {validation_message(exc)}"
+            )
+            return replace(setup, problem=problem)
+        return replace(setup, climate=climate, source="ReifeOS")
     if "piager.config" in stored:
         try:
-            return ControlSetup(settings_from_piager(stored), offsets, source="Pi-Ager-Import")
+            climate = settings_from_piager(stored)
         except SettingsError as exc:
             problem = f"Die Pi-Ager-Einstellungen lassen sich nicht übernehmen: {exc}"
-            return ControlSetup(None, offsets, problem=problem)
-    return ControlSetup(
-        None,
-        offsets,
+            return replace(setup, problem=problem)
+        return replace(setup, climate=climate, source="Pi-Ager-Import")
+    return replace(
+        setup,
         problem="Es gibt noch keine Regelungseinstellungen. Pi-Ager-Datenbank importieren "
         "(reifeos import-piager), ab Schritt 3.2 auch über die Oberfläche.",
     )
 
 
+def _load_timers(stored: Mapping[str, JsonValue]) -> tuple[TimerSettings | None, str]:
+    if TIMERS_KEY in stored:
+        try:
+            return TimerSettings.model_validate(stored[TIMERS_KEY]), ""
+        except ValidationError as exc:
+            return None, f"Die gespeicherte Zeitsteuerung ist ungültig: {validation_message(exc)}"
+    if "piager.config" in stored:
+        try:
+            return timers_from_piager(stored), ""
+        except SettingsError as exc:
+            return None, f"Die Pi-Ager-Zeitsteuerung lässt sich nicht übernehmen: {exc}"
+    return None, ""
+
+
 def save_climate(conn: sqlite3.Connection, climate: ClimateSettings, ts: int | None = None) -> None:
     settings.save(conn, {CLIMATE_KEY: climate.model_dump(mode="json")}, ts)
+
+
+def save_timers(conn: sqlite3.Connection, timers: TimerSettings, ts: int | None = None) -> None:
+    settings.save(conn, {TIMERS_KEY: timers.model_dump(mode="json")}, ts)
 
 
 def save_humidity_offsets(

@@ -29,10 +29,10 @@ Operating modes (``modus``):
 
 In every mode except 0 the humidifier is blocked while the compressor runs and for
 a few minutes (``delay_humidify``) after it stopped. The circulation fan runs whenever the
-heater, the compressor or the humidifier runs.
+heater, the compressor or the humidifier runs; the timers of the fans, light and UV
+light are in :mod:`reifeos.control.timers`.
 
-Not here yet: the compressor's switch-on delay and defrosting (step 2.5) and the timers
-of the circulation fan, exhaust fan, light and UV light (step 2.4). Pi-Ager's
+Not here yet: the compressor's switch-on delay and defrosting (step 2.5). Pi-Ager's
 ``delay_cooling_compressor`` therefore switches the compressor directly here, as it
 does with ``delay_cooler = 0``.
 """

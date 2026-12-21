@@ -218,3 +218,12 @@ def test_clock_runs_in_simulated_time() -> None:
     assert hardware.clock() == 600.0
     cabinet.advance(30)
     assert hardware.clock() == 630.0
+
+
+def test_wall_clock_runs_in_simulated_time() -> None:
+    now = [100.0]
+    cabinet = SimulatedCabinet(speed=60, clock=lambda: now[0], started_at=1_766_000_000.0)
+    hardware = build_simulated_hardware(cabinet)
+    assert hardware.wall_clock() == 1_766_000_000.0
+    now[0] += 60  # one real minute is one simulated hour
+    assert hardware.wall_clock() == 1_766_003_600.0

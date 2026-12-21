@@ -10,10 +10,12 @@ What is taken over:
   programs with phases. A program with the same name is replaced.
 * **Settings**: the ``config`` table and the parameter tables (control offsets,
   defrost, alarms, messenger events, sensor types, humidity offsets) are stored
-  unchanged under ``piager.*`` keys, so nothing is lost. ReifeOS' own settings are
-  mapped from there as each step defines them: from step 2.3 the climate control
+  unchanged under ``piager.*`` keys, so nothing is lost; from ``current_values`` only
+  the switches the user sets (:data:`CURRENT_VALUE_SWITCHES`). ReifeOS' own settings
+  are mapped from there as each step defines them: from step 2.3 the climate control
   (key ``climate``) and the humidity offsets of the climate sensors (calibrations
-  ``climate`` and ``climate_external``), see :mod:`reifeos.control.settings`.
+  ``climate`` and ``climate_external``), from step 2.4 the timers (key ``timers``), see
+  :mod:`reifeos.control.settings`.
 * **Calibrations** of both scales and of the configured meat probes.
 * **History**: measurements (``all_sensors``), weights (``all_scales``) and relay
   changes (``*_status``), only into a database without history of its own.
@@ -68,6 +70,9 @@ LIST_TABLES = (
 )
 # parameter tables with a single row, stored as one object
 SINGLE_ROW_TABLES = ("config_defrost", "config_current_check", "humidity_offset")
+CURRENT_VALUE_SWITCHES = ("status_uv_manual",)
+"""Keys of ``current_values`` that are settings rather than readings: whether the UV
+light is paused (0) or runs by its timer (1)."""
 
 MEAT_PROBE_FIELDS = {
     "a": "a",
@@ -255,6 +260,10 @@ def _import_settings(
             rows = _rows(source, table)
             if rows:
                 values[f"piager.{table}"] = {k: v for k, v in rows[0].items() if k != "id"}
+    if "current_values" in tables:
+        current = _key_values(source, "current_values")
+        switches = {key: current[key] for key in CURRENT_VALUE_SWITCHES if key in current}
+        values["piager.current_values"] = switches
     values["piager.import"] = {
         "source": path.name,
         "imported_at": timestamp,
@@ -267,6 +276,15 @@ def _import_settings(
         report.warnings.append(f"Regelung nicht übernommen, sie bleibt aus: {exc}")
     else:
         values[control_settings.CLIMATE_KEY] = climate.model_dump(mode="json")
+    try:
+        timers = control_settings.timers_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(
+            "Zeitsteuerung nicht übernommen, Licht und UV-Licht bleiben aus und die Lüfter "
+            f"laufen nur für die Regelung: {exc}"
+        )
+    else:
+        values[control_settings.TIMERS_KEY] = timers.model_dump(mode="json")
     settings.save(conn, values, timestamp)
     report.settings = sorted(values)
     offsets = control_settings.humidity_offsets_from_piager(values)
