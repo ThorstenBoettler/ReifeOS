@@ -39,6 +39,21 @@ der Pi braucht dafür Internet.
   wird nach einem Absturz und bei hängender Ereignisschleife (Watchdog, 30 s) neu gestartet
 - Logs: `journalctl -u reifeos` (nur Warnungen und Fehler: `journalctl -u reifeos -p warning`)
 
+## Relais von Hand schalten
+
+Auf dem Pi, zum Verdrahten und Prüfen (Anleitung: [Prüfen am Test-Pi](../docs/test-am-pi.md)).
+Jeder Befehl beginnt und endet mit allen Relais aus, auch bei Ctrl+C.
+
+```sh
+reifeos relay list                    # Belegung: Relais, GPIO, Pin der Stiftleiste
+reifeos relay test [--for 2]          # jedes Relais nacheinander kurz an
+reifeos relay on cooling [--for 10]   # einzelne Relais an, bis Ctrl+C oder Ablauf
+```
+
+Die Pins sind die von Pi-Ager. Angesteuert wird über libgpiod (Paket `gpiod`, nur unter
+Linux), der Benutzer braucht dafür nur die Gruppe `gpio`. Läuft der Dienst später mit
+echter Hardware, belegt er die Relais; dann vorher `sudo systemctl stop reifeos`.
+
 ## Aufbau
 
 | Modul | Aufgabe |
@@ -46,7 +61,8 @@ der Pi braucht dafür Internet.
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit drei überwachten Aufgaben: Messen, Regeln, Speichern; sicherer Zustand bei Sensorausfall |
-| `hardware/` | Schnittstellen zur Hardware und der simulierte Schrank |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und die Relais am GPIO (`gpio.py`) |
+| `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `db/` | SQLite-Zugriff, Migrationen und die Tabellenfunktionen |
 
 **Sicherer Zustand:** Fällt der Klimasensor des Schranks dreimal in Folge aus (Fehler

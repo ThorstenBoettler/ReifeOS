@@ -4,10 +4,12 @@
 The core only talks to these protocols. There are two implementations:
 
 * :mod:`reifeos.hardware.simulator`: a simulated cabinet for the PC, CI and tests,
-* the real drivers for the Raspberry Pi (from phase 2 on).
+* the real drivers for the Raspberry Pi (:mod:`reifeos.hardware.gpio` and, from
+  step 2.2 on, the sensor drivers).
 
 All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
-and run it in a worker thread, so the event loop never stalls.
+and run it in a worker thread, so the event loop never stalls. Switching a GPIO line is
+a single ioctl of a few microseconds and runs directly.
 
 A failing sensor raises :class:`SensorError`. It never returns made-up values; the core
 decides what to do (see step 1.5: safe state and alarm after repeated failures).
@@ -21,6 +23,10 @@ from typing import Protocol
 
 class SensorError(Exception):
     """A sensor could not be read (missing, bus error, checksum error, implausible value)."""
+
+
+class HardwareUnavailableError(RuntimeError):
+    """The configured hardware cannot be used (not on a Pi, missing device, no access)."""
 
 
 class Relay(StrEnum):

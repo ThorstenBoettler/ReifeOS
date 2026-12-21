@@ -10,7 +10,8 @@ from pathlib import Path
 
 from reifeos import __version__
 from reifeos.config import ConfigError, Settings, load_settings
-from reifeos.hardware import HardwareUnavailableError
+from reifeos.hardware import HardwareUnavailableError, Relay
+from reifeos.hardware.gpio import GpioRelayBoard
 from reifeos.logsetup import setup_logging
 
 logger = logging.getLogger("reifeos")
@@ -46,7 +47,42 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
     )
+    _add_relay_parser(commands)
     return parser
+
+
+def _seconds(text: str) -> float:
+    try:
+        value = float(text.replace(",", "."))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"keine Zahl: {text!r}") from None
+    if not 0 < value <= 3600:
+        raise argparse.ArgumentTypeError("zwischen 0 und 3600 Sekunden")
+    return value
+
+
+def _add_relay_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    relay = commands.add_parser(
+        "relay",
+        help="Relais am Raspberry Pi von Hand schalten, zum Verdrahten und Testen",
+        description="Jeder Befehl beginnt und endet mit allen Relais aus, auch bei Ctrl+C. "
+        "Läuft der Dienst mit echter Hardware, vorher stoppen: sudo systemctl stop reifeos",
+    )
+    actions = relay.add_subparsers(dest="relay_action", metavar="AKTION", required=True)
+    actions.add_parser("list", help="alle Relais mit GPIO und Pin der Stiftleiste")
+    names = [relay.value for relay in Relay]
+    on = actions.add_parser("on", help="Relais einschalten, bis Ctrl+C oder --for abgelaufen")
+    on.add_argument("relays", nargs="+", choices=names, metavar="RELAIS", help=", ".join(names))
+    on.add_argument("--for", dest="seconds", type=_seconds, metavar="SEKUNDEN")
+    test = actions.add_parser("test", help="jedes Relais nacheinander kurz einschalten")
+    test.add_argument(
+        "--for",
+        dest="seconds",
+        type=_seconds,
+        default=2.0,
+        metavar="SEKUNDEN",
+        help="wie lange jedes Relais an ist (Standard 2)",
+    )
 
 
 def _run(settings: Settings) -> int:
@@ -96,6 +132,32 @@ def _import_piager(settings: Settings, source: Path, history: bool) -> int:
     return EXIT_OK
 
 
+def _relay(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import relaytest
+
+    active_low = settings.hardware.relays_active_low
+    if args.relay_action == "list":
+        relaytest.list_relays(active_low, sys.stdout)
+        return EXIT_OK
+    if args.relay_action == "on":
+        relays = list(dict.fromkeys(Relay(name) for name in args.relays))
+
+        async def action(board: GpioRelayBoard, stop: asyncio.Event) -> None:
+            await relaytest.switch_on(board, relays, args.seconds, stop, sys.stdout)
+
+    else:
+
+        async def action(board: GpioRelayBoard, stop: asyncio.Event) -> None:
+            await relaytest.cycle(board, list(Relay), args.seconds, stop, sys.stdout)
+
+    try:
+        relaytest.run(action, active_low=active_low, out=sys.stdout)
+    except HardwareUnavailableError as exc:
+        print(f"reifeos: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    return EXIT_OK
+
+
 def _show_config(settings: Settings) -> int:
     print(settings.model_dump_json(indent=2))
     print(f"# Datenbank: {settings.database_path}")
@@ -119,4 +181,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run(settings)
     if args.command == "import-piager":
         return _import_piager(settings, args.source, history=not args.no_history)
+    if args.command == "relay":
+        return _relay(settings, args)
     return _show_config(settings)

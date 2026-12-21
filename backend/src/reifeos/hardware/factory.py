@@ -2,16 +2,12 @@
 """Builds the hardware described by the configuration."""
 
 from reifeos.config import HardwareBackend, Settings
-from reifeos.hardware.interfaces import Hardware
+from reifeos.hardware.interfaces import Hardware, HardwareUnavailableError
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
     build_simulated_hardware,
 )
-
-
-class HardwareUnavailableError(RuntimeError):
-    """The configured hardware cannot be used (yet)."""
 
 
 def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
@@ -42,6 +38,7 @@ def create_hardware(settings: Settings) -> Hardware:
             return create_simulator(settings)[0]
         case HardwareBackend.RASPBERRY_PI:
             raise HardwareUnavailableError(
-                "Die Treiber für den Raspberry Pi kommen in Phase 2. "
-                'Bis dahin bitte hardware.backend = "simulator" verwenden.'
+                "Die Sensortreiber für den Raspberry Pi kommen ab Schritt 2.2. "
+                'Bis dahin bitte hardware.backend = "simulator" verwenden; '
+                "die Relais lassen sich schon mit `reifeos relay` testen."
             )
