@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
 import socket
+import sys
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -11,8 +12,8 @@ from reifeos.systemd import notify, watchdog_interval
 
 
 @pytest.fixture
-def notify_socket(tmp_path: Path) -> Iterator[tuple[socket.socket, str]]:
-    path = str(tmp_path / "notify")
+def notify_socket(socket_dir: Path) -> Iterator[tuple[socket.socket, str]]:
+    path = str(socket_dir / "notify")
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
         sock.bind(path)
         sock.settimeout(1)
@@ -25,6 +26,7 @@ def test_notify_sends_datagram(notify_socket: tuple[socket.socket, str]) -> None
     assert sock.recv(256) == b"READY=1"
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="abstract sockets exist only on Linux")
 def test_notify_abstract_socket() -> None:
     name = f"reifeos-test-{uuid.uuid4()}"
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
@@ -39,9 +41,9 @@ def test_notify_without_systemd_is_noop() -> None:
 
 
 def test_notify_failure_is_logged_not_raised(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    socket_dir: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    assert not notify("READY=1", {"NOTIFY_SOCKET": str(tmp_path / "gone")})
+    assert not notify("READY=1", {"NOTIFY_SOCKET": str(socket_dir / "gone")})
     assert "sd_notify(READY=1) failed" in caplog.text
 
 
