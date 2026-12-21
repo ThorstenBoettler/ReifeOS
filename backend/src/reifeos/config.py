@@ -81,6 +81,16 @@ own type name: "SHT3x-mod" is an SHT3x at 0x45, "AHT1x-mod" an AHT1x at 0x39 and
 """
 
 
+class CompressorFault(StrEnum):
+    """A fault of the simulated compressor, to try the check with the current sensor."""
+
+    NONE = "none"
+    NO_START = "no_start"
+    """The compressor does not run although its relay is on: no current, no cooling."""
+    NO_STOP = "no_stop"
+    """The compressor keeps running although its relay is off (welded contacts)."""
+
+
 def sensor_address(sensor_type: ClimateSensorType, address: int | None) -> int:
     """The I2C address of a sensor: the configured one or the usual one of its type."""
     return SENSOR_ADDRESSES[sensor_type][0] if address is None else address
@@ -109,6 +119,9 @@ class HardwareSettings(BaseModel):
     scales: int = Field(default=0, ge=0, le=2)
     display: bool = False
     camera: bool = False
+    current_sensor: bool = False
+    """Current transducer on the compressor's supply line (Pi-Ager: LEM HO 6-P as meat
+    probe 4); with it the control notices when the cooling fails."""
 
     @model_validator(mode="after")
     def _check_parts(self) -> Self:
@@ -133,6 +146,7 @@ class HardwareSettings(BaseModel):
                 ("Waagen (scales, Schritt 2.9)", self.scales),
                 ("Display (display, Schritt 2.10)", self.display),
                 ("Webcam (camera, Schritt 3.6)", self.camera),
+                ("Stromsensor (current_sensor, Schritt 2.8)", self.current_sensor),
             )
             if used
         ]
@@ -168,6 +182,8 @@ class SimulatorSettings(BaseModel):
     gpio_relays: bool = False
     """Switch the real relays on the GPIO header as well, to watch the control at work on
     a Pi without sensors (the simulated cabinet still decides what is measured)."""
+    compressor_fault: CompressorFault = CompressorFault.NONE
+    """Let the simulated compressor fail, for the check with the current sensor."""
 
 
 class CoreSettings(BaseModel):

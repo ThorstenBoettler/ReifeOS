@@ -8,7 +8,13 @@ from reifeos.control.climate import (
     Mode,
     control_step,
 )
-from reifeos.control.settings import ClimateSettings, ControlSetup, TimerSettings
+from reifeos.control.settings import (
+    ClimateSettings,
+    CompressorCheckSettings,
+    ControlSetup,
+    DefrostSettings,
+    TimerSettings,
+)
 from reifeos.control.strategy import ClimateStrategy
 from reifeos.control.timers import LightMode, TimerParameters, TimerState, timer_step
 
@@ -17,7 +23,9 @@ __all__ = [
     "ClimateSettings",
     "ClimateState",
     "ClimateStrategy",
+    "CompressorCheckSettings",
     "ControlSetup",
+    "DefrostSettings",
     "Dehumidification",
     "LightMode",
     "Mode",

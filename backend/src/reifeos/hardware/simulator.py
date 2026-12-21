@@ -5,14 +5,16 @@ Good enough to develop and test the control logic without a Raspberry Pi, not a
 physical model of a real fridge. Each quantity follows a first-order equation whose
 inputs are the relay states:
 
-* temperature drifts towards the room temperature, the compressor pulls it towards
-  the evaporator temperature, the heater adds a constant rate, the exhaust fan
+* temperature drifts towards the room temperature, the running compressor pulls it
+  towards the evaporator temperature, the heater adds a constant rate, the exhaust fan
   exchanges air with the room;
 * relative humidity rises through moisture released by the meat and the humidifier,
   falls through the dehumidifier and condensation while the compressor runs, and the
   exhaust fan and leaks pull it towards the room humidity;
 * core temperatures of the meat follow the cabinet temperature with a delay;
-* the meat on the scales loses weight faster the drier the air is.
+* the meat on the scales loses weight faster the drier the air is;
+* the current sensor measures the running compressor; a fault
+  (:class:`~reifeos.config.CompressorFault`) lets it not start or not stop.
 
 Between two relay changes the inputs are constant, so every step uses the exact
 solution of the linear equations; sub-steps of at most a minute keep the coupling
@@ -28,6 +30,7 @@ from dataclasses import dataclass, field
 from importlib import resources
 from types import MappingProxyType
 
+from reifeos.config import CompressorFault
 from reifeos.hardware.interfaces import (
     ClimateReading,
     DisplayState,
@@ -64,6 +67,9 @@ class CabinetParameters:
     temperature_noise: float = 0.05
     humidity_noise: float = 0.3
     weight_noise: float = 0.5
+    compressor_current: float = 1.4
+    """Amperes while the compressor runs."""
+    current_noise: float = 0.02
 
 
 @dataclass(slots=True)
@@ -92,6 +98,7 @@ class SimulatedCabinet:
     clock: Callable[[], float] = time.monotonic
     started_at: float = field(default_factory=time.time)
     """Unix time at the start of the simulation, the base of :meth:`wall_time`."""
+    compressor_fault: CompressorFault = CompressorFault.NONE
 
     def __post_init__(self) -> None:
         p = self.parameters
@@ -136,9 +143,18 @@ class SimulatedCabinet:
             remaining -= dt
             self.elapsed_s += dt
 
+    def compressor_running(self) -> bool:
+        """Whether the compressor runs: its relay, unless it is faulty."""
+        match self.compressor_fault:
+            case CompressorFault.NO_START:
+                return False
+            case CompressorFault.NO_STOP:
+                return True
+        return self.relays[Relay.COOLING]
+
     def _step(self, dt: float) -> None:
         p, s, on = self.parameters, self.state, self.relays
-        cooling, heating = on[Relay.COOLING], on[Relay.HEATING]
+        cooling, heating = self.compressor_running(), on[Relay.HEATING]
         exhaust = on[Relay.EXHAUST_FAN]
 
         # temperature: dT/dt = sum of rate_i * (target_i - T) + heating
@@ -277,6 +293,19 @@ class SimDisplay:
         self.last = state
 
 
+class SimCurrentSensor:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+
+    async def read(self) -> float:
+        cab = self._cabinet
+        cab.check("current_sensor")
+        cab.update()
+        p = cab.parameters
+        current = p.compressor_current if cab.compressor_running() else 0.0
+        return round(abs(cab.jitter(current, p.current_noise)), 2)
+
+
 class SimCamera:
     def __init__(self, cabinet: SimulatedCabinet) -> None:
         self._cabinet = cabinet
@@ -292,6 +321,7 @@ def build_simulated_hardware(
     external_sensor: bool = True,
     display: bool = True,
     camera: bool = True,
+    current_sensor: bool = True,
 ) -> Hardware:
     """Wire up simulated devices around ``cabinet``."""
     return Hardware(
@@ -302,6 +332,7 @@ def build_simulated_hardware(
         scales=tuple(SimScale(cabinet, i) for i in range(cabinet.scale_count)),
         display=SimDisplay(cabinet) if display else None,
         camera=SimCamera(cabinet) if camera else None,
+        current_sensor=SimCurrentSensor(cabinet) if current_sensor else None,
         clock=cabinet.now,
         wall_clock=cabinet.wall_time,
     )

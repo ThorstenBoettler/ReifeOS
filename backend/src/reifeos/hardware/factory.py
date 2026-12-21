@@ -51,12 +51,14 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
         scale_count=hw.scales,
         noise=sim.noise,
         speed=sim.speed,
+        compressor_fault=sim.compressor_fault,
     )
     hardware = build_simulated_hardware(
         cabinet,
         external_sensor=hw.external_sensor,
         display=hw.display,
         camera=hw.camera,
+        current_sensor=hw.current_sensor,
     )
     if sim.gpio_relays:
         real = gpio.open_gpio_relays(active_low=hw.relays_active_low)

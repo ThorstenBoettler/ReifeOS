@@ -48,8 +48,9 @@ keine spätere Version erlaubt). Jede Datei mit übernommenem Code bekommt diese
 Die Originalfunktion dient im Test als Referenz: Bei gleichen Eingaben muss die neue
 Funktion dieselben Entscheidungen treffen. Abweichungen sind nur erlaubt, wenn sie
 einen Fehler beheben, und werden im Test begründet. Größere Teile des Originals liegen
-unverändert in `backend/tests/piager_reference.py` (Regelung und Timer aus `pi_ager_loop.py`),
-nur mit Ersatz für Datenbank und GPIO drumherum; ruff lässt die Datei deshalb aus.
+unverändert in `backend/tests/piager_reference.py` (Regelung, Timer, Abtauen und
+Stromprüfung aus `pi_ager_loop.py`), nur mit Ersatz für Datenbank und GPIO drumherum;
+ruff lässt die Datei deshalb aus.
 
 Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
 

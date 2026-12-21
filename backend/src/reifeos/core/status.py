@@ -16,6 +16,8 @@ class CabinetStatus:
     climate_external: ClimateReading | None = None
     meat: tuple[float | None, ...] = ()
     weights: tuple[float | None, ...] = ()
+    compressor_current: float | None = None
+    """Amperes, from the current sensor if there is one."""
     relays: dict[Relay, bool] = field(default_factory=lambda: dict.fromkeys(Relay, False))
     failed_sensors: set[str] = field(default_factory=set)
     safe_state_reasons: set[str] = field(default_factory=set)

@@ -9,7 +9,8 @@
   off, an alarm event, and control pauses until the sensor delivers again.
 * **control** asks the control strategy after every measurement round which relays to
   switch, switches them and records every change. The service runs Pi-Ager's climate
-  control (:class:`reifeos.control.ClimateStrategy`). If no measurement
+  control (:class:`reifeos.control.ClimateStrategy`); events it reports (defrosting,
+  a failed compressor) go to the event log. If no measurement
   arrives for too long (measure task stuck or crashing), control puts the cabinet into
   the safe state as well, so a relay can never stay on unattended.
 * **store** writes the latest values to the database every ``store_interval_s``.
@@ -23,7 +24,8 @@ import logging
 import sqlite3
 import time
 from collections.abc import Awaitable, Mapping
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
 
 from reifeos.config import CoreSettings
 from reifeos.core.events import EventLog
@@ -49,6 +51,25 @@ class ControlStrategy(Protocol):
 
     def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
         """Desired state of the relays it controls; relays not listed stay as they are."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class ControlEvent:
+    """Something the control strategy wants in the event log."""
+
+    kind: str
+    severity: Severity
+    message: str = ""
+    data: dict[str, JsonValue] | None = None
+
+
+@runtime_checkable
+class EventSource(Protocol):
+    """A control strategy that reports events; the core collects them after each decision."""
+
+    def take_events(self) -> list[ControlEvent]:
+        """The events since the last call, oldest first."""
         ...
 
 
@@ -126,16 +147,19 @@ class Core:
         status.weights = tuple(
             [await self._read(f"scale_{i}", scale.read()) for i, scale in enumerate(hw.scales, 1)]
         )
+        if hw.current_sensor is not None:
+            status.compressor_current = await self._read("current_sensor", hw.current_sensor.read())
         status.measured_at = time.time()
         await self._set_safe_state_reason(CLIMATE_SENSOR_FAILED, CLIMATE in status.failed_sensors)
         await self._set_safe_state_reason(MEASUREMENTS_STALE, False)
         await self._update_display()
         logger.debug(
-            "Measured climate=%s external=%s meat=%s weights=%s",
+            "Measured climate=%s external=%s meat=%s weights=%s current=%s",
             status.climate,
             status.climate_external,
             status.meat,
             status.weights,
+            status.compressor_current,
         )
         self._measured.set()
         self._first_measurement.set()
@@ -208,7 +232,7 @@ class Core:
         """Longest time without a measurement round before the safe state kicks in."""
         hw = self.hardware
         reads = 1 + (hw.climate_external is not None) + (hw.meat_probes is not None)
-        reads += len(hw.scales) + (hw.display is not None)
+        reads += len(hw.scales) + (hw.display is not None) + (hw.current_sensor is not None)
         return 3 * self.settings.measure_interval_s + reads * self.settings.sensor_timeout_s
 
     async def _control_loop(self) -> None:
@@ -227,6 +251,9 @@ class Core:
         if self.status.safe_state:
             return
         await self._apply(self.strategy.decide(self.status), "control")
+        if isinstance(self.strategy, EventSource):
+            for event in self.strategy.take_events():
+                await self.events.emit(event.kind, event.severity, event.message, event.data)
 
     async def _apply(self, desired: Mapping[Relay, bool], reason: str) -> None:
         async with self._relay_lock:

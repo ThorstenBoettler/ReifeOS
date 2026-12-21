@@ -6,7 +6,15 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from reifeos.control import ClimateSettings, Dehumidification, LightMode, Mode, TimerSettings
+from reifeos.control import (
+    ClimateSettings,
+    CompressorCheckSettings,
+    DefrostSettings,
+    Dehumidification,
+    LightMode,
+    Mode,
+    TimerSettings,
+)
 from reifeos.control import settings as control_settings
 from reifeos.control.settings import (
     FanTimerSettings,
@@ -306,3 +314,118 @@ async def test_load_timers_own_before_imported(db: Database) -> None:
 async def test_no_timers_without_any_settings(db: Database) -> None:
     setup = await db.read(control_settings.load)
     assert (setup.timers, setup.timers_problem) == (None, "")
+
+
+# --- compressor delay, defrosting, compressor check (step 2.5) ------------------------------
+
+# Thorsten's cabinet: defrost every 6 h up to 11 °C, no current check (no current sensor)
+PIAGER_DEFROST: dict[str, JsonValue] = {
+    "active": 1,
+    "temperature": 4.0,
+    "cycle_hours": 6,
+    "temp_limit": 8.0,
+    "circulate_air": 1,
+}
+PIAGER_CURRENT_CHECK: dict[str, JsonValue] = {
+    "current_check_active": 0,
+    "current_threshold": 1.0,
+    "repeat_event_cycle": 15,
+}
+
+
+def test_compressor_delay_defrost_and_check_of_thorstens_cabinet() -> None:
+    values: dict[str, JsonValue] = {
+        "piager.config": PIAGER_400,
+        "piager.config_defrost": PIAGER_DEFROST,
+        "piager.config_current_check": PIAGER_CURRENT_CHECK,
+    }
+    assert settings_from_piager(values).parameters().compressor_delay_s == 60
+    defrost = control_settings.defrost_from_piager(values)
+    assert defrost == DefrostSettings(
+        active=True, temperature_offset=4.0, cycle_hours=6, temperature_limit=8.0
+    )
+    assert defrost.parameters().circulation is True
+    check = control_settings.compressor_check_from_piager(values)
+    assert check == CompressorCheckSettings(active=False, threshold_a=1.0, repeat_min=15)
+    assert check.parameters().threshold_a == 1.0
+    no_tables: dict[str, JsonValue] = {"piager.config": PIAGER_400}
+    assert control_settings.defrost_from_piager(no_tables) is None
+    assert control_settings.compressor_check_from_piager(no_tables) is None
+
+
+def test_invalid_defrost_and_check_are_reported() -> None:
+    bad_defrost: dict[str, JsonValue] = {
+        "piager.config_defrost": PIAGER_DEFROST | {"cycle_hours": 0}
+    }
+    with pytest.raises(SettingsError, match="cycle_hours"):
+        control_settings.defrost_from_piager(bad_defrost)
+    bad_check: dict[str, JsonValue] = {
+        "piager.config_current_check": PIAGER_CURRENT_CHECK | {"current_threshold": 0.0}
+    }
+    with pytest.raises(SettingsError, match="threshold_a"):
+        control_settings.compressor_check_from_piager(bad_check)
+    with pytest.raises(ValidationError):
+        ClimateSettings(compressor_delay_s=-1)
+
+
+async def test_import_writes_defrost_and_check(db: Database, piager: Path) -> None:
+    with sqlite3.connect(piager) as conn:
+        conn.execute(
+            "INSERT INTO config (key, value, last_change) VALUES ('meat4_sensortype', 18, 2)"
+        )
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert {"defrost", "compressor_check"} <= set(report.settings)
+    assert any("Stromsensor" in w and "2.8" in w for w in report.warnings)
+    setup = await db.read(control_settings.load)
+    assert setup.defrost == DefrostSettings()  # the sample is a new Pi-Ager 4.1.3
+    assert setup.compressor_check == CompressorCheckSettings()
+    assert setup.climate is not None and setup.climate.compressor_delay_s == 60
+
+
+async def test_import_with_unusable_defrost_keeps_the_rest(db: Database, piager: Path) -> None:
+    with sqlite3.connect(piager) as conn:
+        conn.execute("UPDATE config_defrost SET cycle_hours = 99")
+        conn.execute("UPDATE config_current_check SET repeat_event_cycle = 0")
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert any("Abtauen nicht übernommen" in w for w in report.warnings)
+    assert any("Kompressors nicht übernommen" in w for w in report.warnings)
+    assert "defrost" not in report.settings and "climate" in report.settings
+    setup = await db.read(control_settings.load)
+    assert setup.defrost is None and "cycle_hours" in setup.defrost_problem
+    assert setup.compressor_check is None and "repeat_min" in setup.compressor_check_problem
+
+
+async def test_load_defrost_and_check_own_before_imported(db: Database) -> None:
+    values: dict[str, JsonValue] = {
+        "piager.config": PIAGER_400,
+        "piager.config_defrost": PIAGER_DEFROST,
+    }
+    await db.write(lambda c: settings.save(c, values))
+    setup = await db.read(control_settings.load)
+    assert setup.defrost is not None and setup.defrost.cycle_hours == 6
+    assert (setup.compressor_check, setup.compressor_check_problem) == (None, "")
+
+    await db.write(lambda c: control_settings.save_defrost(c, DefrostSettings(active=False)))
+    check = CompressorCheckSettings(threshold_a=0.5)
+    await db.write(lambda c: control_settings.save_compressor_check(c, check))
+    setup = await db.read(control_settings.load)
+    assert setup.defrost == DefrostSettings(active=False)
+    assert setup.compressor_check == check
+
+    await db.write(lambda c: settings.save(c, {"defrost": {"cycle_hours": "oft"}}))
+    setup = await db.read(control_settings.load)
+    assert setup.defrost is None and "ungültig" in setup.defrost_problem
+
+
+async def test_climate_stored_before_step_25_gets_the_imported_delay(db: Database) -> None:
+    climate = ClimateSettings().model_dump(mode="json")
+    del climate["compressor_delay_s"]
+    config = PIAGER_400 | {"delay_cooler": 90.0}
+    await db.write(lambda c: settings.save(c, {"climate": climate, "piager.config": config}))
+    setup = await db.read(control_settings.load)
+    assert setup.climate is not None and setup.climate.compressor_delay_s == 90
+    await db.write(lambda c: settings.delete(c, "piager.config"))
+    setup = await db.read(control_settings.load)
+    assert setup.climate is not None and setup.climate.compressor_delay_s == 60  # default

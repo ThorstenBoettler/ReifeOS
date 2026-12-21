@@ -303,3 +303,122 @@ braucht. Für `reifeos relay` den Dienst vorher stoppen.
 
 **Fertig, wenn:** Die Timer-Tests sind grün (CI) und die Relais am Test-Pi schalten im
 eingestellten Takt.
+
+## 2.5 Abtauen und Kompressorschutz
+
+Dass Abtauen, Einschaltverzögerung und Stromprüfung wie bei Pi-Ager ablaufen, prüfen die
+automatischen Tests: ein ganzer Abtauzyklus und ein ausgefallener Kompressor im
+simulierten Schrank, Durchlauf für Durchlauf gegen Pi-Agers Originalcode, samt den
+gemeldeten Ereignissen. Am Test-Pi geht es darum, beides im Log zu sehen. Wieder ohne
+Sensor, mit dem Simulator im Zeitraffer.
+
+### Einstellungen neu übernehmen
+
+Der Import nimmt seit diesem Schritt auch die Einschaltverzögerung, das Abtauen und die
+Stromüberwachung mit. Außerdem stellt er die Test-Takte aus 2.4 zurück:
+
+```sh
+ssh -t pi@reifeos-test.local
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo -u reifeos reifeos climate
+```
+
+Mit den Einstellungen aus dem Schrank stehen jetzt diese Zeilen da:
+
+```text
+  Kühlung         ein ab 8,0 °C, aus bei 7,0 °C, danach mindestens 60 s aus
+  ...
+  Abtauen         alle 6 h bis 11,0 °C: Kühlung aus, Heizung an, Umluft an
+  Stromprüfung    aus
+```
+
+Das muss zu Pi-Ager passen: auf der Konfigurationsseite die Verzögerung der Kühlung, auf
+der Admin-Seite das Abtauen (Offset 4 °C, Zyklus 6 Stunden, Umluft und Abtauen aktiv)
+und die Stromüberwachung (aus, weil im Schrank kein Stromsensor steckt).
+
+### Abtauen im Zeitraffer
+
+Damit das Abtauen nicht erst nach sechs Stunden kommt: Zyklus auf eine Stunde, der
+Simulator zehnmal so schnell und eine Messrunde pro Sekunde. Dann ist jede Runde wie
+gewohnt 10 simulierte Sekunden lang, und eine Stunde vergeht in sechs Minuten.
+
+```sh
+sudo -u reifeos reifeos settings set defrost '{"cycle_hours": 1}'
+sudo nano /etc/reifeos/reifeos.toml
+#   [hardware]   current_sensor = true
+#   [simulator]  speed = 10.0
+#   [core]       measure_interval_s = 1.0
+sudo systemctl start reifeos
+journalctl -u reifeos -f
+```
+
+Erwartet:
+
+- Nach etwa 6 Sekunden `Relay cooling on (control)`. Der Kompressor wartet nach dem Start
+  die 60 simulierten Sekunden ab, er könnte vor dem Neustart noch gelaufen sein.
+- Danach schaltet die Kühlung im Takt, und nach jedem Aus bleibt sie mindestens 6
+  Sekunden aus.
+- Nach etwa 6 Minuten:
+
+  ```text
+  Relay cooling off (control)
+  Relay heating on (control)
+  Event defrost_started: Abtauen bis 11,0 °C {'temperature': ..., 'until': 11.0}
+  ```
+
+- Etwa eine Minute später:
+
+  ```text
+  Relay cooling on (control)
+  Relay heating off (control)
+  Event defrost_stopped: Abtauen beendet bei 11,1 °C {'temperature': ...}
+  ```
+
+Mit `gpio_relays = true` aus 2.4 lässt sich das in einer zweiten SSH-Sitzung auch an den
+Pins sehen (Heizung GPIO 3, Kühlung GPIO 4, Umluft GPIO 24, `lo` heißt an):
+
+```sh
+watch -n 1 pinctrl get 3,4,24
+```
+
+### Ausgefallener Kompressor
+
+Jetzt fällt der simulierte Kompressor aus: Das Relais ist an, aber er läuft nicht, es
+fließt kein Strom und der Schrank wird warm. Dafür die Stromprüfung einschalten (im
+Schrank ist sie aus) und den Fehler in der Konfiguration setzen:
+
+```sh
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos settings set compressor_check '{"active": true}'
+sudo nano /etc/reifeos/reifeos.toml      # [simulator]: compressor_fault = "no_start"
+sudo systemctl start reifeos
+journalctl -u reifeos -f
+```
+
+Erwartet, etwa 10 Sekunden nach dem Start, als Fehler im Log:
+
+```text
+Event compressor_not_running: Kühlung seit drei Durchläufen ein, aber nur 0,00 A: der Kompressor läuft nicht
+```
+
+Der Alarm kommt wieder alle 15 simulierten Minuten, also alle anderthalb Minuten. Mit
+`compressor_fault = "no_stop"` läuft der Kompressor dagegen weiter, obwohl die Kühlung
+aus ist, und es kommt `compressor_not_stopping`.
+
+### Zurückstellen
+
+```sh
+sudo systemctl stop reifeos
+sudo nano /etc/reifeos/reifeos.toml
+#   [hardware]   current_sensor = false
+#   [simulator]  speed = 1.0, compressor_fault = "none"
+#   [core]       measure_interval_s = 10.0
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo systemctl start reifeos
+```
+
+Der Import stellt Abtauzyklus und Stromprüfung wieder auf die Werte aus dem Schrank.
+
+**Fertig, wenn:** Die Tests für Abtauzyklus und Kühlungsausfall sind grün (CI), und am
+Test-Pi stehen Abtauen und Kompressor-Alarm wie oben im Log.

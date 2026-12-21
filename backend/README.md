@@ -87,29 +87,51 @@ Dazu kommt die Zeitsteuerung, ebenfalls wie bei Pi-Ager (seit Schritt 2.4):
 - Das UV-Licht lässt sich pausieren (Pi-Agers Knopf „UV-Licht aus“), und auf Wunsch läuft
   die Umluft mit, solange es an ist.
 
+Und der Schutz des Kompressors, auch wie bei Pi-Ager (seit Schritt 2.5):
+
+- **Einschaltverzögerung:** Hat die Regelung den Kompressor ausgeschaltet, bleibt er
+  `compressor_delay_s` Sekunden aus (Pi-Ager `delay_cooler`, üblich 60 s), damit sich der
+  Druck im Kältekreis ausgleicht.
+- **Abtauen:** Liegt der Sollwert unter `temperature_limit`, taut der Schrank alle
+  `cycle_hours` Stunden ab: Kühlung aus, Heizung an, Umluft nach Einstellung, bis es
+  `temperature_offset` Grad wärmer ist als der Sollwert. Solange regelt die Regelung
+  Kühlung, Heizung und Umluft nicht, auch der Umluft-Timer hat Pause. Beginn und Ende
+  stehen als Ereignis `defrost_started` und `defrost_stopped` im Log.
+- **Stromprüfung:** Mit einem Stromsensor an der Zuleitung des Kompressors (Pi-Ager: LEM
+  HO 6-P als Fleischfühler 4) merkt der Dienst, wenn der Kompressor nicht dem Relais
+  folgt. Ist die Kühlung drei Durchläufe lang an und fließt höchstens `threshold_a`
+  Ampere, meldet er den Alarm `compressor_not_running` (Kühlung ausgefallen); ist sie
+  drei Durchläufe aus und es fließt mehr, `compressor_not_stopping` (Relais klebt).
+  Der Alarm wiederholt sich alle `repeat_min` Minuten. Den Sensor schaltet
+  `current_sensor = true` unter `[hardware]` ein; sein Treiber am Raspberry Pi kommt mit
+  Schritt 2.8, im Simulator gibt es ihn schon. `compressor_fault = "no_start"` oder
+  `"no_stop"` unter `[simulator]` lässt den simulierten Kompressor ausfallen.
+
 Die Einstellungen kommen aus dem Pi-Ager-Import (ab Schritt 3.2 auch aus der Oberfläche)
 und werden beim Start des Dienstes gelesen. Ohne Einstellungen bleiben alle Relais aus,
 und das Log meldet `control_inactive`. Was der Dienst damit macht und wie man einzelne
 Werte ändert, bis es die Oberfläche gibt:
 
 ```sh
-sudo -u reifeos reifeos climate          # Betriebsart, Sollwerte, Schaltpunkte, Timer
+sudo -u reifeos reifeos climate          # Betriebsart, Sollwerte, Schaltpunkte, Timer, Abtauen
 sudo -u reifeos reifeos settings show    # die Einstellungen als JSON
 sudo -u reifeos reifeos settings set timers '{"exhaust": {"on_s": 60, "off_s": 120}}'
 sudo systemctl restart reifeos           # übernimmt die Änderung
 ```
 
-`settings set` ändert nur die genannten Werte (`climate` oder `timers`), prüft sie wie
-jede andere Änderung und speichert sie als eigene ReifeOS-Einstellung, die Vorrang vor dem
-Pi-Ager-Import hat. Die Zeiten der Timer stehen in Sekunden, wie bei Pi-Ager.
+`settings set` ändert nur die genannten Werte (`climate`, `timers`, `defrost` oder
+`compressor_check`), prüft sie wie jede andere Änderung und speichert sie als eigene
+ReifeOS-Einstellung, die Vorrang vor dem Pi-Ager-Import hat. Die Zeiten der Timer stehen
+in Sekunden, wie bei Pi-Ager.
 
 Auf einem Pi ohne Sensoren lässt sich die Regelung trotzdem an den echten Relais
 beobachten: mit `backend = "simulator"` und `gpio_relays = true` unter `[simulator]`
 schaltet der Simulator die Relais am GPIO mit.
 
-Die Tests vergleichen die Schaltentscheidungen in jeder Betriebsart und mit laufenden
-Timern mit Pi-Agers Originalcode, der dafür unverändert in `tests/piager_reference.py`
-liegt. Bewusst anders als bei Pi-Ager:
+Die Tests vergleichen die Schaltentscheidungen in jeder Betriebsart, mit laufenden
+Timern, beim Abtauen und bei ausgefallenem Kompressor mit Pi-Agers Originalcode, der
+dafür unverändert in `tests/piager_reference.py` liegt, samt den gemeldeten Ereignissen.
+Bewusst anders als bei Pi-Ager:
 
 - Offsets und Verzögerungen werden für jeden Sollwert neu aus den drei Tabellen
   berechnet, auch die des Entfeuchters. Pi-Ager rechnet diese nur beim Speichern der
@@ -128,9 +150,18 @@ liegt. Bewusst anders als bei Pi-Ager:
   der Lüfter dauert deshalb eine Runde länger als eingestellt, der Lauf danach eine Runde
   kürzer. Ein Lichtfenster „täglich ab“, das über Mitternacht geht, wird nach einem
   Neustart nach Mitternacht erst am Abend wieder eingeschaltet.
-- Noch nicht dabei: die Einschaltverzögerung des Kompressors und das Abtauen
-  (Schritt 2.5), der Schalter am Schrank (Schritt 2.7) und das Licht von Hand für zehn
-  Minuten (Display und API, Schritte 2.10 und 3.2).
+- Die Einschaltverzögerung läuft auch, wenn der Kompressor ohne die Regelung aus war:
+  nach dem Start des Dienstes (er kann bis kurz vorher gelaufen sein, etwa vor einem
+  `systemctl restart`) und nach dem sicheren Zustand. Pi-Ager startet sie nur, wenn
+  seine Regelung den Kompressor ausschaltet.
+- Abtauen und Stromprüfung nehmen die Werte der laufenden Messrunde. Bei Pi-Ager sehen
+  beide die der vorigen Runde (das Abtauen läuft vor dem Lesen der Sensoren, der Strom
+  kommt aus der Datenbank, bevor die Runde ihn neu schreibt). Ein Abtauen endet dadurch
+  eine Runde (10 s) früher.
+- Pi-Agers Hauptschalter „Pi-Ager aus“, der ein laufendes Abtauen beendet, gibt es in
+  ReifeOS noch nicht.
+- Noch nicht dabei: der Schalter am Schrank (Schritt 2.7) und das Licht von Hand für
+  zehn Minuten (Display und API, Schritte 2.10 und 3.2).
 
 ## Aufbau
 
@@ -139,7 +170,7 @@ liegt. Bewusst anders als bei Pi-Ager:
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit drei überwachten Aufgaben: Messen, Regeln, Speichern; sicherer Zustand bei Sensorausfall |
-| `control/` | Regelung und Timer aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`), die Strategie für den Kern, `reifeos climate` und `reifeos settings` |
+| `control/` | Regelung, Timer, Abtauen und Stromprüfung aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`), die Strategie für den Kern, `reifeos climate` und `reifeos settings` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank, die Relais am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
@@ -172,6 +203,6 @@ Der Verlauf wird nur in eine Datenbank ohne eigenen Verlauf übernommen; sonst m
 Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*`.
 Was ReifeOS davon schon nutzt, ordnet der Import gleich den eigenen Einstellungen zu,
 seit Schritt 2.3 die Regelung und die Feuchte-Offsets der Klimasensoren, seit Schritt 2.4
-die Timer. Ob das UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen,
+die Timer, seit Schritt 2.5 Einschaltverzögerung, Abtauen und Stromprüfung. Ob das UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen,
 sondern in `current_values` (`status_uv_manual`); der Import nimmt diesen Wert mit. Fehlt
 er, etwa in einem Import von vor Schritt 2.4, bleibt das UV-Licht aus.

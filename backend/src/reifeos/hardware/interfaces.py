@@ -5,7 +5,8 @@ The core only talks to these protocols. There are two implementations:
 
 * :mod:`reifeos.hardware.simulator`: a simulated cabinet for the PC, CI and tests,
 * the real drivers for the Raspberry Pi: relays in :mod:`reifeos.hardware.gpio`, climate
-  sensors in :mod:`reifeos.hardware.climate`, the other parts from step 2.8 on.
+  sensors in :mod:`reifeos.hardware.climate`, the other parts (meat probes and current
+  sensor on the MCP3204, scales, display, camera) from step 2.8 on.
 
 All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
 and run it in a worker thread, so the event loop never stalls. Switching a GPIO line is
@@ -71,6 +72,15 @@ class RelayBoard(Protocol):
         ...
 
 
+class CurrentSensor(Protocol):
+    """Current transducer on the compressor's supply line (LEM HO 6-P in Pi-Ager, on the
+    fourth channel of the meat probes' MCP3204)."""
+
+    async def read(self) -> float:
+        """Current through the compressor in amperes (RMS)."""
+        ...
+
+
 class MeatProbes(Protocol):
     """Up to four core temperature probes (MCP3204 with NTCs in the original)."""
 
@@ -127,6 +137,8 @@ class Hardware:
     scales: tuple[Scale, ...] = ()
     display: Display | None = None
     camera: Camera | None = None
+    current_sensor: CurrentSensor | None = None
+    """Tells whether the compressor really runs (step 2.5)."""
     clock: Callable[[], float] = time.monotonic
     """Seconds in the cabinet's time, for the timers of the control: real time on the
     Pi, simulated time with the simulator (which can run in time-lapse)."""

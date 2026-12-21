@@ -180,7 +180,9 @@ def test_settings_command_shows_and_changes(
 
     asyncio.run(create())
     assert main([*base, "show"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"climate": None, "timers": None}
+    assert json.loads(capsys.readouterr().out) == dict.fromkeys(
+        ("climate", "timers", "defrost", "compressor_check")
+    )
 
     change = '{"exhaust": {"on_s": 60, "off_s": 120}, "uv_enabled": false}'
     assert main([*base, "set", "timers", change]) == 0
@@ -206,6 +208,15 @@ def test_settings_command_shows_and_changes(
         async with Database(tmp_path / "reifeos.sqlite3") as db:
             return await db.read(control_settings.load)
 
+    assert main([*base, "set", "defrost", '{"cycle_hours": 8, "circulation": false}']) == 0
+    capsys.readouterr()
+    assert main([*base, "show", "defrost"]) == 0
+    defrost = json.loads(capsys.readouterr().out)
+    assert (defrost["cycle_hours"], defrost["circulation"], defrost["active"]) == (8, False, True)
+    assert main([*base, "set", "compressor_check", '{"threshold_a": 0}']) == EXIT_FAILURE
+    assert "threshold_a" in capsys.readouterr().err
+
     setup = asyncio.run(load())
     assert setup.climate is not None and setup.climate.setpoint_temperature == 3.5
     assert setup.timers is not None and setup.timers.exhaust.on_s == 60
+    assert setup.defrost is not None and setup.defrost.cycle_hours == 8

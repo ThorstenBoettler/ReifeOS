@@ -67,6 +67,7 @@ def climate_settings(p: ClimateParameters) -> ClimateSettings:
         dehumidification=p.dehumidification,
         humidity_check=p.humidity_check,
         humidity_check_hysteresis=p.humidity_check_hysteresis,
+        compressor_delay_s=p.compressor_delay_s,
         temperature_offsets=(
             TemperatureOffsets(
                 setpoint_temperature=sp,
@@ -151,7 +152,10 @@ class Pair:
         self.reference.config.update(piager_config(p))
         self.now = 0
         self.strategy = ClimateStrategy(
-            climate_settings(p), clock=lambda: self.now, wall_clock=lambda: self.now
+            climate_settings(p),
+            clock=lambda: self.now,
+            wall_clock=lambda: self.now,
+            protect_compressor_at_start=False,
         )
         self.relays = dict.fromkeys(Relay, False)
         self.started = False
@@ -379,6 +383,7 @@ def test_strategy_adds_the_timers_to_the_climate_control() -> None:
         timers,
         clock=lambda: now[0],
         wall_clock=lambda: START + now[0],
+        protect_compressor_at_start=False,
     )
     cold = strategy.decide(CabinetStatus(climate=ClimateReading(5.0, 70.0)))
     assert cold[Relay.EXHAUST_FAN] and cold[Relay.LIGHT]

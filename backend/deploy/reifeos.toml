@@ -36,6 +36,7 @@ meat_probes = 0           # Kernfühler, 0 bis 4
 scales = 0                # Waagen, 0 bis 2
 display = false           # Display in der Tür
 camera = false            # Webcam
+current_sensor = false    # Stromsensor am Kompressor (Pi-Ager: Fleischfühler 4 als LEM)
 
 [simulator]
 # Nur für backend = "simulator"
@@ -44,6 +45,7 @@ ambient_humidity = 55.0      # Raumfeuchte in %
 speed = 1.0                  # Zeitraffer: 60 = eine Minute ist eine simulierte Stunde
 noise = true                 # Messrauschen wie bei echten Sensoren
 gpio_relays = false          # echte Relais am GPIO mitschalten (Test-Pi ohne Sensoren)
+compressor_fault = "none"    # Kompressor ausfallen lassen: "none", "no_start", "no_stop"
 
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden

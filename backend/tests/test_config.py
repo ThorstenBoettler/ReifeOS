@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from reifeos import config
 from reifeos.config import (
     ClimateSensorType,
+    CompressorFault,
     ConfigError,
     HardwareBackend,
     HardwareSettings,
@@ -140,6 +141,10 @@ def test_default_climate_sensor_is_pi_agers_sht3x_on_bus_3() -> None:
         ),
         ({"backend": "raspberry_pi", "scales": 1}, r"Waagen \(scales, Schritt 2\.9\)"),
         ({"backend": "raspberry_pi", "camera": True}, r"Webcam \(camera, Schritt 3\.6\)"),
+        (
+            {"backend": "raspberry_pi", "current_sensor": True},
+            r"Stromsensor \(current_sensor, Schritt 2\.8\)",
+        ),
     ],
 )
 def test_invalid_hardware_is_rejected(values: dict[str, object], message: str) -> None:
@@ -156,3 +161,17 @@ def test_simulator_does_not_care_about_addresses_or_missing_drivers() -> None:
         external_sensor_address=0x45,
     )
     assert second.external_sensor_address == 0x45
+
+
+def test_simulated_compressor_fault_from_toml(tmp_path: Path) -> None:
+    path = tmp_path / "reifeos.toml"
+    path.write_text(
+        '[hardware]\ncurrent_sensor = true\n[simulator]\ncompressor_fault = "no_stop"\n',
+        encoding="utf-8",
+    )
+    settings = load_settings(path)
+    assert settings.hardware.current_sensor is True
+    assert settings.simulator.compressor_fault is CompressorFault.NO_STOP
+    path.write_text('[simulator]\ncompressor_fault = "kaputt"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="compressor_fault"):
+        load_settings(path)

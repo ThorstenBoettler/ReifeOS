@@ -63,7 +63,7 @@ def piager_config(p: ClimateParameters) -> dict[str, float]:
         "dehumidifier_turn_off_delay": float(p.dehumidifier_delay_min),
         "dewpoint_check": float(p.humidity_check),
         "humidity_check_hysteresis": p.humidity_check_hysteresis,
-        "delay_cooler": 0.0,  # compressor delay: step 2.5
+        "delay_cooler": float(p.compressor_delay_s),
     } | TIMERS_OFF
 
 
@@ -148,6 +148,7 @@ def random_parameters(
         dehumidifier_delay_min=rng.randint(0, 3),
         humidity_check=humidity_check,
         humidity_check_hysteresis=step(0, 1, 0.1),
+        compressor_delay_s=rng.choice((0, 0, 10, 60, 120)),
     )
 
 
@@ -306,6 +307,7 @@ CABINET = ClimateParameters(
     dehumidification=Dehumidification.EXHAUST,
     humidifier_delay_min=5,
     humidity_check=False,
+    compressor_delay_s=60,
 )
 
 
