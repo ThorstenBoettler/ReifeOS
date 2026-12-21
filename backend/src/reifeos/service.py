@@ -17,8 +17,9 @@ from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettin
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
-from reifeos.db import Database, history
+from reifeos.db import Database, calibrations, history
 from reifeos.hardware import create_hardware
+from reifeos.hardware.mcp3204 import probe_setup
 
 logger = logging.getLogger(__name__)
 
@@ -58,17 +59,24 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
         settings.hardware.backend,
         settings.data_dir,
     )
-    hardware = create_hardware(settings)
     with _stop_on_signals(stop):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         async with Database(settings.database_path) as db:
+            on_pi = settings.hardware.backend is HardwareBackend.RASPBERRY_PI
+            probes = None
+            if on_pi:  # the probe types are calibrations, the simulator does not need them
+                hw = settings.hardware
+                stored = await db.read(calibrations.get_all)
+                probes = probe_setup(hw.meat_probes, hw.current_sensor, stored)
+                for problem in probes.problems:
+                    logger.warning("%s", problem)
+            hardware = create_hardware(settings, probes)
             await db.write(
                 lambda conn: history.add_event(
                     conn, "service_started", "info", data={"version": __version__}
                 )
             )
             setup = await db.read(control_settings.load)
-            on_pi = settings.hardware.backend is HardwareBackend.RASPBERRY_PI
             alarms = Alarms(
                 hardware.buzzer,
                 (setup.buzzer or BuzzerSettings()).beep_patterns(),

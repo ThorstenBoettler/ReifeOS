@@ -387,7 +387,7 @@ async def test_import_writes_defrost_and_check(db: Database, piager: Path) -> No
     conn.close()
     report = await db.write(lambda c: import_piager(c, piager, history=False))
     assert {"defrost", "compressor_check"} <= set(report.settings)
-    assert any("Stromsensor" in w and "2.8" in w for w in report.warnings)
+    assert any("Stromsensor" in w and "current_sensor = true" in w for w in report.warnings)
     setup = await db.read(control_settings.load)
     assert setup.defrost == DefrostSettings()  # the sample is a new Pi-Ager 4.1.3
     assert setup.compressor_check == CompressorCheckSettings()

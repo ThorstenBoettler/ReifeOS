@@ -211,6 +211,50 @@ geschriebene Werte, Phase und Stunde müssen gleich sein. Bewusst anders:
 - Läuft beim Import ein Programm in Pi-Ager, setzt ReifeOS es in derselben Phase und
   Stunde fort.
 
+## Fleischfühler und Stromsensor
+
+Bis zu vier Fleischfühler hängen wie bei Pi-Ager an einem MCP3204, einem Wandler mit 12
+Bit am SPI-Bus 1 (Chip-Select an GPIO 16, `dtoverlay=spi1-1cs,cs0_pin=16`). Jeder Fühler
+ist ein NTC, der mit 47 kΩ einen Spannungsteiler bildet; aus dem Widerstand rechnet
+ReifeOS mit drei Koeffizienten je Fühlertyp die Temperatur aus (Steinhart-Hart). Kanal 4
+kann statt eines Fühlers einen Stromwandler von LEM (HO 6-P) in der Zuleitung des
+Kompressors messen, für die Stromprüfung aus Schritt 2.5.
+
+```sh
+sudo -u reifeos reifeos probes              # alle vier Kanäle einmal ablesen
+sudo -u reifeos reifeos probes --watch [2]  # alle 2 s, bis Ctrl+C
+reifeos probes types                        # die Fühlertypen mit ihren Nummern
+sudo -u reifeos reifeos probes set 1 Fantast    # Fühlertyp von Kanal 1 speichern
+sudo -u reifeos reifeos probes set 4 18         # Kanal 4: Stromwandler LEM-HO6P-AC
+sudo -u reifeos reifeos probes set 2 0          # Kanal 2: kein Fühler
+```
+
+`probes` zeigt je Kanal den Rohwert (0 bis 4095), den Widerstand und die Temperatur, auf
+Kanal 4 mit Stromwandler den Strom. Ein Rohwert unter 15 oder über 4080 heißt wie bei
+Pi-Ager "nicht eingesteckt". Der Befehl liest direkt am Bus, auch wenn der Dienst mit
+dem Simulator läuft oder selbst gerade liest (Zugriff über `/dev/spidev1.0`, Gruppe
+`spi`). Die Fühlertypen sind die 19 von Pi-Ager (Tabelle `meat_sensortypes`). Welcher
+an welchem Kanal steckt, steht als Kalibrierung `meat_probe_1` bis `meat_probe_4` in
+der Datenbank; der Import übernimmt das aus Pi-Ager (`meat1_sensortype` ...), sonst
+setzt es `probes set`. Der Dienst liest die Typen beim Start.
+
+In der Konfiguration sagt `meat_probes`, wie viele Fühler ab Kanal 1 stecken, und
+`current_sensor = true`, dass Kanal 4 den Strom misst (dann höchstens drei Fühler). Ein
+Fühler ohne Typ zeigt nichts an, der Dienst sagt das beim Start im Log. Ohne
+gespeicherten Typ gilt auf Kanal 4 der LEM-HO6P-AC, den Pi-Agers Stromprüfung voraussetzt.
+Der Strom steht in der Datenbank in einer eigenen Spalte (`compressor_current`), der
+Verlaufsimport ordnet Pi-Agers vierten Fühler dort ein, wenn er ein Stromwandler war.
+
+Umgerechnet wird genau wie in Pi-Ager (`pi_ager_mcp3204.py`), auch mit 273 statt 273,15
+für Kelvin; die Tests vergleichen jede Umrechnung mit Pi-Agers Originalcode, der dafür
+unverändert in `tests/piager_mcp3204_reference.py` liegt. Bewusst anders:
+
+- Den SPI-Bus spricht ReifeOS direkt über den Kernel an (`hardware/spi.py`), ohne das
+  Paket `spidev`, wie schon den I2C-Bus.
+- Fühlertyp und Belegung stehen als Kalibrierung statt in `config`; die Werte sind
+  dieselben.
+- Der Strom hat in der Datenbank eine eigene Spalte statt `temperature_meat4`.
+
 ## Überwachung, Schalter und Summer
 
 Seit Schritt 2.7 wacht der Dienst über den Schrank, wie Pi-Ager. Jede Meldung landet als
@@ -293,9 +337,10 @@ Alarm einmal aus. Bewusst anders als bei Pi-Ager:
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
+| `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |
 | `iotest.py` | `reifeos simulate`, `reifeos inputs` und `reifeos buzzer` (`reifeos events` steht in `cli.py`) |
 | `db/` | SQLite-Zugriff, Migrationen und die Tabellenfunktionen |
 

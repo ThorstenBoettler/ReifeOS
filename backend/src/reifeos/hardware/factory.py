@@ -9,6 +9,13 @@ from reifeos.hardware import gpio
 from reifeos.hardware.climate import I2CClimateSensor
 from reifeos.hardware.i2c import I2CBus
 from reifeos.hardware.interfaces import Buzzer, Hardware, Relay, RelayBoard
+from reifeos.hardware.mcp3204 import (
+    Mcp3204CurrentSensor,
+    Mcp3204MeatProbes,
+    ProbeSetup,
+    open_mcp3204,
+    probe_setup,
+)
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
@@ -102,22 +109,39 @@ def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CCli
     return internal, external
 
 
-def create_raspberry_pi(settings: Settings) -> Hardware:
-    """Real sensors and relays. Parts without a driver yet are refused by the config."""
+def create_raspberry_pi(settings: Settings, probes: ProbeSetup | None = None) -> Hardware:
+    """Real sensors and relays. Parts without a driver yet are refused by the config.
+
+    ``probes``: the types of the meat probes and the current sensor (from the
+    calibrations); without it every probe reads nothing and the current sensor is a
+    LEM-HO6P-AC.
+    """
+    hw = settings.hardware
     climate, external = create_climate_sensors(settings)
-    relays = gpio.open_gpio_relays(active_low=settings.hardware.relays_active_low)
+    meat_probes: Mcp3204MeatProbes | None = None
+    current_sensor: Mcp3204CurrentSensor | None = None
+    if hw.meat_probes or hw.current_sensor:
+        probes = probes or probe_setup(hw.meat_probes, hw.current_sensor, {})
+        adc = open_mcp3204(hw.spi_bus)  # opened on the first reading, like the I2C sensors
+        if hw.meat_probes:
+            meat_probes = Mcp3204MeatProbes(adc, probes.meat)
+        if probes.current is not None:
+            current_sensor = Mcp3204CurrentSensor(adc, probes.current)
+    relays = gpio.open_gpio_relays(active_low=hw.relays_active_low)
     return Hardware(
         climate=climate,
         relays=relays,
         climate_external=external,
+        meat_probes=meat_probes,
+        current_sensor=current_sensor,
         inputs=gpio.open_gpio_inputs(),
         buzzer=gpio.open_gpio_buzzer(),
     )
 
 
-def create_hardware(settings: Settings) -> Hardware:
+def create_hardware(settings: Settings, probes: ProbeSetup | None = None) -> Hardware:
     match settings.hardware.backend:
         case HardwareBackend.SIMULATOR:
             return create_simulator(settings)[0]
         case HardwareBackend.RASPBERRY_PI:
-            return create_raspberry_pi(settings)
+            return create_raspberry_pi(settings, probes)

@@ -92,7 +92,7 @@ def test_pi_parts_without_driver_are_a_config_error(
         encoding="utf-8",
     )
     assert main(["--config", str(path), "run"]) == EXIT_CONFIG
-    assert "Waagen (scales, Schritt 2.9)" in capsys.readouterr().err
+    assert "Waagen (scales, kommt in Schritt 2.9)" in capsys.readouterr().err
 
 
 def test_pi_backend_without_gpio_fails_and_may_be_restarted(

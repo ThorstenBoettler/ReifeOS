@@ -136,14 +136,13 @@ def test_default_climate_sensor_is_pi_agers_sht3x_on_bus_3() -> None:
             "beide die I2C-Adresse 0x44",
         ),
         (
-            {"backend": "raspberry_pi", "meat_probes": 2, "display": True},
-            r"Fleischfühler \(meat_probes, kommt in Schritt 2\.8\); Display",
+            {"backend": "raspberry_pi", "scales": 2, "display": True},
+            r"Waagen \(scales, kommt in Schritt 2\.9\); Display",
         ),
-        ({"backend": "raspberry_pi", "scales": 1}, r"Waagen \(scales, Schritt 2\.9\)"),
         ({"backend": "raspberry_pi", "camera": True}, r"Webcam \(camera, Schritt 3\.6\)"),
         (
-            {"backend": "raspberry_pi", "current_sensor": True},
-            r"Stromsensor \(current_sensor, Schritt 2\.8\)",
+            {"backend": "raspberry_pi", "current_sensor": True, "meat_probes": 4},
+            r"höchstens 3 Fleischfühler",
         ),
     ],
 )

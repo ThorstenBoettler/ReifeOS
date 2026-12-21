@@ -5,9 +5,9 @@ The core only talks to these protocols. There are two implementations:
 
 * :mod:`reifeos.hardware.simulator`: a simulated cabinet for the PC, CI and tests,
 * the real drivers for the Raspberry Pi: relays, inputs and buzzer in
-  :mod:`reifeos.hardware.gpio`, climate sensors in :mod:`reifeos.hardware.climate`, the
-  other parts (meat probes and current sensor on the MCP3204, scales, display, camera)
-  from step 2.8 on.
+  :mod:`reifeos.hardware.gpio`, climate sensors in :mod:`reifeos.hardware.climate`, meat
+  probes and current sensor in :mod:`reifeos.hardware.mcp3204`; scales, display and
+  camera follow from step 2.9 on.
 
 All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
 and run it in a worker thread, so the event loop never stalls. Switching a GPIO line is

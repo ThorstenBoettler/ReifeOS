@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import asyncio
 import contextlib
+import itertools
 import os
 import signal
 import socket
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -259,3 +260,61 @@ async def test_every_alarm_can_be_triggered_in_the_simulator(
     assert "Buzzer: power_failed" in caplog.text
     relays = [(r.getMessage()) for r in caplog.records if r.getMessage().startswith("Relay light")]
     assert "Relay light on (switch)" in relays  # the switch opened: light on
+
+
+async def test_probes_and_current_sensor_on_the_pi(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Step 2.8 with the real drivers, the converter and the GPIOs replaced by fakes."""
+    from reifeos.config import HardwareSettings
+    from reifeos.db import calibrations
+    from reifeos.hardware import factory, gpio
+    from reifeos.hardware.gpio import GpioBuzzer, GpioInputs, GpioRelayBoard
+    from reifeos.hardware.mcp3204 import PROBE_TYPES, Mcp3204, probe_calibration
+    from test_hardware_factory import Lines
+    from test_hardware_mcp3204 import FakeConverter
+
+    monkeypatch.setattr(gpio, "open_gpio_relays", lambda **_: GpioRelayBoard(Lines()))
+    monkeypatch.setattr(gpio, "open_gpio_inputs", lambda chip=None: GpioInputs(Lines()))
+    monkeypatch.setattr(gpio, "open_gpio_buzzer", lambda chip=None: GpioBuzzer(Lines()))
+    wave = itertools.cycle([2048 + 600, 2048 - 600])  # alternating current, 600 counts
+    raws: dict[int, Callable[[], int]] = {0: lambda: 2000, 1: lambda: 2000, 3: lambda: next(wave)}
+    buses: list[int] = []
+
+    def open_mcp3204(bus: int) -> Mcp3204:
+        buses.append(bus)
+        return Mcp3204(FakeConverter(lambda channel: raws[channel]()))
+
+    monkeypatch.setattr(factory, "open_mcp3204", open_mcp3204)
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        fantast = probe_calibration(1, PROBE_TYPES[1])
+        await db.write(lambda conn: calibrations.save(conn, "meat_probe_1", fantast))
+    settings = Settings(
+        data_dir=tmp_path,
+        hardware=HardwareSettings.model_validate(
+            {"backend": "raspberry_pi", "i2c_bus": 98, "meat_probes": 2, "current_sensor": True}
+        ),
+        core=CoreSettings(measure_interval_s=0.02, store_interval_s=0.05, sensor_timeout_s=1.0),
+    )
+    stop = asyncio.Event()
+    service = asyncio.create_task(run(settings, stop))
+    db_path = tmp_path / "reifeos.sqlite3"
+
+    def stored() -> list[history.Measurement]:
+        conn = connect(db_path, read_only=True)
+        try:
+            return history.measurements(conn, 0, 2**40)
+        finally:
+            conn.close()
+
+    async with asyncio.timeout(10):
+        while not stored():  # noqa: ASYNC110 - waiting for the service under test
+            await asyncio.sleep(0.02)
+    stop.set()
+    await asyncio.wait_for(service, timeout=5)
+    first = stored()[0]
+    assert first.meat_1 == pytest.approx(27.5, abs=0.01)  # Fantast at 2000 of 4095
+    assert first.meat_2 is None  # no type for probe 2
+    assert first.compressor_current == pytest.approx(600 * 3.3 / 4095 / 82.9 / 3 * 1000, 0.01)
+    assert buses == [1]  # Pi-Ager's SPI bus 1
+    assert "Fühler 2 hat keinen Typ" in caplog.text
