@@ -16,6 +16,23 @@ uv run mypy                 # Typprüfung
 
 ## Betrieb auf dem Pi
 
+Voraussetzung ist Raspberry Pi OS Lite 64 Bit auf Basis von Debian 13 (Trixie), eingerichtet
+wie in [Einrichtung, Schritt 0.2](../docs/einrichtung.md). Den aktuellen Stand vom PC auf
+den Test-Pi spielen (aus dem Hauptordner des Repositorys):
+
+```sh
+backend/deploy/deploy.sh <benutzer>@reifeos-test.local
+```
+
+Das Skript baut das Paket, kopiert es mit [`deploy/install.sh`](deploy/install.sh) per SSH
+auf den Pi und führt dort die Installation aus. Beim ersten Mal legt sie den
+Systembenutzer `reifeos` an (kein Login, nur in den Gruppen `gpio`, `i2c`, `spi` und
+`dialout`), die Python-Umgebung unter `/opt/reifeos/venv`, die Konfiguration und den Dienst.
+Jedes weitere Mal aktualisiert sie Paket und Dienst; eine vorhandene Konfiguration bleibt
+unverändert. Danach wird der Dienst neu gestartet und geprüft, ob er läuft. Die
+Abhängigkeiten kommen in genau den Versionen aus `uv.lock` (per Hash geprüft) von PyPI,
+der Pi braucht dafür Internet.
+
 - Konfiguration: `/etc/reifeos/reifeos.toml` (Vorlage: [`deploy/reifeos.toml`](deploy/reifeos.toml))
 - Dienst: [`deploy/reifeos.service`](deploy/reifeos.service), läuft als Benutzer `reifeos`,
   wird nach einem Absturz und bei hängender Ereignisschleife (Watchdog, 30 s) neu gestartet

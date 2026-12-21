@@ -58,7 +58,8 @@ Testlauf am Schrank (Schritt 4.8) bereitlegen.
 
 1. Raspberry Pi Imager installieren: `brew install --cask raspberry-pi-imager`
 2. Gerät *Raspberry Pi 4*, Betriebssystem *Raspberry Pi OS (other) → Raspberry Pi OS
-   Lite (64-bit)*.
+   Lite (64-bit)*. Es muss die Ausgabe auf Basis von Debian 13 (Trixie) sein, denn
+   ReifeOS braucht Python 3.13; der Imager bietet sie als aktuelle Version an.
 3. Bei *Einstellungen bearbeiten*:
    - Hostname `reifeos-test`
    - Benutzername und Passwort nach Wahl
@@ -126,6 +127,10 @@ i2cdetect -y 3                   # Sensor erscheint, meist bei 44 (SHT) oder 38 
 
 **Fertig, wenn:** Der Pi ist per SSH erreichbar, `free -m` zeigt höchstens 512 MB, und
 `i2cdetect -y 3` zeigt den Sensor.
+
+ReifeOS selbst kommt später mit einem Befehl vom Mac auf den Pi
+(`backend/deploy/deploy.sh <benutzer>@reifeos-test.local`, siehe
+[Betrieb auf dem Pi](../backend/README.md#betrieb-auf-dem-pi)).
 
 ## 0.3 Kopie der Pi-Ager-Datenbank
 

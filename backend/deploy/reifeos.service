@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # systemd-Unit für den ReifeOS-Kerndienst.
-# Installiert nach /etc/systemd/system/reifeos.service (Installationsskript ab Schritt 1.7).
+# deploy/install.sh installiert sie nach /etc/systemd/system/reifeos.service.
 
 [Unit]
 Description=ReifeOS Reifeschrank-Steuerung
@@ -37,7 +37,8 @@ PrivateTmp=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
-ProtectClock=yes
+# Bewusst kein ProtectClock: Es schließt über eine Geräteliste alle Geräte außer der Uhr
+# aus, also auch I2C, SPI, GPIO und UART. Die Rechte regeln die Gruppen oben.
 ProtectHostname=yes
 RestrictSUIDSGID=yes
 RestrictRealtime=yes

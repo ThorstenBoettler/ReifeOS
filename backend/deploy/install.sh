@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Installiert oder aktualisiert ReifeOS auf Raspberry Pi OS Lite (64 Bit, Debian 13).
+# Läuft auf dem Pi als root, normalerweise aufgerufen von deploy.sh:
+#
+#   sudo bash install.sh [--no-start] reifeos-<version>.whl [requirements.txt]
+#
+# Was passiert:
+#   - Systembenutzer "reifeos" ohne Login, nur in den Gruppen gpio, i2c, spi, dialout
+#   - Python-Umgebung /opt/reifeos/venv mit den Abhängigkeiten aus requirements.txt
+#     (exakte, per Hash geprüfte Versionen aus uv.lock) und dem ReifeOS-Paket
+#   - Konfiguration /etc/reifeos/reifeos.toml (nur beim ersten Mal, wird nie überschrieben)
+#   - systemd-Unit reifeos.service, aktiviert und (neu) gestartet
+#
+# Mehrfaches Ausführen ist gefahrlos und aktualisiert die Installation.
+
+set -euo pipefail
+
+PREFIX=/opt/reifeos
+VENV="$PREFIX/venv"
+CONFIG_DIR=/etc/reifeos
+UNIT=/etc/systemd/system/reifeos.service
+SERVICE_USER=reifeos
+HARDWARE_GROUPS=(gpio i2c spi dialout)
+MIN_PYTHON=3.13
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+start=1
+wheel=""
+requirements=""
+
+die() { echo "Fehler: $*" >&2; exit 1; }
+info() { echo "==> $*"; }
+
+for arg in "$@"; do
+    case "$arg" in
+        --no-start) start=0 ;;
+        -h|--help) sed -n '3,17p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        *.whl) wheel="$arg" ;;
+        *.txt) requirements="$arg" ;;
+        *) die "Unbekanntes Argument: $arg" ;;
+    esac
+done
+
+[[ $EUID -eq 0 ]] || die "bitte mit sudo ausführen"
+[[ -n "$wheel" && -f "$wheel" ]] || die "ReifeOS-Paket (.whl) fehlt"
+[[ -z "$requirements" || -f "$requirements" ]] || die "$requirements nicht gefunden"
+for file in reifeos.service reifeos.toml; do
+    [[ -f "$here/$file" ]] || die "$here/$file fehlt"
+done
+
+# --- System prüfen ---------------------------------------------------------------------
+
+arch="$(uname -m)"
+[[ "$arch" == "aarch64" ]] || echo "Warnung: Architektur $arch, erwartet ist aarch64 (64-Bit-Pi-OS)" >&2
+
+python=/usr/bin/python3
+[[ -x "$python" ]] || die "python3 fehlt (apt install python3)"
+"$python" - "$MIN_PYTHON" <<'EOF' || die "Python $MIN_PYTHON oder neuer nötig, also Raspberry Pi OS auf Basis von Debian 13 (Trixie)"
+import sys
+need = tuple(int(part) for part in sys.argv[1].split("."))
+sys.exit(0 if sys.version_info[:2] >= need else 1)
+EOF
+"$python" -c "import venv, ensurepip" 2>/dev/null || {
+    info "Installiere python3-venv"
+    apt-get update -qq
+    apt-get install -y -qq python3-venv
+}
+
+for group in "${HARDWARE_GROUPS[@]}"; do
+    getent group "$group" > /dev/null || die "Gruppe $group fehlt. Ist das Raspberry Pi OS?"
+done
+
+# --- Benutzer --------------------------------------------------------------------------
+
+if ! id "$SERVICE_USER" &> /dev/null; then
+    info "Lege Systembenutzer $SERVICE_USER an"
+    useradd --system --user-group --home-dir /var/lib/reifeos --no-create-home \
+        --shell /usr/sbin/nologin --comment "ReifeOS" "$SERVICE_USER"
+fi
+usermod --groups "$(IFS=,; echo "${HARDWARE_GROUPS[*]}")" "$SERVICE_USER"
+
+# --- Python-Umgebung -------------------------------------------------------------------
+
+if [[ ! -x "$VENV/bin/python" ]]; then
+    info "Lege Python-Umgebung $VENV an"
+    install -d -m 0755 "$PREFIX"
+    "$python" -m venv "$VENV"
+fi
+info "Installiere $(basename "$wheel")"
+if [[ -n "$requirements" ]]; then
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check --require-hashes \
+        --requirement "$requirements"
+    # dev builds keep their version number, so force the new code in
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check --no-deps --force-reinstall "$wheel"
+else
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check --force-reinstall "$wheel"
+fi
+"$VENV/bin/reifeos" --version
+
+# --- Konfiguration und Dienst ----------------------------------------------------------
+
+install -d -m 0755 "$CONFIG_DIR"
+if [[ ! -f "$CONFIG_DIR/reifeos.toml" ]]; then
+    info "Lege $CONFIG_DIR/reifeos.toml an"
+    install -m 0644 "$here/reifeos.toml" "$CONFIG_DIR/reifeos.toml"
+else
+    info "$CONFIG_DIR/reifeos.toml bleibt unverändert"
+fi
+"$VENV/bin/reifeos" --config "$CONFIG_DIR/reifeos.toml" config > /dev/null \
+    || die "$CONFIG_DIR/reifeos.toml ist ungültig"
+
+install -m 0644 "$here/reifeos.service" "$UNIT"
+systemctl daemon-reload || true
+systemctl enable reifeos.service
+
+if [[ $start -eq 1 ]]; then
+    info "Starte reifeos.service neu"
+    systemctl restart reifeos.service
+    sleep 3
+    if systemctl is-active --quiet reifeos.service; then
+        info "ReifeOS läuft. Logs: journalctl -u reifeos -f"
+    else
+        journalctl -u reifeos.service -n 30 --no-pager || true
+        die "reifeos.service ist nicht gestartet"
+    fi
+else
+    info "Installiert, nicht gestartet (--no-start)"
+fi
