@@ -73,6 +73,22 @@ class SimulatorSettings(BaseModel):
     """Add measurement noise like real sensors."""
 
 
+class CoreSettings(BaseModel):
+    """Timing and fault handling of the core service."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    measure_interval_s: float = Field(default=10.0, gt=0, le=600)
+    """How often all sensors are read."""
+    store_interval_s: float = Field(default=60.0, gt=0, le=3600)
+    """How often a measurement is written to the database."""
+    sensor_timeout_s: float = Field(default=5.0, gt=0, le=60)
+    """A sensor read taking longer than this counts as a failure."""
+    sensor_failure_threshold: int = Field(default=3, ge=1, le=100)
+    """Consecutive failed reads until a sensor counts as failed. If it is the climate
+    sensor of the cabinet, the cabinet goes into the safe state."""
+
+
 class Settings(BaseSettings):
     """Effective configuration of the ReifeOS service."""
 
@@ -90,6 +106,7 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     hardware: HardwareSettings = HardwareSettings()
     simulator: SimulatorSettings = SimulatorSettings()
+    core: CoreSettings = CoreSettings()
 
     @property
     def database_path(self) -> Path:
