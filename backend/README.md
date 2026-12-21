@@ -29,7 +29,8 @@ auf den Pi und führt dort die Installation aus. Beim ersten Mal legt sie den
 Systembenutzer `reifeos` an (kein Login, nur in den Gruppen `gpio`, `i2c`, `spi` und
 `dialout`), die Python-Umgebung unter `/opt/reifeos/venv`, die Konfiguration und den Dienst.
 Jedes weitere Mal aktualisiert sie Paket und Dienst; eine vorhandene Konfiguration bleibt
-unverändert. Danach wird der Dienst neu gestartet und geprüft, ob er läuft. Die
+unverändert. Ist `reifeos` auf dem Pi schon ein normaler Login-Benutzer, bricht sie ab,
+ohne etwas zu ändern. Danach wird der Dienst neu gestartet und geprüft, ob er läuft. Die
 Abhängigkeiten kommen in genau den Versionen aus `uv.lock` (per Hash geprüft) von PyPI,
 der Pi braucht dafür Internet.
 

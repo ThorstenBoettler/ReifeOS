@@ -24,7 +24,12 @@ uv export --quiet --project "$backend" --frozen --no-dev --no-emit-project \
 wheel="$(basename "$(ls "$dist"/reifeos-*.whl)")"
 
 echo "==> Kopiere nach $host"
-ssh "$host" "rm -rf $remote_dir && mkdir -p $remote_dir"
+remote_user="$(ssh "$host" "id -un && rm -rf $remote_dir && mkdir -p $remote_dir")"
+if [[ "$remote_user" == reifeos ]]; then
+    echo "Fehler: Der Login-Benutzer auf dem Pi heißt reifeos. Der Name ist für den Dienst" \
+        "reserviert; bitte den Pi mit einem anderen Benutzer einrichten (docs/einrichtung.md, 0.2)." >&2
+    exit 1
+fi
 scp -q "$dist/$wheel" "$dist/requirements.txt" \
     "$backend/deploy/install.sh" "$backend/deploy/reifeos.service" \
     "$backend/deploy/reifeos.toml" "$host:$remote_dir/"
