@@ -16,6 +16,7 @@ TABLES = {
     "measurements",
     "relay_changes",
     "events",
+    "program_runs",
 }
 
 

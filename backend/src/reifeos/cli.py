@@ -55,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
         "Einstellungen oder die aus dem Pi-Ager-Import.",
     )
     _add_settings_parser(commands)
+    _add_program_parser(commands)
     _add_relay_parser(commands)
     sensor = commands.add_parser(
         "sensor",
@@ -105,6 +106,40 @@ def _add_settings_parser(
     )
     change.add_argument("key", choices=keys, metavar="BEREICH", help=", ".join(keys))
     change.add_argument("change", metavar="JSON", help="die geänderten Werte als JSON-Objekt")
+
+
+def _count(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"keine ganze Zahl: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("gezählt wird ab 1")
+    return value
+
+
+def _add_program_parser(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    parser = commands.add_parser(
+        "program",
+        help="Reifeprogramme anzeigen, starten, anhalten und verfolgen",
+        description="Der Dienst übernimmt Start und Stopp innerhalb von 10 s, ohne Neustart. "
+        "Jeder Phasenwechsel stellt Betriebsart, Sollwerte und die Zeiten von Umluft und "
+        "Abluft nach dem Programm ein und steht im Ereignisprotokoll.",
+    )
+    actions = parser.add_subparsers(dest="program_action", metavar="AKTION", required=True)
+    actions.add_parser("list", help="alle Reifeprogramme mit Phasen und Dauer")
+    show = actions.add_parser("show", help="die Phasen eines Programms")
+    show.add_argument("name", metavar="NAME")
+    start = actions.add_parser("start", help="ein Programm starten")
+    start.add_argument("name", metavar="NAME")
+    start.add_argument("--phase", type=_count, default=1, help="ab dieser Phase (Standard 1)")
+    start.add_argument(
+        "--hour", type=_count, default=1, help="ab dieser Stunde der Phase (Standard 1)"
+    )
+    actions.add_parser("stop", help="das laufende Programm anhalten, seine Werte bleiben")
+    actions.add_parser("status", help="was gerade läuft, nächster Phasenwechsel, Ende")
 
 
 def _add_relay_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -166,7 +201,10 @@ def _import_piager(settings: Settings, source: Path, history: bool) -> int:
 
     version = f" {report.pi_ager_version}" if report.pi_ager_version else ""
     print(f"Pi-Ager{version} übernommen nach {settings.database_path}")
-    phases = ", ".join(f"{name} ({count} Phasen)" for name, count in report.programs.items())
+    phases = ", ".join(
+        f"{name} ({count} {'Phase' if count == 1 else 'Phasen'})"
+        for name, count in report.programs.items()
+    )
     print(f"  Reifeprogramme: {len(report.programs)}: {phases or '-'}")
     print(f"  Einstellungen:  {len(report.settings)} Gruppen")
     print(f"  Kalibrierungen: {', '.join(report.calibrations) or '-'}")
@@ -175,6 +213,8 @@ def _import_piager(settings: Settings, source: Path, history: bool) -> int:
             f"  Verlauf:        {report.measurements} Messwerte, {report.weights} Gewichte, "
             f"{report.relay_changes} Relaiswechsel"
         )
+    if report.program_run:
+        print(f"  Laufendes Reifeprogramm: {report.program_run}")
     for warning in report.warnings:
         print(f"  Hinweis: {warning}")
     return EXIT_OK
@@ -240,12 +280,13 @@ def _open_database(settings: Settings, command: str, *, read_only: bool) -> sqli
 
 
 def _climate(settings: Settings) -> int:
-    from reifeos.control import describe
+    from reifeos.control import describe, program_commands
     from reifeos.control import settings as control_settings
 
     conn = _open_database(settings, "climate", read_only=True)
     try:
         setup = control_settings.load(conn)
+        note = program_commands.running_note(conn)
     except sqlite3.Error as exc:
         print(f"reifeos: {settings.database_path} lässt sich nicht lesen: {exc}", file=sys.stderr)
         return EXIT_FAILURE
@@ -253,11 +294,44 @@ def _climate(settings: Settings) -> int:
         conn.close()
     for line in describe.describe(setup):
         print(line)
+    if note is not None:
+        print(f"Hinweis: {note}")
+    return EXIT_OK
+
+
+def _program(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos.control import program_commands
+
+    action = args.program_action
+    conn = _open_database(
+        settings, f"program {action}", read_only=action in {"list", "show", "status"}
+    )
+    try:
+        if action == "list":
+            lines = program_commands.list_lines(conn)
+        elif action == "show":
+            lines = program_commands.show_lines(conn, args.name)
+        elif action == "start":
+            lines = program_commands.start(conn, args.name, args.phase, args.hour)
+        elif action == "stop":
+            lines = program_commands.stop(conn)
+        else:
+            lines = program_commands.status_lines(conn)
+    except program_commands.ProgramCommandError as exc:
+        print(f"reifeos: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    except sqlite3.Error as exc:
+        print(f"reifeos: {settings.database_path}: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        conn.close()
+    for line in lines:
+        print(line)
     return EXIT_OK
 
 
 def _settings(settings: Settings, args: argparse.Namespace) -> int:
-    from reifeos.control import edit
+    from reifeos.control import edit, program_commands
 
     command = f"settings {args.settings_action}"
     conn = _open_database(settings, command, read_only=args.settings_action == "show")
@@ -266,6 +340,7 @@ def _settings(settings: Settings, args: argparse.Namespace) -> int:
             print(edit.show(conn, args.key))
             return EXIT_OK
         new = edit.update(conn, args.key, args.change)
+        note = program_commands.running_note(conn) if args.key in {"climate", "timers"} else None
     except edit.EditError as exc:
         print(f"reifeos: {args.key} nicht geändert: {exc}", file=sys.stderr)
         return EXIT_FAILURE
@@ -276,6 +351,8 @@ def _settings(settings: Settings, args: argparse.Namespace) -> int:
         conn.close()
     print(new.model_dump_json(indent=2))
     print("Gespeichert. Der Dienst übernimmt es beim Neustart: sudo systemctl restart reifeos")
+    if note is not None:
+        print(f"Hinweis: {note}")
     return EXIT_OK
 
 
@@ -311,6 +388,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _climate(settings)
         if args.command == "settings":
             return _settings(settings, args)
+        if args.command == "program":
+            return _program(settings, args)
     except CommandError as exc:
         print(f"reifeos: {exc}", file=sys.stderr)
         return EXIT_FAILURE

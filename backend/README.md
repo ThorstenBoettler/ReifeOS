@@ -163,14 +163,62 @@ Bewusst anders als bei Pi-Ager:
 - Noch nicht dabei: der Schalter am Schrank (Schritt 2.7) und das Licht von Hand für
   zehn Minuten (Display und API, Schritte 2.10 und 3.2).
 
+## Reifeprogramme
+
+Ein Reifeprogramm (Pi-Ager: Reifetabelle) ist eine Folge von Phasen, jede mit einer Dauer
+in Stunden. Beginnt eine Phase, stellt sie Betriebsart, beide Sollwerte und die Takte von
+Umluft und Abluft ein, wie Pi-Ager (seit Schritt 2.6). Was die Phase offen lässt, bleibt,
+wie es in dem Moment eingestellt ist. Die Offsets nach Solltemperatur kommen von selbst
+mit. Die Werte werden als Einstellungen gespeichert, wie Pi-Ager sie in seine Config
+schreibt, und bleiben nach dem Ende des Programms und nach einem Stopp stehen.
+
+```sh
+sudo -u reifeos reifeos program list                       # Programme, Phasen, Dauer
+sudo -u reifeos reifeos program show BasicSalami12Tage2    # die Phasen eines Programms
+sudo -u reifeos reifeos program start BasicSalami12Tage2   # --phase N --hour N: mittendrin
+sudo -u reifeos reifeos program status                     # Phase, Stunde, nächster Wechsel
+sudo -u reifeos reifeos program stop                       # die Werte der Phase bleiben
+```
+
+Start und Stopp stehen nur in der Datenbank (Tabelle `program_runs`); der Dienst sieht
+alle 10 s nach und braucht keinen Neustart. Jeder Start, Phasenwechsel, Stopp und das Ende
+stehen als Ereignis im Log (`program_started`, `program_phase`, `program_stopped`,
+`program_finished`, nach einem Neustart `program_resumed`), mit den Werten vorher und
+nachher. So ist jeder Sollwert, den eine Phase überschrieben hat, nachvollziehbar. Ändert
+man während eines Programms Einstellungen mit `reifeos settings set`, weist der Befehl
+darauf hin, dass der nächste Phasenwechsel sie wieder nach dem Programm stellt.
+
+Der Dienst speichert die Phase und die Stunden darin, wenn eine Stunde voll ist, und
+genau, wenn er stoppt. Nach einem Neustart läuft das Programm dort weiter. Die Zeit, in
+der der Dienst nicht lief, zählt wie bei Pi-Ager nicht mit; nach einem Stromausfall
+beginnt die angefangene Stunde von vorn. Phasen und Stunden außerhalb des Programms
+heißen die letzte Phase und ihre letzte Stunde, wie bei Pi-Ager. Beim Start prüft
+`program start`, ob alle Phasen zu den Einstellungen passen (etwa Feuchte bis 95 %).
+
+Die Tests lassen Pi-Agers Reifetabellen-Thread, der unverändert in
+`tests/piager_agingtable_reference.py` liegt, und ReifeOS dieselben Programme laufen:
+Start am Anfang und mittendrin, Stopp, Stromausfall mit Neustart. Phasenwechsel,
+geschriebene Werte, Phase und Stunde müssen gleich sein. Bewusst anders:
+
+- Die Zeit läuft auf der monotonen Uhr statt der Uhrzeit, und eine Phase beginnt genau,
+  wenn die vorige ihre Stunden hat, nicht erst bei der nächsten Prüfung (Pi-Ager prüft
+  jede Sekunde, der Unterschied ist höchstens eine Sekunde pro Phase).
+- Pi-Ager schneidet die Nachkommastellen der Phasenwerte ab, seine Tabellen kennen aber
+  ohnehin nur ganze Zahlen. ReifeOS behält sie.
+- Ein Fehler in Pi-Ager: Steht eine Phase auf Betriebsart 0 (Kühlen), schreibt Pi-Ager
+  ihre Werte und bricht dann ab (ein Log-Text fehlt in dieser Betriebsart); das Programm
+  bleibt in dieser Phase stehen, bis Pi-Ager neu startet. ReifeOS läuft weiter.
+- Läuft beim Import ein Programm in Pi-Ager, setzt ReifeOS es in derselben Phase und
+  Stunde fort.
+
 ## Aufbau
 
 | Modul | Aufgabe |
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `core/` | Kern mit drei überwachten Aufgaben: Messen, Regeln, Speichern; sicherer Zustand bei Sensorausfall |
-| `control/` | Regelung, Timer, Abtauen und Stromprüfung aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`), die Strategie für den Kern, `reifeos climate` und `reifeos settings` |
+| `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern (und vom Dienst das Reifeprogramm); sicherer Zustand bei Sensorausfall |
+| `control/` | Regelung, Timer, Abtauen, Stromprüfung und Reifeprogramme aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank, die Relais am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
@@ -203,6 +251,9 @@ Der Verlauf wird nur in eine Datenbank ohne eigenen Verlauf übernommen; sonst m
 Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*`.
 Was ReifeOS davon schon nutzt, ordnet der Import gleich den eigenen Einstellungen zu,
 seit Schritt 2.3 die Regelung und die Feuchte-Offsets der Klimasensoren, seit Schritt 2.4
-die Timer, seit Schritt 2.5 Einschaltverzögerung, Abtauen und Stromprüfung. Ob das UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen,
-sondern in `current_values` (`status_uv_manual`); der Import nimmt diesen Wert mit. Fehlt
-er, etwa in einem Import von vor Schritt 2.4, bleibt das UV-Licht aus.
+die Timer, seit Schritt 2.5 Einschaltverzögerung, Abtauen und Stromprüfung. Ob das
+UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen, sondern in
+`current_values` (`status_uv_manual`); der Import nimmt diesen Wert mit. Fehlt er, etwa
+in einem Import von vor Schritt 2.4, bleibt das UV-Licht aus. Lief in Pi-Ager gerade eine
+Reifetabelle, setzt ReifeOS sie in derselben Phase und Stunde fort (seit Schritt 2.6);
+ein Programm, das in ReifeOS lief, wird dabei angehalten.

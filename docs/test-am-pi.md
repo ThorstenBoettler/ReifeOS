@@ -422,3 +422,105 @@ Der Import stellt Abtauzyklus und Stromprüfung wieder auf die Werte aus dem Sch
 
 **Fertig, wenn:** Die Tests für Abtauzyklus und Kühlungsausfall sind grün (CI), und am
 Test-Pi stehen Abtauen und Kompressor-Alarm wie oben im Log.
+
+## 2.6 Reifeprogramme
+
+Dass die Programme wie bei Pi-Ager ablaufen, prüfen die automatischen Tests: Pi-Agers
+Reifetabellen-Thread und ReifeOS lassen dieselben Programme laufen, mit Start am Anfang
+und mittendrin, Stopp und Stromausfall, und ein importiertes Programm läuft im
+simulierten Schrank im Zeitraffer durch. Am Test-Pi geht es darum, ein Programm aus dem
+Schrank zu starten und seine Phasenwechsel im Log zu sehen. Wieder ohne Sensor, mit dem
+Simulator im Zeitraffer.
+
+### Programme ansehen
+
+Die Programme sind seit dem Import aus Schritt 1.6 da. Der Import stellt außerdem die
+Test-Einstellungen aus 2.5 zurück:
+
+```sh
+ssh -t pi@reifeos-test.local
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo -u reifeos reifeos program list
+sudo -u reifeos reifeos program show dryaging2
+```
+
+Erwartet: die sechs Programme aus dem Schrank, `dryaging2` mit 6 Phasen und 56 Stunden.
+Die Phasen müssen zu Pi-Agers Seite „Reifetabellen“ passen; leere Felder fehlen in der
+Liste, sie lassen den Wert, wie er gerade ist.
+
+### Ein Programm im Zeitraffer
+
+`dryaging2` ist das kürzeste Programm. Der Simulator läuft hundertmal so schnell, mit
+zehn Messrunden pro Sekunde, jede wieder 10 simulierte Sekunden lang. Dann dauert eine
+Stunde 36 Sekunden und das ganze Programm gut eine halbe Stunde.
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   [simulator]  speed = 100.0
+#   [core]       measure_interval_s = 0.1
+sudo systemctl start reifeos
+sudo -u reifeos reifeos program start dryaging2
+journalctl -u reifeos -f | grep "Event program"
+```
+
+Erwartet, gleich nach dem Start:
+
+```text
+Event program_started: Reifeprogramm „dryaging2“ gestartet: Phase 1 von 6 (12 h). Neue Werte: Automatik mit Be- und Entfeuchtung (vorher Kühlen), 2,0 °C (vorher 7,0 °C), 85 % (vorher 75 %), Umluft 24 min an, 36 min Pause (vorher immer an), Abluft 15 min an, 216 min Pause (vorher aus)
+```
+
+Nach gut 7 Minuten (12 simulierte Stunden):
+
+```text
+Event program_phase: Reifeprogramm „dryaging2“: Phase 2 von 6 (8 h). Neue Werte: 4,0 °C (vorher 2,0 °C), 30 % (vorher 85 %), Umluft 42 min an, 18 min Pause (vorher 24 min an, 36 min Pause), Abluft 15 min an, 108 min Pause (vorher 15 min an, 216 min Pause)
+```
+
+Dann alle knapp 5 Minuten die Phasen 3 und 4, nach 7 Minuten Phase 5 (7,0 °C und 45 %),
+nach weiteren 5 Minuten Phase 6. Dazwischen taut der Schrank alle 6 simulierten Stunden
+ab (`defrost_started`, ohne `grep` zu sehen). In einer zweiten SSH-Sitzung:
+
+```sh
+sudo -u reifeos reifeos program status
+sudo -u reifeos reifeos climate
+```
+
+`status` zeigt Phase, Stunde und den nächsten Wechsel (die Zeiten sind für echte Stunden
+gerechnet, nicht für den Zeitraffer). `climate` zeigt die Werte der laufenden Phase und
+darunter den Hinweis, dass ein Programm läuft.
+
+### Neustart und Stopp
+
+Während das Programm läuft:
+
+```sh
+sudo systemctl restart reifeos
+```
+
+Erwartet: `Event program_resumed: Reifeprogramm „dryaging2“ läuft weiter: Phase …, Stunde …`
+in derselben Phase und Stunde wie vorher. Danach:
+
+```sh
+sudo -u reifeos reifeos program stop
+sudo -u reifeos reifeos climate
+```
+
+Erwartet: `Event program_stopped: … Die Werte der Phase bleiben.`, und `climate` zeigt
+weiter die Werte dieser Phase. Wer das Programm bis zum Ende laufen lässt (gut eine halbe
+Stunde), sieht zuletzt `program_finished` mit 7,0 °C und 33 %.
+
+### Zurückstellen
+
+```sh
+sudo systemctl stop reifeos
+sudo nano /etc/reifeos/reifeos.toml
+#   [simulator]  speed = 1.0
+#   [core]       measure_interval_s = 10.0
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo systemctl start reifeos
+```
+
+Der Import stellt die Einstellungen wieder auf die Werte aus dem Schrank.
+
+**Fertig, wenn:** Die Tests für die Reifeprogramme sind grün (CI), und am Test-Pi läuft
+`dryaging2` im Zeitraffer mit den Phasenwechseln wie oben durch.

@@ -113,3 +113,23 @@ def test_compressor_delay_defrost_and_compressor_check() -> None:
     assert "Stromprüfung    aus (keine Einstellungen)" in out
     out = "\n".join(describe(ControlSetup(heating, defrost=DefrostSettings(active=False))))
     assert "Abtauen         aus\n" in out
+
+
+def test_phases_and_their_changes_in_words() -> None:
+    from reifeos.control import describe as texts
+    from reifeos.control.program import phase_settings, phase_values
+    from reifeos.db.programs import Phase
+
+    assert texts.phase_text(Phase(24)) == "alles wie zuvor"
+    assert texts.phase_text(Phase(24, mode=7, circulation_duration_s=600)) == (
+        "Betriebsart 7, Umluft 10 min an"
+    )
+    assert texts.phase_text(Phase(24, exhaust_period_s=0, exhaust_duration_s=0)) == ("Abluft aus")
+    assert texts.phase_text(Phase(24, exhaust_period_s=5400)) == "Abluft 90 min Pause"
+    climate = ClimateSettings(mode=Mode.COOLING, setpoint_temperature=7.0)
+    before = phase_values(climate, None)
+    new_climate, timers = phase_settings(Phase(24, circulation_duration_s=600), climate, None)
+    after = phase_values(new_climate, timers)
+    assert texts.changes_text(before, after) == (
+        "Umluft immer an (vorher ohne Timer), Abluft aus (vorher ohne Timer)"
+    )

@@ -2,11 +2,14 @@
 """``reifeos climate``: the control settings in words, with every switching point.
 
 Covers the climate control, the timers of fans, light and UV light, defrosting and the
-check of the compressor.
+check of the compressor, and the phases of aging programs with what they change (for
+``reifeos program`` and the events of the program runner).
 
 Meant for checking on the Pi that an import arrived as intended. The switching points
 are computed from the same parameters the control uses.
 """
+
+from collections.abc import Mapping
 
 from reifeos.control.climate import (
     ClimateParameters,
@@ -19,6 +22,8 @@ from reifeos.control.climate import (
 )
 from reifeos.control.settings import CompressorCheckSettings, ControlSetup, DefrostSettings
 from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
+from reifeos.db._common import JsonValue
+from reifeos.db.programs import Phase
 
 MODE_NAMES = {
     Mode.COOLING: "Kühlen",
@@ -95,7 +100,7 @@ def humidity_lines(p: ClimateParameters) -> list[tuple[str, str]]:
     return lines
 
 
-def _duration(seconds: int) -> str:
+def duration_text(seconds: int) -> str:
     if seconds >= 3600 and seconds % 3600 == 0:
         return f"{seconds // 3600} h"
     if seconds % 60 == 0:
@@ -103,12 +108,16 @@ def _duration(seconds: int) -> str:
     return f"{seconds} s"
 
 
+def fan_text(on_s: int, off_s: int) -> str:
+    if on_s == 0:
+        return "aus"
+    if off_s == 0:
+        return "immer an"
+    return f"{duration_text(on_s)} an, {duration_text(off_s)} Pause"
+
+
 def fan_timer_text(timer: FanTimer) -> str:
-    if timer.on_s == 0:
-        return "Timer: aus"
-    if timer.off_s == 0:
-        return "Timer: immer an"
-    return f"Timer: {_duration(timer.on_s)} an, {_duration(timer.off_s)} Pause"
+    return f"Timer: {fan_text(timer.on_s, timer.off_s)}"
 
 
 def light_timer_text(timer: LightTimer) -> str:
@@ -116,10 +125,11 @@ def light_timer_text(timer: LightTimer) -> str:
         return "aus"
     if timer.mode == LightMode.DAILY:
         at = f"{timer.switch_on_hour:02d}:{timer.switch_on_minute:02d}"
-        return f"täglich ab {at} Uhr für {_duration(timer.on_s)}"
+        return f"täglich ab {at} Uhr für {duration_text(timer.on_s)}"
     if timer.off_s == 0:
         return "immer an"
-    return f"{_duration(timer.on_s)} an, {_duration(timer.off_s)} aus, beginnt beim Start mit „an“"
+    on, off = duration_text(timer.on_s), duration_text(timer.off_s)
+    return f"{on} an, {off} aus, beginnt beim Start mit „an“"
 
 
 def timer_lines(p: TimerParameters) -> list[tuple[str, str]]:
@@ -205,3 +215,81 @@ def describe(setup: ControlSetup) -> list[str]:
         "API, Schritte 2.10 und 3.2)."
     )
     return lines
+
+
+# --- aging programs (step 2.6) --------------------------------------------------------
+
+FAN_NAMES = {"circulation": "Umluft", "exhaust": "Abluft"}
+
+
+def mode_text(mode: int) -> str:
+    try:
+        return MODE_NAMES[Mode(mode)]
+    except ValueError:
+        return f"Betriebsart {mode}"
+
+
+def _fan_part(label: str, on_s: int | None, off_s: int | None) -> str | None:
+    if on_s is not None and off_s is not None:
+        return f"{label} {fan_text(on_s, off_s)}"
+    if on_s is not None:
+        return f"{label} {duration_text(on_s)} an"
+    if off_s is not None:
+        return f"{label} {duration_text(off_s)} Pause"
+    return None
+
+
+def phase_text(phase: Phase) -> str:
+    """What a phase of a program sets, in words; empty values keep what is set."""
+    parts = []
+    if phase.mode is not None:
+        parts.append(mode_text(phase.mode))
+    if phase.temperature is not None:
+        parts.append(_temp(phase.temperature))
+    if phase.humidity is not None:
+        parts.append(f"{_number(phase.humidity, 0)} %")
+    for part in (
+        _fan_part("Umluft", phase.circulation_duration_s, phase.circulation_period_s),
+        _fan_part("Abluft", phase.exhaust_duration_s, phase.exhaust_period_s),
+    ):
+        if part is not None:
+            parts.append(part)
+    return ", ".join(parts) or "alles wie zuvor"
+
+
+def _value_texts(values: Mapping[str, JsonValue]) -> dict[str, str]:
+    texts: dict[str, str] = {}
+    mode = values.get("mode")
+    if isinstance(mode, int):
+        texts["mode"] = mode_text(mode)
+    temperature = values.get("setpoint_temperature")
+    if isinstance(temperature, int | float):
+        texts["setpoint_temperature"] = _temp(temperature)
+    humidity = values.get("setpoint_humidity")
+    if isinstance(humidity, int | float):
+        texts["setpoint_humidity"] = f"{_number(humidity, 0)} %"
+    for fan, label in FAN_NAMES.items():
+        on, off = values.get(f"{fan}.on_s"), values.get(f"{fan}.off_s")
+        if isinstance(on, int) and isinstance(off, int):
+            texts[fan] = f"{label} {fan_text(on, off)}"
+    return texts
+
+
+def values_text(values: Mapping[str, JsonValue]) -> str:
+    """Mode, setpoints and fan timers (:func:`reifeos.control.program.phase_values`)."""
+    return ", ".join(_value_texts(values).values())
+
+
+def changes_text(before: Mapping[str, JsonValue], after: Mapping[str, JsonValue]) -> str:
+    """What changed between two sets of :func:`values_text` values, with the old values."""
+    old, new = _value_texts(before), _value_texts(after)
+    parts = []
+    for name, text in new.items():
+        if name not in old:
+            parts.append(f"{text} (vorher ohne Timer)")
+        elif old[name] != text:
+            previous = old[name]
+            for label in FAN_NAMES.values():
+                previous = previous.removeprefix(f"{label} ")
+            parts.append(f"{text} (vorher {previous})")
+    return ", ".join(parts)
