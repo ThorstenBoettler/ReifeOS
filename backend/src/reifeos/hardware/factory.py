@@ -5,13 +5,14 @@ import dataclasses
 import logging
 from collections.abc import Mapping
 
+from reifeos import __version__
 from reifeos.config import HardwareBackend, Settings
 from reifeos.db._common import JsonValue
 from reifeos.hardware import gpio
 from reifeos.hardware.climate import I2CClimateSensor
 from reifeos.hardware.hx711 import Hx711Scale, open_scale, scale_calibration
 from reifeos.hardware.i2c import I2CBus
-from reifeos.hardware.interfaces import Buzzer, Hardware, Relay, RelayBoard
+from reifeos.hardware.interfaces import Buzzer, Display, Hardware, Relay, RelayBoard
 from reifeos.hardware.mcp3204 import (
     Mcp3204CurrentSensor,
     Mcp3204MeatProbes,
@@ -117,7 +118,7 @@ def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CCli
 
 
 def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = None) -> Hardware:
-    """Real sensors and relays. Parts without a driver yet are refused by the config.
+    """Real sensors, relays and display. Parts without a driver yet are refused by the config.
 
     ``calibrations`` give the types of the meat probes and the current sensor and the
     calibration of the scales. Without them every probe reads nothing, the current sensor
@@ -146,12 +147,19 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
     relays = gpio.open_gpio_relays(active_low=hw.relays_active_low)
     for problem in problems:
         logger.warning("%s", problem)
+    display: Display | None = None
+    if hw.display:
+        # the pages use the control's settings, which need this package: import late
+        from reifeos.display import NextionDisplay
+
+        display = NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
     return Hardware(
         climate=climate,
         relays=relays,
         climate_external=external,
         meat_probes=meat_probes,
         scales=tuple(scales),
+        display=display,
         current_sensor=current_sensor,
         inputs=gpio.open_gpio_inputs(),
         buzzer=gpio.open_gpio_buzzer(),

@@ -1,0 +1,565 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The Nextion protocol against Pi-Ager's unchanged code (tests/piager_nextion_reference.py).
+
+Both clients talk to the same simulated display (:class:`FakeNextion`) through stand-in
+serial ports; the bytes they send, what they return and the events they report must be
+the same. The tests run in virtual time, so the timeouts of the protocol cost nothing.
+"""
+
+import asyncio
+import errno
+import importlib.util
+import random
+import struct
+import types
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from conftest import VirtualTime
+from reifeos.hardware import nextion
+from reifeos.hardware.nextion import (
+    EOL,
+    CommandFailedError,
+    CommandTimeoutError,
+    ConnectionFailedError,
+    DisplayInfo,
+    Event,
+    EventType,
+    NextionClient,
+    NextionError,
+    PacketReader,
+    Touch,
+    TouchCoordinate,
+)
+
+REFERENCE = Path(__file__).with_name("piager_nextion_reference.py")
+COMOK = b"comok 1,30614-0,NX3224T024_011R,163,61488,DE6064B7E70C6521,4194304"
+ERROR_NAMES = {
+    "ConnectionFailed": "ConnectionFailedError",
+    "CommandFailed": "CommandFailedError",
+    "CommandTimeout": "CommandTimeoutError",
+}
+
+
+def load_reference() -> Any:
+    """Pi-Ager's display code; call it while the event loop runs."""
+    spec = importlib.util.spec_from_file_location("piager_nextion_reference", REFERENCE)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@dataclass
+class FakeNextion:
+    """A display with Pi-Ager's firmware, as far as the protocol goes."""
+
+    baudrate: int = 9600
+    sleep: int = 0
+    values: dict[str, int | str] = field(default_factory=dict)
+    silent: set[str] = field(default_factory=set)
+    """Instructions it does not answer."""
+    silent_once: set[str] = field(default_factory=set)
+    errors: dict[str, int] = field(default_factory=dict)
+    missing: bool = False
+    unsupported: set[int] = field(default_factory=set)
+    plain_connect: bool = True
+    """Answers ``connect``; without it only the broadcast ``connect``."""
+    chunks: random.Random | None = None
+    """Splits what it sends into random pieces."""
+    bkcmd: int = 2
+    log: list[tuple[int, bytes]] = field(default_factory=list)
+    deliver: Callable[[bytes], None] | None = None
+    baud_open: int | None = None
+
+    def opened(self, baudrate: int, deliver: Callable[[bytes], None]) -> None:
+        if self.missing:
+            raise FileNotFoundError(errno.ENOENT, "No such file or directory", "/dev/serial0")
+        if baudrate in self.unsupported:
+            raise OSError(errno.EINVAL, "Invalid argument")
+        self.baud_open, self.deliver = baudrate, deliver
+
+    def closed(self) -> None:
+        self.baud_open = self.deliver = None
+
+    def receive(self, baudrate: int, data: bytes) -> None:
+        self.log.append((baudrate, data))
+        if baudrate != self.baudrate:
+            return  # garbage at the wrong speed
+        for instruction in data.split(EOL)[:-1]:
+            reply = self.answer(instruction.decode("latin-1"))
+            if reply is not None:
+                self.push(reply)
+
+    def answer(self, text: str) -> bytes | None:
+        if text in self.silent:
+            return None
+        if text in self.silent_once:
+            self.silent_once.discard(text)
+            return None
+        if text == "connect" and not self.plain_connect:
+            return None
+        if text.lstrip("\xff") == "connect":
+            return COMOK + EOL
+        if text in self.errors:
+            return bytes([self.errors[text]]) + EOL
+        ok = b"\x01" + EOL if self.bkcmd in (1, 3) else None
+        if text.startswith("get "):
+            key = text[4:]
+            value = self.sleep if key == "sleep" else self.values.get(key)
+            if value is None:
+                return b"\x1a" + EOL
+            if isinstance(value, str):
+                return b"\x70" + value.encode("latin-1") + EOL
+            return b"\x71" + struct.pack("<i", value) + EOL
+        if "=" in text:
+            key, _, value = text.partition("=")
+            if key == "bkcmd":
+                self.bkcmd = int(value)
+                return b"\x01" + EOL if self.bkcmd in (1, 3) else None
+            if key == "sleep":
+                self.sleep = int(value)
+            else:
+                self.values[key] = value[1:-1] if value.startswith('"') else int(value)
+            return ok
+        if text.startswith("page "):
+            return ok
+        return b"\x00" + EOL if self.bkcmd in (2, 3) else None  # invalid instruction
+
+    def push(self, data: bytes) -> None:
+        """Send ``data`` to the Pi a moment later (maybe in pieces)."""
+        loop = asyncio.get_running_loop()
+        pieces = [data]
+        if self.chunks is not None and len(data) > 1:
+            cuts = sorted(self.chunks.sample(range(1, len(data)), self.chunks.randint(0, 2)))
+            pieces = [data[a:b] for a, b in zip([0, *cuts], [*cuts, len(data)], strict=True)]
+        for piece in pieces:
+            loop.call_soon(self._deliver, piece)
+
+    def _deliver(self, data: bytes) -> None:
+        if self.deliver is not None:
+            self.deliver(data)
+
+
+class FakeTransport:
+    """For Pi-Ager: what serial_asyncio would return."""
+
+    def __init__(self, device: FakeNextion, protocol: Any, baudrate: int) -> None:
+        self.device, self.protocol, self.baudrate = device, protocol, baudrate
+        device.opened(baudrate, protocol.data_received)
+
+    def write(self, data: bytes) -> None:
+        self.device.receive(self.baudrate, data)
+
+    def close(self) -> None:
+        self.device.closed()
+        asyncio.get_running_loop().call_soon(self.protocol.connection_lost, None)
+
+
+class FakePort:
+    """For ReifeOS: what SerialPort.open would return."""
+
+    def __init__(self, device: FakeNextion, baudrate: int, on_data: Callable[[bytes], None]):
+        self.device, self.baudrate = device, baudrate
+        device.opened(baudrate, on_data)
+
+    def write(self, data: bytes) -> None:
+        self.device.receive(self.baudrate, data)
+
+    def close(self) -> None:
+        self.device.closed()
+
+
+type Step = tuple[Any, ...]
+
+
+@dataclass
+class Session:
+    results: list[Any]
+    events: list[Any]
+    sleeping: bool
+    log: list[tuple[int, bytes]]
+
+
+def _event(kind: int, data: Any) -> Any:
+    if kind in (EventType.TOUCH_COORDINATE, EventType.TOUCH_IN_SLEEP):
+        return (int(kind), "coordinates")  # byte order differs on purpose
+    return (int(kind), tuple(data) if data is not None else None)
+
+
+async def run_piager(device: FakeNextion, steps: list[Step], baudrate: int = 9600) -> Session:
+    ref = load_reference()
+    ref.serial_factory = lambda protocol, url, baud: FakeTransport(device, protocol, baud)
+    events: list[Any] = []
+    client = ref.Nextion(
+        "/dev/serial0",
+        baudrate,
+        lambda kind, data: events.append(_event(kind, data)),
+        asyncio.get_running_loop(),
+    )
+    results: list[Any] = []
+    for step in steps:
+        try:
+            match step:
+                case ("connect",):
+                    await client.connect()
+                    results.append(("ok", None))
+                case ("command", text):
+                    results.append(("ok", await client.command(text)))
+                case ("get", key):
+                    results.append(("ok", await client.get(key)))
+                case ("set", key, value):
+                    results.append(("ok", await client.set(key, value)))
+                case ("push", data):
+                    device.push(data)
+                    await asyncio.sleep(0.01)
+                case ("do", action):
+                    action(device)
+        except ref.NextionException as exc:
+            results.append(("error", ERROR_NAMES[type(exc).__name__], str(exc)))
+    await asyncio.sleep(1)  # background work (start-up handling)
+    return Session(results, events, client.is_sleeping(), device.log)
+
+
+async def run_reifeos(
+    device: FakeNextion, steps: list[Step], baudrate: int = 9600
+) -> tuple[Session, NextionClient]:
+    events: list[Any] = []
+
+    def on_event(event: Event) -> None:
+        data = event.data
+        if isinstance(data, Touch):
+            events.append(_event(event.type, (data.page_id, data.component_id, data.touch_event)))
+        else:
+            events.append(_event(event.type, None))
+
+    client = NextionClient(
+        "/dev/serial0",
+        baudrate,
+        on_event=on_event,
+        open_port=lambda path, baud, on_data: FakePort(device, baud, on_data),
+    )
+    results: list[Any] = []
+    for step in steps:
+        try:
+            match step:
+                case ("connect",):
+                    await client.connect()
+                    results.append(("ok", None))
+                case ("command", text):
+                    results.append(("ok", await client.command(text)))
+                case ("get", key):
+                    results.append(("ok", await client.get(key)))
+                case ("set", key, value):
+                    results.append(("ok", await client.set(key, value)))
+                case ("push", data):
+                    device.push(data)
+                    await asyncio.sleep(0.01)
+                case ("do", action):
+                    action(device)
+        except NextionError as exc:
+            results.append(("error", type(exc).__name__, str(exc)))
+    await asyncio.sleep(1)
+    return Session(results, events, client.sleeping, device.log), client
+
+
+def compare(
+    virtual_time: VirtualTime,
+    make_device: Callable[[], FakeNextion],
+    steps: list[Step],
+    baudrate: int = 9600,
+) -> tuple[Session, NextionClient]:
+    piager = virtual_time.run(run_piager(make_device(), steps, baudrate))
+    ours, client = virtual_time.run(run_reifeos(make_device(), steps, baudrate))
+    assert ours.log == piager.log
+    assert ours.results == piager.results
+    assert ours.events == piager.events
+    assert ours.sleeping == piager.sleeping
+    return ours, client
+
+
+# --- connecting ---------------------------------------------------------------------------
+
+
+def test_connect_at_the_configured_baud_rate(virtual_time: VirtualTime) -> None:
+    session, client = compare(virtual_time, FakeNextion, [("connect",)])
+    assert client.info == DisplayInfo(
+        9600, "30614-0", "NX3224T024_011R", "163", "DE6064B7E70C6521", "4194304"
+    )
+    sent = [data for _, data in session.log]
+    assert sent == [
+        b"DRAKJHSUYDGBNCJHGJKSHBDN" + EOL,
+        b"connect" + EOL,
+        b"bkcmd=3" + EOL,
+        b"get sleep" + EOL,
+    ]
+    assert not client.sleeping
+
+
+def test_connect_finds_another_baud_rate(virtual_time: VirtualTime) -> None:
+    session, client = compare(virtual_time, lambda: FakeNextion(baudrate=115200), [("connect",)])
+    tried = list(dict.fromkeys(baud for baud, _ in session.log))
+    assert tried == [9600, 2400, 4800, 19200, 38400, 57600, 115200]
+    assert client.baudrate == 115200
+
+
+def test_connect_skips_unsupported_baud_rates_and_uses_the_broadcast(
+    virtual_time: VirtualTime,
+) -> None:
+    def device() -> FakeNextion:
+        return FakeNextion(baudrate=19200, unsupported={2400}, plain_connect=False)
+
+    session, _ = compare(virtual_time, device, [("connect",)], baudrate=4800)
+    assert (19200, b"\xff\xffconnect" + EOL) in session.log
+    assert all(baud != 2400 for baud, _ in session.log)
+
+
+def test_connect_fails_without_port_or_answer(virtual_time: VirtualTime) -> None:
+    session, _ = compare(virtual_time, lambda: FakeNextion(missing=True), [("connect",)])
+    assert session.results[0][:2] == ("error", "ConnectionFailedError")
+    assert "Failed to open serial connection" in session.results[0][2]
+    session, _ = compare(virtual_time, lambda: FakeNextion(baudrate=1200), [("connect",)])
+    assert session.results == [("error", "ConnectionFailedError", "No baud rate suited")]
+    assert len({baud for baud, _ in session.log}) == 8
+
+
+def test_a_display_that_does_not_say_if_it_sleeps_is_not_connected(
+    virtual_time: VirtualTime,
+) -> None:
+    """Different from Pi-Ager on purpose: no endless reconnecting."""
+    session, _ = virtual_time.run(
+        run_reifeos(FakeNextion(silent={"get sleep"}), [("connect",), ("command", "page 1")])
+    )
+    assert session.results[0][:2] == ("error", "ConnectionFailedError")
+    assert session.results[1][:2] == ("error", "CommandTimeoutError")
+
+
+def test_wrong_answer_to_connect_counts_as_none(virtual_time: VirtualTime) -> None:
+    device = FakeNextion(plain_connect=False)
+    device.errors["connect"] = 0x00
+    session, client = virtual_time.run(run_reifeos(device, [("connect",)]))
+    assert session.results == [("ok", None)]
+    assert client.info is not None and client.info.model == "NX3224T024_011R"
+
+
+# --- instructions -------------------------------------------------------------------------
+
+INSTRUCTIONS: list[Step] = [
+    ("connect",),
+    ("set", "txt_temp.txt", "12.3"),
+    ("set", "btn_light.pic", 13),
+    ("command", "page 3"),
+    ("get", "n_temp_soll.val"),
+    ("get", "values.sw_version.txt"),
+    ("get", "unknown.val"),
+    ("command", "broken"),
+    ("set", "n_mod.val", -1),
+    ("get", "n_mod.val"),
+]
+
+
+def test_instructions_and_answers(virtual_time: VirtualTime) -> None:
+    def device() -> FakeNextion:
+        return FakeNextion(
+            values={"n_temp_soll.val": -7, "values.sw_version.txt": "4.1.3"},
+            errors={"broken": 0x99},
+        )
+
+    session, _ = compare(virtual_time, device, INSTRUCTIONS)
+    assert session.results == [
+        ("ok", None),
+        ("ok", True),
+        ("ok", True),
+        ("ok", True),
+        ("ok", -7),
+        ("ok", "4.1.3"),
+        ("error", "CommandFailedError", "Variable name invalid for command: get unknown.val"),
+        ("error", "CommandFailedError", "Unknown response code 0x99 for command: 'broken'"),
+        ("ok", True),
+        ("ok", -1),
+    ]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_answers_in_pieces(virtual_time: VirtualTime, seed: int) -> None:
+    def device() -> FakeNextion:
+        return FakeNextion(
+            values={"n_temp_soll.val": 14, "values.sw_version.txt": "1.0"},
+            errors={"broken": 0x1C},
+            chunks=random.Random(seed),
+        )
+
+    compare(virtual_time, device, INSTRUCTIONS)
+
+
+def test_nothing_is_set_while_the_display_sleeps(virtual_time: VirtualTime) -> None:
+    steps: list[Step] = [
+        ("connect",),
+        ("set", "txt_temp.txt", "1"),
+        ("command", "page 1"),
+        ("set", "sleep", 0),
+        ("set", "txt_temp.txt", "2"),
+        ("push", b"\x87" + EOL),  # wakes up by itself
+        ("set", "txt_temp.txt", "3"),
+        ("push", b"\x86" + EOL),  # falls asleep
+        ("set", "txt_temp.txt", "4"),
+        ("push", b"\x88" + EOL),  # started anew
+        ("set", "txt_temp.txt", "5"),
+    ]
+    session, _ = compare(virtual_time, lambda: FakeNextion(sleep=1), steps)
+    texts = [data for _, data in session.log if data.startswith(b"txt_temp")]
+    assert texts == [b'txt_temp.txt="3"' + EOL, b'txt_temp.txt="5"' + EOL]
+    assert session.events == [(0x87, None), (0x86, None), (0x88, None)]
+    assert (9600, b"bkcmd=3" + EOL) in session.log[-3:]  # after the start-up
+
+
+def test_a_missing_answer_means_reconnect_and_again(virtual_time: VirtualTime) -> None:
+    steps: list[Step] = [("connect",), ("command", "page 2"), ("set", "thsp", 60)]
+    session, _ = compare(virtual_time, lambda: FakeNextion(silent_once={"page 2"}), steps)
+    assert session.results == [("ok", None), ("ok", True), ("ok", True)]
+    assert [data for _, data in session.log].count(b"connect" + EOL) == 2
+
+
+def test_no_answer_at_all_gives_a_timeout_after_three_attempts(virtual_time: VirtualTime) -> None:
+    steps: list[Step] = [("connect",), ("command", "page 2"), ("command", "page 1")]
+    session, _ = compare(virtual_time, lambda: FakeNextion(silent={"page 2"}), steps)
+    assert session.results[1] == (
+        "error",
+        "CommandTimeoutError",
+        'Command "page 2" response was not received',
+    )
+    assert session.results[2] == ("ok", True)
+    assert [data for _, data in session.log].count(b"page 2" + EOL) == 3
+
+
+def test_an_unplugged_display_gives_a_timeout(virtual_time: VirtualTime) -> None:
+    def unplug(device: FakeNextion) -> None:
+        device.silent.add("page 2")
+        device.missing = True
+
+    steps: list[Step] = [("connect",), ("do", unplug), ("command", "page 2")]
+    session, _ = compare(virtual_time, FakeNextion, steps)
+    assert session.results[-1][:2] == ("error", "CommandTimeoutError")
+
+
+# --- events and packets -------------------------------------------------------------------
+
+
+def test_events_reach_the_handler(virtual_time: VirtualTime) -> None:
+    steps: list[Step] = [
+        ("connect",),
+        ("push", b"\x65\x01\x08\x01" + EOL),
+        ("push", b"junk" + EOL + b"\x65\x11\x05\x00" + EOL),
+        ("push", b"\x67\x00\x7a\x00\x1e\x01" + EOL),
+        ("push", b"\x89" + EOL),
+        ("command", "page 1"),
+    ]
+    session, _ = compare(virtual_time, FakeNextion, steps)
+    assert session.events == [
+        (0x65, (1, 8, 1)),
+        (0x65, (17, 5, 0)),
+        (0x67, "coordinates"),
+        (0x89, None),
+    ]
+
+
+def test_touch_coordinates_in_the_displays_byte_order() -> None:
+    event = nextion.parse_event(b"\x67\x00\x7a\x00\x1e\x01")
+    assert event == Event(EventType.TOUCH_COORDINATE, TouchCoordinate(122, 30, 1))
+    assert nextion.parse_event(b"\x24") is None
+
+
+PACKETS = [
+    b"\x65\x01\x08\x01",  # touch
+    b"\x66\x03",  # page
+    b"\x71\x01\x02\x03\x04",  # number
+    b"\x70hello",  # text
+    b"\x70",  # empty text
+    b"\x01",  # ok
+    b"\x1a",  # error
+    b"\x86",
+    b"\x87",
+    b"\x88",
+    b"\x00\x00\x00",  # start-up
+    b"\x00",  # invalid instruction: looks like a start-up packet
+    b"\x24",  # buffer overflow
+    b"",
+    b"\x67\x00\x10\x00\x20\x01",
+    b"\x68\x00\x10\x00\x20\x00",
+    b"\xfe",
+    b"\xfd",
+]
+
+
+def _soup(rng: random.Random) -> bytes:
+    parts = []
+    for _ in range(rng.randint(1, 25)):
+        if rng.random() < 0.15:
+            parts.append(bytes(rng.choice([0x00, 0x65, 0x71, 0xFF, 0x41]) for _ in range(5)))
+        else:
+            parts.append(rng.choice(PACKETS) + EOL)
+    return b"".join(parts)
+
+
+@pytest.mark.parametrize("seed", range(300))
+def test_packets_are_cut_like_piager(virtual_time: VirtualTime, seed: int) -> None:
+    rng = random.Random(seed)
+    data = _soup(rng)
+    cuts = sorted(rng.sample(range(len(data) + 1), min(len(data) + 1, rng.randint(0, 6))))
+    pieces = [data[a:b] for a, b in zip([0, *cuts], [*cuts, len(data)], strict=True)]
+
+    async def piager() -> list[tuple[str, bytes]]:
+        ref = load_reference()
+        out: list[tuple[str, bytes]] = []
+        protocol = ref.NextionProtocol(lambda message: out.append(("event", bytes(message))))
+        protocol.queue = types.SimpleNamespace(put_nowait=lambda m: out.append(("response", m)))
+        for piece in pieces:
+            protocol.data_received(piece)
+        return [*out, ("left", protocol.buffer)]
+
+    expected = virtual_time.run(piager())
+    reader = PacketReader()
+    got: list[tuple[str, bytes]] = []
+    for piece in pieces:
+        for packet in reader.feed(piece):
+            got.append(("event" if nextion.is_event(packet) else "response", packet))
+    assert [*got, ("left", reader.buffer)] == expected
+
+
+def test_junk_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    reader = PacketReader()
+    assert reader.feed(b"\x65\x01" + EOL + b"\x01" + EOL) == [b"\x01"]
+    assert "Dropped bytes b'6501ffffff'" in caplog.text
+
+
+def test_set_refuses_other_types() -> None:
+    client = NextionClient("/dev/serial0")
+
+    async def run() -> None:
+        with pytest.raises(TypeError):
+            await client.set("x", 1.5)  # type: ignore[arg-type]
+        with pytest.raises(TypeError):
+            await client.set("x", True)
+
+    asyncio.run(run())
+
+
+def test_quotes_in_texts_are_replaced(virtual_time: VirtualTime) -> None:
+    session, _ = virtual_time.run(run_reifeos(FakeNextion(), [("connect",), ("set", "t", 'a"b')]))
+    assert session.log[-1] == (9600, b't="a\'b"' + EOL)
+
+
+def test_errors_carry_command_and_code() -> None:
+    error = CommandFailedError("page 99", 0x03)
+    assert (error.command, error.code, str(error)) == (
+        "page 99",
+        3,
+        "Page ID invalid for command: page 99",
+    )
+    assert issubclass(CommandTimeoutError, NextionError)
+    assert issubclass(ConnectionFailedError, NextionError)
+    assert DisplayInfo.from_reply(9600, b"comok 1") == DisplayInfo(9600)

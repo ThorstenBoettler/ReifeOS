@@ -25,7 +25,8 @@ state in a small object, like the other ported parts of the control.
 
 Unlike Pi-Ager, :class:`Monitor` checks the inputs also when the climate sensor fails
 (Pi-Ager does all of this only after a good reading), so a power failure is reported
-in every case.
+in every case. While the control is stopped, the means, the limits and the humidifier
+are not looked at, as in Pi-Ager, whose main loop does not run then; the inputs are.
 """
 
 from collections import deque
@@ -234,7 +235,9 @@ class Monitor:
         now = self._clock()
         events: list[ControlEvent] = []
         due = self._next_sample is None or now >= self._next_sample
-        if status.climate is not None and due:
+        if not status.running:
+            self.humidifier = HumidifierCheckState()  # starts anew with the control
+        elif status.climate is not None and due:
             self._next_sample = now + SAMPLE_INTERVAL_S
             self.temperature.add(status.climate.temperature)
             self.humidity.add(status.climate.humidity)
@@ -251,7 +254,7 @@ class Monitor:
                 events.append(_event(switch, "info", "Der Schalter ist geschlossen."))
             elif switch is MonitorEvent.SWITCH_OPENED:
                 events.append(_event(switch, "info", "Der Schalter ist offen."))
-        if status.climate is not None:
+        if status.climate is not None and status.running:
             events += self._check_humidifier(now)
         return events
 

@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import asyncio
 import os
+import selectors
 import shutil
 import tempfile
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Coroutine, Iterator, Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import pytest
+
+if TYPE_CHECKING:
+    from _typeshed import FileDescriptorLike
 
 from reifeos import config
 from reifeos.db import Database
@@ -46,3 +52,69 @@ def socket_dir() -> Iterator[Path]:
     path = Path(tempfile.mkdtemp(prefix="reifeos-", dir="/tmp"))
     yield path
     shutil.rmtree(path, ignore_errors=True)
+
+
+class _VirtualSelector(selectors.BaseSelector):
+    """Never waits: instead of sleeping until the next timer, it moves the clock there."""
+
+    def __init__(self) -> None:
+        self._real = selectors.DefaultSelector()
+        self.loop: VirtualTimeLoop | None = None
+
+    def register(
+        self, fileobj: "FileDescriptorLike", events: int, data: Any = None
+    ) -> selectors.SelectorKey:
+        return self._real.register(fileobj, events, data)
+
+    def unregister(self, fileobj: "FileDescriptorLike") -> selectors.SelectorKey:
+        return self._real.unregister(fileobj)
+
+    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
+        ready = self._real.select(0)
+        if ready:
+            return ready
+        if timeout is None:
+            raise RuntimeError("nothing is scheduled and nothing can arrive: the test hangs")
+        assert self.loop is not None
+        self.loop.now += timeout
+        return []
+
+    def get_map(self) -> Mapping["FileDescriptorLike", selectors.SelectorKey]:
+        return self._real.get_map()
+
+    def close(self) -> None:
+        self._real.close()
+
+
+class VirtualTimeLoop(asyncio.SelectorEventLoop):
+    """An event loop whose clock jumps to the next timer: timeouts take no real time."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        selector = _VirtualSelector()
+        super().__init__(selector)
+        selector.loop = self
+
+    def time(self) -> float:
+        return self.now
+
+
+class VirtualTime:
+    def run[T](self, coroutine: Coroutine[Any, Any, T]) -> T:
+        """Run ``coroutine`` to its end in a loop with virtual time."""
+        loop = VirtualTimeLoop()
+        try:
+            return loop.run_until_complete(coroutine)
+        finally:
+            left = asyncio.all_tasks(loop)  # e.g. a light timer: cancel as asyncio.run does
+            for task in left:
+                task.cancel()
+            if left:
+                loop.run_until_complete(asyncio.gather(*left, return_exceptions=True))
+            loop.run_until_complete(loop.shutdown_asyncgens())
+            loop.close()
+
+
+@pytest.fixture
+def virtual_time() -> VirtualTime:
+    return VirtualTime()

@@ -58,6 +58,10 @@ MONITORING_KEY = "monitoring"
 SWITCH_KEY = "switch"
 BUZZER_KEY = "buzzer"
 CLIMATE_SENSORS = ("climate", "climate_external")
+SETPOINT_TEMPERATURE_MIN = -11
+SETPOINT_TEMPERATURE_MAX = 70
+SETPOINT_HUMIDITY_MIN = 0
+SETPOINT_HUMIDITY_MAX = 95
 """Calibration entries of the two climate sensors (named like the core's sensors)."""
 
 # Pi-Ager's sensor numbers (pi_ager_names.SUPPORTED_*_SENSOR_TYPES) are the column names
@@ -129,8 +133,12 @@ class ClimateSettings(_Model):
     """What the user sets for the climate control. Defaults as in a new Pi-Ager 4.1.3."""
 
     mode: Mode = Mode.AUTOMATIC_DEHUMIDIFYING
-    setpoint_temperature: float = Field(default=20.0, ge=-11, le=70)
-    setpoint_humidity: float = Field(default=80.0, ge=0, le=95)
+    setpoint_temperature: float = Field(
+        default=20.0, ge=SETPOINT_TEMPERATURE_MIN, le=SETPOINT_TEMPERATURE_MAX
+    )
+    setpoint_humidity: float = Field(
+        default=80.0, ge=SETPOINT_HUMIDITY_MIN, le=SETPOINT_HUMIDITY_MAX
+    )
     cooling_hysteresis: Hysteresis = 1.6
     heating_hysteresis: Hysteresis = 5.0
     humidifier_hysteresis: Hysteresis = 3.0

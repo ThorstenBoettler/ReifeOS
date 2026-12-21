@@ -24,6 +24,7 @@ between temperature, meat and weight accurate. Time can run faster than real tim
 (``speed``) for quick runs of whole aging programs.
 """
 
+import asyncio
 import logging
 import math
 import random
@@ -37,7 +38,8 @@ from types import MappingProxyType
 from reifeos.config import CompressorFault
 from reifeos.hardware.interfaces import (
     ClimateReading,
-    DisplayState,
+    DisplayCabinet,
+    DisplayValues,
     Hardware,
     InputReading,
     Relay,
@@ -343,13 +345,18 @@ class SimScale:
 
 
 class SimDisplay:
-    def __init__(self, cabinet: SimulatedCabinet) -> None:
-        self._cabinet = cabinet
-        self.last: DisplayState | None = None
+    """Looks at the values every ``refresh_s`` like the real display; has no buttons."""
 
-    async def show(self, state: DisplayState) -> None:
-        self._cabinet.check("display")
-        self.last = state
+    def __init__(self, cabinet: SimulatedCabinet, refresh_s: float = 3.0) -> None:
+        self._cabinet = cabinet
+        self.refresh_s = refresh_s
+        self.last: DisplayValues | None = None
+
+    async def run(self, cabinet: DisplayCabinet) -> None:
+        while True:
+            self._cabinet.check("display")
+            self.last = cabinet.display_values()
+            await asyncio.sleep(self.refresh_s)
 
 
 class SimCurrentSensor:

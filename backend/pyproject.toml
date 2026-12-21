@@ -48,6 +48,7 @@ extend-exclude = [
     "tests/piager_monitoring_reference.py",
     "tests/piager_mcp3204_reference.py",
     "tests/piager_hx711_reference.py",
+    "tests/piager_nextion_reference.py",
 ]
 
 [tool.ruff.lint]

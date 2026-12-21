@@ -19,6 +19,12 @@
   change the relays the strategy asked for; the core applies it to every decision and
   again as soon as the switch changes.
 
+The control can be stopped and started (Pi-Ager's start/stop, from the display or
+``reifeos control``): stopped, every relay is off and the strategy is not asked; started
+again, it begins afresh as at the start of the service. The light button of the display
+holds the light on (:meth:`Core.set_manual_light`), on top of what the strategy asks
+for, also while the control is stopped; the switch still applies.
+
 After every measurement round a monitor (:mod:`reifeos.control.monitoring`) looks at the
 cabinet, also in the safe state, and its findings go to the event log. The service adds
 a task that runs the aging program (:mod:`reifeos.control.program_runner`) and one that
@@ -45,7 +51,6 @@ from reifeos.db._common import JsonValue
 from reifeos.db.history import Measurement, Severity
 from reifeos.hardware import (
     ClimateReading,
-    DisplayState,
     Hardware,
     InputReading,
     Relay,
@@ -60,6 +65,9 @@ CLIMATE_EXTERNAL = "climate_external"
 # reasons for the safe state
 CLIMATE_SENSOR_FAILED = "climate_sensor_failed"
 MEASUREMENTS_STALE = "measurements_stale"
+
+SOURCES = {"display": "am Display", "command": "mit reifeos control", "start": "beim Start"}
+"""Who started or stopped the control, for the event text."""
 
 
 class ControlStrategy(Protocol):
@@ -87,6 +95,13 @@ class EventSource(Protocol):
     def take_events(self) -> list[ControlEvent]:
         """The events since the last call, oldest first."""
         ...
+
+
+@runtime_checkable
+class Restartable(Protocol):
+    """A control strategy that can begin afresh when the control is started again."""
+
+    def restart(self) -> None: ...
 
 
 class Monitor(Protocol):
@@ -126,6 +141,7 @@ class Core:
         events: EventLog | None = None,
         monitor: Monitor | None = None,
         outputs: OutputRule | None = None,
+        running: bool = True,
     ) -> None:
         self.settings = settings
         self.hardware = hardware
@@ -133,7 +149,7 @@ class Core:
         self.strategy: ControlStrategy = strategy or HoldAllOff()
         self.humidity_offsets = dict(humidity_offsets or {})
         """Percent RH added to the readings of ``climate`` and ``climate_external``."""
-        self.status = CabinetStatus()
+        self.status = CabinetStatus(running=running)
         self.events = events or EventLog(db)
         self.monitor = monitor
         self.outputs = outputs
@@ -146,9 +162,12 @@ class Core:
         self._measured = asyncio.Event()
         self._first_measurement = asyncio.Event()
         self._relay_lock = asyncio.Lock()
-        self._display_ok = True
 
     # --- lifecycle --------------------------------------------------------------------
+
+    def add_task(self, task: TaskSpec) -> None:
+        """One more task to keep running next to the core's own (before :meth:`run`)."""
+        self._tasks.append(task)
 
     async def run(self, stop: asyncio.Event) -> None:
         """Run until ``stop`` is set. The relays are off before and after."""
@@ -195,7 +214,6 @@ class Core:
         status.measured_at = time.time()
         await self._set_safe_state_reason(CLIMATE_SENSOR_FAILED, CLIMATE in status.failed_sensors)
         await self._set_safe_state_reason(MEASUREMENTS_STALE, False)
-        await self._update_display()
         logger.debug(
             "Measured climate=%s external=%s meat=%s weights=%s current=%s",
             status.climate,
@@ -265,33 +283,13 @@ class Core:
         elif not reasons and was_safe:
             await self.events.emit("safe_state_left", "info")
 
-    async def _update_display(self) -> None:
-        display = self.hardware.display
-        if display is None:
-            return
-        climate = self.status.climate
-        state = DisplayState(
-            temperature=climate.temperature if climate else None,
-            humidity=climate.humidity if climate else None,
-            relays=dict(self.status.relays),
-            status="Sensorfehler" if self.status.safe_state else "Läuft",
-        )
-        try:
-            await asyncio.wait_for(display.show(state), timeout=self.settings.sensor_timeout_s)
-        except (SensorError, TimeoutError) as exc:
-            if self._display_ok:
-                logger.warning("Display update failed: %s", exc or type(exc).__name__)
-            self._display_ok = False
-        else:
-            self._display_ok = True
-
     # --- control ------------------------------------------------------------------------
 
     def stale_after_s(self) -> float:
         """Longest time without a measurement round before the safe state kicks in."""
         hw = self.hardware
         reads = 1 + (hw.climate_external is not None) + (hw.meat_probes is not None)
-        reads += len(hw.scales) + (hw.display is not None) + (hw.current_sensor is not None)
+        reads += len(hw.scales) + (hw.current_sensor is not None)
         return 3 * self.settings.measure_interval_s + reads * self.settings.sensor_timeout_s
 
     async def _control_loop(self) -> None:
@@ -306,13 +304,17 @@ class Core:
             await self.control_once()
 
     async def control_once(self) -> None:
-        """Apply the strategy's decision once (not in the safe state), then let the
-        monitor look at the cabinet."""
-        if not self.status.safe_state:
+        """Apply the strategy's decision once (not in the safe state and not while
+        stopped), then let the monitor look at the cabinet."""
+        if self.status.safe_state:
+            pass
+        elif self.status.running:
             await self._apply(self.strategy.decide(self.status), "control")
             if isinstance(self.strategy, EventSource):
                 for event in self.strategy.take_events():
                     await self.events.emit(event.kind, event.severity, event.message, event.data)
+        else:  # stopped: what the switch and the light button ask for, e.g. after the safe state
+            await self._switch_to(self._wanted(), "stopped")
         if self.monitor is not None:
             for event in self.monitor.check(self.status):
                 await self.events.emit(event.kind, event.severity, event.message, event.data)
@@ -323,9 +325,43 @@ class Core:
         await self._switch_to(self._wanted(), reason)
 
     def _wanted(self) -> dict[Relay, bool]:
+        desired = dict(self._desired)
+        if self.status.manual_light:
+            desired[Relay.LIGHT] = True
         if self.outputs is None:
-            return dict(self._desired)
-        return self.outputs.outputs(self._desired, self.status.inputs)
+            return desired
+        return self.outputs.outputs(desired, self.status.inputs)
+
+    async def set_manual_light(self, on: bool) -> None:
+        """The light button: hold the light on, or give it back to the timer."""
+        self.status.manual_light = on
+        if not self.status.safe_state:
+            await self._switch_to(self._wanted(), "light_button")
+
+    async def set_running(self, running: bool, source: str) -> None:
+        """Start or stop the control (Pi-Ager ``status_pi_ager``); ``source`` says who."""
+        if running == self.status.running:
+            return
+        self.status.running = running
+        where = SOURCES.get(source, source)
+        if running:
+            if isinstance(self.strategy, Restartable):
+                self.strategy.restart()
+            logger.info("Control started (%s)", source)
+            await self.events.emit(
+                "control_started", "info", f"Regelung gestartet ({where}).", {"source": source}
+            )
+            return
+        self._desired = dict.fromkeys(Relay, False)
+        if not self.status.safe_state:
+            await self._switch_to(self._wanted(), "stopped")
+        logger.info("Control stopped (%s)", source)
+        await self.events.emit(
+            "control_stopped",
+            "info",
+            f"Regelung angehalten ({where}): alle Relais aus.",
+            {"source": source},
+        )
 
     async def _switch_to(self, desired: Mapping[Relay, bool], reason: str) -> None:
         async with self._relay_lock:

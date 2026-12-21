@@ -24,6 +24,11 @@ class CabinetStatus:
     failed_sensors: set[str] = field(default_factory=set)
     safe_state_reasons: set[str] = field(default_factory=set)
     """Why the cabinet is held in the safe state; empty during normal operation."""
+    running: bool = True
+    """The control runs; stopped (Pi-Ager ``status_pi_ager`` 0) every relay is off,
+    except what the switch and the light button turn on."""
+    manual_light: bool = False
+    """The light button of the display holds the light on."""
 
     @property
     def safe_state(self) -> bool:

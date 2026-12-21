@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import asyncio
 import json
 import logging
 import math
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from reifeos.config import CompressorFault, HardwareSettings, Settings, SimulatorSettings
-from reifeos.hardware import DisplayState, InputReading, Relay, SensorError, create_hardware
+from reifeos.hardware import DisplayValues, InputReading, Relay, SensorError, create_hardware
 from reifeos.hardware.factory import create_simulator
 from reifeos.hardware.simulator import (
     CabinetParameters,
@@ -171,9 +172,31 @@ async def test_meat_probes_scales_display_and_camera(cabinet: SimulatedCabinet) 
         await hardware.scales[1].read()
 
     assert hardware.display is not None
-    state = DisplayState(temperature=14.0, status="Reifen")
-    await hardware.display.show(state)
-    assert hardware.display.last == state  # type: ignore[attr-defined]
+    values = DisplayValues(temperature=14.0, running=False)
+
+    class Cabinet:
+        def display_values(self) -> DisplayValues:
+            return values
+
+        async def set_light(self, on: bool) -> None: ...
+
+        async def set_running(self, running: bool) -> None: ...
+
+        async def program_running(self) -> bool:
+            return False
+
+        async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+            return False
+
+    task = asyncio.create_task(hardware.display.run(Cabinet()))
+    await asyncio.sleep(0)
+    assert hardware.display.last == values  # type: ignore[attr-defined]
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    cabinet.fail("display")
+    with pytest.raises(SensorError):
+        await hardware.display.run(Cabinet())
 
     assert hardware.camera is not None
     image = await hardware.camera.snapshot()
