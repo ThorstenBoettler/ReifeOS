@@ -15,6 +15,8 @@
   the safe state as well, so a relay can never stay on unattended.
 * **store** writes the latest values to the database every ``store_interval_s``.
 
+The service adds a task that runs the aging program (:mod:`reifeos.control.program_runner`).
+
 Measuring and controlling never depend on the database: if writing fails, it is logged
 and the cabinet keeps running.
 """
@@ -23,7 +25,7 @@ import asyncio
 import logging
 import sqlite3
 import time
-from collections.abc import Awaitable, Mapping
+from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -89,6 +91,7 @@ class Core:
         strategy: ControlStrategy | None = None,
         supervisor: Supervisor | None = None,
         humidity_offsets: Mapping[str, float] | None = None,
+        tasks: Sequence[TaskSpec] = (),
     ) -> None:
         self.settings = settings
         self.hardware = hardware
@@ -99,6 +102,8 @@ class Core:
         self.status = CabinetStatus()
         self.events = EventLog(db)
         self._supervisor = supervisor or Supervisor(on_crash=self._report_crash)
+        self._tasks = list(tasks)
+        """More tasks to keep running next to measure, control and store."""
         self._health: dict[str, SensorHealth] = {}
         self._measured = asyncio.Event()
         self._first_measurement = asyncio.Event()
@@ -116,6 +121,7 @@ class Core:
                     TaskSpec("measure", self._measure_loop),
                     TaskSpec("control", self._control_loop),
                     TaskSpec("store", self._store_loop),
+                    *self._tasks,
                 ],
                 stop,
             )

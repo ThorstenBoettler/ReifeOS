@@ -3,16 +3,18 @@ import asyncio
 import os
 import signal
 import socket
+import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from reifeos.config import Settings
+from reifeos.config import CoreSettings, Settings
 from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings
 from reifeos.control import settings as control_settings
-from reifeos.db import Database, history, settings
+from reifeos.db import Database, history, program_runs, programs, settings
 from reifeos.db._common import JsonValue
+from reifeos.db.programs import Phase
 from reifeos.service import run
 
 
@@ -151,3 +153,28 @@ async def test_defrost_and_compressor_check_problems_are_logged(
         await db.write(lambda conn: control_settings.save_compressor_check(conn, check))
     await run(Settings(data_dir=tmp_path), stop)
     assert "No current sensor configured" in caplog.text
+
+
+async def test_the_service_runs_a_started_program(tmp_path: Path) -> None:
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        climate = ClimateSettings(mode=Mode.COOLING, setpoint_temperature=7.0)
+
+        def prepare(conn: sqlite3.Connection) -> None:
+            control_settings.save_climate(conn, climate)
+            program_id = programs.create(conn, "Salami", [Phase(24, temperature=18.0)])
+            program = programs.get(conn, program_id)
+            assert program is not None
+            program_runs.start(conn, program)
+
+        await db.write(prepare)
+    stop = asyncio.Event()
+    asyncio.get_running_loop().call_later(0.5, stop.set)
+    await run(Settings(data_dir=tmp_path, core=CoreSettings(measure_interval_s=0.05)), stop)
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        events = await db.read(history.events)
+        setup = await db.read(control_settings.load)
+        run_ = await db.read(program_runs.running)
+    assert "program_started" in [e.kind for e in events]
+    assert setup.climate is not None and setup.climate.setpoint_temperature == 18.0
+    # stored exactly where it was when the service stopped
+    assert run_ is not None and run_.phase == 1 and run_.phase_elapsed_s > 0

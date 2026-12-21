@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from reifeos.cli import EXIT_FAILURE, main
-from reifeos.db import Database, calibrations, history, programs, settings
+from reifeos.db import Database, calibrations, history, program_runs, programs, settings
 from reifeos.db.programs import Phase
 from reifeos.piager_import import PiAgerImportError, import_piager
 
@@ -281,3 +281,51 @@ def test_cli_import(tmp_path: Path, piager: Path, capsys: pytest.CaptureFixture[
     assert main(["--config", str(config), "import-piager", str(piager)]) == EXIT_FAILURE
     assert "nichts wurde geändert" in capsys.readouterr().err
     assert main(["--config", str(config), "import-piager", "--no-history", str(piager)]) == 0
+
+
+def set_running_table(path: Path, table_id: int, period: int, hour: int) -> None:
+    """Pi-Ager was running aging table ``table_id`` (0-based ``period``, 1-based ``hour``)."""
+    with sqlite3.connect(path) as conn:
+        conn.executemany(
+            "INSERT INTO current_values (key, value, last_change) VALUES (?, ?, 1)",
+            [
+                ("status_agingtable", 1),
+                ("agingtable_period", period),
+                ("agingtable_period_hour", hour),
+            ],
+        )
+        conn.execute(
+            "INSERT INTO config (key, value, last_change) VALUES ('agingtable', ?, 1)", (table_id,)
+        )
+    conn.close()
+
+
+async def test_a_running_aging_table_continues_where_it_was(db: Database, piager: Path) -> None:
+    set_running_table(piager, 10, period=2, hour=30)  # SalamiM, phase 3 has 24 hours
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert report.program_run == "„SalamiM“, Phase 3 von 8, Stunde 24; ReifeOS setzt es dort fort"
+    run = await db.read(program_runs.running)
+    assert run is not None
+    assert (run.program_name, run.phase, run.phase_elapsed_s) == ("SalamiM", 3, 23 * 3600.0)
+    # a second import replaces it
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert any("„SalamiM“, das in ReifeOS lief, ist angehalten" in w for w in report.warnings)
+    latest = await db.read(program_runs.latest)
+    assert latest is not None and latest.id != run.id and latest.running
+
+
+@pytest.mark.parametrize(("table_id", "period"), [(99, 0), (10, 8)])
+async def test_an_aging_table_that_cannot_continue_is_reported(
+    db: Database, piager: Path, table_id: int, period: int
+) -> None:
+    set_running_table(piager, table_id, period=period, hour=1)
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert report.program_run == ""
+    assert any("bitte von Hand starten" in w for w in report.warnings)
+    assert await db.read(program_runs.running) is None
+
+
+async def test_no_running_aging_table_without_status(db: Database, piager: Path) -> None:
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert report.program_run == ""
+    assert await db.read(program_runs.latest) is None

@@ -7,7 +7,9 @@ commit 9caf293). The copy is opened read-only and never changed.
 What is taken over:
 
 * **Aging programs** ("Reifetabellen", ``agingtables`` + ``agingtable_<name>``) become
-  programs with phases. A program with the same name is replaced.
+  programs with phases. A program with the same name is replaced. If Pi-Ager was
+  running one (``status_agingtable``), ReifeOS continues it in the same phase and hour
+  (step 2.6); a program ReifeOS was running is stopped.
 * **Settings**: the ``config`` table and the parameter tables (control offsets,
   defrost, alarms, messenger events, sensor types, humidity offsets) are stored
   unchanged under ``piager.*`` keys, so nothing is lost; from ``current_values`` only
@@ -34,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from reifeos.control import settings as control_settings
-from reifeos.db import calibrations, programs, settings
+from reifeos.db import calibrations, program_runs, programs, settings
 from reifeos.db._common import JsonValue, now
 from reifeos.db.programs import Phase
 from reifeos.hardware import Relay
@@ -107,6 +109,8 @@ class ImportReport:
     weights: int = 0
     relay_changes: int = 0
     warnings: list[str] = field(default_factory=list)
+    program_run: str = ""
+    """The program Pi-Ager was running and ReifeOS continues, in words."""
 
 
 def _quote(identifier: str) -> str:
@@ -160,9 +164,10 @@ def import_piager(
         if "system" in tables:
             version = _key_values(source, "system").get("pi_ager_version")
             report.pi_ager_version = str(version) if version is not None else ""
-        program_ids = _import_programs(conn, source, tables, report, timestamp)
+        program_ids, incomplete = _import_programs(conn, source, tables, report, timestamp)
         config = _key_values(source, "config")
         _import_settings(conn, source, tables, config, report, timestamp, program_ids, path)
+        _import_program_run(conn, source, tables, config, program_ids, incomplete, report)
         _import_calibrations(conn, source, tables, config, report, timestamp)
         if history:
             _import_history(conn, source, tables, report)
@@ -183,8 +188,10 @@ def _import_programs(
     tables: set[str],
     report: ImportReport,
     timestamp: int,
-) -> dict[str, JsonValue]:
+) -> tuple[dict[str, JsonValue], set[str]]:
+    """Programs by Pi-Ager id, and the ids of those that lost phases on the way."""
     program_ids: dict[str, JsonValue] = {}
+    incomplete: set[str] = set()
     for row in source.execute("SELECT id, name FROM agingtables ORDER BY id").fetchall():
         name = str(row["name"])
         table = f"agingtable_{name}"
@@ -199,6 +206,7 @@ def _import_programs(
                     f"Reifetabelle {name!r}, Phase {position}: Dauer {phase['hours']!r} h, "
                     "ausgelassen"
                 )
+                incomplete.add(str(row["id"]))
                 continue
             phases.append(
                 Phase(
@@ -224,7 +232,46 @@ def _import_programs(
             raise PiAgerImportError(f"Reifetabelle {name!r} ist ungültig: {exc}") from exc
         program_ids[str(row["id"])] = program_id
         report.programs[name] = len(phases)
-    return program_ids
+    return program_ids, incomplete
+
+
+def _import_program_run(
+    conn: sqlite3.Connection,
+    source: sqlite3.Connection,
+    tables: set[str],
+    config: dict[str, JsonValue],
+    program_ids: dict[str, JsonValue],
+    incomplete: set[str],
+    report: ImportReport,
+) -> None:
+    """Continue the aging table Pi-Ager was running, where it was."""
+    if "current_values" not in tables:
+        return
+    current = _key_values(source, "current_values")
+    if _int(current.get("status_agingtable")) != 1:
+        return
+    piager_id = str(_int(config.get("agingtable")))
+    period = _int(current.get("agingtable_period")) or 0
+    hour = max(1, _int(current.get("agingtable_period_hour")) or 1)
+    program_id = program_ids.get(piager_id)
+    program = programs.get(conn, program_id) if isinstance(program_id, int) else None
+    if program is None or piager_id in incomplete or not 0 <= period < len(program.phases):
+        report.warnings.append(
+            "Pi-Ager ließ eine Reifetabelle laufen, die sich nicht fortsetzen lässt "
+            f"(Nummer {piager_id}, Phase {period + 1}); bitte von Hand starten"
+        )
+        return
+    hour = min(hour, program.phases[period].duration_hours or 1)
+    stopped = program_runs.stop(conn)
+    if stopped is not None:
+        report.warnings.append(
+            f"Das Reifeprogramm „{stopped.program_name}“, das in ReifeOS lief, ist angehalten"
+        )
+    program_runs.start(conn, program, period + 1, hour, elapsed_s=(hour - 1) * 3600.0)
+    report.program_run = (
+        f"„{program.name}“, Phase {period + 1} von {len(program.phases)}, Stunde {hour}; "
+        "ReifeOS setzt es dort fort"
+    )
 
 
 def _float(value: JsonValue) -> float | None:

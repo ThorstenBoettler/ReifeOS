@@ -11,13 +11,16 @@ from reifeos import __version__, systemd
 from reifeos.config import Settings
 from reifeos.control import ClimateStrategy
 from reifeos.control import settings as control_settings
-from reifeos.core import Core
+from reifeos.control.program_runner import ProgramRunner
+from reifeos.core import Core, TaskSpec
 from reifeos.db import Database, history
 from reifeos.hardware import create_hardware
 
 logger = logging.getLogger(__name__)
 
 _STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+PROGRAM_INTERVAL_S = 10.0
+"""How often the service looks for a started or stopped aging program, at most."""
 
 
 @contextlib.contextmanager
@@ -61,19 +64,27 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 )
             )
             setup = await db.read(control_settings.load)
+            strategy = ClimateStrategy(
+                setup.climate,
+                setup.timers,
+                setup.defrost,
+                setup.compressor_check,
+                clock=hardware.clock,
+                wall_clock=hardware.wall_clock,
+            )
+            program = ProgramRunner(
+                db,
+                strategy,
+                clock=hardware.clock,
+                interval_s=min(settings.core.measure_interval_s, PROGRAM_INTERVAL_S),
+            )
             core = Core(
                 settings.core,
                 hardware,
                 db,
-                strategy=ClimateStrategy(
-                    setup.climate,
-                    setup.timers,
-                    setup.defrost,
-                    setup.compressor_check,
-                    clock=hardware.clock,
-                    wall_clock=hardware.wall_clock,
-                ),
+                strategy=strategy,
                 humidity_offsets=setup.humidity_offsets,
+                tasks=[TaskSpec("program", program.run)],
             )
             if setup.climate is None:
                 await core.events.emit("control_inactive", "warning", setup.problem)
@@ -101,6 +112,10 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 if check is not None and check.active and hardware.current_sensor is None:
                     logger.info("No current sensor configured, the compressor is not checked")
             await _serve(core, stop)
+            try:
+                await program.save()
+            except Exception:
+                logger.exception("Could not store where the aging program is")
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")
 

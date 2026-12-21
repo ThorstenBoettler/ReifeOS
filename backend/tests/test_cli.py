@@ -220,3 +220,112 @@ def test_settings_command_shows_and_changes(
     assert setup.climate is not None and setup.climate.setpoint_temperature == 3.5
     assert setup.timers is not None and setup.timers.exhaust.on_s == 60
     assert setup.defrost is not None and setup.defrost.cycle_hours == 8
+
+
+def test_program_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import asyncio
+
+    from reifeos.control import ClimateSettings, Mode
+    from reifeos.control import settings as control_settings
+    from reifeos.db import Database, program_runs, programs
+    from reifeos.db.programs import Phase
+
+    phases = [
+        Phase(24, mode=1, temperature=18.0, humidity=90.0, comment="Umröten\nmit Rauch"),
+        Phase(48, temperature=14.0, circulation_duration_s=600, circulation_period_s=3000),
+    ]
+
+    async def create(with_settings: bool) -> None:
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            if with_settings:
+                climate = ClimateSettings(mode=Mode.COOLING, setpoint_temperature=7)
+                await db.write(lambda conn: control_settings.save_climate(conn, climate))
+            else:
+                await db.write(lambda conn: programs.create(conn, "Salami", phases))
+                await db.write(lambda conn: programs.create(conn, "Kurz", [Phase(2)]))
+
+    async def latest() -> program_runs.ProgramRun | None:
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            return await db.read(program_runs.latest)
+
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    base = ["--config", str(config), "program"]
+    assert main([*base, "list"]) == EXIT_FAILURE
+    assert "Keine Datenbank" in capsys.readouterr().err
+
+    asyncio.run(create(with_settings=False))
+    assert main([*base, "list"]) == 0
+    out = capsys.readouterr().out
+    assert "  Kurz       1 Phase, 2 h" in out
+    assert "  Salami    2 Phasen, 72 h, 3 Tage" in out
+    assert main([*base, "show", "salami"]) == 0
+    out = capsys.readouterr().out
+    assert "Phase  1    24 h  Kühlen mit Befeuchtung, 18,0 °C, 90 %" in out
+    assert "„Umröten / mit Rauch“" in out
+    assert "Phase  2    48 h  14,0 °C, Umluft 10 min an, 50 min Pause" in out
+    assert main([*base, "show", "Coppa"]) == EXIT_FAILURE
+    assert "Kein Reifeprogramm „Coppa“. Vorhanden: Kurz, Salami" in capsys.readouterr().err
+    assert main([*base, "status"]) == 0
+    assert "Es lief noch kein Reifeprogramm." in capsys.readouterr().out
+
+    assert main([*base, "start", "Salami"]) == EXIT_FAILURE
+    assert "Ohne Regelungseinstellungen läuft kein Programm" in capsys.readouterr().err
+    asyncio.run(create(with_settings=True))
+    assert main([*base, "start", "Salami", "--phase", "5", "--hour", "50"]) == 0
+    out = capsys.readouterr().out
+    assert "Phase 5 gibt es nicht, es beginnt mit der letzten." in out
+    assert "Phase 2 hat 48 Stunden, es beginnt mit der letzten." in out
+    assert "gestartet: Phase 2 von 2, Stunde 48, noch 1 h." in out
+    run = asyncio.run(latest())
+    assert run is not None and (run.start_phase, run.start_hour, run.phase) == (2, 48, None)
+    assert main([*base, "status"]) == 0
+    assert "gestartet ab Phase 2, Stunde 48, wartet auf den Dienst" in capsys.readouterr().out
+    assert main([*base, "start", "Kurz"]) == EXIT_FAILURE
+    assert "Es läuft schon „Salami“" in capsys.readouterr().err
+
+    # while it runs, changing the settings and showing them mention it
+    assert main(["--config", str(config), "settings", "set", "climate", '{"mode": 1}']) == 0
+    assert "Hinweis: Es läuft das Reifeprogramm „Salami“" in capsys.readouterr().out
+    assert main(["--config", str(config), "climate"]) == 0
+    assert "Hinweis: Es läuft das Reifeprogramm" in capsys.readouterr().out
+
+    assert main([*base, "stop"]) == 0
+    assert "„Salami“ angehalten" in capsys.readouterr().out
+    assert main([*base, "stop"]) == 0
+    assert "Es läuft kein Reifeprogramm." in capsys.readouterr().out
+    assert main([*base, "status"]) == 0
+    assert "Zuletzt: „Salami“, angehalten am" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main([*base, "start", "Kurz", "--phase", "0"])
+    assert "gezählt wird ab 1" in capsys.readouterr().err
+
+
+def test_program_status_while_it_runs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import asyncio
+    import sqlite3
+
+    from reifeos.db import Database, program_runs, programs
+    from reifeos.db.programs import Phase
+
+    async def create() -> None:
+        def write(conn: sqlite3.Connection) -> None:
+            program_id = programs.create(conn, "Salami", [Phase(24), Phase(48, humidity=80.0)])
+            program = programs.get(conn, program_id)
+            assert program is not None
+            run_id = program_runs.start(conn, program, ts=1_800_000_000)
+            program_runs.save_progress(conn, run_id, 2, 5 * 3600.0, ts=1_800_000_000)
+
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            await db.write(write)
+
+    asyncio.run(create())
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    assert main(["--config", str(config), "program", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "läuft: Phase 2 von 2, Stunde 6 von 48" in out
+    assert "Diese Phase: 80 %" in out
+    assert "Letzte Phase, Ende etwa" in out
+    assert main(["--config", str(config), "program", "list"]) == 0
+    assert "läuft: Phase 2 von 2, Stunde 6" in capsys.readouterr().out
