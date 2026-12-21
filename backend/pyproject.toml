@@ -13,6 +13,7 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
+    "gpiod>=2.6 ; sys_platform == 'linux'",
     "pydantic-settings>=2.16",
 ]
 
@@ -69,6 +70,11 @@ strict = true
 python_version = "3.13"
 files = ["src", "tests"]
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# gpiod exists only on Linux (see dependencies); on a Mac mypy checks without it
+module = ["gpiod", "gpiod.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

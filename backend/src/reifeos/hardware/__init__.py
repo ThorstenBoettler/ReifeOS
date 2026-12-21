@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Hardware abstraction: interfaces, the simulator and (from phase 2) the Pi drivers."""
+"""Hardware abstraction: interfaces, the simulator and the Raspberry Pi drivers."""
 
-from reifeos.hardware.factory import HardwareUnavailableError, create_hardware
+from reifeos.hardware.factory import create_hardware
 from reifeos.hardware.interfaces import (
     Camera,
     ClimateReading,
@@ -9,6 +9,7 @@ from reifeos.hardware.interfaces import (
     Display,
     DisplayState,
     Hardware,
+    HardwareUnavailableError,
     MeatProbes,
     Relay,
     RelayBoard,

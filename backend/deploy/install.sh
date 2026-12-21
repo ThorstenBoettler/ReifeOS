@@ -11,7 +11,8 @@
 #     Gibt es "reifeos" schon als normalen Login-Benutzer, bricht das Skript ab, ohne
 #     etwas zu ändern: Der Name ist für den Dienst reserviert.
 #   - Python-Umgebung /opt/reifeos/venv mit den Abhängigkeiten aus requirements.txt
-#     (exakte, per Hash geprüfte Versionen aus uv.lock) und dem ReifeOS-Paket
+#     (exakte, per Hash geprüfte Versionen aus uv.lock) und dem ReifeOS-Paket,
+#     der Befehl reifeos zusätzlich unter /usr/local/bin
 #   - Konfiguration /etc/reifeos/reifeos.toml (nur beim ersten Mal, wird nie überschrieben)
 #   - systemd-Unit reifeos.service, aktiviert und (neu) gestartet
 #
@@ -38,7 +39,7 @@ info() { echo "==> $*"; }
 for arg in "$@"; do
     case "$arg" in
         --no-start) start=0 ;;
-        -h|--help) sed -n '3,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '3,19p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *.whl) wheel="$arg" ;;
         *.txt) requirements="$arg" ;;
         *) die "Unbekanntes Argument: $arg" ;;
@@ -114,6 +115,8 @@ else
     "$VENV/bin/pip" install --quiet --disable-pip-version-check --force-reinstall "$wheel"
 fi
 "$VENV/bin/reifeos" --version
+# so that "reifeos relay test" and friends work for the login user without a path
+ln -sfn "$VENV/bin/reifeos" /usr/local/bin/reifeos
 
 # --- Konfiguration und Dienst ----------------------------------------------------------
 

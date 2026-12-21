@@ -51,6 +51,8 @@ class HardwareSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     backend: HardwareBackend = HardwareBackend.SIMULATOR
+    relays_active_low: bool = True
+    """The relay module switches on at 0 V (low), as with Pi-Ager's usual boards."""
     external_sensor: bool = False
     """Second climate sensor outside the cabinet."""
     meat_probes: int = Field(default=0, ge=0, le=4)

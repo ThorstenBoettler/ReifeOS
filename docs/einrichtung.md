@@ -96,6 +96,8 @@ dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=17,i2c_gpio_scl=27
 dtoverlay=spi1-1cs,cs0_pin=16
 enable_uart=1
 dtoverlay=miniuart-bt
+# Relais schon beim Einschalten aus (siehe test-am-pi.md, Schritt 2.1)
+gpio=3,4,7,8,18,23,24,25=op,dh
 # Arbeitsspeicher auf den Stand des Zero 2 W begrenzen
 total_mem=512
 EOF
@@ -115,9 +117,8 @@ Bei ausgeschaltetem Pi, genauso wie im Schrank:
 | SDA    | 11     | GPIO 17 (I2C-Bus 3)  |
 | SCL    | 13     | GPIO 27 (I2C-Bus 3)  |
 
-Das Relaismodul wird erst in Schritt 2.1 gebraucht. Die Belegung aus Pi-Ager zum
-Vormerken: Heizung GPIO 3, Kompressor GPIO 4, Befeuchter GPIO 18, Abluft GPIO 23,
-Umluft GPIO 24, UV GPIO 25, Licht GPIO 8, Entfeuchter GPIO 7.
+Das Relaismodul wird erst in Schritt 2.1 gebraucht. Wie es angeschlossen und geprüft
+wird, steht in [Prüfen am Test-Pi](test-am-pi.md#21-relais-und-gpio).
 
 ### Prüfen
 

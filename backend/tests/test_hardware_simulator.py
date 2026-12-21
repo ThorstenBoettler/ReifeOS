@@ -5,8 +5,14 @@ from dataclasses import replace
 import pytest
 
 from reifeos.config import HardwareBackend, HardwareSettings, Settings, SimulatorSettings
-from reifeos.hardware import DisplayState, Relay, SensorError, create_hardware
-from reifeos.hardware.factory import HardwareUnavailableError, create_simulator
+from reifeos.hardware import (
+    DisplayState,
+    HardwareUnavailableError,
+    Relay,
+    SensorError,
+    create_hardware,
+)
+from reifeos.hardware.factory import create_simulator
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
@@ -209,7 +215,7 @@ def test_factory_builds_configured_simulator() -> None:
     assert (cabinet.speed, cabinet.noise) == (10, False)
 
 
-def test_factory_refuses_pi_backend_until_phase_2() -> None:
+def test_factory_refuses_pi_backend_until_sensor_drivers_exist() -> None:
     settings = Settings(hardware=HardwareSettings(backend=HardwareBackend.RASPBERRY_PI))
-    with pytest.raises(HardwareUnavailableError, match="Phase 2"):
+    with pytest.raises(HardwareUnavailableError, match=r"Schritt 2\.2"):
         create_hardware(settings)

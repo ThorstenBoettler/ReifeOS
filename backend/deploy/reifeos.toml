@@ -12,8 +12,12 @@ log_level = "INFO"
 
 [hardware]
 # "simulator"     simulierter Schrank, läuft überall
-# "raspberry_pi"  echte Sensoren und Relais (ab Phase 2)
+# "raspberry_pi"  echte Sensoren und Relais (ab Schritt 2.2)
 backend = "simulator"
+
+# Relaismodul schaltet bei 0 V ein (wie die üblichen Pi-Ager-Module). Testen mit
+#   reifeos relay test
+relays_active_low = true
 
 # Was ist eingebaut? (gilt für Simulator und echte Hardware)
 external_sensor = false   # zweiter Klimasensor außerhalb des Schranks
