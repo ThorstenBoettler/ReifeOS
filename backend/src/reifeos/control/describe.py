@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""``reifeos climate``: the control settings in words, with every switching point.
+
+Meant for checking on the Pi that an import arrived as intended. The switching points
+are computed from the same parameters the control uses.
+"""
+
+from reifeos.control.climate import (
+    ClimateParameters,
+    Dehumidification,
+    Mode,
+    dehumidifying_off_at,
+    dehumidifying_on_at,
+    humidifier_off_at,
+    humidifier_on_at,
+)
+from reifeos.control.settings import ControlSetup
+
+MODE_NAMES = {
+    Mode.COOLING: "Kühlen",
+    Mode.COOLING_HUMIDIFYING: "Kühlen mit Befeuchtung",
+    Mode.HEATING_HUMIDIFYING: "Heizen mit Befeuchtung",
+    Mode.AUTOMATIC: "Automatik mit Befeuchtung",
+    Mode.AUTOMATIC_DEHUMIDIFYING: "Automatik mit Be- und Entfeuchtung",
+}
+DEHUMIDIFICATION_NAMES = {
+    Dehumidification.EXHAUST: "über die Abluft",
+    Dehumidification.EXHAUST_AND_DEHUMIDIFIER: "über Abluft und Entfeuchter",
+    Dehumidification.DEHUMIDIFIER: "über den Entfeuchter",
+}
+OFF = "bleibt aus"
+
+
+def _number(value: float, digits: int = 1) -> str:
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+def _temp(value: float) -> str:
+    return f"{_number(value)} °C"
+
+
+def _hum(value: float) -> str:
+    return f"{_number(value)} %"
+
+
+def temperature_lines(p: ClimateParameters) -> list[tuple[str, str]]:
+    sp, co, ho = p.setpoint_temperature, p.cooling_hysteresis_offset, p.heating_hysteresis_offset
+    ch, hh = p.cooling_hysteresis / 2, p.heating_hysteresis / 2
+    if p.mode in (Mode.COOLING, Mode.COOLING_HUMIDIFYING):
+        cooling = f"ein ab {_temp(sp + ch + co)}, aus bei {_temp(sp - ch + co)}"
+        return [("Kühlung", cooling), ("Heizung", OFF)]
+    if p.mode == Mode.HEATING_HUMIDIFYING:
+        heating = f"ein bei {_temp(sp - ch + ho)}, aus ab {_temp(sp + ch + ho)}"
+        return [("Kühlung", OFF), ("Heizung", heating)]
+    # automatic, outside warmer than the setpoint (or no external sensor)
+    cooling_off = max(sp - ch + co, sp + ho - hh)
+    heating_off = min(sp + hh + ho, sp + ch + co)
+    return [
+        ("Kühlung", f"ein ab {_temp(sp + ch + co)}, aus bei {_temp(cooling_off)}"),
+        ("Heizung", f"ein bei {_temp(sp - hh + ho)}, aus ab {_temp(heating_off)}"),
+        ("", "Ist es außen kälter als der Sollwert, tauschen beide die Hysterese."),
+    ]
+
+
+def humidity_lines(p: ClimateParameters) -> list[tuple[str, str]]:
+    if p.mode == Mode.COOLING:
+        return [("Befeuchter", OFF), ("Entfeuchten", OFF)]
+    humidifier = (
+        f"ein bei {_hum(humidifier_on_at(p))}, aus ab {_hum(humidifier_off_at(p))}, "
+        f"gesperrt solange die Kühlung läuft und {p.humidifier_delay_min} min danach"
+    )
+    if p.mode != Mode.AUTOMATIC_DEHUMIDIFYING:
+        return [("Befeuchter", humidifier), ("Entfeuchten", OFF)]
+    dehumidifying = (
+        f"ab {_hum(dehumidifying_on_at(p))} bis {_hum(dehumidifying_off_at(p))} "
+        f"{DEHUMIDIFICATION_NAMES[p.dehumidification]}"
+    )
+    lines = [("Befeuchter", humidifier), ("Entfeuchten", dehumidifying)]
+    if p.dehumidification != Dehumidification.EXHAUST:
+        lines.append(("", f"Der Entfeuchter läuft {p.dehumidifier_delay_min} min nach."))
+    if p.dehumidification != Dehumidification.DEHUMIDIFIER:
+        if p.humidity_check:
+            check = (
+                "Abluft nur, wenn die Luft außen trockener ist (absolute Feuchte, "
+                f"{_number(p.humidity_check_hysteresis)} g/m³ Abstand)"
+            )
+        else:
+            check = "Abluft ohne Vergleich der Feuchte innen und außen"
+        lines.append(("", check))
+    return lines
+
+
+def describe(setup: ControlSetup) -> list[str]:
+    """The lines ``reifeos climate`` prints."""
+    if setup.climate is None:
+        return [f"Regelung aus: {setup.problem}"]
+    p = setup.climate.parameters()
+    rows = [
+        ("Betriebsart", f"{int(p.mode)} {MODE_NAMES[p.mode]}"),
+        ("Sollwerte", f"{_temp(p.setpoint_temperature)}, {_number(p.setpoint_humidity, 0)} %"),
+        *temperature_lines(p),
+        *humidity_lines(p),
+        ("Umluft", "läuft mit Kühlung, Heizung und Befeuchter"),
+    ]
+    offsets = setup.humidity_offsets
+    rows.append(
+        (
+            "Feuchte-Offset",
+            f"innen {_hum(offsets.get('climate', 0.0))}, "
+            f"außen {_hum(offsets.get('climate_external', 0.0))}",
+        )
+    )
+    width = max(len(label) for label, _ in rows) + 2
+    lines = [f"Regelung (Quelle: {setup.source})"]
+    lines += [f"  {label:<{width}}{text}" for label, text in rows]
+    lines.append(
+        "Noch nicht dabei: Zeitsteuerung von Umluft, Abluft, Licht und UV (Schritt 2.4), "
+        "Einschaltverzögerung des Kompressors und Abtauen (Schritt 2.5)."
+    )
+    return lines

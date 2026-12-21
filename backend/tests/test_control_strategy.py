@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: GPL-3.0-only
+from dataclasses import dataclass
+
+import pytest
+
+from reifeos.config import CoreSettings
+from reifeos.control import ClimateSettings, ClimateStrategy, Dehumidification, Mode
+from reifeos.control.climate import dehumidifying_on_at, humidifier_off_at, humidifier_on_at
+from reifeos.core import CabinetStatus, Core
+from reifeos.db import Database
+from reifeos.hardware import ClimateReading, Relay
+from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
+
+
+def test_without_settings_everything_stays_off() -> None:
+    strategy = ClimateStrategy(None)
+    status = CabinetStatus(climate=ClimateReading(30.0, 20.0))
+    assert strategy.decide(status) == dict.fromkeys(Relay, False)
+
+
+def test_a_missing_reading_keeps_the_relays() -> None:
+    strategy = ClimateStrategy(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10))
+    assert strategy.decide(CabinetStatus()) == {}
+
+
+def test_decides_every_relay_light_and_uv_stay_off() -> None:
+    strategy = ClimateStrategy(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10))
+    decision = strategy.decide(CabinetStatus(climate=ClimateReading(15.0, 70.0)))
+    assert set(decision) == set(Relay)
+    assert decision[Relay.COOLING] and decision[Relay.CIRCULATION_FAN]
+    assert not decision[Relay.LIGHT] and not decision[Relay.UV]
+
+
+def test_new_settings_apply_at_once() -> None:
+    strategy = ClimateStrategy(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=20))
+    status = CabinetStatus(climate=ClimateReading(15.0, 70.0))
+    assert not strategy.decide(status)[Relay.COOLING]
+    strategy.apply(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10))
+    assert strategy.parameters is not None and strategy.parameters.setpoint_temperature == 10
+    assert strategy.decide(status)[Relay.COOLING]
+
+
+@dataclass(frozen=True)
+class Scenario:
+    settings: ClimateSettings
+    heats: bool = False
+    """The heater, not the compressor, keeps the temperature."""
+
+
+SCENARIOS = {
+    "Kühlen": Scenario(ClimateSettings(mode=Mode.COOLING, setpoint_temperature=12)),
+    "Kühlen mit Befeuchtung": Scenario(
+        ClimateSettings(
+            mode=Mode.COOLING_HUMIDIFYING, setpoint_temperature=12, setpoint_humidity=80
+        )
+    ),
+    "Heizen mit Befeuchtung": Scenario(
+        ClimateSettings(
+            mode=Mode.HEATING_HUMIDIFYING, setpoint_temperature=26, setpoint_humidity=70
+        ),
+        heats=True,
+    ),
+    "Automatik, kühlt": Scenario(
+        ClimateSettings(mode=Mode.AUTOMATIC, setpoint_temperature=12, setpoint_humidity=80)
+    ),
+    "Automatik, heizt": Scenario(
+        ClimateSettings(mode=Mode.AUTOMATIC, setpoint_temperature=24, setpoint_humidity=75),
+        heats=True,
+    ),
+    "Be- und Entfeuchtung": Scenario(
+        ClimateSettings(
+            mode=Mode.AUTOMATIC_DEHUMIDIFYING, setpoint_temperature=12, setpoint_humidity=60
+        )
+    ),
+    "Be- und Entfeuchtung, nur Abluft": Scenario(
+        ClimateSettings(
+            mode=Mode.AUTOMATIC_DEHUMIDIFYING,
+            setpoint_temperature=12,
+            setpoint_humidity=60,
+            dehumidification=Dehumidification.EXHAUST,
+            humidity_check=False,
+        )
+    ),
+}
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS.values(), ids=SCENARIOS.keys())
+async def test_simulator_holds_the_setpoints(db: Database, scenario: Scenario) -> None:
+    """Fertig-wenn of step 2.3, second half: one simulated day in every mode, the core
+    with the climate strategy keeps temperature and humidity in their switching bands.
+
+    The simulated room has 20 °C and 55 %; the meat releases moisture.
+    """
+    now = [0.0]
+
+    def clock() -> float:
+        return now[0]
+
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, clock=clock)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    strategy = ClimateStrategy(scenario.settings, clock=hardware.clock)
+    core = Core(CoreSettings(), hardware, db, strategy=strategy)
+    p = strategy.parameters
+    assert p is not None
+
+    temperatures, humidities = [], []
+    for _ in range(24 * 360):  # every 10 s, as the service measures
+        now[0] += 10
+        await core.measure_once()
+        await core.control_once()
+        assert core.status.climate is not None
+        if now[0] > 6 * 3600:  # after settling
+            temperatures.append(core.status.climate.temperature)
+            humidities.append(core.status.climate.humidity)
+
+    offset = p.heating_hysteresis_offset if scenario.heats else p.cooling_hysteresis_offset
+    band = p.cooling_hysteresis / 2
+    low, high = p.setpoint_temperature - band + offset, p.setpoint_temperature + band + offset
+    assert low - 0.1 <= min(temperatures) and max(temperatures) <= high + 0.1
+    assert low <= sum(temperatures) / len(temperatures) <= high
+
+    if p.mode == Mode.COOLING:
+        return
+    top = humidifier_off_at(p)
+    if p.mode == Mode.AUTOMATIC_DEHUMIDIFYING:
+        top = max(top, dehumidifying_on_at(p))
+    # the humidifier waits while the compressor runs, so the humidity may sag a little
+    assert humidifier_on_at(p) - 2.5 <= min(humidities) and max(humidities) <= top + 0.5
+    assert abs(sum(humidities) / len(humidities) - p.setpoint_humidity) <= 3

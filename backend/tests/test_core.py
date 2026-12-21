@@ -251,3 +251,15 @@ async def test_sensor_error_from_meat_probes_keeps_channel_count(db: Database) -
     with pytest.raises(SensorError):
         assert hardware.meat_probes is not None
         await hardware.meat_probes.read()
+
+
+async def test_humidity_offsets_are_added_to_the_climate_readings(db: Database) -> None:
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    offsets = {"climate": 2.5, "climate_external": -60.0}
+    core = Core(FAST, hardware, db, humidity_offsets=offsets)
+    await core.measure_once()
+    assert core.status.climate == ClimateReading(20.0, 57.5)  # the room: 20 °C, 55 %
+    assert core.status.climate_external == ClimateReading(20.0, 0.0)  # never below 0 %
+    snapshot = core.snapshot()
+    assert snapshot is not None and snapshot.humidity == 57.5

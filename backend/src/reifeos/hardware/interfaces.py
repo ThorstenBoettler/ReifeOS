@@ -15,7 +15,8 @@ A failing sensor raises :class:`SensorError`. It never returns made-up values; t
 decides what to do (see step 1.5: safe state and alarm after repeated failures).
 """
 
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -126,3 +127,6 @@ class Hardware:
     scales: tuple[Scale, ...] = ()
     display: Display | None = None
     camera: Camera | None = None
+    clock: Callable[[], float] = time.monotonic
+    """Seconds in the cabinet's time, for the timers of the control: real time on the
+    Pi, simulated time with the simulator (which can run in time-lapse)."""

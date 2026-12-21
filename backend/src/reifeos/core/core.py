@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The core: measure, control and store, each in its own supervised task.
 
-* **measure** reads all sensors every ``measure_interval_s``. A read that fails or takes
-  longer than ``sensor_timeout_s`` counts as a failure. After
+* **measure** reads all sensors every ``measure_interval_s`` and adds the humidity
+  offsets of the climate sensors (a calibration, Pi-Ager adds it in the sensor classes).
+  A read that fails or takes longer than ``sensor_timeout_s`` counts as a failure. After
   ``sensor_failure_threshold`` failures in a row the sensor counts as failed. If that is
   the climate sensor of the cabinet, the cabinet goes into the safe state: every relay
   off, an alarm event, and control pauses until the sensor delivers again.
 * **control** asks the control strategy after every measurement round which relays to
-  switch, switches them and records every change. The real strategies from Pi-Ager
-  arrive in phase 2 (step 2.3); until then everything stays off. If no measurement
+  switch, switches them and records every change. The service runs Pi-Ager's climate
+  control (:class:`reifeos.control.ClimateStrategy`). If no measurement
   arrives for too long (measure task stuck or crashing), control puts the cabinet into
   the safe state as well, so a relay can never stay on unattended.
 * **store** writes the latest values to the database every ``store_interval_s``.
@@ -31,11 +32,12 @@ from reifeos.core.supervisor import Supervisor, TaskSpec
 from reifeos.db import Database, history
 from reifeos.db._common import JsonValue
 from reifeos.db.history import Measurement, Severity
-from reifeos.hardware import DisplayState, Hardware, Relay, SensorError
+from reifeos.hardware import ClimateReading, DisplayState, Hardware, Relay, SensorError
 
 logger = logging.getLogger(__name__)
 
 CLIMATE = "climate"
+CLIMATE_EXTERNAL = "climate_external"
 
 # reasons for the safe state
 CLIMATE_SENSOR_FAILED = "climate_sensor_failed"
@@ -51,7 +53,7 @@ class ControlStrategy(Protocol):
 
 
 class HoldAllOff:
-    """Placeholder strategy until the control logic from Pi-Ager is ported (step 2.3)."""
+    """Keeps every relay off."""
 
     def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
         return dict.fromkeys(Relay, False)
@@ -65,11 +67,14 @@ class Core:
         db: Database,
         strategy: ControlStrategy | None = None,
         supervisor: Supervisor | None = None,
+        humidity_offsets: Mapping[str, float] | None = None,
     ) -> None:
         self.settings = settings
         self.hardware = hardware
         self.db = db
         self.strategy: ControlStrategy = strategy or HoldAllOff()
+        self.humidity_offsets = dict(humidity_offsets or {})
+        """Percent RH added to the readings of ``climate`` and ``climate_external``."""
         self.status = CabinetStatus()
         self.events = EventLog(db)
         self._supervisor = supervisor or Supervisor(on_crash=self._report_crash)
@@ -111,11 +116,10 @@ class Core:
     async def measure_once(self) -> None:
         """Read every sensor once and update the status."""
         hw, status = self.hardware, self.status
-        status.climate = await self._read(CLIMATE, hw.climate.read())
+        status.climate = self._calibrated(CLIMATE, await self._read(CLIMATE, hw.climate.read()))
         if hw.climate_external is not None:
-            status.climate_external = await self._read(
-                "climate_external", hw.climate_external.read()
-            )
+            external = await self._read(CLIMATE_EXTERNAL, hw.climate_external.read())
+            status.climate_external = self._calibrated(CLIMATE_EXTERNAL, external)
         if hw.meat_probes is not None:
             meat = await self._read("meat_probes", hw.meat_probes.read())
             status.meat = meat if meat is not None else (None,) * hw.meat_probes.channels
@@ -154,6 +158,13 @@ class Core:
             self.status.failed_sensors.discard(sensor)
             await self.events.emit("sensor_recovered", "info", data={"sensor": sensor})
         return value
+
+    def _calibrated(self, sensor: str, reading: ClimateReading | None) -> ClimateReading | None:
+        offset = self.humidity_offsets.get(sensor, 0.0)
+        if reading is None or not offset:
+            return reading
+        humidity = min(100.0, max(0.0, reading.humidity + offset))
+        return ClimateReading(temperature=reading.temperature, humidity=humidity)
 
     async def _set_safe_state_reason(self, reason: str, active: bool) -> None:
         """Add or remove a reason for the safe state and act on the transition."""
