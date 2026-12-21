@@ -25,6 +25,10 @@ battery is low or the power fails. Pi-Ager does not set a pull resistor; ReifeOS
 on the internal pull-up, so an input with nothing connected reads "open" and "ok"
 instead of floating (the Raspberry Pi pulls GPIO 11, 22 and 26 down after power-on).
 The buzzer is active high and starts off.
+
+The two scales (step 2.9) each have an HX711 on a clock and a data line
+(:data:`SCALE_PINS`); :mod:`reifeos.hardware.hx711` clocks the bits through
+:func:`open_scale_lines`.
 """
 
 import errno
@@ -61,9 +65,14 @@ UPS_BATTERY_PIN: Final = 11  # gpio_ups_bat_low
 POWER_MONITOR_PIN: Final = 26  # gpio_power_monitor
 INPUT_PINS: Final = (SWITCH_PIN, UPS_BATTERY_PIN, POWER_MONITOR_PIN)
 BUZZER_PIN: Final = 13  # gpio_alarm
+SCALE_PINS: Final[Mapping[int, tuple[int, int]]] = MappingProxyType(
+    {1: (5, 6), 2: (10, 9)}  # gpio_scale1_data/_sync, gpio_scale2_data/_sync
+)
+"""(data, clock) of the HX711 per scale."""
 
 HEADER_PINS: Final[Mapping[int, int]] = MappingProxyType(
     {3: 5, 4: 7, 18: 12, 23: 16, 24: 18, 25: 22, 8: 24, 7: 26, 22: 15, 11: 23, 26: 37, 13: 33}
+    | {5: 29, 6: 31, 10: 19, 9: 21}
 )
 """Physical pin on the 40-pin header for each GPIO ReifeOS uses here, for wiring."""
 
@@ -173,6 +182,28 @@ class _GpiodLines:
         self.request.release()
 
 
+class _GpiodScaleLines:
+    """Clock and data of one HX711, as fast as libgpiod allows (bit by bit)."""
+
+    def __init__(self, request: "gpiod.LineRequest", data_pin: int, clock_pin: int) -> None:
+        from gpiod.line import Value
+
+        self._request = request
+        self._set_value = request.set_value
+        self._get_value = request.get_value
+        self._data, self._clock = data_pin, clock_pin
+        self._high, self._low = Value.ACTIVE, Value.INACTIVE
+
+    def set_clock(self, high: bool) -> None:
+        self._set_value(self._clock, self._high if high else self._low)
+
+    def data(self) -> bool:
+        return self._get_value(self._data) == self._high
+
+    def release(self) -> None:
+        self._request.release()
+
+
 def _import_gpiod() -> None:
     try:
         import gpiod  # noqa: F401
@@ -207,11 +238,18 @@ def find_gpio_chip(candidates: Iterable[Path] | None = None) -> str:
     )
 
 
+type _LineConfig = "dict[Iterable[int | str] | int | str, gpiod.LineSettings | None]"
+
+
 def _request(path: str, pins: Sequence[int], settings: "gpiod.LineSettings", what: str) -> Any:
+    return _request_config(path, {tuple(pins): settings}, what)
+
+
+def _request_config(path: str, config: _LineConfig, what: str) -> Any:
     import gpiod
 
     try:
-        return gpiod.request_lines(path, consumer=CONSUMER, config={tuple(pins): settings})
+        return gpiod.request_lines(path, consumer=CONSUMER, config=config)
     except OSError as exc:
         if exc.errno == errno.EBUSY:
             raise HardwareUnavailableError(
@@ -261,3 +299,24 @@ def open_gpio_buzzer(*, chip: str | None = None) -> GpioBuzzer:
     path = chip or find_gpio_chip()
     settings = gpiod.LineSettings(direction=Direction.OUTPUT, output_value=Value.INACTIVE)
     return GpioBuzzer(_GpiodLines(_request(path, (BUZZER_PIN,), settings, "den Summer")))
+
+
+def open_scale_lines(scale: int, *, chip: str | None = None) -> _GpiodScaleLines:
+    """Request clock and data of scale 1 or 2 (:data:`SCALE_PINS`).
+
+    The clock starts high, which keeps the HX711 powered down until the first reading,
+    as Pi-Ager leaves it. The data line gets the internal pull-up, so a missing HX711
+    reads "not ready" instead of floating.
+    """
+    _import_gpiod()
+    import gpiod
+    from gpiod.line import Bias, Direction, Value
+
+    data_pin, clock_pin = SCALE_PINS[scale]
+    path = chip or find_gpio_chip()
+    config: _LineConfig = {
+        (clock_pin,): gpiod.LineSettings(direction=Direction.OUTPUT, output_value=Value.ACTIVE),
+        (data_pin,): gpiod.LineSettings(direction=Direction.INPUT, bias=Bias.PULL_UP),
+    }
+    request = _request_config(path, config, f"Waage {scale}")
+    return _GpiodScaleLines(request, data_pin, clock_pin)

@@ -19,7 +19,6 @@ from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
 from reifeos.db import Database, calibrations, history
 from reifeos.hardware import create_hardware
-from reifeos.hardware.mcp3204 import probe_setup
 
 logger = logging.getLogger(__name__)
 
@@ -63,14 +62,9 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         async with Database(settings.database_path) as db:
             on_pi = settings.hardware.backend is HardwareBackend.RASPBERRY_PI
-            probes = None
-            if on_pi:  # the probe types are calibrations, the simulator does not need them
-                hw = settings.hardware
-                stored = await db.read(calibrations.get_all)
-                probes = probe_setup(hw.meat_probes, hw.current_sensor, stored)
-                for problem in probes.problems:
-                    logger.warning("%s", problem)
-            hardware = create_hardware(settings, probes)
+            # probe types and scale calibrations; the simulator does not need them
+            stored = await db.read(calibrations.get_all) if on_pi else None
+            hardware = create_hardware(settings, stored)
             await db.write(
                 lambda conn: history.add_event(
                     conn, "service_started", "info", data={"version": __version__}

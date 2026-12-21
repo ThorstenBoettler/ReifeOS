@@ -255,6 +255,52 @@ unverändert in `tests/piager_mcp3204_reference.py` liegt. Bewusst anders:
   dieselben.
 - Der Strom hat in der Datenbank eine eigene Spalte statt `temperature_meat4`.
 
+## Waagen
+
+Bis zu zwei Waagen, wie bei Pi-Ager je eine Wägezelle mit einem HX711 (24-Bit-Wandler)
+an zwei GPIOs: Waage 1 mit Daten an GPIO 5 (Pin 29) und Takt an GPIO 6 (Pin 31), Waage 2
+mit Daten an GPIO 10 (Pin 19) und Takt an GPIO 9 (Pin 21). Wie viele es sind, sagt
+`scales` unter `[hardware]`.
+
+```sh
+sudo -u reifeos reifeos scale                      # einmal ablesen
+sudo -u reifeos reifeos scale --watch [2]          # alle 2 s, bis Ctrl+C
+sudo -u reifeos reifeos scale tare 1               # was dranhängt, gilt als Null
+sudo -u reifeos reifeos scale calibrate 1 500      # mit einem Gewicht von 500 g
+```
+
+Das Gewicht ist wie bei Pi-Ager `Rohwert / Referenzwert - Nullpunkt`, gefiltert über die
+letzten 20 Lesungen: ohne die kleinste und die größte, dann der Mittelwert derer, die
+höchstens eine Standardabweichung vom Mittel liegen. Der Dienst nimmt bei jeder Messung
+(alle 10 s) eine neue Lesung dazu. Referenzwert und Nullpunkt stehen als Kalibrierung
+`scale_1` und `scale_2` in der Datenbank; der Import übernimmt sie aus Pi-Agers Tabellen
+`scale1_settings` und `scale2_settings`, sonst setzt sie `scale calibrate`. Der Dienst
+liest sie beim Start.
+
+`scale calibrate` geht vor wie Pi-Agers Assistent: eine Messung mit der leeren Waage,
+eine mit dem bekannten Gewicht, daraus der Referenzwert, dann die Tara mit der wieder
+leeren Waage. Der Befehl sagt jeweils, wann das Gewicht auf- und abzunehmen ist. Jeder
+Schritt nimmt 20 frische Lesungen; eine Lesung dauert, bis der HX711 nach dem Aufwachen
+bereit ist, bis zu einer halben Sekunde. Die Befehle sprechen den HX711 direkt an. Läuft
+der Dienst mit echter Hardware, gehören ihm die GPIOs, dann vorher
+`sudo systemctl stop reifeos`; danach übernimmt er die neue Kalibrierung beim Start.
+
+Gelesen und gefiltert wird genau wie in Pi-Ager (`pi_ager_cl_sensor_hx711.py`,
+`pi_ager_cl_scale.py`): Takt für Takt mit libgpiod, nach jeder Lesung schläft der HX711,
+und ein Takt, der 100 µs oder länger dauert, macht die Lesung ungültig. Die Tests
+vergleichen Bits, Filter, Tara und Kalibrierung mit Pi-Agers Originalcode
+(`tests/piager_hx711_reference.py`) an einem nachgebildeten HX711. Bewusst anders:
+
+- Scheitert eine Lesung elfmal, meldet der Dienst einen Fehler. Pi-Ager liest dann 0,
+  die Waage zeigt also minus den Nullpunkt an.
+- Ist der HX711 nach einer halben Sekunde nicht bereit (nicht angeschlossen), ist das
+  sofort ein Fehler. Pi-Ager liest die Bits trotzdem. Dafür hat die Datenleitung den
+  internen Pull-up.
+- Eine neue Lesung bei jeder Messung des Dienstes (alle 10 s) statt alle 2 s. Die 20
+  Lesungen im Filter decken so gut drei Minuten ab statt 40 s.
+- Das Gewicht wird mit den anderen Messwerten gespeichert (`store_interval_s`), nicht in
+  Pi-Agers eigenem Takt (`saving_period`).
+
 ## Überwachung, Schalter und Summer
 
 Seit Schritt 2.7 wacht der Dienst über den Schrank, wie Pi-Ager. Jede Meldung landet als
@@ -337,10 +383,11 @@ Alarm einmal aus. Bewusst anders als bei Pi-Ager:
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`) |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
 | `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |
+| `scaletest.py` | `reifeos scale`: Waagen ablesen, tarieren und kalibrieren |
 | `iotest.py` | `reifeos simulate`, `reifeos inputs` und `reifeos buzzer` (`reifeos events` steht in `cli.py`) |
 | `db/` | SQLite-Zugriff, Migrationen und die Tabellenfunktionen |
 

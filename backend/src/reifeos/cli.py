@@ -59,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_relay_parser(commands)
     _add_io_parsers(commands)
     _add_probes_parser(commands)
+    _add_scale_parser(commands)
     sensor = commands.add_parser(
         "sensor",
         help="Klimasensoren am I2C-Bus ablesen, zum Verdrahten und Testen",
@@ -108,6 +109,50 @@ def _add_probes_parser(
     change.add_argument(
         "type", metavar="TYP", help="Nummer oder Name aus  reifeos probes types,  0 für keinen"
     )
+
+
+def _add_scale_parser(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    scale = commands.add_parser(
+        "scale",
+        help="Waagen ablesen, tarieren und kalibrieren",
+        description="Liest die Waagen (HX711) direkt an den GPIOs, egal welches backend "
+        "eingestellt ist: die unter [hardware] scales eingestellten, sonst beide. Läuft der "
+        "Dienst mit echter Hardware, gehören ihm die GPIOs, dann vorher "
+        "sudo systemctl stop reifeos. Die Kalibrierung steht in der Datenbank, deshalb als "
+        "Dienstbenutzer aufrufen: sudo -u reifeos reifeos scale",
+    )
+    scale.add_argument(
+        "--watch",
+        dest="interval",
+        nargs="?",
+        const=2.0,
+        type=_seconds,
+        metavar="SEKUNDEN",
+        help="immer wieder ablesen, bis Ctrl+C (Standard alle 2 s, wie Pi-Ager)",
+    )
+    actions = scale.add_subparsers(dest="scale_action", metavar="AKTION")
+    tare = actions.add_parser("tare", help="das, was gerade dranhängt, als Null nehmen")
+    tare.add_argument("number", type=int, choices=(1, 2), metavar="WAAGE", help="1 oder 2")
+    calibrate = actions.add_parser(
+        "calibrate",
+        help="mit einem bekannten Gewicht kalibrieren (wie Pi-Agers Assistent)",
+        description="Misst ohne und mit einem bekannten Gewicht und tariert danach die "
+        "leere Waage. Der Befehl sagt, wann das Gewicht auf- und wieder abzunehmen ist.",
+    )
+    calibrate.add_argument("number", type=int, choices=(1, 2), metavar="WAAGE", help="1 oder 2")
+    calibrate.add_argument("weight", type=_grams, metavar="GRAMM", help="das bekannte Gewicht")
+
+
+def _grams(text: str) -> float:
+    try:
+        value = float(text.replace(",", "."))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"keine Zahl: {text!r}") from None
+    if not 0 < value <= 1_000_000:
+        raise argparse.ArgumentTypeError("mehr als 0 Gramm")
+    return value
 
 
 def _seconds(text: str) -> float:
@@ -383,6 +428,75 @@ def _probes(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK if ok else EXIT_FAILURE
 
 
+def _scale(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import scaletest
+    from reifeos.db import calibrations
+    from reifeos.hardware.hx711 import open_scale, scale_calibration
+    from reifeos.hardware.interfaces import SensorError
+
+    if args.scale_action is None:
+        stored = {}
+        readable = True
+        try:
+            conn = _open_database(settings, "scale", read_only=True)
+            try:
+                stored = calibrations.get_all(conn)
+            finally:
+                conn.close()
+        except (CommandError, sqlite3.Error, ValueError) as exc:
+            readable = False
+            print(f"Hinweis: Kalibrierung nicht lesbar, nur Rohwerte. {exc}")
+        numbers = list(range(1, settings.hardware.scales + 1)) or [1, 2]
+        scales = []
+        try:
+            for number in numbers:
+                calibration, problem = scale_calibration(number, stored)
+                if problem is not None and readable:
+                    print(f"Hinweis: {problem}")
+                scales.append((number, open_scale(number, calibration)))
+        except HardwareUnavailableError as exc:
+            for _, scale in scales:
+                scale.close()
+            raise CommandError(str(exc)) from None
+        ok = scaletest.run(scales, interval=args.interval, out=sys.stdout)
+        return EXIT_OK if ok else EXIT_FAILURE
+
+    number = args.number
+    device = f"scale_{number}"
+    command = f"scale {args.scale_action} {number}"
+    conn = _open_database(settings, command, read_only=False)
+    try:
+        previous = calibrations.get(conn, device)
+        calibration, problem = scale_calibration(number, {device: previous} if previous else {})
+        if problem is not None and args.scale_action == "tare":
+            print(f"Hinweis: {problem}")
+        try:
+            scale = open_scale(number, calibration)
+        except HardwareUnavailableError as exc:
+            raise CommandError(str(exc)) from None
+        try:
+            if args.scale_action == "tare":
+                new = scaletest.tare(scale, sys.stdout)
+            else:
+                new = scaletest.calibrate(scale, args.weight, ask=input, out=sys.stdout)
+        except (KeyboardInterrupt, EOFError):
+            print()
+            raise CommandError("Abgebrochen, nichts gespeichert.") from None
+        except (SensorError, scaletest.CalibrationError) as exc:
+            raise CommandError(f"{exc} Nichts gespeichert.") from None
+        finally:
+            scale.close()
+        with conn:
+            calibrations.save(conn, device, new.stored(previous))
+    except sqlite3.Error as exc:
+        raise CommandError(f"{settings.database_path}: {exc}") from None
+    finally:
+        conn.close()
+    print(f"Waage {number} gespeichert: {scaletest.describe_calibration(new)}.")
+    print("Der Dienst übernimmt es beim nächsten Start: sudo systemctl restart reifeos")
+    return EXIT_OK
+
+
 def _probes_set(settings: Settings, channel: int, type_text: str) -> int:
     from reifeos import probetest
     from reifeos.db import calibrations
@@ -647,6 +761,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "probes":
             return _probes(settings, args)
+        if args.command == "scale":
+            return _scale(settings, args)
         if args.command == "simulate":
             return _simulate(settings, args)
         if args.command == "buzzer":

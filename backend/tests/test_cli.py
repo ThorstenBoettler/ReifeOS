@@ -88,11 +88,11 @@ def test_pi_parts_without_driver_are_a_config_error(
 ) -> None:
     path = tmp_path / "reifeos.toml"
     path.write_text(
-        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\nscales = 2\n',
+        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\ndisplay = true\n',
         encoding="utf-8",
     )
     assert main(["--config", str(path), "run"]) == EXIT_CONFIG
-    assert "Waagen (scales, kommt in Schritt 2.9)" in capsys.readouterr().err
+    assert "Display (display, kommt in Schritt 2.10)" in capsys.readouterr().err
 
 
 def test_pi_backend_without_gpio_fails_and_may_be_restarted(

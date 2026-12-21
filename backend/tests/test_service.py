@@ -262,16 +262,18 @@ async def test_every_alarm_can_be_triggered_in_the_simulator(
     assert "Relay light on (switch)" in relays  # the switch opened: light on
 
 
-async def test_probes_and_current_sensor_on_the_pi(
+async def test_probes_current_sensor_and_scale_on_the_pi(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Step 2.8 with the real drivers, the converter and the GPIOs replaced by fakes."""
+    """Steps 2.8 and 2.9 with the real drivers, converters and GPIOs replaced by fakes."""
     from reifeos.config import HardwareSettings
     from reifeos.db import calibrations
     from reifeos.hardware import factory, gpio
     from reifeos.hardware.gpio import GpioBuzzer, GpioInputs, GpioRelayBoard
+    from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration
     from reifeos.hardware.mcp3204 import PROBE_TYPES, Mcp3204, probe_calibration
     from test_hardware_factory import Lines
+    from test_hardware_hx711 import reifeos_hx711
     from test_hardware_mcp3204 import FakeConverter
 
     monkeypatch.setattr(gpio, "open_gpio_relays", lambda **_: GpioRelayBoard(Lines()))
@@ -286,13 +288,26 @@ async def test_probes_and_current_sensor_on_the_pi(
         return Mcp3204(FakeConverter(lambda channel: raws[channel]()))
 
     monkeypatch.setattr(factory, "open_mcp3204", open_mcp3204)
+
+    def open_scale(number: int, calibration: ScaleCalibration) -> Hx711Scale:
+        return Hx711Scale(reifeos_hx711([76_567 + 2050] * 10_000), "Waage 1", calibration)
+
+    monkeypatch.setattr(factory, "open_scale", open_scale)  # step 2.9, 10 g at 205 per gram
     async with Database(tmp_path / "reifeos.sqlite3") as db:
         fantast = probe_calibration(1, PROBE_TYPES[1])
         await db.write(lambda conn: calibrations.save(conn, "meat_probe_1", fantast))
+        scale: dict[str, JsonValue] = {"referenceunit": 205.0, "offset": 76_567 / 205.0}
+        await db.write(lambda conn: calibrations.save(conn, "scale_1", scale))
     settings = Settings(
         data_dir=tmp_path,
         hardware=HardwareSettings.model_validate(
-            {"backend": "raspberry_pi", "i2c_bus": 98, "meat_probes": 2, "current_sensor": True}
+            {
+                "backend": "raspberry_pi",
+                "i2c_bus": 98,
+                "meat_probes": 2,
+                "current_sensor": True,
+                "scales": 1,
+            }
         ),
         core=CoreSettings(measure_interval_s=0.02, store_interval_s=0.05, sensor_timeout_s=1.0),
     )
@@ -317,4 +332,5 @@ async def test_probes_and_current_sensor_on_the_pi(
     assert first.meat_2 is None  # no type for probe 2
     assert first.compressor_current == pytest.approx(600 * 3.3 / 4095 / 82.9 / 3 * 1000, 0.01)
     assert buses == [1]  # Pi-Ager's SPI bus 1
+    assert first.weight_1 == pytest.approx(10.0)
     assert "Fühler 2 hat keinen Typ" in caplog.text

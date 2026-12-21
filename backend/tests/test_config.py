@@ -136,8 +136,8 @@ def test_default_climate_sensor_is_pi_agers_sht3x_on_bus_3() -> None:
             "beide die I2C-Adresse 0x44",
         ),
         (
-            {"backend": "raspberry_pi", "scales": 2, "display": True},
-            r"Waagen \(scales, kommt in Schritt 2\.9\); Display",
+            {"backend": "raspberry_pi", "scales": 2, "display": True, "camera": True},
+            r"Display \(display, kommt in Schritt 2\.10\); Webcam",
         ),
         ({"backend": "raspberry_pi", "camera": True}, r"Webcam \(camera, Schritt 3\.6\)"),
         (
