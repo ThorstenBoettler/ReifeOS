@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import shutil
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,15 @@ from reifeos.control import (
     TimerSettings,
 )
 from reifeos.control import settings as control_settings
+from reifeos.control.alarms import BeepPattern
+from reifeos.control.monitoring_settings import (
+    DEFAULT_PATTERNS,
+    BeepPatternSettings,
+    BuzzerSettings,
+    EventKind,
+    MonitoringSettings,
+    SwitchSettings,
+)
 from reifeos.control.settings import (
     FanTimerSettings,
     HumidityOffsets,
@@ -25,6 +35,7 @@ from reifeos.control.settings import (
     settings_from_piager,
     timers_from_piager,
 )
+from reifeos.control.switch import SwitchAction, SwitchRule
 from reifeos.db import Database, calibrations, settings
 from reifeos.db._common import JsonValue
 from reifeos.piager_import import import_piager
@@ -429,3 +440,228 @@ async def test_climate_stored_before_step_25_gets_the_imported_delay(db: Databas
     await db.write(lambda c: settings.delete(c, "piager.config"))
     setup = await db.read(control_settings.load)
     assert setup.climate is not None and setup.climate.compressor_delay_s == 60  # default
+
+
+# --- monitoring, switch and buzzer (step 2.7) -------------------------------------------
+
+# Thorsten's cabinet: Pi-Ager's limits and means, no humidifier check, shutdown on a low
+# UPS battery, a door switch for light and UV light, beeps for the UPS and power failures
+PIAGER_MONITORING: dict[str, JsonValue] = {
+    "internal_temperature_low_limit": 0.0,
+    "internal_temperature_high_limit": 35.0,
+    "internal_temperature_hysteresis": 3.0,
+    "temp_avg_maxlen": 40.0,
+    "hum_avg_maxlen": 40.0,
+    "check_monitoring_humidifier": 0.0,
+    "delay_monitoring_humidifier": 10.0,
+    "tolerance_monitoring_humidifier": 10.0,
+    "shutdown_on_batlow": 1.0,
+    "switch_control_light": 1.0,
+    "switch_control_uv_light": 1.0,
+}
+PIAGER_ALARMS: list[JsonValue] = [
+    {"id": 1, "alarm": "short", "replication": 3, "sleep": 0.5, "high_time": 0.5, "low_time": 0.5},
+    {"id": 2, "alarm": "long", "replication": 3, "sleep": 2.0, "high_time": 3.0, "low_time": 3.0},
+]
+
+
+def messenger_event(event: str, alarm: str = " ", active: int = 1) -> JsonValue:
+    return {
+        "event": event,
+        "e-mail": 1,
+        "pushover": 1,
+        "telegram": 0,
+        "alarm": alarm,
+        "event_text": "",
+        "active": active,
+    }
+
+
+PIAGER_EVENTS_THORSTEN: list[JsonValue] = [
+    messenger_event("Pi-Ager_started"),
+    messenger_event("ups_bat_low", "short"),
+    messenger_event("powerfail", "short"),
+    messenger_event("switch_on", "long", active=0),  # not active: no beep
+    messenger_event("humidifier_failure"),
+    messenger_event("Mi_Sensor_failed", "long"),  # no counterpart (yet)
+]
+
+
+def thorstens_monitoring() -> dict[str, JsonValue]:
+    return {
+        "piager.config": PIAGER_400 | PIAGER_MONITORING,
+        "piager.config_alarm": PIAGER_ALARMS,
+        "piager.config_messenger_event": PIAGER_EVENTS_THORSTEN,
+    }
+
+
+def test_monitoring_switch_and_buzzer_of_thorstens_cabinet() -> None:
+    values = thorstens_monitoring()
+    monitoring = control_settings.monitoring_from_piager(values)
+    assert monitoring == MonitoringSettings(shutdown_on_battery_low=True)
+    p = monitoring.parameters()
+    assert (p.limits.low, p.limits.high, p.limits.hysteresis) == (0.0, 35.0, 3.0)
+    assert (p.temperature_average_min, p.humidity_average_min) == (40, 40)
+    assert not p.humidifier.active and p.humidifier.delay_s == 600
+    assert p.shutdown_on_battery_low
+
+    switch = control_settings.switch_from_piager(values)
+    assert switch == SwitchSettings(light=SwitchAction.OPEN, uv=SwitchAction.OPEN)
+    assert switch.rule() == SwitchRule(SwitchAction.OPEN, SwitchAction.OPEN)
+
+    buzzer = control_settings.buzzer_from_piager(values)
+    assert buzzer is not None
+    assert buzzer.events == {
+        EventKind.UPS_BATTERY_LOW: "short",
+        EventKind.POWER_FAILED: "short",
+    }
+    assert buzzer.patterns == DEFAULT_PATTERNS
+    patterns = buzzer.beep_patterns()
+    assert patterns == {
+        "ups_battery_low": BeepPattern(3, 0.5, 0.5, 0.5),
+        "power_failed": BeepPattern(3, 0.5, 0.5, 0.5),
+    }
+
+
+def test_monitoring_of_a_new_pi_ager_and_of_older_versions() -> None:
+    assert control_settings.monitoring_from_piager({"piager.config": PIAGER_400}) == (
+        MonitoringSettings()
+    )  # Pi-Ager 4.0 without the keys: the defaults, which are Pi-Ager's
+    assert control_settings.switch_from_piager({"piager.config": PIAGER_400}) == SwitchSettings()
+    assert control_settings.buzzer_from_piager({"piager.config": PIAGER_400}) is None
+    values: dict[str, JsonValue] = {
+        "piager.config": PIAGER_400
+        | {"switch_control_light": 2.0, "check_monitoring_humidifier": 1.0},
+        "piager.config_messenger_event": [messenger_event("Defrost_started", "long")],
+    }
+    assert control_settings.monitoring_from_piager(values).humidifier_check
+    assert control_settings.switch_from_piager(values).light is SwitchAction.CLOSED
+    buzzer = control_settings.buzzer_from_piager(values)
+    assert buzzer is not None and buzzer.events == {EventKind.DEFROST_STARTED: "long"}
+
+
+@pytest.mark.parametrize(
+    ("values", "function", "message"),
+    [
+        (
+            {"piager.config": PIAGER_MONITORING | {"internal_temperature_low_limit": 40.0}},
+            control_settings.monitoring_from_piager,
+            "temperature_low muss kleiner",
+        ),
+        (
+            {"piager.config": PIAGER_MONITORING | {"temp_avg_maxlen": 0.0}},
+            control_settings.monitoring_from_piager,
+            "temperature_average_min",
+        ),
+        (
+            {"piager.config": PIAGER_MONITORING | {"switch_control_uv_light": 3.0}},
+            control_settings.switch_from_piager,
+            "uv: Pi-Ager kennt nur 0, 1 und 2, nicht 3",
+        ),
+        (
+            {"piager.config_messenger_event": [messenger_event("powerfail", "beep")]},
+            control_settings.buzzer_from_piager,
+            "beep",
+        ),
+        (
+            {
+                "piager.config_alarm": [
+                    {"alarm": "x", "replication": 0, "sleep": 1, "high_time": 1, "low_time": 1}
+                ]
+            },
+            control_settings.buzzer_from_piager,
+            "Tonfolge x",
+        ),
+        (
+            {"piager.config_alarm": [{"alarm": "x", "replication": 1}]},
+            control_settings.buzzer_from_piager,
+            "Tonfolge ohne Zahlen",
+        ),
+    ],
+)
+def test_invalid_monitoring_switch_and_buzzer_are_reported(
+    values: dict[str, JsonValue],
+    function: Callable[[dict[str, JsonValue]], object],
+    message: str,
+) -> None:
+    with pytest.raises(SettingsError, match=message):
+        function(values)
+
+
+async def test_import_writes_monitoring_switch_and_buzzer(db: Database, piager: Path) -> None:
+    with sqlite3.connect(piager) as conn:
+        conn.execute("UPDATE config SET value = 1 WHERE key = 'shutdown_on_batlow'")
+        conn.execute("UPDATE config SET value = 2 WHERE key = 'switch_control_light'")
+        conn.execute(
+            "UPDATE config_messenger_event SET alarm = 'long', active = 1 WHERE event = 'powerfail'"
+        )
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert {"monitoring", "switch", "buzzer"} <= set(report.settings)
+    setup = await db.read(control_settings.load)
+    assert setup.monitoring == MonitoringSettings(shutdown_on_battery_low=True)
+    assert setup.switch == SwitchSettings(light=SwitchAction.CLOSED)
+    assert setup.buzzer is not None
+    assert setup.buzzer.events == {EventKind.POWER_FAILED: "long"}
+    assert setup.buzzer.patterns == DEFAULT_PATTERNS  # the sample has Pi-Ager's sequences
+
+
+async def test_import_with_unusable_monitoring_keeps_the_rest(db: Database, piager: Path) -> None:
+    with sqlite3.connect(piager) as conn:
+        conn.execute("UPDATE config SET value = 50 WHERE key = 'internal_temperature_low_limit'")
+        conn.execute("UPDATE config SET value = 7 WHERE key = 'switch_control_uv_light'")
+        conn.execute("UPDATE config_alarm SET replication = 0")
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert any("Überwachung nicht übernommen" in w for w in report.warnings)
+    assert any("Schalter nicht übernommen" in w for w in report.warnings)
+    assert any("Summer nicht übernommen" in w for w in report.warnings)
+    assert "climate" in report.settings
+    assert not {"monitoring", "switch", "buzzer"} & set(report.settings)
+    setup = await db.read(control_settings.load)
+    assert setup.monitoring is None and "temperature_low muss kleiner" in setup.monitoring_problem
+    assert setup.switch is None and "nicht 7" in setup.switch_problem
+    assert setup.buzzer is None and "Tonfolge" in setup.buzzer_problem
+
+
+async def test_load_monitoring_switch_and_buzzer_own_before_imported(db: Database) -> None:
+    setup = await db.read(control_settings.load)
+    assert (setup.monitoring, setup.switch, setup.buzzer) == (None, None, None)
+    assert not (setup.monitoring_problem or setup.switch_problem or setup.buzzer_problem)
+
+    await db.write(lambda c: settings.save(c, thorstens_monitoring()))
+    setup = await db.read(control_settings.load)
+    assert setup.monitoring is not None and setup.monitoring.shutdown_on_battery_low
+    assert setup.switch is not None and setup.switch.uv is SwitchAction.OPEN
+    assert setup.buzzer is not None and EventKind.POWER_FAILED in setup.buzzer.events
+
+    own = MonitoringSettings(temperature_high=20.0)
+    await db.write(lambda c: control_settings.save_model(c, "monitoring", own))
+    await db.write(lambda c: control_settings.save_model(c, "switch", SwitchSettings()))
+    await db.write(lambda c: control_settings.save_model(c, "buzzer", BuzzerSettings()))
+    setup = await db.read(control_settings.load)
+    assert (setup.monitoring, setup.switch, setup.buzzer) == (
+        own,
+        SwitchSettings(),
+        BuzzerSettings(),
+    )
+
+    await db.write(lambda c: settings.save(c, {"buzzer": {"events": {"power_failed": "tröt"}}}))
+    setup = await db.read(control_settings.load)
+    assert setup.buzzer is None and "ungültig" in setup.buzzer_problem
+
+
+def test_monitoring_settings_are_checked() -> None:
+    with pytest.raises(ValidationError, match="temperature_low muss kleiner"):
+        MonitoringSettings(temperature_low=10, temperature_high=10)
+    with pytest.raises(ValidationError):
+        MonitoringSettings(humidifier_check_delay_min=-1)
+    with pytest.raises(ValidationError, match="tröt"):
+        BuzzerSettings(events={EventKind.POWER_FAILED: "tröt"})
+    with pytest.raises(ValidationError):
+        BuzzerSettings.model_validate({"events": {"weltuntergang": "short"}})
+    own = BuzzerSettings(
+        patterns={"tick": BeepPatternSettings(repeat=1, on_s=0.1, off_s=0.0, pause_s=0.0)},
+        events={EventKind.SAFE_STATE_ENTERED: "tick"},
+    )
+    assert own.beep_patterns() == {"safe_state_entered": BeepPattern(1, 0.1, 0.0, 0.0)}

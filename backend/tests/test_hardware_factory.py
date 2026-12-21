@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 import pytest
 
@@ -12,8 +13,9 @@ from reifeos.config import (
 )
 from reifeos.hardware import HardwareUnavailableError, Relay, create_hardware, gpio
 from reifeos.hardware.climate import I2CClimateSensor
-from reifeos.hardware.factory import MirroredRelays, create_simulator
-from reifeos.hardware.gpio import GpioRelayBoard
+from reifeos.hardware.factory import MirroredBuzzer, MirroredRelays, create_simulator
+from reifeos.hardware.gpio import GpioBuzzer, GpioInputs, GpioRelayBoard
+from reifeos.hardware.interfaces import InputReading
 
 
 class Lines:
@@ -22,6 +24,9 @@ class Lines:
 
     def set_values(self, values: Mapping[int, bool]) -> None:
         self.values.update(values)
+
+    def get_values(self, pins: Sequence[int]) -> list[bool]:
+        return [self.values.get(pin, True) for pin in pins]
 
     def release(self) -> None:
         pass
@@ -37,6 +42,8 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
         return GpioRelayBoard(Lines())
 
     monkeypatch.setattr(gpio, "open_gpio_relays", fake_open)
+    monkeypatch.setattr(gpio, "open_gpio_inputs", lambda chip=None: GpioInputs(Lines()))
+    monkeypatch.setattr(gpio, "open_gpio_buzzer", lambda chip=None: GpioBuzzer(Lines()))
     return calls
 
 
@@ -53,6 +60,7 @@ def test_pi_hardware_with_sensor_from_config(opened: list[bool]) -> None:
     assert hardware.climate_external is None
     assert hardware.meat_probes is None and hardware.scales == ()
     assert hardware.display is None and hardware.camera is None
+    assert isinstance(hardware.inputs, GpioInputs) and isinstance(hardware.buzzer, GpioBuzzer)
 
 
 def test_pi_hardware_with_external_sensor_on_the_same_bus(opened: list[bool]) -> None:
@@ -108,3 +116,18 @@ async def test_simulator_can_switch_the_real_relays_too(opened: list[bool]) -> N
     await relays.all_off()
     assert not cabinet.relays[Relay.EXHAUST_FAN]
     assert not any(relays.mirror.states().values())
+    # the buzzer beeps along
+    buzzer = hardware.buzzer
+    assert isinstance(buzzer, MirroredBuzzer) and isinstance(buzzer.mirror, GpioBuzzer)
+    await buzzer.set(True)
+    assert cabinet.buzzer_on and cabinet.beeps == 1
+    await buzzer.set(False)
+    assert not cabinet.buzzer_on
+
+
+async def test_simulated_inputs_follow_the_control_file(tmp_path: Path) -> None:
+    hardware, _ = create_simulator(Settings(data_dir=tmp_path))
+    assert hardware.inputs is not None
+    assert await hardware.inputs.read() == InputReading()
+    (tmp_path / "simulator.json").write_text('{"switch_closed": true, "power_failed": true}')
+    assert await hardware.inputs.read() == InputReading(switch_closed=True, power_failed=True)

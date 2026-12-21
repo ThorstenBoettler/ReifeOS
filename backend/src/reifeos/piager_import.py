@@ -349,6 +349,25 @@ def _import_settings(
     else:
         if check is not None:
             values[control_settings.COMPRESSOR_CHECK_KEY] = check.model_dump(mode="json")
+    try:
+        monitoring = control_settings.monitoring_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(f"Überwachung nicht übernommen, es gelten die Standardwerte: {exc}")
+    else:
+        values[control_settings.MONITORING_KEY] = monitoring.model_dump(mode="json")
+    try:
+        switch = control_settings.switch_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(f"Schalter nicht übernommen, er schaltet kein Licht: {exc}")
+    else:
+        values[control_settings.SWITCH_KEY] = switch.model_dump(mode="json")
+    try:
+        buzzer = control_settings.buzzer_from_piager(values)
+    except control_settings.SettingsError as exc:
+        report.warnings.append(f"Summer nicht übernommen, er bleibt still: {exc}")
+    else:
+        if buzzer is not None:
+            values[control_settings.BUZZER_KEY] = buzzer.model_dump(mode="json")
     if _int(config.get("meat4_sensortype")) == PIAGER_CURRENT_SENSOR:
         report.warnings.append(
             "Pi-Ager misst den Strom des Kompressors (Fleischfühler 4 als Stromsensor). In "

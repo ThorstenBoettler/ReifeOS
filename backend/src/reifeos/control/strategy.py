@@ -121,6 +121,12 @@ class ClimateStrategy:
         """The cabinet defrosts right now."""
         return self.defrost_state is not None and self.defrost_state.defrosting
 
+    def humidity_setpoint(self) -> tuple[int, float] | None:
+        """Mode and humidity setpoint, for the humidifier check of the monitor."""
+        if self.settings is None:
+            return None
+        return int(self.settings.mode), self.settings.setpoint_humidity
+
     def take_events(self) -> list[ControlEvent]:
         events, self._events = self._events, []
         return events

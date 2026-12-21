@@ -2,8 +2,9 @@
 """``reifeos climate``: the control settings in words, with every switching point.
 
 Covers the climate control, the timers of fans, light and UV light, defrosting and the
-check of the compressor, and the phases of aging programs with what they change (for
-``reifeos program`` and the events of the program runner).
+check of the compressor, the monitoring, the switch and the buzzer, and the phases of
+aging programs with what they change (for ``reifeos program`` and the events of the
+program runner).
 
 Meant for checking on the Pi that an import arrived as intended. The switching points
 are computed from the same parameters the control uses.
@@ -20,7 +21,9 @@ from reifeos.control.climate import (
     humidifier_off_at,
     humidifier_on_at,
 )
+from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings
 from reifeos.control.settings import CompressorCheckSettings, ControlSetup, DefrostSettings
+from reifeos.control.switch import SwitchAction
 from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
 from reifeos.db._common import JsonValue
 from reifeos.db.programs import Phase
@@ -171,6 +174,68 @@ def compressor_check_text(check: CompressorCheckSettings | None, problem: str) -
     )
 
 
+def monitoring_lines(setup: ControlSetup, mode: Mode) -> list[tuple[str, str]]:
+    """Limits, humidifier check, UPS, switch and buzzer (step 2.7); defaults if unset."""
+    m = setup.monitoring or MonitoringSettings()
+    rows = [
+        (
+            "Grenzwerte",
+            f"Alarm unter {_temp(m.temperature_low)} und über {_temp(m.temperature_high)} "
+            f"(Mittel von {m.temperature_average_min} min), erneut erst nach "
+            f"{_number(m.temperature_hysteresis)} °C Abstand",
+        )
+    ]
+    if not m.humidifier_check:
+        check = "aus"
+    elif mode == Mode.COOLING:
+        check = "aus in dieser Betriebsart (ohne Befeuchter)"
+    else:
+        check = (
+            f"Warnung, wenn die Feuchte {m.humidifier_check_delay_min} min lang mehr als "
+            f"{_hum(m.humidifier_check_tolerance)} unter dem Sollwert bleibt (Mittel von "
+            f"{m.humidity_average_min} min)"
+        )
+    rows.append(("Feuchteprüfung", check))
+    if m.shutdown_on_battery_low:
+        rows.append(("USV", "fährt herunter, wenn der Akku schwach ist"))
+    else:
+        rows.append(("USV", "meldet einen schwachen Akku, fährt nicht herunter"))
+    if setup.monitoring_problem:
+        rows.append(("", f"{setup.monitoring_problem}; es gelten die Standardwerte"))
+    rows.append(("Schalter", switch_text(setup)))
+    rows.append(("Summer", buzzer_text(setup.buzzer or BuzzerSettings())))
+    if setup.buzzer_problem:
+        rows.append(("", f"{setup.buzzer_problem}; der Summer bleibt still"))
+    return rows
+
+
+def switch_text(setup: ControlSetup) -> str:
+    switch = setup.switch
+    if switch is None:
+        return (
+            f"schaltet nichts ({setup.switch_problem})"
+            if setup.switch_problem
+            else "schaltet nichts"
+        )
+    acts: dict[SwitchAction, list[str]] = {}
+    for action, what in ((switch.light, "Licht an"), (switch.uv, "UV-Licht aus")):
+        if action != SwitchAction.NONE:
+            acts.setdefault(action, []).append(what)
+    if not acts:
+        return "schaltet nichts"
+    names = {SwitchAction.OPEN: "offen", SwitchAction.CLOSED: "geschlossen"}
+    return ", ".join(f"{names[action]}: {' und '.join(whats)}" for action, whats in acts.items())
+
+
+def buzzer_text(buzzer: BuzzerSettings) -> str:
+    by_pattern: dict[str, list[str]] = {}
+    for kind, name in buzzer.events.items():
+        by_pattern.setdefault(name, []).append(str(kind))
+    if not by_pattern:
+        return "still"
+    return "; ".join(f"{name} bei {', '.join(kinds)}" for name, kinds in by_pattern.items())
+
+
 def describe(setup: ControlSetup) -> list[str]:
     """The lines ``reifeos climate`` prints."""
     if setup.climate is None:
@@ -207,13 +272,11 @@ def describe(setup: ControlSetup) -> list[str]:
             f"außen {_hum(offsets.get('climate_external', 0.0))}",
         )
     )
+    rows += monitoring_lines(setup, p.mode)
     width = max(len(label) for label, _ in rows) + 2
     lines = [f"Regelung (Quelle: {setup.source})"]
     lines += [f"  {label:<{width}}{text}" for label, text in rows]
-    lines.append(
-        "Noch nicht dabei: Schalter am Schrank (Schritt 2.7), Licht von Hand (Display und "
-        "API, Schritte 2.10 und 3.2)."
-    )
+    lines.append("Noch nicht dabei: Licht von Hand (Display und API, Schritte 2.10 und 3.2).")
     return lines
 
 

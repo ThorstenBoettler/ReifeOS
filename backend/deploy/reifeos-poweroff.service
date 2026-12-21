@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Gestartet von reifeos-poweroff.path. /run ist nach jedem Neustart leer, die Anforderung
+# kann also nie beim Hochfahren übrig sein; sie wird trotzdem zuerst gelöscht.
+
+[Unit]
+Description=ReifeOS: Raspberry Pi herunterfahren (USV-Akku schwach)
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/rm -f /run/reifeos/poweroff
+ExecStart=/usr/bin/systemctl --no-block poweroff

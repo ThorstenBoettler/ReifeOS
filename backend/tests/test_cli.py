@@ -166,6 +166,7 @@ def test_settings_command_shows_and_changes(
     import json
 
     from reifeos.control import settings as control_settings
+    from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings
     from reifeos.db import Database
 
     async def create() -> None:
@@ -180,9 +181,13 @@ def test_settings_command_shows_and_changes(
 
     asyncio.run(create())
     assert main([*base, "show"]) == 0
-    assert json.loads(capsys.readouterr().out) == dict.fromkeys(
-        ("climate", "timers", "defrost", "compressor_check")
-    )
+    shown = json.loads(capsys.readouterr().out)
+    assert {key: shown.pop(key) for key in ("monitoring", "switch", "buzzer")} == {
+        "monitoring": MonitoringSettings().model_dump(mode="json"),
+        "switch": {"light": "none", "uv": "none"},
+        "buzzer": BuzzerSettings().model_dump(mode="json"),
+    }  # these work with their defaults
+    assert shown == dict.fromkeys(("climate", "timers", "defrost", "compressor_check"))
 
     change = '{"exhaust": {"on_s": 60, "off_s": 120}, "uv_enabled": false}'
     assert main([*base, "set", "timers", change]) == 0
@@ -216,8 +221,23 @@ def test_settings_command_shows_and_changes(
     assert main([*base, "set", "compressor_check", '{"threshold_a": 0}']) == EXIT_FAILURE
     assert "threshold_a" in capsys.readouterr().err
 
+    assert (
+        main([*base, "set", "monitoring", '{"temperature_high": 20, "humidifier_check": true}'])
+        == 0
+    )
+    assert main([*base, "set", "switch", '{"light": "open", "uv": "closed"}']) == 0
+    assert main([*base, "set", "buzzer", '{"events": {"power_failed": "long"}}']) == 0
+    capsys.readouterr()
+    assert main([*base, "set", "monitoring", '{"temperature_low": 25}']) == EXIT_FAILURE
+    assert "temperature_low muss kleiner" in capsys.readouterr().err
+    assert main([*base, "set", "buzzer", '{"events": {"power_failed": "tröt"}}']) == EXIT_FAILURE
+    assert "unbekannte Tonfolge tröt" in capsys.readouterr().err
+
     setup = asyncio.run(load())
     assert setup.climate is not None and setup.climate.setpoint_temperature == 3.5
+    assert setup.monitoring == MonitoringSettings(temperature_high=20, humidifier_check=True)
+    assert setup.switch is not None and (setup.switch.light, setup.switch.uv) == ("open", "closed")
+    assert setup.buzzer is not None and setup.buzzer.events == {"power_failed": "long"}
     assert setup.timers is not None and setup.timers.exhaust.on_s == 60
     assert setup.defrost is not None and setup.defrost.cycle_hours == 8
 
@@ -329,3 +349,51 @@ def test_program_status_while_it_runs(tmp_path: Path, capsys: pytest.CaptureFixt
     assert "Letzte Phase, Ende etwa" in out
     assert main(["--config", str(config), "program", "list"]) == 0
     assert "läuft: Phase 2 von 2, Stunde 6" in capsys.readouterr().out
+
+
+def test_events_command_lists_the_newest_events(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import asyncio
+    import sqlite3
+    from datetime import datetime
+
+    from reifeos.db import Database, history
+    from reifeos.db.history import Severity
+
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    base = ["--config", str(config), "events"]
+    assert main(base) == EXIT_FAILURE
+    assert "Keine Datenbank" in capsys.readouterr().err
+
+    async def store(events: list[tuple[str, Severity, str]]) -> None:
+        def add(conn: sqlite3.Connection) -> None:
+            for n, (kind, severity, message) in enumerate(events):
+                history.add_event(conn, kind, severity, message, ts=1_797_890_000 + n)
+
+        async with Database(tmp_path / "reifeos.sqlite3") as db:
+            await db.write(add)
+
+    asyncio.run(store([]))
+    assert main(base) == 0
+    assert capsys.readouterr().out == "Noch keine Ereignisse.\n"
+
+    asyncio.run(
+        store(
+            [
+                ("service_started", "info", ""),
+                ("power_failed", "alarm", "Die Stromversorgung ist ausgefallen."),
+                ("humidifier_failure", "warning", "Befeuchter?"),
+            ]
+        )
+    )
+    assert main([*base, "--limit", "2"]) == 0
+    at = datetime.fromtimestamp(1_797_890_001)
+    assert capsys.readouterr().out == (
+        f"{at:%d.%m. %H:%M:%S}  Alarm    power_failed: Die Stromversorgung ist ausgefallen.\n"
+        f"{datetime.fromtimestamp(1_797_890_002):%d.%m. %H:%M:%S}  Warnung  "
+        "humidifier_failure: Befeuchter?\n"
+    )
+    assert main(base) == 0
+    assert capsys.readouterr().out.splitlines()[0].endswith("Info     service_started")

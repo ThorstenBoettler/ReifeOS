@@ -16,6 +16,8 @@
 #     der Befehl reifeos zusätzlich unter /usr/local/bin
 #   - Konfiguration /etc/reifeos/reifeos.toml (nur beim ersten Mal, wird nie überschrieben)
 #   - systemd-Unit reifeos.service, aktiviert und (neu) gestartet
+#   - reifeos-poweroff.path/.service: fährt den Pi herunter, wenn der Dienst es anfordert
+#     (USV-Akku schwach), ohne dass der Dienst Root-Rechte braucht
 #
 # Mehrfaches Ausführen ist gefahrlos und aktualisiert die Installation.
 
@@ -50,7 +52,7 @@ done
 [[ $EUID -eq 0 ]] || die "bitte mit sudo ausführen"
 [[ -n "$wheel" && -f "$wheel" ]] || die "ReifeOS-Paket (.whl) fehlt"
 [[ -z "$requirements" || -f "$requirements" ]] || die "$requirements nicht gefunden"
-for file in reifeos.service reifeos.toml; do
+for file in reifeos.service reifeos-poweroff.path reifeos-poweroff.service reifeos.toml; do
     [[ -f "$here/$file" ]] || die "$here/$file fehlt"
 done
 
@@ -140,8 +142,10 @@ fi
     || die "$CONFIG_DIR/reifeos.toml ist ungültig"
 
 install -m 0644 "$here/reifeos.service" "$UNIT"
+install -m 0644 "$here/reifeos-poweroff.path" "$here/reifeos-poweroff.service" /etc/systemd/system/
 systemctl daemon-reload || true
 systemctl enable reifeos.service
+systemctl enable --now reifeos-poweroff.path
 
 if [[ $start -eq 1 ]]; then
     info "Starte reifeos.service neu"

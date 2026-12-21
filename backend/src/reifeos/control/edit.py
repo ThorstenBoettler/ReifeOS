@@ -13,10 +13,14 @@ import sqlite3
 
 from pydantic import BaseModel, ValidationError
 
+from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
 from reifeos.control.settings import (
+    BUZZER_KEY,
     CLIMATE_KEY,
     COMPRESSOR_CHECK_KEY,
     DEFROST_KEY,
+    MONITORING_KEY,
+    SWITCH_KEY,
     TIMERS_KEY,
     ClimateSettings,
     CompressorCheckSettings,
@@ -29,18 +33,17 @@ from reifeos.control.settings import (
 from reifeos.db import settings
 from reifeos.db._common import JsonValue
 
-EDITABLE: dict[
-    str,
-    type[ClimateSettings]
-    | type[TimerSettings]
-    | type[DefrostSettings]
-    | type[CompressorCheckSettings],
-] = {
+EDITABLE: dict[str, type[BaseModel]] = {
     CLIMATE_KEY: ClimateSettings,
     TIMERS_KEY: TimerSettings,
     DEFROST_KEY: DefrostSettings,
     COMPRESSOR_CHECK_KEY: CompressorCheckSettings,
+    MONITORING_KEY: MonitoringSettings,
+    SWITCH_KEY: SwitchSettings,
+    BUZZER_KEY: BuzzerSettings,
 }
+DEFAULTS: frozenset[str] = frozenset({MONITORING_KEY, SWITCH_KEY, BUZZER_KEY})
+"""Settings that apply with their defaults when nothing is stored."""
 
 
 class EditError(ValueError):
@@ -53,8 +56,14 @@ def _effective(setup: ControlSetup, key: str) -> BaseModel | None:
         TIMERS_KEY: setup.timers,
         DEFROST_KEY: setup.defrost,
         COMPRESSOR_CHECK_KEY: setup.compressor_check,
+        MONITORING_KEY: setup.monitoring,
+        SWITCH_KEY: setup.switch,
+        BUZZER_KEY: setup.buzzer,
     }
-    return models[key]
+    model = models[key]
+    if model is None and key in DEFAULTS:
+        return EDITABLE[key]()
+    return model
 
 
 def show(conn: sqlite3.Connection, key: str | None = None) -> str:

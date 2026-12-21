@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import errno
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import TracebackType
@@ -11,12 +11,22 @@ import pytest
 
 from reifeos.hardware import HardwareUnavailableError, Relay
 from reifeos.hardware.gpio import (
+    BUZZER_PIN,
     HEADER_PINS,
+    INPUT_PINS,
+    POWER_MONITOR_PIN,
     RELAY_PINS,
+    SWITCH_PIN,
+    UPS_BATTERY_PIN,
+    GpioBuzzer,
+    GpioInputs,
     GpioRelayBoard,
     find_gpio_chip,
+    open_gpio_buzzer,
+    open_gpio_inputs,
     open_gpio_relays,
 )
+from reifeos.hardware.interfaces import InputReading
 
 
 @dataclass
@@ -52,7 +62,11 @@ def test_pins_are_pi_agers() -> None:
         Relay.DEHUMIDIFIER: 7,
     }
     assert set(RELAY_PINS) == set(Relay)
-    assert set(HEADER_PINS) == set(RELAY_PINS.values())
+    # gpio_switch, gpio_ups_bat_low, gpio_power_monitor, gpio_alarm
+    assert (SWITCH_PIN, UPS_BATTERY_PIN, POWER_MONITOR_PIN, BUZZER_PIN) == (22, 11, 26, 13)
+    assert set(HEADER_PINS) == {*RELAY_PINS.values(), *INPUT_PINS, BUZZER_PIN}
+    # physical pins of the 40-pin header
+    assert [HEADER_PINS[pin] for pin in (22, 11, 26, 13)] == [15, 23, 37, 33]
 
 
 def test_no_relay_on_a_bus_or_input_pin() -> None:
@@ -98,6 +112,38 @@ def test_without_gpiod_there_is_a_clear_error(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setitem(sys.modules, "gpiod", None)
     with pytest.raises(HardwareUnavailableError, match="nur auf dem Raspberry Pi"):
         open_gpio_relays()
+
+
+@dataclass
+class FakeInputLines:
+    levels: dict[int, bool] = field(default_factory=lambda: dict.fromkeys(INPUT_PINS, True))
+    released: bool = False
+
+    def get_values(self, pins: Sequence[int]) -> list[bool]:
+        return [self.levels[pin] for pin in pins]
+
+    def release(self) -> None:
+        self.released = True
+
+
+async def test_inputs_are_active_low() -> None:
+    lines = FakeInputLines()
+    inputs = GpioInputs(lines)
+    assert await inputs.read() == InputReading()  # all high: open, battery ok, power ok
+    lines.levels[SWITCH_PIN] = False
+    assert await inputs.read() == InputReading(switch_closed=True)
+    lines.levels = dict.fromkeys(INPUT_PINS, False)
+    assert await inputs.read() == InputReading(True, True, True)
+    inputs.close()
+    assert lines.released
+
+
+async def test_the_buzzer_is_silent_when_closed() -> None:
+    lines = FakeLines()
+    buzzer = GpioBuzzer(lines)
+    await buzzer.set(True)
+    buzzer.close()
+    assert lines.writes == [{13: True}, {13: False}] and lines.released
 
 
 # --- with the real gpiod package (Linux only), its kernel calls replaced --------------
@@ -153,6 +199,36 @@ async def test_lines_are_requested_as_outputs_that_start_off(
     assert request.released
 
 
+async def test_inputs_get_the_pull_up_and_the_buzzer_starts_silent(
+    gpiod: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gpiod.line import Bias, Direction, Value
+
+    requests: list[FakeRequest] = []
+
+    def request_lines(path: str, config: dict[Any, Any], consumer: str | None = None) -> Any:
+        requests.append(FakeRequest(path, consumer, config))
+        return requests[-1]
+
+    monkeypatch.setattr(gpiod, "request_lines", request_lines)
+    inputs = open_gpio_inputs(chip="/dev/gpiochip0")
+    open_gpio_buzzer(chip="/dev/gpiochip0")
+    first, second = requests
+    ((offsets, settings),) = first.config.items()
+    assert offsets == (22, 11, 26)
+    assert (settings.direction, settings.bias) == (Direction.INPUT, Bias.PULL_UP)
+    ((offsets, settings),) = second.config.items()
+    assert offsets == (13,)
+    assert (settings.direction, settings.output_value) == (Direction.OUTPUT, Value.INACTIVE)
+    assert not settings.active_low
+
+    levels = {22: Value.INACTIVE, 11: Value.ACTIVE, 26: Value.ACTIVE}
+    monkeypatch.setattr(
+        first, "get_values", lambda pins: [levels[pin] for pin in pins], raising=False
+    )
+    assert await inputs.read() == InputReading(switch_closed=True)
+
+
 @pytest.mark.parametrize(
     ("code", "message"),
     [(errno.EBUSY, "belegt"), (errno.EACCES, "Gruppe gpio"), (errno.ENOENT, "gpiochip0")],
@@ -166,6 +242,9 @@ def test_request_errors_are_explained(
     monkeypatch.setattr(gpiod, "request_lines", request_lines)
     with pytest.raises(HardwareUnavailableError, match=message):
         open_gpio_relays(chip="/dev/gpiochip0")
+    with pytest.raises(HardwareUnavailableError, match=message) as error:
+        open_gpio_inputs(chip="/dev/gpiochip0")
+    assert code != errno.EBUSY or "die Eingänge" in str(error.value)
 
 
 class FakeChip:

@@ -524,3 +524,176 @@ Der Import stellt die Einstellungen wieder auf die Werte aus dem Schrank.
 
 **Fertig, wenn:** Die Tests für die Reifeprogramme sind grün (CI), und am Test-Pi läuft
 `dryaging2` im Zeitraffer mit den Phasenwechseln wie oben durch.
+
+## 2.7 Überwachung und Ereignisse
+
+Dass Grenzwerte, Befeuchterprüfung, USV, Netzwächter und Schalter wie bei Pi-Ager
+melden, prüfen die automatischen Tests gegen Pi-Agers Originalcode, und ein Test löst im
+simulierten Schrank jeden Alarm einmal aus. Am Test-Pi geht es darum, die Alarme mit den
+eigenen Einstellungen auszulösen und sie im Log und in der Ereignistabelle zu sehen. Dazu
+reicht wieder der Simulator; wer mag, prüft zum Schluss die echten Eingänge mit einem
+Steckbrückenkabel.
+
+### Aufspielen und Einstellungen neu übernehmen
+
+Dieser Schritt bringt eine neue systemd-Einheit mit, die den Pi bei schwachem USV-Akku
+herunterfährt. `deploy.sh` richtet sie ein. Der Import nimmt jetzt auch Überwachung,
+Schalter und Summer mit und stellt die Test-Einstellungen aus 2.6 zurück:
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+ssh -t pi@reifeos-test.local
+systemctl is-active reifeos-poweroff.path       # erwartet: active
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo -u reifeos reifeos climate
+```
+
+Ist `/tmp/pi-ager.sqlite3` nach einem Neustart des Pi weg, die Kopie wie in 2.3 noch
+einmal hinüberkopieren. Mit den Einstellungen aus dem Schrank stehen unten diese Zeilen:
+
+```text
+  Grenzwerte      Alarm unter 0,0 °C und über 35,0 °C (Mittel von 40 min), erneut erst nach 3,0 °C Abstand
+  Feuchteprüfung  aus
+  USV             fährt herunter, wenn der Akku schwach ist
+  Schalter        offen: Licht an und UV-Licht aus
+  Summer          short bei ups_battery_low, power_failed
+```
+
+Die Werte müssen zu Pi-Agers Einstellungsseite passen, die Summer-Zeile zur Spalte
+„Alarm“ der Benachrichtigungen. Der Schalter ist wie bei Pi-Ager ein Türkontakt: offen
+heißt Tür auf, dann geht das Licht an und das UV-Licht aus. Im Simulator ist er zu
+Beginn offen, und ohne angeschlossenen Schalter liest ReifeOS den Eingang auch am echten
+Pi als offen. Das Licht ist dann an. Das gilt genauso am Schrank, falls dort an GPIO 22
+nichts angeschlossen ist.
+
+### Jeden Alarm im Simulator auslösen
+
+Damit die Alarme in wenigen Minuten kommen, läuft der Simulator zehnmal so schnell, und
+ein paar Einstellungen werden zum Testen verstellt: Grenzwerte 12 °C und 15 °C mit dem
+Mittel über eine Minute, Betriebsart 1 (mit Befeuchter) und Befeuchterprüfung an. Der
+simulierte Befeuchter ist kaputt, er läuft, aber es kommt keine Feuchte heraus.
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   [simulator]  speed = 10.0
+#   [core]       measure_interval_s = 1.0
+sudo -u reifeos reifeos settings set climate '{"mode": 1}'
+sudo -u reifeos reifeos settings set monitoring '{"temperature_low": 12, "temperature_high": 15, "temperature_average_min": 1, "humidity_average_min": 1, "humidifier_check": true}'
+sudo -u reifeos reifeos simulate humidifier broken
+sudo systemctl start reifeos
+journalctl -u reifeos -f | grep -E "Event|Relay light|Buzzer|Shutdown"
+```
+
+Erwartet, gleich nach dem Start (der simulierte Schrank beginnt bei 20 °C, der Schalter
+ist offen):
+
+```text
+Relay light on (switch)
+Event temperature_high: Die Temperatur im Schrank hat die Obergrenze von 15,0 °C erreicht: 20,00 °C im Mittel der letzten 1 min.
+```
+
+Nach einer Minute, und dann jede Minute wieder (zehn simulierte Minuten):
+
+```text
+Event humidifier_failure: Die Feuchte bleibt seit 10 min mehr als 10,0 % unter dem Sollwert von 75,0 % (53,6 % im Mittel): vielleicht arbeitet der Befeuchter nicht.
+```
+
+Nach knapp zwei Minuten, wenn der Schrank unter 12 °C abgekühlt ist:
+
+```text
+Event temperature_low: Die Temperatur im Schrank hat die Untergrenze von 12,0 °C erreicht: 11,91 °C im Mittel der letzten 1 min.
+```
+
+Dann in einer zweiten SSH-Sitzung Schalter, Strom und USV umschalten, jeweils ein paar
+Sekunden Abstand:
+
+```sh
+sudo -u reifeos reifeos simulate switch closed    # Tür zu
+sudo -u reifeos reifeos simulate power failed     # Stromausfall
+sudo -u reifeos reifeos simulate battery low      # USV-Akku schwach
+sudo -u reifeos reifeos simulate power ok
+sudo -u reifeos reifeos simulate battery ok
+sudo -u reifeos reifeos simulate switch open      # Tür auf
+```
+
+Erwartet, in dieser Reihenfolge:
+
+```text
+Relay light off (switch)
+Event switch_closed: Der Schalter ist geschlossen.
+Event power_failed: Die Stromversorgung ist ausgefallen.
+Buzzer: power_failed
+Event ups_battery_low: Die USV meldet einen schwachen Akku. Der Raspberry Pi fährt herunter. {'shutdown': True}
+Buzzer: ups_battery_low
+Shutdown requested, but not possible here (simulator)
+Event power_restored: Die Stromversorgung ist wieder da.
+Event ups_battery_ok: Der Akku der USV ist wieder in Ordnung.
+Relay light on (switch)
+Event switch_opened: Der Schalter ist offen.
+```
+
+Der schwache Akku kommt wie bei Pi-Ager erst nach drei Runden mit derselben Lesung, hier
+zwei bis drei Sekunden später als die anderen (im Normalbetrieb mit 10 s pro Runde gut
+20 Sekunden). Herunterfahren tut der Pi im Simulator nicht, dort steht nur der
+Hinweis. Steht noch `gpio_relays = true` aus 2.4, schaltet das Licht-Relais mit, und
+ein Summer an GPIO 13 piept dreimal kurz für Stromausfall und schwachen Akku. Zum
+Schluss die Ereignistabelle:
+
+```sh
+sudo -u reifeos reifeos events
+```
+
+Dort stehen dieselben Ereignisse mit Uhrzeit und Stufe (Alarm, Warnung, Info), dazu
+`service_started` vom Start des Dienstes.
+
+### Echte Eingänge und Summer (wer mag)
+
+Die Eingänge sind aktiv bei 0 V: Ein Steckbrückenkabel vom Eingang an Masse (GND) ist
+dasselbe wie ein geschlossener Schalter, ein schwacher Akku oder ein Stromausfall. Sonst
+hält der Pi sie über seinen internen Widerstand auf 3,3 V. Die Pins genau abzählen: Pin
+17 daneben ist 3,3 V, Pin 16 ein Relais-Ausgang, beide dürfen nicht an Masse.
+
+| Eingang | GPIO | Pin | Masse daneben |
+| --- | --- | --- | --- |
+| Schalter (Türkontakt) | 22 | 15 | Pin 14 |
+| USV, Akku schwach | 11 | 23 | Pin 25 |
+| Netzwächter, Strom weg | 26 | 37 | Pin 39 |
+
+```sh
+reifeos inputs --watch
+```
+
+Erwartet zuerst `Schalter (GPIO 22): offen, USV-Akku (GPIO 11): in Ordnung, Strom
+(GPIO 26): da`. Pin 15 mit Pin 14 verbinden: eine neue Zeile mit `Schalter (GPIO 22):
+geschlossen`, beim Abziehen wieder `offen`. Genauso Pin 23 an Pin 25 und Pin 37 an Pin 39.
+Ende mit Ctrl+C. Der Befehl liest die GPIOs direkt; läuft der Dienst mit dem Simulator,
+sind sie frei.
+
+Wer einen Summer zur Hand hat, schließt ihn an GPIO 13 (Pin 33) an, so wie er im
+Schrank angeschlossen ist. Steht `gpio_relays = true`, belegt der Dienst den Summer,
+dann vorher `sudo systemctl stop reifeos`.
+
+```sh
+reifeos buzzer          # dreimal kurz (short)
+reifeos buzzer long     # dreimal lang, 24 Sekunden
+```
+
+### Zurückstellen
+
+```sh
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos simulate reset
+sudo nano /etc/reifeos/reifeos.toml
+#   [simulator]  speed = 1.0
+#   [core]       measure_interval_s = 10.0
+sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
+sudo systemctl start reifeos
+```
+
+Der Import stellt Betriebsart und Überwachung wieder auf die Werte aus dem Schrank,
+`simulate reset` den simulierten Schrank auf normal.
+
+**Fertig, wenn:** Die Tests für Überwachung und Ereignisse sind grün (CI), und am Test-Pi
+erscheint jeder Alarm, den `reifeos simulate` auslöst, im Log und in `reifeos events`.

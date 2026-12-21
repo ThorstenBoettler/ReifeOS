@@ -3,14 +3,17 @@ import asyncio
 import contextlib
 import sqlite3
 from collections.abc import AsyncIterator, Callable, Mapping
+from pathlib import Path
 
 import pytest
 
 from reifeos.config import CoreSettings
+from reifeos.control.switch import SwitchAction, SwitchRule
 from reifeos.core import CabinetStatus, ControlEvent, Core, Supervisor
 from reifeos.db import Database, history
-from reifeos.hardware import ClimateReading, Hardware, Relay, SensorError
+from reifeos.hardware import ClimateReading, Hardware, InputReading, Relay, SensorError
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
+from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControl, write_control
 
 FAST = CoreSettings(
     measure_interval_s=0.01,
@@ -297,3 +300,133 @@ async def test_core_reads_the_current_sensor_and_logs_strategy_events(db: Databa
     assert core.status.compressor_current is None
     assert core.status.failed_sensors == {"current_sensor"}
     assert not core.status.safe_state
+
+
+class LightsStrategy:
+    """Test strategy: UV light on, light off, cooling on."""
+
+    def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
+        return {Relay.UV: True, Relay.LIGHT: False, Relay.COOLING: True}
+
+
+class CountingMonitor:
+    def __init__(self) -> None:
+        self.seen: list[CabinetStatus] = []
+
+    def check(self, status: CabinetStatus) -> list[ControlEvent]:
+        self.seen.append(status)
+        return [ControlEvent("monitor_test", "info", "geprüft", {"n": len(self.seen)})]
+
+
+async def relay_reasons(db: Database) -> list[tuple[str, bool, str]]:
+    changes = await db.read(lambda c: history.relay_changes(c, 0, 2**40))
+    return [(c.relay, c.state, c.reason) for c in changes]
+
+
+async def test_the_switch_turns_the_light_on_and_the_uv_light_off(
+    tmp_path: Path, db: Database
+) -> None:
+    control = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, control_file=control)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    rule = SwitchRule(light=SwitchAction.OPEN, uv=SwitchAction.OPEN)
+    core = make_core(hardware, db, strategy=LightsStrategy(), outputs=rule)
+
+    await core.read_inputs()  # the switch is open: light on at once
+    assert core.status.inputs == InputReading()
+    await core.measure_once()
+    await core.control_once()
+    assert cabinet.relays[Relay.LIGHT] and not cabinet.relays[Relay.UV]
+    assert cabinet.relays[Relay.COOLING]
+
+    write_control(control, SimulatorControl(switch_closed=True))
+    await core.read_inputs()  # the switch closes: what the control asked for
+    assert not cabinet.relays[Relay.LIGHT] and cabinet.relays[Relay.UV]
+    await core.read_inputs()  # nothing changed, nothing switched
+    assert await relay_reasons(db) == [
+        ("light", True, "switch"),
+        ("cooling", True, "control"),
+        ("light", False, "switch"),
+        ("uv", True, "switch"),
+    ]
+    assert core.status.relays[Relay.UV]
+
+
+async def test_without_a_rule_the_switch_only_shows_in_the_status(
+    tmp_path: Path, db: Database
+) -> None:
+    control = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, control_file=control)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    core = make_core(hardware, db, strategy=LightsStrategy())
+    await core.measure_once()
+    await core.control_once()
+    write_control(control, SimulatorControl(switch_closed=True, power_failed=True))
+    await core.read_inputs()
+    assert core.status.inputs == InputReading(switch_closed=True, power_failed=True)
+    assert cabinet.relays[Relay.UV] and not cabinet.relays[Relay.LIGHT]
+
+
+async def test_safe_state_ignores_the_switch_but_the_monitor_keeps_watching(
+    tmp_path: Path, db: Database
+) -> None:
+    control = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, control_file=control)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    rule = SwitchRule(light=SwitchAction.OPEN)
+    monitor = CountingMonitor()
+    core = make_core(hardware, db, strategy=LightsStrategy(), outputs=rule, monitor=monitor)
+    cabinet.fail("climate")
+    for _ in range(3):
+        await core.measure_once()
+    assert core.status.safe_state
+    await core.read_inputs()  # switch open, but all relays stay off
+    await core.control_once()
+    assert not any(cabinet.relays.values())
+    assert len(monitor.seen) == 1  # the monitor still looks (e.g. at the UPS)
+    assert "monitor_test" in await event_kinds(db)
+
+    cabinet.repair("climate")
+    await core.measure_once()
+    await core.control_once()
+    assert cabinet.relays[Relay.LIGHT] and cabinet.relays[Relay.UV]
+
+
+async def test_failing_inputs_are_reported_like_a_sensor(db: Database) -> None:
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    core = make_core(hardware, db, outputs=SwitchRule(light=SwitchAction.OPEN))
+    await core.read_inputs()
+    assert cabinet.relays[Relay.LIGHT]
+    cabinet.fail("inputs")
+    for _ in range(3):
+        await core.read_inputs()
+    assert core.status.failed_sensors == {"inputs"}
+    assert not core.status.safe_state
+    assert core.status.inputs == InputReading()  # the last reading stays
+    assert cabinet.relays[Relay.LIGHT]
+    events = await db.read(history.events)
+    assert (events[0].kind, events[0].severity, events[0].data) == (
+        "sensor_failed",
+        "warning",
+        {"sensor": "inputs"},
+    )
+
+
+async def test_the_inputs_task_runs_with_the_core(tmp_path: Path, db: Database) -> None:
+    control = tmp_path / CONTROL_FILENAME
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0, control_file=control)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    settings = FAST.model_copy(update={"input_interval_s": 0.005})
+    supervisor = Supervisor(on_crash=None, min_backoff_s=0.01)
+    rule = SwitchRule(uv=SwitchAction.CLOSED)
+    core = Core(settings, hardware, db, LightsStrategy(), supervisor, outputs=rule)
+    async with running(core):
+        await wait_until(lambda: cabinet.relays[Relay.UV])
+        write_control(control, SimulatorControl(switch_closed=True))
+        await wait_until(lambda: not cabinet.relays[Relay.UV])
+    hardware_without = build_simulated_hardware(cabinet, inputs=False)
+    core = make_core(hardware_without, db)
+    async with running(core):
+        await wait_until(lambda: core.status.measured_at is not None)
+    assert core.status.inputs is None

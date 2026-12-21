@@ -14,7 +14,9 @@ inputs are the relay states:
 * core temperatures of the meat follow the cabinet temperature with a delay;
 * the meat on the scales loses weight faster the drier the air is;
 * the current sensor measures the running compressor; a fault
-  (:class:`~reifeos.config.CompressorFault`) lets it not start or not stop.
+  (:class:`~reifeos.config.CompressorFault`) lets it not start or not stop;
+* switch, UPS and power monitor, a broken humidifier and the compressor fault can be
+  changed while the service runs (:mod:`reifeos.hardware.simulator_control`).
 
 Between two relay changes the inputs are constant, so every step uses the exact
 solution of the linear equations; sub-steps of at most a minute keep the coupling
@@ -22,12 +24,14 @@ between temperature, meat and weight accurate. Time can run faster than real tim
 (``speed``) for quick runs of whole aging programs.
 """
 
+import logging
 import math
 import random
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
+from pathlib import Path
 from types import MappingProxyType
 
 from reifeos.config import CompressorFault
@@ -35,9 +39,13 @@ from reifeos.hardware.interfaces import (
     ClimateReading,
     DisplayState,
     Hardware,
+    InputReading,
     Relay,
     SensorError,
 )
+from reifeos.hardware.simulator_control import SimulatorControlError, read_control
+
+logger = logging.getLogger(__name__)
 
 MAX_STEP_S = 60.0
 
@@ -99,6 +107,10 @@ class SimulatedCabinet:
     started_at: float = field(default_factory=time.time)
     """Unix time at the start of the simulation, the base of :meth:`wall_time`."""
     compressor_fault: CompressorFault = CompressorFault.NONE
+    humidifier_fault: bool = False
+    """The humidifier relay switches, but no moisture comes out."""
+    control_file: Path | None = None
+    """Inputs and faults to change while running (``reifeos simulate``)."""
 
     def __post_init__(self) -> None:
         p = self.parameters
@@ -116,6 +128,12 @@ class SimulatedCabinet:
         self._failed: set[str] = set()
         self.tare_offsets = [0.0] * self.scale_count
         self._last_clock = self.clock()
+        self.inputs = InputReading()
+        self.buzzer_on = False
+        self.beeps = 0
+        """How often the buzzer was switched on."""
+        self._configured_fault = self.compressor_fault
+        self._control_stamp: tuple[int, int, int] | None = None
 
     # --- time ----------------------------------------------------------------
 
@@ -177,7 +195,7 @@ class SimulatedCabinet:
         if exhaust:
             rate += 1 / p.tau_exhaust_s
             weighted += p.ambient_humidity / p.tau_exhaust_s
-        if on[Relay.HUMIDIFIER]:
+        if on[Relay.HUMIDIFIER] and not self.humidifier_fault:
             weighted += p.humidifier_rate
         if on[Relay.DEHUMIDIFIER]:
             weighted -= p.dehumidifier_rate
@@ -192,6 +210,47 @@ class SimulatedCabinet:
         dryness = 1 - s.humidity / 100
         factor = math.exp(-p.weight_loss_per_hour * dryness * dt / 3600)
         s.weights = [w * factor for w in s.weights]
+
+    # --- inputs and faults changed while running -------------------------------------
+
+    def poll_control(self) -> None:
+        """Take over a changed control file (cheap if it did not change)."""
+        if self.control_file is None:
+            return
+        try:
+            info = self.control_file.stat()
+        except FileNotFoundError:
+            stamp = None
+        except OSError as exc:
+            logger.warning("Simulator control file %s: %s", self.control_file, exc)
+            return
+        else:
+            stamp = (info.st_ino, info.st_mtime_ns, info.st_size)  # a new file per write
+        if stamp == self._control_stamp:
+            return
+        self._control_stamp = stamp  # a broken file is reported once, not on every poll
+        try:
+            control = read_control(self.control_file)
+        except SimulatorControlError as exc:
+            logger.warning("Simulator control file ignored: %s", exc)
+            return
+        self.update()  # what happened until now happened with the old faults
+        self.inputs = InputReading(
+            switch_closed=control.switch_closed,
+            battery_low=control.battery_low,
+            power_failed=control.power_failed,
+        )
+        self.humidifier_fault = control.humidifier_broken
+        fault = control.compressor_fault
+        self.compressor_fault = self._configured_fault if fault is None else fault
+        logger.info(
+            "Simulator: switch %s, UPS battery %s, power %s, humidifier %s, compressor %s",
+            "closed" if control.switch_closed else "open",
+            "low" if control.battery_low else "ok",
+            "failed" if control.power_failed else "ok",
+            "broken" if control.humidifier_broken else "ok",
+            self.compressor_fault,
+        )
 
     # --- failures -----------------------------------------------------------------
 
@@ -306,6 +365,27 @@ class SimCurrentSensor:
         return round(abs(cab.jitter(current, p.current_noise)), 2)
 
 
+class SimInputs:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+
+    async def read(self) -> InputReading:
+        self._cabinet.check("inputs")
+        self._cabinet.poll_control()
+        return self._cabinet.inputs
+
+
+class SimBuzzer:
+    def __init__(self, cabinet: SimulatedCabinet) -> None:
+        self._cabinet = cabinet
+
+    async def set(self, on: bool) -> None:
+        cab = self._cabinet
+        if on and not cab.buzzer_on:
+            cab.beeps += 1
+        cab.buzzer_on = on
+
+
 class SimCamera:
     def __init__(self, cabinet: SimulatedCabinet) -> None:
         self._cabinet = cabinet
@@ -322,6 +402,8 @@ def build_simulated_hardware(
     display: bool = True,
     camera: bool = True,
     current_sensor: bool = True,
+    inputs: bool = True,
+    buzzer: bool = True,
 ) -> Hardware:
     """Wire up simulated devices around ``cabinet``."""
     return Hardware(
@@ -333,6 +415,8 @@ def build_simulated_hardware(
         display=SimDisplay(cabinet) if display else None,
         camera=SimCamera(cabinet) if camera else None,
         current_sensor=SimCurrentSensor(cabinet) if current_sensor else None,
+        inputs=SimInputs(cabinet) if inputs else None,
+        buzzer=SimBuzzer(cabinet) if buzzer else None,
         clock=cabinet.now,
         wall_clock=cabinet.wall_time,
     )

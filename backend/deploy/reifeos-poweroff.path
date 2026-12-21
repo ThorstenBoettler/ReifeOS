@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Fährt den Raspberry Pi herunter, wenn der ReifeOS-Dienst es anfordert: bei schwachem
+# USV-Akku, falls shutdown_on_battery_low eingeschaltet ist (wie Pi-Ager shutdown_on_batlow).
+# Der Dienst selbst hat keine Root-Rechte; er legt nur /run/reifeos/poweroff an.
+# deploy/install.sh installiert die Unit nach /etc/systemd/system/ und schaltet sie ein.
+
+[Unit]
+Description=ReifeOS: Herunterfahren auf Anforderung des Dienstes
+
+[Path]
+PathExists=/run/reifeos/poweroff
+Unit=reifeos-poweroff.service
+
+[Install]
+WantedBy=multi-user.target

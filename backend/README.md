@@ -119,8 +119,8 @@ sudo -u reifeos reifeos settings set timers '{"exhaust": {"on_s": 60, "off_s": 1
 sudo systemctl restart reifeos           # übernimmt die Änderung
 ```
 
-`settings set` ändert nur die genannten Werte (`climate`, `timers`, `defrost` oder
-`compressor_check`), prüft sie wie jede andere Änderung und speichert sie als eigene
+`settings set` ändert nur die genannten Werte (`climate`, `timers`, `defrost`,
+`compressor_check`, `monitoring`, `switch` oder `buzzer`), prüft sie wie jede andere Änderung und speichert sie als eigene
 ReifeOS-Einstellung, die Vorrang vor dem Pi-Ager-Import hat. Die Zeiten der Timer stehen
 in Sekunden, wie bei Pi-Ager.
 
@@ -160,8 +160,8 @@ Bewusst anders als bei Pi-Ager:
   eine Runde (10 s) früher.
 - Pi-Agers Hauptschalter „Pi-Ager aus“, der ein laufendes Abtauen beendet, gibt es in
   ReifeOS noch nicht.
-- Noch nicht dabei: der Schalter am Schrank (Schritt 2.7) und das Licht von Hand für
-  zehn Minuten (Display und API, Schritte 2.10 und 3.2).
+- Noch nicht dabei: das Licht von Hand für zehn Minuten (Display und API, Schritte 2.10
+  und 3.2). Den Schalter am Schrank gibt es seit Schritt 2.7 (siehe unten).
 
 ## Reifeprogramme
 
@@ -211,23 +211,98 @@ geschriebene Werte, Phase und Stunde müssen gleich sein. Bewusst anders:
 - Läuft beim Import ein Programm in Pi-Ager, setzt ReifeOS es in derselben Phase und
   Stunde fort.
 
+## Überwachung, Schalter und Summer
+
+Seit Schritt 2.7 wacht der Dienst über den Schrank, wie Pi-Ager. Jede Meldung landet als
+Ereignis in der Datenbank (Tabelle `events`, die letzten zeigt `reifeos events`) und im
+Log (`journalctl -u reifeos | grep Event`); Benachrichtigungen per Mail, Pushover oder
+Telegram kommen später dazu.
+
+- **Grenzwerte:** Liegt das Mittel der Temperatur (Pi-Ager: die letzten 40 Minuten, eine
+  Messung pro Minute) unter `temperature_low` oder über `temperature_high`, meldet der
+  Dienst den Alarm `temperature_low` oder `temperature_high`. Wieder gemeldet wird erst,
+  wenn die Temperatur zwischendurch um `temperature_hysteresis` zurück war.
+- **Befeuchter:** Mit `humidifier_check` meldet er die Warnung `humidifier_failure`, wenn
+  das Mittel der Feuchte `humidifier_check_delay_min` Minuten lang mehr als
+  `humidifier_check_tolerance` Prozent unter dem Sollwert bleibt, und danach in diesem
+  Abstand wieder. In Betriebsart 0 (Kühlen, ohne Befeuchter) ruht die Prüfung.
+- **USV und Netzwächter:** Ein Signal der USV an GPIO 11 (Pin 23) meldet einen schwachen
+  Akku (`ups_battery_low`, nach drei gleichen Lesungen, wie Pi-Ager), ein Netzwächter an
+  GPIO 26 (Pin 37) den Stromausfall (`power_failed`), beide auch das Ende
+  (`ups_battery_ok`, `power_restored`). Mit `shutdown_on_battery_low` fährt der Pi bei
+  schwachem Akku nach 3 Sekunden herunter.
+- **Schalter:** Ein Schalter an GPIO 22 (Pin 15), meist ein Türkontakt, schaltet das Licht
+  ein und das UV-Licht aus: `light` und `uv` sagen, ob das gilt, solange er `open` oder
+  `closed` ist (`none`: gar nicht). Was die Regelung für Licht und UV-Licht will, gilt
+  sonst weiter. Jeder Wechsel ist ein Ereignis (`switch_closed`, `switch_opened`).
+- **Summer:** Ein Piezo an GPIO 13 (Pin 33) spielt bei den Ereignissen, die unter
+  `buzzer.events` stehen, eine Tonfolge (Pi-Ager: `short` und `long`).
+
+Alle Eingänge sind aktiv bei 0 V, wie bei Pi-Ager: Schalter geschlossen, Akku schwach und
+Strom weg heißen, der Eingang liegt an Masse. Die Einstellungen stehen unter
+`monitoring`, `switch` und `buzzer`, der Import übernimmt sie aus Pi-Ager. Fehlen sie,
+gelten die Werte eines neuen Pi-Ager: Grenzwerte 0 °C und 35 °C, keine
+Befeuchterprüfung, kein Herunterfahren, der Schalter schaltet nichts, der Summer bleibt
+still.
+
+```sh
+sudo -u reifeos reifeos climate                  # zeigt auch Überwachung, Schalter, Summer
+sudo -u reifeos reifeos events [--limit 50]      # die letzten Ereignisse
+sudo -u reifeos reifeos settings set monitoring '{"temperature_high": 20}'
+reifeos inputs [--watch]                         # Schalter, USV, Netzwächter ablesen
+reifeos buzzer [short]                           # eine Tonfolge spielen
+sudo -u reifeos reifeos simulate switch closed   # im Simulator: Schalter zu
+```
+
+`inputs` und `buzzer` lesen und schalten die GPIOs direkt, zum Verdrahten; läuft der
+Dienst mit echter Hardware, vorher `sudo systemctl stop reifeos`. Mit dem Simulator
+schaltet `reifeos simulate` Schalter (`switch open|closed`), USV-Akku
+(`battery ok|low`), Stromversorgung (`power ok|failed`), einen Befeuchter ohne Wirkung
+(`humidifier ok|broken`) und den Kompressor (`compressor config|ok|no_start|no_stop`)
+um, während der Dienst läuft; `reset` stellt alles zurück. So lässt sich jeder Alarm ohne
+die Teile auslösen. Der Simulator übernimmt es in unter einer Sekunde, ganz ohne
+Neustart (Datei `simulator.json` im Datenverzeichnis). Mit `gpio_relays = true` summt
+auch der echte Summer mit.
+
+Herunterfahren darf der Dienst als Benutzer `reifeos` nicht selbst. Er legt dafür die
+Datei `/run/reifeos/poweroff` an, und die systemd-Einheit
+[`reifeos-poweroff.path`](deploy/reifeos-poweroff.path) fährt den Pi herunter. Im
+Simulator steht stattdessen nur ein Hinweis im Log.
+
+Die Tests vergleichen Grenzwerte, Mittelwerte, Befeuchterprüfung, USV, Netzwächter und
+Schalter mit Pi-Agers Originalcode, der dafür unverändert in
+`tests/piager_monitoring_reference.py` liegt, und lösen im simulierten Schrank jeden
+Alarm einmal aus. Bewusst anders als bei Pi-Ager:
+
+- Schalter, USV und Netzwächter werden auch gelesen, wenn der Klimasensor ausfällt. Bei
+  Pi-Ager läuft die ganze Überwachung nur nach einer gültigen Messung; ohne Sensor
+  merkt er weder Stromausfall noch schwachen Akku.
+- Der Summer spielt in einer eigenen Aufgabe. Bei Pi-Ager wartet die Hauptschleife, bis
+  eine Tonfolge zu Ende ist (die lange dauert 24 Sekunden), und regelt so lange nicht.
+- Die Eingänge haben den internen Pull-up-Widerstand des Pi. Ein offener Eingang heißt
+  damit Schalter offen, Akku gut, Strom da. Pi-Ager setzt keinen, ein nicht
+  angeschlossener Eingang kann dort zufällig schalten.
+- Im sicheren Zustand bleiben alle Relais aus, auch das Licht bei offenem Schalter.
+- Herunterfahren über systemd statt mit `shutdown -h now` als root.
+
 ## Aufbau
 
 | Modul | Aufgabe |
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern (und vom Dienst das Reifeprogramm); sicherer Zustand bei Sensorausfall |
-| `control/` | Regelung, Timer, Abtauen, Stromprüfung und Reifeprogramme aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank, die Relais am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
+| `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
+| `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`) und die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
+| `iotest.py` | `reifeos simulate`, `reifeos inputs` und `reifeos buzzer` (`reifeos events` steht in `cli.py`) |
 | `db/` | SQLite-Zugriff, Migrationen und die Tabellenfunktionen |
 
 **Sicherer Zustand:** Fällt der Klimasensor des Schranks dreimal in Folge aus (Fehler
 oder Zeitüberschreitung) oder kommen keine Messungen mehr an, schaltet der Kern alle
 Relais aus, meldet einen Alarm und regelt erst wieder, wenn der Sensor liefert. Der
-Dienst läuft dabei weiter.
+Dienst läuft dabei weiter, und die Überwachung von Schalter, USV und Netzwächter auch.
 
 ## Import aus Pi-Ager
 
@@ -251,7 +326,9 @@ Der Verlauf wird nur in eine Datenbank ohne eigenen Verlauf übernommen; sonst m
 Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*`.
 Was ReifeOS davon schon nutzt, ordnet der Import gleich den eigenen Einstellungen zu,
 seit Schritt 2.3 die Regelung und die Feuchte-Offsets der Klimasensoren, seit Schritt 2.4
-die Timer, seit Schritt 2.5 Einschaltverzögerung, Abtauen und Stromprüfung. Ob das
+die Timer, seit Schritt 2.5 Einschaltverzögerung, Abtauen und Stromprüfung, seit
+Schritt 2.7 Überwachung, Schalter und Summer (welche Ereignisse eine Tonfolge spielen,
+steht bei Pi-Ager unter den Benachrichtigungen, Spalte „Alarm“). Ob das
 UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen, sondern in
 `current_values` (`status_uv_manual`); der Import nimmt diesen Wert mit. Fehlt er, etwa
 in einem Import von vor Schritt 2.4, bleibt das UV-Licht aus. Lief in Pi-Ager gerade eine

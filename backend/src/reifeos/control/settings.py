@@ -17,10 +17,14 @@ The timers of fans, light and UV light (step 2.4) are stored under ``timers``
 under ``defrost`` (:class:`DefrostSettings`), the check of the compressor with the
 current sensor under ``compressor_check`` (:class:`CompressorCheckSettings`).
 
+The monitoring, the switch and the buzzer (step 2.7) are stored under ``monitoring``,
+``switch`` and ``buzzer`` (:mod:`reifeos.control.monitoring_settings`).
+
 All of them come from the Pi-Ager import (:func:`settings_from_piager`,
 :func:`timers_from_piager`, :func:`defrost_from_piager`,
-:func:`compressor_check_from_piager`). A database that was imported before a step only
-has the ``piager.*`` keys; :func:`load` then maps them on the fly.
+:func:`compressor_check_from_piager`, :func:`monitoring_from_piager`,
+:func:`switch_from_piager`, :func:`buzzer_from_piager`). A database that was imported
+before a step only has the ``piager.*`` keys; :func:`load` then maps them on the fly.
 """
 
 import itertools
@@ -34,6 +38,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from reifeos.control.climate import ClimateParameters, Dehumidification, Mode, interpolate
 from reifeos.control.compressor_check import CompressorCheckParameters
 from reifeos.control.defrost import DefrostParameters
+from reifeos.control.monitoring_settings import (
+    BeepPatternSettings,
+    BuzzerSettings,
+    EventKind,
+    MonitoringSettings,
+    SwitchSettings,
+)
+from reifeos.control.switch import SwitchAction
 from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
 from reifeos.db import calibrations, settings
 from reifeos.db._common import JsonValue
@@ -42,6 +54,9 @@ CLIMATE_KEY = "climate"
 TIMERS_KEY = "timers"
 DEFROST_KEY = "defrost"
 COMPRESSOR_CHECK_KEY = "compressor_check"
+MONITORING_KEY = "monitoring"
+SWITCH_KEY = "switch"
+BUZZER_KEY = "buzzer"
 CLIMATE_SENSORS = ("climate", "climate_external")
 """Calibration entries of the two climate sensors (named like the core's sensors)."""
 
@@ -517,6 +532,121 @@ def compressor_check_from_piager(
         raise SettingsError(validation_message(exc)) from None
 
 
+def _config_fields(
+    values: Mapping[str, JsonValue], columns: Mapping[str, tuple[str, type]]
+) -> dict[str, JsonValue]:
+    """Fields from Pi-Ager's config; keys a Pi-Ager version does not have are left out."""
+    config = values.get("piager.config")
+    fields: dict[str, JsonValue] = {}
+    if not isinstance(config, dict):
+        return fields
+    for name, (key, kind) in columns.items():
+        value = _number(config.get(key))
+        if value is None:
+            continue
+        if kind is bool:
+            fields[name] = int(value) == 1
+        elif kind is int:
+            fields[name] = int(value)  # Pi-Ager reads them with int()
+        else:
+            fields[name] = value
+    return fields
+
+
+def monitoring_from_piager(values: Mapping[str, JsonValue]) -> MonitoringSettings:
+    """Limits, humidifier check, means and the UPS shutdown from Pi-Ager's config."""
+    columns = {
+        "temperature_low": ("internal_temperature_low_limit", float),
+        "temperature_high": ("internal_temperature_high_limit", float),
+        "temperature_hysteresis": ("internal_temperature_hysteresis", float),
+        "temperature_average_min": ("temp_avg_maxlen", int),
+        "humidity_average_min": ("hum_avg_maxlen", int),
+        "humidifier_check": ("check_monitoring_humidifier", bool),
+        "humidifier_check_delay_min": ("delay_monitoring_humidifier", int),
+        "humidifier_check_tolerance": ("tolerance_monitoring_humidifier", int),
+        "shutdown_on_battery_low": ("shutdown_on_batlow", bool),
+    }
+    try:
+        return MonitoringSettings.model_validate(_config_fields(values, columns))
+    except ValidationError as exc:
+        raise SettingsError(validation_message(exc)) from None
+
+
+PIAGER_SWITCH_ACTIONS = {0: SwitchAction.NONE, 1: SwitchAction.OPEN, 2: SwitchAction.CLOSED}
+
+
+def switch_from_piager(values: Mapping[str, JsonValue]) -> SwitchSettings:
+    """``switch_control_light`` and ``switch_control_uv_light`` (0, 1, 2)."""
+    fields = _config_fields(
+        values, {"light": ("switch_control_light", int), "uv": ("switch_control_uv_light", int)}
+    )
+    actions: dict[str, JsonValue] = {}
+    for name, number in fields.items():
+        assert isinstance(number, int)
+        if number not in PIAGER_SWITCH_ACTIONS:
+            raise SettingsError(f"{name}: Pi-Ager kennt nur 0, 1 und 2, nicht {number}")
+        actions[name] = PIAGER_SWITCH_ACTIONS[number].value
+    return SwitchSettings.model_validate(actions)
+
+
+PIAGER_EVENTS = {
+    "Int_Temp_Low_Limit": EventKind.TEMPERATURE_LOW,
+    "Int_Temp_High_Limit": EventKind.TEMPERATURE_HIGH,
+    "humidifier_failure": EventKind.HUMIDIFIER_FAILURE,
+    "ups_bat_low": EventKind.UPS_BATTERY_LOW,
+    "ups_bat_ok": EventKind.UPS_BATTERY_OK,
+    "powerfail": EventKind.POWER_FAILED,
+    "powergood": EventKind.POWER_RESTORED,
+    "switch_on": EventKind.SWITCH_CLOSED,
+    "switch_off": EventKind.SWITCH_OPENED,
+    "Defrost_started": EventKind.DEFROST_STARTED,
+    "Defrost_stopped": EventKind.DEFROST_STOPPED,
+    "cooler_turned_on_failure": EventKind.COMPRESSOR_NOT_RUNNING,
+    "cooler_turned_off_failure": EventKind.COMPRESSOR_NOT_STOPPING,
+}
+"""Pi-Ager's events (``config_messenger_event``) and their counterparts in ReifeOS."""
+
+
+def buzzer_from_piager(values: Mapping[str, JsonValue]) -> BuzzerSettings | None:
+    """Beep sequences (``config_alarm``) and the events that sound them.
+
+    An event sounds its sequence in Pi-Ager only if it is active and names one
+    (``config_messenger_event.alarm``). ``None`` if the import has neither table.
+    """
+    rows, events = values.get("piager.config_alarm"), values.get("piager.config_messenger_event")
+    if not isinstance(rows, list) and not isinstance(events, list):
+        return None
+    patterns: dict[str, BeepPatternSettings] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not isinstance(row.get("alarm"), str):
+            continue
+        numbers = [_number(row.get(c)) for c in ("replication", "high_time", "low_time", "sleep")]
+        repeat, on_s, off_s, pause_s = numbers
+        if repeat is None or on_s is None or off_s is None or pause_s is None:
+            raise SettingsError(f"Tonfolge ohne Zahlen: {row}")
+        try:
+            patterns[str(row["alarm"]).strip()] = BeepPatternSettings(
+                repeat=int(repeat), on_s=on_s, off_s=off_s, pause_s=pause_s
+            )
+        except ValidationError as exc:
+            raise SettingsError(f"Tonfolge {row['alarm']}: {validation_message(exc)}") from None
+    mapping: dict[str, JsonValue] = {}
+    for event in events if isinstance(events, list) else []:
+        if not isinstance(event, dict) or _number(event.get("active")) != 1:
+            continue
+        name, kind = event.get("alarm"), PIAGER_EVENTS.get(str(event.get("event")))
+        if isinstance(name, str) and name.strip() and kind is not None:
+            mapping[kind.value] = name.strip()
+    try:
+        return BuzzerSettings.model_validate(
+            {"patterns": {k: v.model_dump() for k, v in patterns.items()}, "events": mapping}
+            if patterns
+            else {"events": mapping}
+        )
+    except ValidationError as exc:
+        raise SettingsError(validation_message(exc)) from None
+
+
 def humidity_offsets_from_piager(values: Mapping[str, JsonValue]) -> dict[str, float]:
     """Humidity offsets of the sensors Pi-Ager had configured (table ``humidity_offset``)."""
     config, offsets = values.get("piager.config"), values.get("piager.humidity_offset")
@@ -566,6 +696,15 @@ class ControlSetup:
     compressor_check: CompressorCheckSettings | None = None
     """``None``: the compressor is not checked, even with a current sensor."""
     compressor_check_problem: str = ""
+    monitoring: MonitoringSettings | None = None
+    """``None``: nothing stored or imported, the monitoring runs with the defaults."""
+    monitoring_problem: str = ""
+    switch: SwitchSettings | None = None
+    """``None``: the switch does nothing with light and UV light."""
+    switch_problem: str = ""
+    buzzer: BuzzerSettings | None = None
+    """``None``: the default beep sequences, no event sounds one."""
+    buzzer_problem: str = ""
 
 
 def load(conn: sqlite3.Connection) -> ControlSetup:
@@ -592,6 +731,15 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
         compressor_check_from_piager,
         "die Prüfung des Kompressors",
     )
+    monitoring, monitoring_problem = _load_optional(
+        stored, MONITORING_KEY, MonitoringSettings, monitoring_from_piager, "die Überwachung"
+    )
+    switch, switch_problem = _load_optional(
+        stored, SWITCH_KEY, SwitchSettings, switch_from_piager, "den Schalter"
+    )
+    buzzer, buzzer_problem = _load_optional(
+        stored, BUZZER_KEY, BuzzerSettings, buzzer_from_piager, "den Summer"
+    )
     setup = ControlSetup(
         None,
         offsets,
@@ -601,6 +749,12 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
         defrost_problem=defrost_problem,
         compressor_check=check,
         compressor_check_problem=check_problem,
+        monitoring=monitoring,
+        monitoring_problem=monitoring_problem,
+        switch=switch,
+        switch_problem=switch_problem,
+        buzzer=buzzer,
+        buzzer_problem=buzzer_problem,
     )
     if CLIMATE_KEY in stored:
         try:
@@ -636,7 +790,7 @@ def _with_compressor_delay(stored: Mapping[str, JsonValue]) -> JsonValue:
     return climate
 
 
-def _load_optional[M: _Model](
+def _load_optional[M: BaseModel](
     stored: Mapping[str, JsonValue],
     key: str,
     model: type[M],
@@ -682,3 +836,8 @@ def save_humidity_offsets(
     for sensor in CLIMATE_SENSORS:
         if sensor in offsets:
             calibrations.save(conn, sensor, {"humidity_offset": offsets[sensor]}, ts)
+
+
+def save_model(conn: sqlite3.Connection, key: str, model: BaseModel, ts: int | None = None) -> None:
+    """Store settings under their own key (``monitoring``, ``switch``, ``buzzer``, ...)."""
+    settings.save(conn, {key: model.model_dump(mode="json")}, ts)

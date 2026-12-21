@@ -14,8 +14,15 @@
   arrives for too long (measure task stuck or crashing), control puts the cabinet into
   the safe state as well, so a relay can never stay on unattended.
 * **store** writes the latest values to the database every ``store_interval_s``.
+* **inputs** reads switch, UPS and power monitor every ``input_interval_s`` (if the
+  hardware has them). An output rule (the switch, :mod:`reifeos.control.switch`) may
+  change the relays the strategy asked for; the core applies it to every decision and
+  again as soon as the switch changes.
 
-The service adds a task that runs the aging program (:mod:`reifeos.control.program_runner`).
+After every measurement round a monitor (:mod:`reifeos.control.monitoring`) looks at the
+cabinet, also in the safe state, and its findings go to the event log. The service adds
+a task that runs the aging program (:mod:`reifeos.control.program_runner`) and one that
+plays the buzzer (:mod:`reifeos.control.alarms`).
 
 Measuring and controlling never depend on the database: if writing fails, it is logged
 and the cabinet keeps running.
@@ -36,7 +43,14 @@ from reifeos.core.supervisor import Supervisor, TaskSpec
 from reifeos.db import Database, history
 from reifeos.db._common import JsonValue
 from reifeos.db.history import Measurement, Severity
-from reifeos.hardware import ClimateReading, DisplayState, Hardware, Relay, SensorError
+from reifeos.hardware import (
+    ClimateReading,
+    DisplayState,
+    Hardware,
+    InputReading,
+    Relay,
+    SensorError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +89,22 @@ class EventSource(Protocol):
         ...
 
 
+class Monitor(Protocol):
+    """Looks at the cabinet after every measurement round."""
+
+    def check(self, status: CabinetStatus) -> list[ControlEvent]:
+        """What it found, oldest first."""
+        ...
+
+
+class OutputRule(Protocol):
+    """Changes the relays the strategy asked for, from the inputs (the switch)."""
+
+    def outputs(
+        self, desired: Mapping[Relay, bool], inputs: InputReading | None
+    ) -> dict[Relay, bool]: ...
+
+
 class HoldAllOff:
     """Keeps every relay off."""
 
@@ -92,6 +122,10 @@ class Core:
         supervisor: Supervisor | None = None,
         humidity_offsets: Mapping[str, float] | None = None,
         tasks: Sequence[TaskSpec] = (),
+        *,
+        events: EventLog | None = None,
+        monitor: Monitor | None = None,
+        outputs: OutputRule | None = None,
     ) -> None:
         self.settings = settings
         self.hardware = hardware
@@ -100,7 +134,11 @@ class Core:
         self.humidity_offsets = dict(humidity_offsets or {})
         """Percent RH added to the readings of ``climate`` and ``climate_external``."""
         self.status = CabinetStatus()
-        self.events = EventLog(db)
+        self.events = events or EventLog(db)
+        self.monitor = monitor
+        self.outputs = outputs
+        self._desired = dict.fromkeys(Relay, False)
+        """What the strategy asked for, before the output rule."""
         self._supervisor = supervisor or Supervisor(on_crash=self._report_crash)
         self._tasks = list(tasks)
         """More tasks to keep running next to measure, control and store."""
@@ -115,16 +153,15 @@ class Core:
     async def run(self, stop: asyncio.Event) -> None:
         """Run until ``stop`` is set. The relays are off before and after."""
         await self._switch_all_off("startup")
+        tasks = [
+            TaskSpec("measure", self._measure_loop),
+            TaskSpec("control", self._control_loop),
+            TaskSpec("store", self._store_loop),
+        ]
+        if self.hardware.inputs is not None:
+            tasks.append(TaskSpec("inputs", self._inputs_loop))
         try:
-            await self._supervisor.run(
-                [
-                    TaskSpec("measure", self._measure_loop),
-                    TaskSpec("control", self._control_loop),
-                    TaskSpec("store", self._store_loop),
-                    *self._tasks,
-                ],
-                stop,
-            )
+            await self._supervisor.run([*tasks, *self._tasks], stop)
         finally:
             await self._switch_all_off("shutdown")
 
@@ -188,6 +225,22 @@ class Core:
             self.status.failed_sensors.discard(sensor)
             await self.events.emit("sensor_recovered", "info", data={"sensor": sensor})
         return value
+
+    async def _inputs_loop(self) -> None:
+        while True:
+            await self.read_inputs()
+            await asyncio.sleep(self.settings.input_interval_s)
+
+    async def read_inputs(self) -> None:
+        """Read switch, UPS and power monitor; apply the output rule if the switch changed."""
+        assert self.hardware.inputs is not None
+        reading = await self._read("inputs", self.hardware.inputs.read())
+        if reading is None:
+            return
+        previous, self.status.inputs = self.status.inputs, reading
+        changed = previous is None or previous.switch_closed != reading.switch_closed
+        if changed and self.outputs is not None and not self.status.safe_state:
+            await self._switch_to(self._wanted(), "switch")
 
     def _calibrated(self, sensor: str, reading: ClimateReading | None) -> ClimateReading | None:
         offset = self.humidity_offsets.get(sensor, 0.0)
@@ -253,15 +306,28 @@ class Core:
             await self.control_once()
 
     async def control_once(self) -> None:
-        """Apply the strategy's decision once (nothing happens in the safe state)."""
-        if self.status.safe_state:
-            return
-        await self._apply(self.strategy.decide(self.status), "control")
-        if isinstance(self.strategy, EventSource):
-            for event in self.strategy.take_events():
+        """Apply the strategy's decision once (not in the safe state), then let the
+        monitor look at the cabinet."""
+        if not self.status.safe_state:
+            await self._apply(self.strategy.decide(self.status), "control")
+            if isinstance(self.strategy, EventSource):
+                for event in self.strategy.take_events():
+                    await self.events.emit(event.kind, event.severity, event.message, event.data)
+        if self.monitor is not None:
+            for event in self.monitor.check(self.status):
                 await self.events.emit(event.kind, event.severity, event.message, event.data)
 
     async def _apply(self, desired: Mapping[Relay, bool], reason: str) -> None:
+        """What the strategy asked for (relays not listed stay), through the output rule."""
+        self._desired.update(desired)
+        await self._switch_to(self._wanted(), reason)
+
+    def _wanted(self) -> dict[Relay, bool]:
+        if self.outputs is None:
+            return dict(self._desired)
+        return self.outputs.outputs(self._desired, self.status.inputs)
+
+    async def _switch_to(self, desired: Mapping[Relay, bool], reason: str) -> None:
         async with self._relay_lock:
             relays = self.hardware.relays
             changes = []
@@ -273,6 +339,7 @@ class Core:
         await self._record_relay_changes(changes, reason)
 
     async def _switch_all_off(self, reason: str) -> None:
+        self._desired = dict.fromkeys(Relay, False)
         async with self._relay_lock:
             relays = self.hardware.relays
             changes = [(relay, False) for relay, on in relays.states().items() if on]

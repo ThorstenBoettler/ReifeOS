@@ -8,19 +8,21 @@ from reifeos.config import HardwareBackend, Settings
 from reifeos.hardware import gpio
 from reifeos.hardware.climate import I2CClimateSensor
 from reifeos.hardware.i2c import I2CBus
-from reifeos.hardware.interfaces import Hardware, Relay, RelayBoard
+from reifeos.hardware.interfaces import Buzzer, Hardware, Relay, RelayBoard
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
     build_simulated_hardware,
 )
+from reifeos.hardware.simulator_control import CONTROL_FILENAME
 
 
 class MirroredRelays:
     """Relays that switch a second board along with the first one.
 
     The simulator with ``gpio_relays``: the simulated cabinet reacts to the relays, and
-    the real ones on the GPIO header click along. The states are the first board's.
+    the real ones on the GPIO header click along (the buzzer beeps along as well). The
+    states are the first board's.
     """
 
     def __init__(self, primary: RelayBoard, mirror: RelayBoard) -> None:
@@ -39,6 +41,18 @@ class MirroredRelays:
         await self.mirror.all_off()
 
 
+class MirroredBuzzer:
+    """A buzzer that switches a second one along, like :class:`MirroredRelays`."""
+
+    def __init__(self, primary: Buzzer, mirror: Buzzer) -> None:
+        self.primary = primary
+        self.mirror = mirror
+
+    async def set(self, on: bool) -> None:
+        await self.primary.set(on)
+        await self.mirror.set(on)
+
+
 def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
     """The simulated cabinet as configured, plus the cabinet itself for tests."""
     hw, sim = settings.hardware, settings.simulator
@@ -52,6 +66,7 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
         noise=sim.noise,
         speed=sim.speed,
         compressor_fault=sim.compressor_fault,
+        control_file=settings.data_dir / CONTROL_FILENAME,
     )
     hardware = build_simulated_hardware(
         cabinet,
@@ -62,7 +77,11 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
     )
     if sim.gpio_relays:
         real = gpio.open_gpio_relays(active_low=hw.relays_active_low)
-        hardware = dataclasses.replace(hardware, relays=MirroredRelays(hardware.relays, real))
+        assert hardware.buzzer is not None
+        buzzer = MirroredBuzzer(hardware.buzzer, gpio.open_gpio_buzzer())
+        hardware = dataclasses.replace(
+            hardware, relays=MirroredRelays(hardware.relays, real), buzzer=buzzer
+        )
     return hardware, cabinet
 
 
@@ -87,7 +106,13 @@ def create_raspberry_pi(settings: Settings) -> Hardware:
     """Real sensors and relays. Parts without a driver yet are refused by the config."""
     climate, external = create_climate_sensors(settings)
     relays = gpio.open_gpio_relays(active_low=settings.hardware.relays_active_low)
-    return Hardware(climate=climate, relays=relays, climate_external=external)
+    return Hardware(
+        climate=climate,
+        relays=relays,
+        climate_external=external,
+        inputs=gpio.open_gpio_inputs(),
+        buzzer=gpio.open_gpio_buzzer(),
+    )
 
 
 def create_hardware(settings: Settings) -> Hardware:

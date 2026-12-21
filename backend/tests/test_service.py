@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import asyncio
+import contextlib
 import os
 import signal
 import socket
@@ -9,12 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from reifeos.config import CoreSettings, Settings
+from reifeos.config import CoreSettings, Settings, SimulatorSettings
 from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings
 from reifeos.control import settings as control_settings
+from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
+from reifeos.control.switch import SwitchAction
 from reifeos.db import Database, history, program_runs, programs, settings
 from reifeos.db._common import JsonValue
+from reifeos.db.database import connect
 from reifeos.db.programs import Phase
+from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControl, write_control
 from reifeos.service import run
 
 
@@ -178,3 +183,79 @@ async def test_the_service_runs_a_started_program(tmp_path: Path) -> None:
     assert setup.climate is not None and setup.climate.setpoint_temperature == 18.0
     # stored exactly where it was when the service stopped
     assert run_ is not None and run_.phase == 1 and run_.phase_elapsed_s > 0
+
+
+async def test_every_alarm_can_be_triggered_in_the_simulator(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Fertig, wenn (2.7): every alarm in the simulator ends up in the event table."""
+    caplog.set_level("INFO")
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+
+        def prepare(conn: sqlite3.Connection) -> None:
+            climate = ClimateSettings(
+                mode=Mode.COOLING_HUMIDIFYING, setpoint_temperature=7.0, setpoint_humidity=90.0
+            )
+            control_settings.save_climate(conn, climate)
+            monitoring = MonitoringSettings(
+                temperature_low=10.0,
+                temperature_high=15.0,
+                temperature_hysteresis=1.0,
+                temperature_average_min=1,
+                humidity_average_min=1,
+                humidifier_check=True,
+                humidifier_check_delay_min=10,
+                humidifier_check_tolerance=5,
+                shutdown_on_battery_low=True,
+            )
+            control_settings.save_model(conn, control_settings.MONITORING_KEY, monitoring)
+            switch = SwitchSettings(light=SwitchAction.OPEN, uv=SwitchAction.OPEN)
+            control_settings.save_model(conn, control_settings.SWITCH_KEY, switch)
+            buzzer = BuzzerSettings.model_validate({"events": {"power_failed": "short"}})
+            control_settings.save_model(conn, control_settings.BUZZER_KEY, buzzer)
+
+        await db.write(prepare)
+
+    control = tmp_path / CONTROL_FILENAME
+    write_control(control, SimulatorControl(switch_closed=True, humidifier_broken=True))
+    settings = Settings(
+        data_dir=tmp_path,
+        simulator=SimulatorSettings(speed=3000, noise=False),
+        core=CoreSettings(measure_interval_s=0.02, input_interval_s=0.01),
+    )
+    stop = asyncio.Event()
+    service = asyncio.create_task(run(settings, stop))
+
+    def kinds() -> list[str]:
+        with contextlib.closing(connect(tmp_path / "reifeos.sqlite3", read_only=True)) as conn:
+            return [event.kind for event in reversed(history.events(conn, limit=1000))]
+
+    async def until(kind: str, count: int = 1) -> None:
+        for _ in range(500):
+            if kinds().count(kind) >= count:
+                return
+            await asyncio.sleep(0.02)
+        raise AssertionError(f"no {kind} in {kinds()}")
+
+    try:
+        await until("switch_closed")  # closed at the start: reported at once, like Pi-Ager
+        await until("temperature_high")  # 20 °C at the start
+        await until("temperature_low")  # cooled down below 10 °C
+        await until("humidifier_failure")  # the broken humidifier, after 10 minutes
+        for change, kind in (
+            (SimulatorControl(switch_closed=False), "switch_opened"),
+            (SimulatorControl(power_failed=True), "power_failed"),
+            (SimulatorControl(power_failed=True, battery_low=True), "ups_battery_low"),
+            (SimulatorControl(), "power_restored"),
+            (SimulatorControl(), "ups_battery_ok"),
+        ):
+            write_control(control, change)
+            await until(kind)
+        await asyncio.sleep(0.1)
+    finally:
+        stop.set()
+        await asyncio.wait_for(service, timeout=5)
+
+    assert "Buzzer: power_failed" in caplog.text
+    relays = [(r.getMessage()) for r in caplog.records if r.getMessage().startswith("Relay light")]
+    assert "Relay light on (switch)" in relays  # the switch opened: light on

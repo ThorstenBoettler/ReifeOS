@@ -57,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_settings_parser(commands)
     _add_program_parser(commands)
     _add_relay_parser(commands)
+    _add_io_parsers(commands)
     sensor = commands.add_parser(
         "sensor",
         help="Klimasensoren am I2C-Bus ablesen, zum Verdrahten und Testen",
@@ -88,11 +89,19 @@ def _seconds(text: str) -> float:
 def _add_settings_parser(
     commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
-    keys = ("climate", "timers", "defrost", "compressor_check")
+    keys = (
+        "climate",
+        "timers",
+        "defrost",
+        "compressor_check",
+        "monitoring",
+        "switch",
+        "buzzer",
+    )
     parser = commands.add_parser(
         "settings",
-        help="Einstellungen von Regelung, Zeitsteuerung, Abtauen und Stromprüfung als JSON "
-        "anzeigen oder ändern",
+        help="Einstellungen von Regelung, Zeitsteuerung, Abtauen, Stromprüfung, Überwachung, "
+        "Schalter und Summer als JSON anzeigen oder ändern",
         description="Bis es die Oberfläche gibt, lassen sich hiermit einzelne Werte ändern. "
         "Der Dienst übernimmt sie beim nächsten Start (sudo systemctl restart reifeos).",
     )
@@ -163,6 +172,61 @@ def _add_relay_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPar
         default=2.0,
         metavar="SEKUNDEN",
         help="wie lange jedes Relais an ist (Standard 2)",
+    )
+
+
+def _add_io_parsers(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    from reifeos.iotest import SIMULATE_CHOICES
+
+    simulate = commands.add_parser(
+        "simulate",
+        help="im Simulator Schalter, USV, Stromausfall und Defekte umschalten, ohne Neustart",
+        description="Gilt nur mit backend = simulator. Der laufende Dienst übernimmt es in "
+        "unter einer Sekunde. Ohne Angabe zeigt der Befehl den Stand.",
+    )
+    actions = simulate.add_subparsers(dest="simulate_what", metavar="WAS")
+    for what, states in SIMULATE_CHOICES.items():
+        labels = {
+            "switch": "Schalter (Türkontakt)",
+            "battery": "Akku der USV",
+            "power": "Stromversorgung (Netzwächter)",
+            "humidifier": "Befeuchter",
+            "compressor": "Kompressor (config: wie in der Konfiguration)",
+        }
+        action = actions.add_parser(what, help=labels[what])
+        action.add_argument(
+            "state", choices=list(states), metavar="ZUSTAND", help=", ".join(states)
+        )
+    actions.add_parser("reset", help="alles wieder normal")
+
+    inputs = commands.add_parser(
+        "inputs",
+        help="Schalter, USV und Netzwächter am Raspberry Pi ablesen, zum Verdrahten",
+        description="Liest GPIO 22, 11 und 26 direkt. Läuft der Dienst mit echter Hardware, "
+        "vorher stoppen: sudo systemctl stop reifeos",
+    )
+    inputs.add_argument(
+        "--watch",
+        dest="interval",
+        nargs="?",
+        const=0.5,
+        type=_seconds,
+        metavar="SEKUNDEN",
+        help="immer wieder ablesen und jede Änderung zeigen, bis Ctrl+C (Standard alle 0,5 s)",
+    )
+    buzzer = commands.add_parser(
+        "buzzer",
+        help="eine Tonfolge auf dem Summer am Raspberry Pi spielen",
+        description="Spielt die Tonfolge aus den Einstellungen (Standard: short) an GPIO 13. "
+        "Läuft der Dienst mit echter Hardware, vorher stoppen: sudo systemctl stop reifeos",
+    )
+    buzzer.add_argument("pattern", nargs="?", default="short", metavar="TONFOLGE")
+    events = commands.add_parser(
+        "events",
+        help="die letzten Ereignisse aus der Datenbank: Alarme, Warnungen, Meldungen",
+    )
+    events.add_argument(
+        "--limit", type=_count, default=20, metavar="N", help="wie viele (Standard 20)"
     )
 
 
@@ -356,6 +420,95 @@ def _settings(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _simulate(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos.config import HardwareBackend
+    from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControlError
+    from reifeos.iotest import control_lines, simulate
+
+    path = settings.data_dir / CONTROL_FILENAME
+    what = args.simulate_what
+    try:
+        control = simulate(path, what, getattr(args, "state", None))
+    except PermissionError:
+        raise CommandError(
+            f"Keine Rechte für {path}, bitte als Dienstbenutzer aufrufen: "
+            "sudo -u reifeos reifeos simulate ..."
+        ) from None
+    except (SimulatorControlError, OSError) as exc:
+        raise CommandError(str(exc)) from None
+    print("Simulierter Schrank:" if what is None else "Simulierter Schrank, jetzt:")
+    for line in control_lines(control, settings.simulator.compressor_fault):
+        print(line)
+    if settings.hardware.backend is not HardwareBackend.SIMULATOR:
+        print(
+            "Hinweis: Der Dienst läuft mit echter Hardware (backend), das gilt erst im Simulator."
+        )
+    elif what is not None:
+        print("Der laufende Dienst übernimmt es in unter einer Sekunde.")
+    return EXIT_OK
+
+
+def _inputs(args: argparse.Namespace) -> int:
+    from reifeos import iotest
+
+    try:
+        iotest.watch_inputs(interval=args.interval, out=sys.stdout)
+    except HardwareUnavailableError as exc:
+        print(f"reifeos: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    return EXIT_OK
+
+
+def _buzzer(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import iotest
+    from reifeos.control import settings as control_settings
+    from reifeos.control.monitoring_settings import BuzzerSettings
+
+    buzzer: BuzzerSettings | None = None
+    try:
+        conn = _open_database(settings, "buzzer", read_only=True)
+    except CommandError:
+        print("Einstellungen nicht lesbar, es gelten die Standard-Tonfolgen.")
+    else:
+        try:
+            buzzer = control_settings.load(conn).buzzer
+        finally:
+            conn.close()
+    patterns = (buzzer or BuzzerSettings()).patterns
+    if args.pattern not in patterns:
+        known = ", ".join(sorted(patterns))
+        raise CommandError(f"Keine Tonfolge {args.pattern!r}, vorhanden: {known}")
+    try:
+        iotest.play(patterns[args.pattern].pattern(), sys.stdout)
+    except HardwareUnavailableError as exc:
+        print(f"reifeos: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    return EXIT_OK
+
+
+SEVERITY_NAMES = {"info": "Info", "warning": "Warnung", "alarm": "Alarm"}
+
+
+def _events(settings: Settings, args: argparse.Namespace) -> int:
+    from datetime import datetime
+
+    from reifeos.db import history
+
+    conn = _open_database(settings, "events", read_only=True)
+    try:
+        events = history.events(conn, limit=args.limit)
+    finally:
+        conn.close()
+    if not events:
+        print("Noch keine Ereignisse.")
+    for event in reversed(events):  # the oldest first, like a log
+        at = datetime.fromtimestamp(event.ts)
+        severity = SEVERITY_NAMES.get(event.severity, event.severity)
+        text = f"{at:%d.%m. %H:%M:%S}  {severity:<7}  {event.kind}"
+        print(f"{text}: {event.message}" if event.message else text)
+    return EXIT_OK
+
+
 def _show_config(settings: Settings) -> int:
     print(settings.model_dump_json(indent=2))
     print(f"# Datenbank: {settings.database_path}")
@@ -383,13 +536,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _relay(settings, args)
     if args.command == "sensor":
         return _sensor(settings, args)
+    if args.command == "inputs":
+        return _inputs(args)
     try:
+        if args.command == "simulate":
+            return _simulate(settings, args)
+        if args.command == "buzzer":
+            return _buzzer(settings, args)
         if args.command == "climate":
             return _climate(settings)
         if args.command == "settings":
             return _settings(settings, args)
         if args.command == "program":
             return _program(settings, args)
+        if args.command == "events":
+            return _events(settings, args)
     except CommandError as exc:
         print(f"reifeos: {exc}", file=sys.stderr)
         return EXIT_FAILURE

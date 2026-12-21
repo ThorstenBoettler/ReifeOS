@@ -26,6 +26,9 @@ Group=reifeos
 SupplementaryGroups=gpio i2c spi dialout
 StateDirectory=reifeos
 StateDirectoryMode=0750
+# /run/reifeos: hier fordert der Dienst das Herunterfahren an (reifeos-poweroff.path)
+RuntimeDirectory=reifeos
+RuntimeDirectoryMode=0750
 ConfigurationDirectory=reifeos
 Environment=PYTHONUNBUFFERED=1
 
