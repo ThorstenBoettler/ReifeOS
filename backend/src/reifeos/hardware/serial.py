@@ -121,6 +121,8 @@ class SerialPort:
         self._loop.remove_reader(fd)
         self._loop.remove_writer(fd)
         self._pending = b""
+        with contextlib.suppress(OSError):  # the flag stays on the port while others hold it
+            fcntl.ioctl(fd, termios.TIOCNXCL)
         os.close(fd)
 
     def _readable(self) -> None:
