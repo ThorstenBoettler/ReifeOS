@@ -5,6 +5,7 @@ import { ChevronRight, LogOut } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
+import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
 import { useLogout } from '@/composables/useLogout'
 import { PAGES } from '@/navigation'
@@ -40,6 +41,16 @@ const groups = [
       <h2 class="heading">{{ t('theme.label') }}</h2>
       <ThemeSwitch labelled />
     </section>
+
+    <section>
+      <h2 class="heading">{{ t('language.label') }}</h2>
+      <LanguageSwitch labelled />
+    </section>
+
+    <RouterLink to="/changelog" class="panel news" data-test="more-changelog">
+      <span>{{ t('pages.changelog.title') }}</span>
+      <ChevronRight class="chevron" aria-hidden="true" />
+    </RouterLink>
 
     <button type="button" class="btn logout" @click="logout">
       <LogOut aria-hidden="true" />
@@ -93,6 +104,25 @@ const groups = [
 
 .entry span {
   flex: 1;
+}
+
+.news {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 16px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.news span {
+  flex: 1;
+}
+
+.news .lucide {
+  color: var(--ink-3);
 }
 
 .logout {

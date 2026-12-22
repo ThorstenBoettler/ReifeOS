@@ -31,9 +31,16 @@ const file = ref<HTMLInputElement | null>(null)
 const run = computed(() => live.status?.program ?? null)
 const runningId = computed(() => (run.value?.running ? run.value.program_id : null))
 
+/** Counts changes to the list on this page (save, import, copy, delete). */
+let changes = 0
+
 async function load(): Promise<void> {
+  const before = changes
   try {
-    programs.value = unwrap(await api.GET('/api/programs'))
+    const list = unwrap(await api.GET('/api/programs'))
+    // the answer was on its way while a program was saved here: it may lack that one
+    if (changes !== before) return await load()
+    programs.value = list
   } catch (error) {
     problem.value = describeError(error)
   }
@@ -86,6 +93,7 @@ watch(chosen, () => {
 })
 
 function saved(next: Program): void {
+  changes++
   const list = programs.value ?? []
   const at = list.findIndex((p) => p.id === next.id)
   programs.value = at < 0 ? [...list, next] : list.map((p) => (p.id === next.id ? next : p))
@@ -96,12 +104,14 @@ function saved(next: Program): void {
 }
 
 function removed(): void {
+  changes++
   if (program.value && !creating.value)
     programs.value = (programs.value ?? []).filter((p) => p.id !== program.value!.id)
   void router.replace({ query: {} })
 }
 
 function copied(next: Program): void {
+  changes++
   programs.value = [...(programs.value ?? []), next]
   pick(next.id)
 }

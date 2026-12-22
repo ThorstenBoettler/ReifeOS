@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Step 3.2: history for charts and the events through the API."""
 
+import csv
+import io
 import sqlite3
 from collections.abc import AsyncIterator
+from datetime import datetime
 
 import pytest
 
@@ -155,3 +158,33 @@ async def test_acknowledge_events(api: CabinetApi) -> None:
     count = len(unseen)
     assert (await api.client.post("/api/events/acknowledge")).json() == {"acknowledged": count}
     assert (await api.client.get("/api/events", params={"open": True})).json() == []
+
+
+async def test_events_as_csv_file(api: CabinetApi, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("reifeos.api.history.EXPORT_PAGE", 2)  # three reads from the database
+
+    def write(conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM events")
+        history.add_event(conn, "program_started", "info", "Programm „Salami“ gestartet", ts=T0)
+        history.add_event(conn, "limit", "alarm", "Temperatur zu hoch, 30,0 °C", ts=T0 + 60)
+        seen = history.add_event(conn, "test", "warning", "=HYPERLINK(1)", ts=T0 + 120)
+        history.acknowledge_event(conn, seen, ts=T0 + 180)
+
+    await api.db.write(write)
+    response = await api.client.get("/api/events/export")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "text/csv; charset=utf-8"
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="reifeos-ereignisse-'
+    )
+    local = [
+        datetime.fromtimestamp(T0 + s).strftime("%Y-%m-%d %H:%M:%S") for s in (0, 60, 120, 180)
+    ]
+    text = response.content.decode("utf-8-sig")  # with the byte order mark for spreadsheets
+    assert response.content.startswith(b"\xef\xbb\xbf")
+    assert list(csv.reader(io.StringIO(text))) == [
+        ["Zeit", "Schwere", "Art", "Meldung", "Gesehen"],
+        [local[2], "Warnung", "test", "'=HYPERLINK(1)", local[3]],
+        [local[1], "Alarm", "limit", "Temperatur zu hoch, 30,0 °C", ""],
+        [local[0], "Info", "program_started", "Programm „Salami“ gestartet", ""],
+    ]

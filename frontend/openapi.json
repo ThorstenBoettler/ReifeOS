@@ -1335,6 +1335,36 @@
         "title": "LightTimerSettings",
         "type": "object"
       },
+      "LogOut": {
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unit": {
+            "enum": [
+              "reifeos",
+              "helper"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "lines",
+          "truncated"
+        ],
+        "title": "LogOut",
+        "type": "object"
+      },
       "MeasurementSeries": {
         "properties": {
           "bucket_s": {
@@ -4454,6 +4484,35 @@
         ]
       }
     },
+    "/api/events/export": {
+      "get": {
+        "description": "Wie Pi-Agers „Logdateien speichern“. Zeiten in der Zeitzone des Pi.",
+        "operationId": "export_events_api_events_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Die Datei"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Ereignisse als CSV-Datei, die neuesten zuerst",
+        "tags": [
+          "Verlauf"
+        ]
+      }
+    },
     "/api/events/{event_id}/acknowledge": {
       "post": {
         "operationId": "acknowledge_event_api_events__event_id__acknowledge_post",
@@ -5863,6 +5922,95 @@
           }
         ],
         "summary": "Ergebnis der letzten Änderung der Teile seit dem Start des Pi",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/log": {
+      "get": {
+        "description": "Was ReifeOS zur Fehlersuche ins Journal schreibt (journalctl -u reifeos), gelesen vom Systemhelfer. Die Meldungen für Menschen stehen unter GET /api/events.",
+        "operationId": "get_log_api_system_log_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "default": "reifeos",
+              "enum": [
+                "reifeos",
+                "helper"
+              ],
+              "title": "Unit",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lines",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Lines",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Nur Warnungen und Fehler",
+            "in": "query",
+            "name": "warnings",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Nur Warnungen und Fehler",
+              "title": "Warnings",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Die neuesten Zeilen aus dem Protokoll des Dienstes oder des Systemhelfers",
         "tags": [
           "System"
         ]

@@ -13,7 +13,11 @@ export function controlState(status: Status | null, connection: LiveState): Cont
   return 'running'
 }
 
-/** Inside: the mean of the sensors the display shows, else the climate sensor alone. */
+/**
+ * Inside: the newest reading of the climate sensor, the value the control works with and the
+ * charts beside it show. Pi-Ager's monitor showed the mean over the last 40 minutes
+ * (`climate_mean`, still on the display and for the limits); it lags behind the charts.
+ */
 export function inside(status: Status | null) {
-  return status?.climate_mean ?? status?.climate ?? null
+  return status?.climate ?? null
 }

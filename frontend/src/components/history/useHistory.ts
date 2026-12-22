@@ -9,7 +9,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useErrorText } from '@/composables/useErrorText'
-import { useLive } from '@/stores/live'
+import { useLive, type Status } from '@/stores/live'
 
 import { clampWindow } from './chart'
 
@@ -123,6 +123,8 @@ export function useHistory(initialSpan = 86_400) {
   )
 
   return {
+    /** The live status, for the newest values beside the charts. */
+    status: computed(() => live.status),
     span,
     zoom,
     points,
@@ -137,6 +139,36 @@ export function useHistory(initialSpan = 86_400) {
     setZoom,
     reset,
     setSpan,
+  }
+}
+
+/**
+ * The newest value of a series from the live status, as the overview shows it right now;
+ * `undefined` for a series the status does not have. The stored values come every minute
+ * and the charts show means of them, so the last point can be minutes old.
+ */
+export function liveValue(name: string, status: Status | null): number | null | undefined {
+  if (!status) return undefined
+  const numbered = /^(meat|weight)_(\d)$/.exec(name)
+  if (numbered) {
+    const values = numbered[1] === 'meat' ? status.meat : status.weights
+    return values[Number(numbered[2]) - 1] ?? null
+  }
+  switch (name) {
+    case 'temperature':
+      return status.climate?.temperature ?? null
+    case 'humidity':
+      return status.climate?.humidity ?? null
+    case 'temperature_ext':
+      return status.climate_external?.temperature ?? null
+    case 'humidity_ext':
+      return status.climate_external?.humidity ?? null
+    case 'setpoint_temperature':
+      return status.setpoints?.temperature ?? null
+    case 'setpoint_humidity':
+      return status.setpoints?.humidity ?? null
+    default:
+      return undefined
   }
 }
 

@@ -7,17 +7,23 @@ can then show 30 days without loading 40,000 measurements. The series are column
 (``ts``, ``temperature``, ...), as chart libraries take them.
 """
 
+import csv
+import functools
+import io
 import math
 import sqlite3
-from typing import Annotated, Any
+from collections.abc import AsyncIterator, Iterable
+from datetime import datetime
+from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Path, Query, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from reifeos.api.common import RESPONSES, CabinetDep, problem
 from reifeos.cabinet import Cabinet
 from reifeos.db import history
-from reifeos.db.history import Measurement
+from reifeos.db.history import Event, Measurement
 from reifeos.hardware import Relay
 
 router = APIRouter(prefix="/api", tags=["Verlauf"], responses=RESPONSES)
@@ -164,6 +170,72 @@ async def get_events(
         )
         for e in events
     ]
+
+
+EXPORT_PAGE: Final = 500
+"""Events read from the database at a time while the file goes out."""
+SEVERITY_NAMES: Final = {"info": "Info", "warning": "Warnung", "alarm": "Alarm"}
+_FORMULA_START: Final = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _local(ts: int | None) -> str:
+    """The Pi's local time, as a spreadsheet reads it."""
+    return "" if ts is None else datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _cell(text: str) -> str:
+    """A text that a spreadsheet does not take for a formula (program names come from people)."""
+    return f"'{text}" if text.startswith(_FORMULA_START) else text
+
+
+def _export_page(conn: sqlite3.Connection, before: int | None) -> list[Event]:
+    return history.event_page(conn, EXPORT_PAGE, before)
+
+
+def events_csv(events: Iterable[Event], header: bool = False) -> str:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    if header:
+        writer.writerow(["Zeit", "Schwere", "Art", "Meldung", "Gesehen"])
+    for event in events:
+        writer.writerow(
+            [
+                _local(event.ts),
+                SEVERITY_NAMES.get(event.severity, event.severity),
+                event.kind,
+                _cell(event.message),
+                _local(event.acknowledged_at),
+            ]
+        )
+    return buffer.getvalue()
+
+
+@router.get(
+    "/events/export",
+    summary="Alle Ereignisse als CSV-Datei, die neuesten zuerst",
+    description="Wie Pi-Agers „Logdateien speichern“. Zeiten in der Zeitzone des Pi.",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/csv": {}}, "description": "Die Datei"}},
+)
+async def export_events(cabinet: CabinetDep) -> StreamingResponse:
+    async def pages() -> AsyncIterator[str]:
+        # the byte order mark tells spreadsheets that the file is UTF-8 (Umlaute, °C)
+        yield "\ufeff" + events_csv([], header=True)
+        before: int | None = None
+        while True:
+            page = await cabinet.db.read(functools.partial(_export_page, before=before))
+            if page:
+                yield events_csv(page)
+            if len(page) < EXPORT_PAGE:
+                return
+            before = page[-1].id
+
+    day = datetime.fromtimestamp(cabinet.wall_clock()).strftime("%Y-%m-%d")
+    return StreamingResponse(
+        pages(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="reifeos-ereignisse-{day}.csv"'},
+    )
 
 
 @router.post(

@@ -2049,3 +2049,116 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
 Erwartet: wie in 4.5 etwa 61 bis 67 MB.
+
+## 4.7 Restliche Seiten und Feinschliff
+
+Fertig, wenn: Jede Seite von Pi-Ager hat ein Gegenstück, und die App lässt sich auf dem
+Handy installieren.
+
+Den Branch wie gewohnt auf den Test-Pi bringen: `backend/deploy/deploy.sh pi@reifeos-test.local`.
+Welche Pi-Ager-Seite wo steckt, steht als Tabelle in `frontend/README.md` unter „Ereignisse,
+Webcam, Was ist neu“. Bitte einmal mit Pi-Agers Menü vergleichen: fehlt etwas?
+
+### Übersicht und Verlauf zeigen dasselbe
+
+Dein Hinweis vom 22.12.: Der Schrank zeigte 22,3 °C und 64 %, der Verlauf daneben 22,5 °C
+und 71 %. Der Schrank zeigte das Mittel der letzten 40 Minuten wie Pi-Agers Monitor, der
+Verlauf die neueste Messung. Jetzt zeigen beide die neueste Messung (das Mittel bleibt am
+Display und für die Grenzwerte).
+
+1. Übersicht am Rechner öffnen, Verlauf auf „24 Std“. Erwartet: Temperatur und Feuchte im
+   Schrank und neben den Diagrammen sind gleich und ändern sich zusammen.
+2. Mit der Maus über ein Diagramm fahren. Erwartet: daneben die Werte an der Stelle; Maus
+   weg, wieder die aktuellen.
+
+### Ereignisse
+
+1. „Ereignisse“ öffnen (am Handy unter „Mehr“). Erwartet: die neuesten oben, mit Symbol und
+   Farbe je Schwere. Der Neustart beim Aufspielen steht als „ReifeOS beendet.“ und „ReifeOS
+   0.1.0… gestartet.“ darin, ältere Starts ebenso (sie hatten vorher keinen Text).
+2. In einem zweiten Fenster die Übersicht öffnen und dort die Regelung anhalten und wieder
+   starten. Erwartet: Im ersten Fenster stehen beide Meldungen sofort oben, ohne neu zu
+   laden.
+3. Bei einer Meldung auf den Haken: Sie wird blass. „Nur ungesehene“ einschalten: Sie fehlt
+   jetzt. „Alle gesehen“: „Alles gesehen.“
+4. „Als CSV“: Erwartet eine Datei `reifeos-ereignisse-<Datum>.csv`. In Numbers öffnen:
+   Spalten Zeit, Schwere, Art, Meldung, Gesehen, Umlaute und °C richtig. Excel mit deutscher
+   Einstellung trennt beim Doppelklick nur an Semikolons; dort über „Daten“ → „Aus
+   Text/CSV“ öffnen.
+
+### Protokoll
+
+1. Tab „Protokoll“. Erwartet: die letzten 200 Zeilen von ReifeOS, die neueste unten. Zum
+   Vergleich: `ssh pi@reifeos-test.local 'journalctl -u reifeos -n 5 -o short-iso'`.
+2. „Protokoll von“ auf „Systemhelfer“. Erwartet: seine Zeilen (er wurde gerade gestartet,
+   um das Protokoll zu holen).
+3. „Nur Warnungen und Fehler“ an. Erwartet: nur noch solche, oder „Keine Einträge.“
+4. „Als Datei“. Erwartet: eine Textdatei mit denselben Zeilen.
+
+### Webcam und Licht
+
+Am Test-Pi kommt das Bild aus dem Simulator (die echte Webcam passt nicht an den Pi 4).
+Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hardware einschalten“
+→ „Teile im Schrank“ → „Ändern“ die Webcam einschalten.
+
+1. „Webcam“ öffnen. Erwartet: ein Bild mit Aufnahmezeit. „Neues Bild“: neue Zeit. „Bild
+   speichern“: eine JPEG-Datei.
+2. „Alle 30 Sekunden ein neues Bild“ an. Erwartet: Die Zeit springt alle 30 s weiter. In
+   einen anderen Tab wechseln und nach einer Minute zurück: Solange die Seite nicht zu
+   sehen war, hat sie keine Bilder geholt.
+3. Licht: Erwartet „Nach Zeitsteuerung an.“ oder „Aus.“. Auf „Licht an“ (bzw. „Dauerhaft an“,
+   wenn die Zeitsteuerung es gerade an hat): „Von Hand eingeschaltet.“, in der Übersicht
+   ist das Licht an. „Zurück zur Zeitsteuerung“: wie vorher.
+
+### Was ist neu und Sprache
+
+1. Unten in der Seitenleiste auf „Version 0.1.0…“. Erwartet: „Was ist neu“ mit den
+   Änderungen dieser Version. Dieselbe Seite erreicht man unter „System“ und am Handy
+   unter „Mehr“.
+2. Unten in der Seitenleiste „EN“. Erwartet: Menü, Seiten und Knöpfe auf Englisch, auch nach
+   dem Neuladen. Texte vom Dienst (Meldungen, Fehler, Protokoll) bleiben Deutsch. Am Handy
+   steht der Schalter unter „Mehr“ → „Sprache“. Danach wieder „DE“.
+
+### App auf dem Handy über HTTPS
+
+1. In deinem Nginx Proxy Manager einen Proxy Host für den Test-Pi anlegen, wie in
+   `backend/README.md` unter „Über HTTPS mit einem Reverse-Proxy“ beschrieben (Port 8080,
+   „Websockets Support“ an, Let's-Encrypt-Zertifikat).
+2. Am Rechner die HTTPS-Adresse öffnen und anmelden. Erwartet: Übersicht mit laufender
+   Uhrzeit (Live-Werte gehen durch den Proxy), Ereignisse, Webcam.
+3. Die Adresse, von der der Proxy kommt:
+
+   ```sh
+   ssh pi@reifeos-test.local 'journalctl -u reifeos --since -10min | grep "Login from"'
+   ```
+
+   Sie in `/etc/reifeos/reifeos.toml` eintragen (`sudo nano /etc/reifeos/reifeos.toml`).
+   Gibt es schon einen Abschnitt `[api]`, die Zeile dort ergänzen, sonst beides ans Ende:
+
+   ```toml
+   [api]
+   trusted_proxies = ["192.168.1.5"]
+   ```
+
+   Dann `sudo systemctl restart reifeos`, über den Proxy neu anmelden und den Befehl oben
+   noch einmal: Jetzt steht dort die Adresse deines Rechners (bzw. deines Anschlusses von
+   unterwegs) statt der des Proxys.
+4. Android (Chrome): die HTTPS-Adresse öffnen, Menü ⋮ → „App installieren“ (oder „Zum
+   Startbildschirm hinzufügen“ → „Installieren“). iPhone (Safari): Teilen → „Zum
+   Home-Bildschirm“. Erwartet: das Symbol mit dem Haken auf rotem Grund; die App öffnet
+   ohne Browserleiste, mit der Anmeldung bzw. der Übersicht.
+5. Nur Android: Handy in den Flugmodus, App öffnen. Erwartet: „Der Reifeschrank ist gerade
+   nicht erreichbar“ mit „Noch einmal versuchen“. Flugmodus aus, „Noch einmal versuchen“:
+   ReifeOS ist wieder da.
+6. Über http im Heimnetz (`http://reifeos-test.local:8080`) geht weiterhin „Zum
+   Startbildschirm hinzufügen“, aber nur als Verknüpfung, die im Browser öffnet. Das ist
+   erwartet: Browser installieren Apps nur über HTTPS.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Erwartet: wie in 4.6 etwa 61 bis 67 MB. Das Protokoll liest der Systemhelfer, und die
+CSV-Datei entsteht beim Senden; beides sollte den Dienst nicht wachsen lassen.

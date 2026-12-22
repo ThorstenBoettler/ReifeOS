@@ -12,6 +12,7 @@ Relative paths in the TOML file are resolved against the directory of that file,
 development config can point at ``../data`` and works from any working directory.
 """
 
+import ipaddress
 import re
 from collections.abc import Mapping
 from enum import StrEnum
@@ -19,7 +20,14 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -298,6 +306,23 @@ class ApiSettings(BaseModel):
     web_dir: Path | None = None
     """The built web interface (step 4.1); ``None``: the one in the package
     (``reifeos/web``, from ``npm run build`` in ``frontend/``)."""
+    trusted_proxies: tuple[str, ...] = ()
+    """Reverse proxies in front of the service (for HTTPS, such as Nginx Proxy Manager), as
+    addresses or networks (``192.168.1.5``, ``10.0.0.0/24``). Their ``X-Forwarded-For`` and
+    ``X-Forwarded-Proto`` count: the login lock sees the real browser, the cookie is
+    ``Secure`` over HTTPS. The Pi itself (``127.0.0.1``, ``::1``) is always trusted."""
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _check_proxies(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for entry in value:
+            try:
+                ipaddress.ip_network(entry, strict=False)
+            except ValueError:
+                raise ValueError(
+                    f"trusted_proxies: {entry!r} ist keine IP-Adresse und kein Netz."
+                ) from None
+        return value
 
 
 class Settings(BaseSettings):

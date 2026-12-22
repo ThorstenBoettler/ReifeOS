@@ -86,6 +86,9 @@ enabled = true
 host = "0.0.0.0"       # "0.0.0.0" = aus dem ganzen Netz, "127.0.0.1" = nur vom Pi selbst
 port = 8080
 session_days = 30      # so lange bleibt ein Browser angemeldet, gezählt ab dem letzten Aufruf
+# HTTPS über einen Reverse-Proxy davor (z. B. Nginx Proxy Manager): dessen Adresse eintragen,
+# dann sieht die Login-Sperre den echten Browser und das Cookie gilt nur über HTTPS.
+# trusted_proxies = ["192.168.1.5"]
 
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden

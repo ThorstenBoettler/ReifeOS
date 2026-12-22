@@ -14,7 +14,6 @@ import ControlBar from '@/components/overview/ControlBar.vue'
 import { PAGES, type PageName } from '@/navigation'
 import { useAuthStore } from '@/stores/auth'
 import OverviewView from '@/views/OverviewView.vue'
-import PlaceholderView from '@/views/PlaceholderView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -28,8 +27,8 @@ declare module 'vue-router' {
 /** A page's component, loaded with the app or on demand. */
 type View = RouteComponent | (() => Promise<RouteComponent>)
 
-/** The pages that already have content of their own; the others are still empty. */
-const VIEWS: Partial<Record<PageName, View>> = {
+/** Every page's content; all but the overview load when they are first opened. */
+const VIEWS: Record<PageName, View> = {
   overview: OverviewView,
   history: () => import('@/views/HistoryView.vue'),
   programs: () => import('@/views/ProgramsView.vue'),
@@ -38,6 +37,8 @@ const VIEWS: Partial<Record<PageName, View>> = {
   hardware: () => import('@/views/HardwareView.vue'),
   notifications: () => import('@/views/NotificationsView.vue'),
   system: () => import('@/views/SystemView.vue'),
+  webcam: () => import('@/views/WebcamView.vue'),
+  events: () => import('@/views/EventsView.vue'),
 }
 
 /** What a page shows in the top bar beside its title (wide screens only). */
@@ -69,7 +70,7 @@ export function makeRouter(
         return {
           path: page.path,
           name: page.name,
-          components: { default: VIEWS[page.name] ?? PlaceholderView, ...(actions && { actions }) },
+          components: { default: VIEWS[page.name], ...(actions && { actions }) },
           meta: { title: `pages.${page.name}.title` },
         }
       }),
@@ -78,6 +79,12 @@ export function makeRouter(
         name: 'more',
         component: () => import('@/views/MoreView.vue'),
         meta: { title: 'pages.more.title' },
+      },
+      {
+        path: '/changelog',
+        name: 'changelog',
+        component: () => import('@/views/ChangelogView.vue'),
+        meta: { title: 'pages.changelog.title' },
       },
       ...more,
       { path: '/:unknown(.*)*', redirect: '/' },

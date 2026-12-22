@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** German and English; Pi-Ager's other translations follow in step 4.7. */
+/** German and English, the two languages Pi-Ager has too (its gettext files de_DE, en_GB). */
 import { createI18n } from 'vue-i18n'
 
 import de from '@/locales/de'
@@ -28,6 +28,20 @@ export function makeI18n(locale: Locale = currentLocale()) {
     fallbackLocale: 'de',
     messages: { de, en },
   })
+}
+
+/** Remembers the choice in this browser and sets the page's language for screen readers. */
+export function storeLocale(locale: Locale): void {
+  try {
+    localStorage.setItem(STORED, locale)
+  } catch {
+    // private mode of some browsers: the choice lasts until the page is reloaded
+  }
+  document.documentElement.lang = locale
+}
+
+export function isLocale(value: unknown): value is Locale {
+  return LOCALES.includes(value as Locale)
 }
 
 function currentLocale(): Locale {

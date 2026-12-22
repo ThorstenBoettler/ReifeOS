@@ -180,3 +180,23 @@ async def test_without_the_helper(api: CabinetApi, socket_dir: Path) -> None:
     response = await api.client.post("/api/system/reboot")
     assert response.status_code == 503
     assert "läuft nicht" in response.json()["detail"]
+
+
+async def test_log(api: CabinetApi, system: RunningHelper) -> None:
+    system.fake.on("journalctl", stdout="21:30:00 reifeos[612]: Regelung gestartet\n")
+    response = await api.client.get("/api/system/log", params={"lines": 20, "warnings": True})
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "unit": "reifeos",
+        "lines": ["21:30:00 reifeos[612]: Regelung gestartet"],
+        "truncated": False,
+    }
+    command = system.fake.ran("journalctl")[-1]
+    assert command[2:5] == ["reifeos.service", "--lines", "20"]
+    assert command[-2:] == ["--priority", "warning"]
+    helper = await api.client.get("/api/system/log", params={"unit": "helper"})
+    assert helper.json()["unit"] == "helper"
+    assert system.fake.ran("journalctl")[-1][2] == "reifeos-helper.service"
+    for params in ({"unit": "ssh"}, {"lines": 0}, {"lines": 501}):
+        refused = await api.client.get("/api/system/log", params=params)
+        assert refused.status_code == 422

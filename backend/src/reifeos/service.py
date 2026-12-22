@@ -92,7 +92,11 @@ async def run(
             hardware = create_hardware(settings, stored)
             await db.write(
                 lambda conn: history.add_event(
-                    conn, "service_started", "info", data={"version": __version__}
+                    conn,
+                    "service_started",
+                    "info",
+                    f"ReifeOS {__version__} gestartet.",
+                    {"version": __version__},
                 )
             )
             setup = await db.read(control_settings.load)
@@ -218,7 +222,9 @@ async def run(
                 await program.save()
             except Exception:
                 logger.exception("Could not store where the aging program is")
-            await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
+            await db.write(
+                lambda conn: history.add_event(conn, "service_stopped", "info", "ReifeOS beendet.")
+            )
     logger.info("ReifeOS stopped")
 
 

@@ -93,6 +93,18 @@ describe('overview', () => {
     expect(app.get('[data-test=tile-heating]').classes()).toContain('on')
   })
 
+  it('shows the newest reading like the charts, not the mean of 40 minutes', async () => {
+    // seen on the test Pi: the cabinet said 64 %, the chart beside it 71 %
+    await open()
+    sockets.last.open()
+    await receive({
+      climate: { temperature: 22.54, humidity: 71.2, humidity_abs: 14.3, battery_v: null },
+      climate_mean: { temperature: 22.31, humidity: 64.0, humidity_abs: 12.8, battery_v: null },
+    })
+    expect(cabinet().get('[data-test=temperature]').text()).toContain('22,5')
+    expect(cabinet().get('[data-test=humidity]').text()).toContain('71')
+  })
+
   it('stops the control only after asking', async () => {
     await open()
     sockets.last.open()

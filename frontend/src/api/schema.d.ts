@@ -349,6 +349,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle Ereignisse als CSV-Datei, die neuesten zuerst
+         * @description Wie Pi-Agers „Logdateien speichern“. Zeiten in der Zeitzone des Pi.
+         */
+        get: operations["export_events_api_events_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/{event_id}/acknowledge": {
         parameters: {
             query?: never;
@@ -755,6 +775,26 @@ export interface paths {
         };
         /** Ergebnis der letzten Änderung der Teile seit dem Start des Pi */
         get: operations["get_hardware_change_api_system_hardware_change_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Die neuesten Zeilen aus dem Protokoll des Dienstes oder des Systemhelfers
+         * @description Was ReifeOS zur Fehlersuche ins Journal schreibt (journalctl -u reifeos), gelesen vom Systemhelfer. Die Meldungen für Menschen stehen unter GET /api/events.
+         */
+        get: operations["get_log_api_system_log_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1617,6 +1657,18 @@ export interface components {
              * @default 0
              */
             switch_on_minute: number;
+        };
+        /** LogOut */
+        LogOut: {
+            /** Lines */
+            lines: string[];
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "reifeos" | "helper";
         };
         /** MeasurementSeries */
         MeasurementSeries: {
@@ -3241,6 +3293,40 @@ export interface operations {
             };
         };
     };
+    export_events_api_events_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die Datei */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     acknowledge_event_api_events__event_id__acknowledge_post: {
         parameters: {
             query?: never;
@@ -4561,6 +4647,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_log_api_system_log_get: {
+        parameters: {
+            query?: {
+                unit?: "reifeos" | "helper";
+                lines?: number;
+                /** @description Nur Warnungen und Fehler */
+                warnings?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {

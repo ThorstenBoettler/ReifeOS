@@ -3,7 +3,8 @@
 import { vi } from 'vitest'
 
 export type Answer = [status: number, body?: unknown]
-export type Handler = (request: Request, body: unknown) => Answer
+/** May answer later, e.g. to let another request overtake this one. */
+export type Handler = (request: Request, body: unknown) => Answer | Promise<Answer>
 export interface Call {
   method: string
   path: string
@@ -24,8 +25,12 @@ export function fakeApi(routes: Record<string, Handler | Answer>) {
     calls.push(call)
     const route = routes[`${request.method} ${path}`]
     if (route === undefined) return json(404, { detail: 'Not Found' })
-    const [status, answer] = typeof route === 'function' ? route(request, body) : route
-    return status === 204 ? new Response(null, { status }) : json(status, answer)
+    const [status, answer] = typeof route === 'function' ? await route(request, body) : route
+    if (status === 204) return new Response(null, { status })
+    if (answer instanceof Blob) {
+      return new Response(answer, { status, headers: { 'content-type': answer.type } })
+    }
+    return json(status, answer)
   })
   vi.stubGlobal('fetch', fetch)
   return { calls, fetch }

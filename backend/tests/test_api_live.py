@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.routing import APIWebSocketRoute, iter_route_contexts
+from starlette.datastructures import Headers
 
 from apitest import CLIMATE, PASSWORD, CabinetApi, open_api
 from reifeos import passwords
@@ -430,3 +431,32 @@ async def test_the_page_to_try_it(live_api: Live) -> None:
     assert response.headers["content-type"].startswith("text/html")
     assert "/api/live" in response.text
     assert "4401" in response.text
+
+
+@pytest.mark.parametrize(
+    ("headers", "same"),
+    [
+        ({"host": "reifeos-test.local:8080", "origin": "http://reifeos-test.local:8080"}, True),
+        # Nginx Proxy Manager on port 8443 passes the host without its port
+        (
+            {
+                "host": "reifeos.example.org",
+                "origin": "https://reifeos.example.org:8443",
+                "x-forwarded-proto": "https",
+            },
+            True,
+        ),
+        ({"host": "reifeos.example.org", "origin": "https://reifeos.example.org:8443"}, False),
+        (
+            {
+                "host": "reifeos.example.org",
+                "origin": "https://evil.example.org",
+                "x-forwarded-proto": "https",
+            },
+            False,
+        ),
+        ({"host": "reifeos.example.org", "origin": "ftp://reifeos.example.org"}, False),
+    ],
+)
+def test_same_origin_behind_a_proxy(headers: dict[str, str], same: bool) -> None:
+    assert live.same_origin(Headers(headers)) is same

@@ -106,3 +106,27 @@ def test_listen_socket_for_ipv6() -> None:
 def test_listen_socket_reports_a_bad_address() -> None:
     with pytest.raises(OSError):
         listen_socket("192.0.2.1", 0)  # TEST-NET-1, not an address of this machine
+
+
+async def test_behind_a_reverse_proxy(db: Database, caplog: pytest.LogCaptureFixture) -> None:
+    settings = ApiSettings(host="127.0.0.1", port=0, trusted_proxies=("192.0.2.7", "10.1.0.0/16"))
+    server = ApiServer(create_app(context(db, settings)), settings)
+    allowed = server.uvicorn_config().forwarded_allow_ips
+    assert allowed == ["127.0.0.1", "::1", "192.0.2.7", "10.1.0.0/16"]
+    # requests from 127.0.0.1 stand in for the proxy (trusted like the configured ones)
+    proxy = {"x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https"}
+    async with running(server):
+        port = await wait_for_port(server)
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", headers=proxy) as client:
+            setup = await client.post("/api/auth/setup", json={"password": "Schinken123"})
+            assert setup.status_code == 204, setup.text
+            assert "secure" in setup.headers["set-cookie"].lower()  # HTTPS at the proxy
+            wrong = await client.post("/api/auth/login", json={"password": "Falsch12345"})
+            assert wrong.status_code == 401
+    assert "Wrong password from 203.0.113.9" in caplog.text  # the browser, not the proxy
+
+
+def test_trusted_proxies_are_addresses_or_networks() -> None:
+    assert ApiSettings(trusted_proxies=("fd00::1", "192.168.1.0/24")).trusted_proxies
+    with pytest.raises(ValueError, match="keine IP-Adresse"):
+        ApiSettings(trusted_proxies=("npm.local",))

@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import AppLogo from '@/components/AppLogo.vue'
+import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
 import { useHardwareName } from '@/composables/useHardwareName'
 import { useLogout } from '@/composables/useLogout'
@@ -61,16 +62,24 @@ onMounted(() => void system.load())
         </li>
       </ul>
       <div class="foot">
-        <ThemeSwitch />
+        <div class="switches">
+          <ThemeSwitch />
+          <LanguageSwitch />
+        </div>
         <template v-if="system.info">
           <p class="row" data-test="hardware-name">
             <Cpu aria-hidden="true" />
             <span>{{ hardware }}</span>
           </p>
-          <p class="row" data-test="version-line">
+          <RouterLink
+            to="/changelog"
+            class="row version"
+            data-test="version-line"
+            :title="t('pages.changelog.title')"
+          >
             <Tag aria-hidden="true" />
             <span>{{ t('shell.version', { version: system.info.version }) }}</span>
-          </p>
+          </RouterLink>
         </template>
         <button type="button" class="row logout" @click="logout">
           <LogOut aria-hidden="true" />
@@ -231,6 +240,21 @@ onMounted(() => void system.load())
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.version {
+  color: inherit;
+  text-decoration: none;
+}
+
+.version:hover span {
+  text-decoration: underline;
 }
 
 .foot .row .lucide {

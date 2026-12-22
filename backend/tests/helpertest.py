@@ -11,6 +11,7 @@ from pathlib import Path
 from fakesystem import FakeSystem
 from reifeos.helper.client import HelperClient
 from reifeos.helper.hardware import HardwareConfig
+from reifeos.helper.journal import Journal
 from reifeos.helper.network import Network
 from reifeos.helper.nfs import BackupStore
 from reifeos.helper.server import Helper, actions
@@ -122,6 +123,7 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
             clock=lambda: NOW,
             sleep=lambda seconds: None,
         ),
+        Journal(fake),
     )
     helper = Helper(table, allowed_uids=None, idle_s=60.0, change_wait_s=0.5, poll_s=0.02)
     path = socket_dir / "helper.sock"

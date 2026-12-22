@@ -29,6 +29,8 @@ WS_MAX_SIZE = 4096
 """Bytes a browser may send in one WebSocket message; it has nothing to send."""
 WS_PING_S = 20.0
 """A WebSocket whose browser does not answer a ping within this is closed."""
+LOCAL_PROXIES = ("127.0.0.1", "::1")
+"""Always trusted with ``X-Forwarded-*``, as uvicorn does by default."""
 
 
 def listen_socket(host: str, port: int) -> socket.socket:
@@ -65,10 +67,8 @@ class ApiServer:
         # "Started server process" and the like; problems still get through
         logging.getLogger("uvicorn.error").setLevel(logging.WARNING)
 
-    async def run(self) -> None:
-        """Serve until cancelled (a task of the core)."""
-        sock = await self._listen()
-        config = uvicorn.Config(
+    def uvicorn_config(self) -> uvicorn.Config:
+        return uvicorn.Config(
             self.app,
             lifespan="off",
             log_config=None,
@@ -81,8 +81,14 @@ class ApiServer:
             ws_ping_interval=WS_PING_S,
             ws_ping_timeout=WS_PING_S,
             timeout_graceful_shutdown=SHUTDOWN_S,
+            # the Pi itself and the configured reverse proxies (HTTPS in front of the service)
+            forwarded_allow_ips=[*LOCAL_PROXIES, *self.settings.trusted_proxies],
         )
-        server = _Server(config)
+
+    async def run(self) -> None:
+        """Serve until cancelled (a task of the core)."""
+        sock = await self._listen()
+        server = _Server(self.uvicorn_config())
         serving = asyncio.ensure_future(server.serve(sockets=[sock]))
         self.listening.set()
         try:

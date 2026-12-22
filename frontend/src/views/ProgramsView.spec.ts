@@ -7,7 +7,7 @@ import { createMemoryHistory, type Router } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Answer, type Call } from '@/testing/fakeApi'
+import { fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 
 let sockets: typeof FakeSocket
@@ -69,7 +69,10 @@ function run(programId: number, name: string, at: number) {
   }
 }
 
-function serve(routes: Record<string, Answer | ((r: Request, body: unknown) => Answer)> = {}) {
+const CSV_HEAD =
+  'modus,setpoint_humidity,setpoint_temperature,circulation_air_duration,circulation_air_period,exhaust_air_duration,exhaust_air_period,hours,comment'
+
+function serve(routes: Record<string, Answer | Handler> = {}) {
   ;({ calls } = fakeApi({
     'GET /api/auth': [200, { password_set: true, logged_in: true }],
     'GET /api/programs': [200, structuredClone(PROGRAMS)],
@@ -192,6 +195,36 @@ describe('aging programs', () => {
     expect(router.currentRoute.value.query).toEqual({ id: '9' })
     expect(text('[data-test=unsaved] [role=status]')).toBe('Gespeichert: neues Programm.')
     expect(text('.list')).toContain('Lachsschinken')
+  })
+
+  it('keeps an imported program while the list is still on its way', async () => {
+    // seen in the browser tests: the list came after the import and lacked the new program
+    let release = () => {}
+    const late = new Promise<void>((resolve) => (release = resolve))
+    let lists = 0
+    serve({
+      'GET /api/programs': async (): Promise<Answer> => {
+        lists++
+        if (lists === 1) {
+          await late
+          return [200, []]
+        }
+        return [200, [{ ...structuredClone(PROGRAMS[0]!), id: 9, name: 'Bresaola' }]]
+      },
+    })
+    await open('/programs')
+    const input = app.get<HTMLInputElement>('[data-test=csv-file]')
+    Object.defineProperty(input.element, 'files', {
+      value: [new File([`${CSV_HEAD}\n4,93,20,10,60,,,24,'Angären'\n`], 'Bresaola.csv')],
+      configurable: true,
+    })
+    await input.trigger('change')
+    await flushPromises()
+    release()
+    await flushPromises()
+    expect(lists).toBe(2)
+    expect(router.currentRoute.value.query).toEqual({ id: '9' })
+    expect(app.get<HTMLInputElement>('[data-test=program-name]').element.value).toBe('Bresaola')
   })
 
   it('imports a CSV file from Pi-Ager', async () => {
