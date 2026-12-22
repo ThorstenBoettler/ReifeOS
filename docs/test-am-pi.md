@@ -2156,6 +2156,15 @@ Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hard
    Startbildschirm hinzufügen“, aber nur als Verknüpfung, die im Browser öffnet. Das ist
    erwartet: Browser installieren Apps nur über HTTPS.
 
+### Nachtrag: Funde aus dem ersten Test
+
+1. „Benachrichtigungen“: bei Telegram auf „Einrichten“. Erwartet: der Dialog mit Bot-Token
+   und Chat-ID, im Text „@BotFather“. Die Knöpfe „Einrichten“ stehen auf Höhe des
+   Kanalnamens und rechts bündig mit „Test senden“ der eingerichteten Kanäle.
+2. „System“ → WLAN: Erwartet steht dein WLAN mit den Emojis im Namen richtig in der Liste
+   statt als „???????“. Verbinden nur, wenn der Test-Pi dieses WLAN wirklich nutzen soll.
+3. „Hardware“: Erwartet heißt die oberste Karte „Verbaute Komponenten im Reifeschrank“.
+
 ### Speicher
 
 ```sh
