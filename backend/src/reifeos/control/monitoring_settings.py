@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Settings of the monitoring, the switch and the buzzer (step 2.7).
+"""Settings of the monitoring, the switch, the buzzer (step 2.7) and the messages (3.4).
 
 Stored like the control settings in the settings table, under ``monitoring``
-(:class:`MonitoringSettings`), ``switch`` (:class:`SwitchSettings`) and ``buzzer``
-(:class:`BuzzerSettings`). The defaults are those of a new Pi-Ager 4.1.3; the Pi-Ager
-import brings the cabinet's own values (:mod:`reifeos.control.settings`).
+(:class:`MonitoringSettings`), ``switch`` (:class:`SwitchSettings`), ``buzzer``
+(:class:`BuzzerSettings`) and ``notifications`` (:class:`NotificationSettings`, without
+any access data: those are in a file of their own, :mod:`reifeos.notify.credentials`).
+The defaults are those of a new Pi-Ager 4.1.3; the Pi-Ager import brings the cabinet's
+own values (:mod:`reifeos.control.settings`).
 """
 
 from enum import StrEnum
 from typing import Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from reifeos.control.alarms import BeepPattern
 from reifeos.control.monitoring import (
@@ -19,6 +21,7 @@ from reifeos.control.monitoring import (
     MonitoringParameters,
 )
 from reifeos.control.switch import SwitchAction, SwitchRule
+from reifeos.notify.channels import MessageChannel
 
 
 class _Model(BaseModel):
@@ -98,7 +101,7 @@ class BeepPatternSettings(_Model):
 
 
 class EventKind(StrEnum):
-    """The events the buzzer can sound for."""
+    """The events the buzzer can sound for and the messages can report (step 3.4)."""
 
     TEMPERATURE_LOW = "temperature_low"
     TEMPERATURE_HIGH = "temperature_high"
@@ -117,6 +120,14 @@ class EventKind(StrEnum):
     SAFE_STATE_ENTERED = "safe_state_entered"
     PROGRAM_PHASE = "program_phase"
     PROGRAM_FINISHED = "program_finished"
+    SENSOR_RECOVERED = "sensor_recovered"
+    SAFE_STATE_LEFT = "safe_state_left"
+    PROGRAM_STARTED = "program_started"
+    PROGRAM_STOPPED = "program_stopped"
+    PROGRAM_FAILED = "program_failed"
+    CONTROL_STARTED = "control_started"
+    CONTROL_STOPPED = "control_stopped"
+    TASK_CRASHED = "task_crashed"
 
 
 DEFAULT_PATTERNS: Final = {
@@ -143,3 +154,25 @@ class BuzzerSettings(_Model):
     def beep_patterns(self) -> dict[str, BeepPattern]:
         """Event -> the beep sequence it sounds."""
         return {str(kind): self.patterns[name].pattern() for kind, name in self.events.items()}
+
+
+class NotificationSettings(_Model):
+    """Which events go to which channels (none in a new Pi-Ager); MQTT gets them all."""
+
+    events: dict[EventKind, list[MessageChannel]] = Field(default_factory=dict)
+    """Event -> the channels that report it; the channel needs its access data too."""
+
+    @field_validator("events")
+    @classmethod
+    def _unique(
+        cls, events: dict[EventKind, list[MessageChannel]]
+    ) -> dict[EventKind, list[MessageChannel]]:
+        return {
+            kind: list(dict.fromkeys(channels)) for kind, channels in events.items() if channels
+        }
+
+    def channels_for(self, kind: str) -> list[MessageChannel]:
+        try:
+            return self.events.get(EventKind(kind), [])
+        except ValueError:
+            return []

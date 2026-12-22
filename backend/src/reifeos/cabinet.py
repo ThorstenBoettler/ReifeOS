@@ -42,7 +42,12 @@ from reifeos.control import settings as control_settings
 from reifeos.control.alarms import Alarms
 from reifeos.control.climate import absolute_humidity, absolute_humidity_exact
 from reifeos.control.monitoring import Monitor
-from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    MonitoringSettings,
+    NotificationSettings,
+    SwitchSettings,
+)
 from reifeos.control.operation import is_running, start, stop
 from reifeos.control.program import changed_values, phase_values
 from reifeos.control.program_runner import ProgramRunner
@@ -60,6 +65,7 @@ from reifeos.db._common import JsonValue
 from reifeos.hardware import DisplayValues, Scale
 from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibrationError
 from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
+from reifeos.notify.notifier import Notifier
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +108,7 @@ class Cabinet:
         watch_interval_s: float = WATCH_INTERVAL_S,
         program: ProgramRunner | None = None,
         alarms: Alarms | None = None,
+        notifier: Notifier | None = None,
         wall_clock: Callable[[], float] = time.time,
     ) -> None:
         self.core = core
@@ -112,6 +119,8 @@ class Cabinet:
         self.watch_interval_s = watch_interval_s
         self.program = program
         self.alarms = alarms
+        self.notifier = notifier
+        """Messages and MQTT (step 3.4); it needs the cabinet, so it may come later."""
         self.settings_lock = program.lock if program is not None else asyncio.Lock()
         """Held while settings are read, stored and handed to the control."""
         self.wall_clock = wall_clock
@@ -294,6 +303,9 @@ class Cabinet:
         buzzer = new.get(control_settings.BUZZER_KEY)
         if isinstance(buzzer, BuzzerSettings) and self.alarms is not None:
             self.alarms.patterns = buzzer.beep_patterns()
+        notifications = new.get(control_settings.NOTIFICATIONS_KEY)
+        if isinstance(notifications, NotificationSettings) and self.notifier is not None:
+            self.notifier.routing = notifications
 
     # --- aging program (API) ------------------------------------------------------------
 

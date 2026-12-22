@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from fakeservers import FakeBroker
 from reifeos.config import CoreSettings, HardwareSettings, Settings, SimulatorSettings
 from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings, operation
 from reifeos.control import settings as control_settings
@@ -28,6 +29,8 @@ from reifeos.hardware.mithermometer import (
     MiThermometer,
 )
 from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControl, write_control
+from reifeos.notify.channels import Channels, MqttChannel
+from reifeos.notify.credentials import CredentialStore
 from reifeos.service import run
 
 
@@ -504,3 +507,38 @@ async def test_the_api_can_be_switched_off(
         pass
     stop.set()
     await asyncio.wait_for(service, timeout=10)
+
+
+async def test_the_service_sends_to_the_broker_from_its_access_data(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    broker = FakeBroker()
+    await broker.start()
+    settings = Settings(data_dir=tmp_path)
+    mqtt = MqttChannel(host="127.0.0.1", port=broker.port, topic="schrank")
+    CredentialStore(settings.credentials_path).save(Channels(mqtt=mqtt))
+    caplog.set_level("INFO", logger="reifeos.service")
+    stop = asyncio.Event()
+    service = asyncio.create_task(run(settings, stop))
+    try:
+        await broker.wait_for(lambda: bool(broker.payloads("schrank/status/status_piager")), 10)
+        assert broker.payloads("schrank/status/online")[0] == "1"
+    finally:
+        stop.set()
+        await asyncio.wait_for(service, timeout=10)
+        await broker.stop()
+    assert "Notifications: mqtt" in caplog.text
+
+
+async def test_unreadable_access_data_do_not_stop_the_service(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path)
+    settings.credentials_path.write_text("{kaputt")
+    stop = asyncio.Event()
+    stop.set()
+    await run(settings, stop)
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        events = await db.read(history.events)
+    [event] = [e for e in events if e.kind == "credentials_unreadable"]
+    assert event.severity == "warning"
+    assert "kein gültiges JSON" in event.message
+    assert event.message.endswith("keine Benachrichtigungen.")

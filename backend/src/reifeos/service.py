@@ -16,12 +16,20 @@ from reifeos.control import ClimateStrategy, operation
 from reifeos.control import settings as control_settings
 from reifeos.control.alarms import Alarms
 from reifeos.control.monitoring import Monitor
-from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    MonitoringSettings,
+    NotificationSettings,
+)
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
 from reifeos.db import Database, auth, calibrations, history
 from reifeos.hardware import create_hardware
+from reifeos.notify.channels import Channels
+from reifeos.notify.credentials import CredentialsError, CredentialStore
+from reifeos.notify.mqtt import mqtt_values
+from reifeos.notify.notifier import Notifier
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +129,9 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 alarms=alarms,
             )
             core.add_task(TaskSpec("control_state", cabinet.watch))
+            notifier = await _notifier(settings, setup.notifications, events, cabinet)
+            cabinet.notifier = notifier
+            core.add_task(TaskSpec("notify", notifier.run))
             display = hardware.display
             if display is not None:
                 core.add_task(TaskSpec("display", lambda: display.run(cabinet)))
@@ -130,7 +141,13 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 await _add_api(cabinet, db, events, settings)
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
-            for problem in (setup.monitoring_problem, setup.switch_problem, setup.buzzer_problem):
+            problems = (
+                setup.monitoring_problem,
+                setup.switch_problem,
+                setup.buzzer_problem,
+                setup.notifications_problem,
+            )
+            for problem in problems:
                 if problem:
                     logger.warning("%s; the defaults apply", problem)
             if setup.climate is None:
@@ -165,6 +182,34 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 logger.exception("Could not store where the aging program is")
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")
+
+
+async def _notifier(
+    settings: Settings,
+    routing: NotificationSettings | None,
+    events: EventLog,
+    cabinet: Cabinet,
+) -> Notifier:
+    """Messages and MQTT with the access data from their file; without any if it cannot
+    be read (that is an event: the service runs on, nothing gets reported)."""
+    store = CredentialStore(settings.credentials_path)
+    try:
+        channels = await asyncio.to_thread(store.load)
+    except CredentialsError as exc:
+        channels = Channels()
+        await events.emit("credentials_unreadable", "warning", f"{exc}; keine Benachrichtigungen.")
+    notifier = Notifier(
+        store,
+        channels,
+        routing or NotificationSettings(),
+        events=events,
+        values=lambda: mqtt_values(cabinet),
+    )
+    events.add_listener(notifier.notify)
+    configured = channels.configured()
+    if configured:
+        logger.info("Notifications: %s", ", ".join(configured))
+    return notifier
 
 
 async def _add_api(cabinet: Cabinet, db: Database, events: EventLog, settings: Settings) -> None:

@@ -1374,3 +1374,103 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
 Nach 3.2 waren es 79 MB. Die Zahl bitte mitschicken.
+
+## 3.4 Benachrichtigungen und MQTT
+
+Fertig ist der Schritt, wenn für jeden Kanal über die API eine Testnachricht ausgelöst
+werden kann, die ankommt. Prüfen kannst du E-Mail, Pushover, WhatsApp über OpenWA und
+MQTT; Telegram prüfen die automatischen Tests gegen einen Ersatz-Server. Die Zugangsdaten
+trägst du selbst ein, sie landen nur auf dem Pi.
+
+### Aufspielen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+`http://reifeos-test.local:8080/api/docs` öffnen und mit `POST /api/auth/login` anmelden.
+Alle Endpunkte stehen unter „Benachrichtigungen“.
+
+### Kanäle eintragen und testen
+
+Jeweils mit „Try it out“ erst `PUT`, dann `POST …/test`. Kommt 204, hat der Server die
+Nachricht angenommen; sie sollte gleich ankommen. Bei 502 steht in `detail`, warum nicht.
+Beides steht auch im Journal, ohne Zugangsdaten:
+
+```sh
+ssh pi@reifeos-test.local 'journalctl -u reifeos --since "-1h" --no-pager | grep "Test message"'
+```
+
+Kommt eine E-Mail trotz 204 nicht an, hat der Mailserver sie angenommen: dann im Spam
+nachsehen und bei Mails an dich selbst unter „Gesendet“. Viele Anbieter wollen für SMTP ein
+App-Passwort oder eine Freischaltung in ihren Einstellungen.
+
+- **E-Mail** `PUT /api/notifications/email`:
+
+  ```json
+  {"host": "smtp.example.org", "port": 587, "username": "du@example.org",
+   "password": "…", "recipients": ["du@example.org"]}
+  ```
+
+  Port 465 nimmt SSL, 587 STARTTLS. Absender ist der Benutzername, sonst `"sender"`.
+- **Pushover** `PUT /api/notifications/pushover`: `{"user_key": "…", "api_token": "…"}`
+  (User Key von pushover.net, Token einer dort angelegten Anwendung).
+- **WhatsApp** `PUT /api/notifications/openwa`: dieselbe Adresse, derselbe API-Key und
+  dieselbe Session wie im ioBroker-Adapter, dazu deine Nummer:
+
+  ```json
+  {"url": "http://192.168.1.100:2785", "api_key": "…", "session": "…",
+   "chat_id": "+49 151 12345678"}
+  ```
+
+- **MQTT** `PUT /api/notifications/mqtt`: `{"host": "192.168.1.5"}`, dazu `username`,
+  `password` und `topic`, falls dein Broker das braucht. Die Testnachricht steht dann unter
+  `<topic oder reifeos-test>/test`, und alle 10 Sekunden kommen die Werte unter
+  `…/status/…` (im ioBroker-Objektbaum des MQTT-Adapters oder mit
+  `mosquitto_sub -h 192.168.1.5 -t 'reifeos-test/#' -v`).
+
+Danach `GET /api/notifications`: Passwort, Token und Key stehen dort als `***`. Schickst du
+ein `PUT` mit `***` statt des Passworts, bleibt das gespeicherte.
+
+### Nur für den Dienst lesbar
+
+```sh
+ssh pi@reifeos-test.local 'sudo ls -l /var/lib/reifeos/credentials.json'
+```
+
+`-rw------- 1 reifeos reifeos`: nur der Dienst liest sie. In der Datenbank stehen keine
+Zugangsdaten.
+
+### Ein Ereignis wirklich melden
+
+`PATCH /api/settings` mit
+
+```json
+{"notifications": {"events": {"switch_closed": ["email", "pushover", "openwa"]}}}
+```
+
+Dann auf dem Pi:
+
+```sh
+sudo -u reifeos reifeos simulate switch closed
+sudo -u reifeos reifeos simulate reset
+```
+
+Auf allen drei Kanälen kommt „ReifeOS reifeos-test: Schalter geschlossen“. Danach die
+Auswahl so einstellen, wie du sie haben willst (`null` für ein Ereignis entfernt es).
+
+### Ein Kanal, der nicht geht
+
+Bei E-Mail ein falsches Passwort eintragen und das Ereignis noch einmal auslösen. Nach
+gut 5 Minuten steht in `GET /api/events` `notification_failed` mit dem Grund. Danach das
+richtige Passwort wieder eintragen.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Nach 3.3 waren es 60 MB (ohne Anmeldung seit dem Start). Mit MQTT verbunden rechne ich mit
+etwa 2 MB mehr. Die Zahl bitte mitschicken.

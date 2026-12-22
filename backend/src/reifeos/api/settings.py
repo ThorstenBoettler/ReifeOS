@@ -18,7 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from reifeos.api.common import RESPONSES, CabinetDep, problem
 from reifeos.control import edit, program_commands
 from reifeos.control import settings as control_settings
-from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    MonitoringSettings,
+    NotificationSettings,
+    SwitchSettings,
+)
 from reifeos.control.settings import (
     ClimateSettings,
     CompressorCheckSettings,
@@ -41,6 +46,8 @@ class SettingsValues(BaseModel):
     monitoring: MonitoringSettings
     switch: SwitchSettings
     buzzer: BuzzerSettings
+    notifications: NotificationSettings
+    """Which events go to which channels; their access data: ``/api/notifications``."""
 
 
 class SettingsOut(BaseModel):
@@ -74,6 +81,9 @@ class SettingsChange(BaseModel):
     monitoring: dict[str, Any] | None = None
     switch: dict[str, Any] | None = None
     buzzer: dict[str, Any] | None = None
+    notifications: dict[str, Any] | None = Field(
+        default=None, examples=[{"events": {"power_failed": ["email", "pushover"]}}]
+    )
 
 
 def _read(conn: sqlite3.Connection) -> SettingsOut:
@@ -89,6 +99,7 @@ def _read(conn: sqlite3.Connection) -> SettingsOut:
             setup.monitoring_problem,
             setup.switch_problem,
             setup.buzzer_problem,
+            setup.notifications_problem,
         )
         if problem
     ]

@@ -181,8 +181,9 @@ def import_piager(
         skipped = [t for t in CREDENTIAL_TABLES if t in tables]
         if skipped:
             report.warnings.append(
-                "Zugangsdaten nicht übernommen (" + ", ".join(skipped) + "), "
-                "sie werden ab Schritt 3.4 getrennt gespeichert"
+                "Zugangsdaten nicht übernommen (" + ", ".join(skipped) + "): bitte über "
+                "die API neu eintragen (PUT /api/notifications/…), sie liegen in ReifeOS "
+                "in einer eigenen Datei, nicht in der Datenbank"
             )
     finally:
         source.close()
@@ -387,6 +388,9 @@ def _import_settings(
     else:
         if buzzer is not None:
             values[control_settings.BUZZER_KEY] = buzzer.model_dump(mode="json")
+    notifications = control_settings.notifications_from_piager(values)
+    if notifications is not None:
+        values[control_settings.NOTIFICATIONS_KEY] = notifications.model_dump(mode="json")
     if _current_sensor_type(config):
         report.warnings.append(
             "Pi-Ager misst den Strom des Kompressors (Fleischfühler 4 als Stromsensor). In "

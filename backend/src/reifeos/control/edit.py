@@ -17,7 +17,12 @@ from pydantic import BaseModel, ValidationError
 
 from reifeos.control.describe import changes_text as phase_changes_text
 from reifeos.control.describe import values_text
-from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    MonitoringSettings,
+    NotificationSettings,
+    SwitchSettings,
+)
 from reifeos.control.program import phase_values
 from reifeos.control.settings import (
     BUZZER_KEY,
@@ -25,6 +30,7 @@ from reifeos.control.settings import (
     COMPRESSOR_CHECK_KEY,
     DEFROST_KEY,
     MONITORING_KEY,
+    NOTIFICATIONS_KEY,
     SWITCH_KEY,
     TIMERS_KEY,
     ClimateSettings,
@@ -45,8 +51,9 @@ EDITABLE: dict[str, type[BaseModel]] = {
     MONITORING_KEY: MonitoringSettings,
     SWITCH_KEY: SwitchSettings,
     BUZZER_KEY: BuzzerSettings,
+    NOTIFICATIONS_KEY: NotificationSettings,
 }
-DEFAULTS: frozenset[str] = frozenset({MONITORING_KEY, SWITCH_KEY, BUZZER_KEY})
+DEFAULTS: frozenset[str] = frozenset({MONITORING_KEY, SWITCH_KEY, BUZZER_KEY, NOTIFICATIONS_KEY})
 """Settings that apply with their defaults when nothing is stored."""
 
 
@@ -76,6 +83,7 @@ def _effective(setup: ControlSetup, key: str) -> BaseModel | None:
         MONITORING_KEY: setup.monitoring,
         SWITCH_KEY: setup.switch,
         BUZZER_KEY: setup.buzzer,
+        NOTIFICATIONS_KEY: setup.notifications,
     }
     model = models[key]
     if model is None and key in DEFAULTS:
