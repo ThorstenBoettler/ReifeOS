@@ -1705,4 +1705,6 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
 Nach 3.6 waren es 64 MB. Die Oberfläche liegt nur als Dateien im Paket und wird beim
-Abruf von der Karte gelesen; der Dienst sollte kaum wachsen. Die Zahl bitte mitschicken.
+Abruf von der Karte gelesen; der Dienst sollte kaum wachsen, auch nicht nach mehreren
+Anmeldungen (vor der Einstellung `MALLOC_MMAP_THRESHOLD_` im Dienst waren es danach etwa
+20 MB mehr). Die Zahl bitte mitschicken.
