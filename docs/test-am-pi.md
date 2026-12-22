@@ -1191,3 +1191,58 @@ Test-Pi und startet ihn dort:
 scp ~/ReifeOS-Daten/pi-ager-2026-12-22.sqlite3 pi@reifeos-test.local:/tmp/kopie.sqlite3
 ssh pi@reifeos-test.local 'time sudo -u reifeos reifeos compare-piager /tmp/kopie.sqlite3; rm /tmp/kopie.sqlite3'
 ```
+
+## 3.1 API und Login
+
+Dass ohne Login jeder Endpunkt „nicht angemeldet“ antwortet und die OpenAPI-Seite alle
+Endpunkte listet, prüfen die automatischen Tests für jeden Endpunkt. Am Test-Pi geht es
+darum, dass die API im Dienst läuft und vom Mac aus erreichbar ist. Hardware braucht es
+dafür keine.
+
+### Aufspielen und erreichen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+curl -i http://reifeos-test.local:8080/api/system
+```
+
+Erwartet ist `HTTP/1.1 401 Unauthorized` mit `{"detail":"nicht angemeldet"}`. Kommt
+keine Verbindung zustande, zeigt `ssh pi@reifeos-test.local journalctl -u reifeos -p
+warning -n 20` den Grund, zum Beispiel einen belegten Port (`api_unavailable`).
+
+Dann im Browser am Mac `http://reifeos-test.local:8080/api/docs` öffnen. Die Seite listet
+alle Endpunkte. `GET /api/auth` aufklappen, „Try it out“, „Execute“: Die Antwort ist
+`{"password_set": false, "logged_in": false}`, und im Log des Dienstes steht beim Start
+`No password is set yet`.
+
+### Passwort setzen und anmelden
+
+Gleich nach dem Aufspielen das Passwort setzen, solange es niemand anderes im Netz tut.
+Eine der beiden Möglichkeiten:
+
+- Auf der Doku-Seite `POST /api/auth/setup` mit `{"password": "…"}` ausführen. Antwort
+  204, und der Browser ist angemeldet.
+- Oder auf dem Pi: `ssh -t pi@reifeos-test.local sudo -u reifeos reifeos password`, danach
+  auf der Doku-Seite `POST /api/auth/login` mit dem Passwort.
+
+Danach liefert `GET /api/system` auf der Doku-Seite Version, `simulator` oder
+`raspberry_pi` und den Start des Dienstes. `curl` ohne Cookie bekommt weiter 401.
+Ein zweites `POST /api/auth/setup` antwortet mit 409.
+
+### Abmelden und Sperre
+
+- `POST /api/auth/logout`, dann `GET /api/system`: 401 „nicht angemeldet“.
+- Fünfmal `POST /api/auth/login` mit einem falschen Passwort, dann mit dem richtigen:
+  429 „Zu viele falsche Passwörter, wieder möglich in 60 s.“ Nach einer Minute geht es
+  wieder. `sudo -u reifeos reifeos events` zeigt `login_blocked` mit der Adresse des
+  Macs.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+zeigt den Speicher des Dienstes in KB. Mit der API sind es etwa 15 MB mehr als vorher;
+die Zahl bitte mitschicken, dann steht sie für den Zero 2 W im Plan.

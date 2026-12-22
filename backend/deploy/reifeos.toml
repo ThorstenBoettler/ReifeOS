@@ -73,6 +73,16 @@ real_display = false         # den simulierten Schrank auf dem echten Display ze
 real_mithermometer = false   # Außenwerte vom echten MiThermometer (siehe [hardware])
 # Schalter, USV, Stromausfall und Defekte im laufenden Betrieb:  reifeos simulate
 
+[api]
+# Web-Schnittstelle des Dienstes, Beschreibung aller Endpunkte unter
+#   http://<name-des-pi>.local:8080/api/docs
+# Ein Passwort gibt es erst, wenn es gesetzt ist: im Browser (POST /api/auth/setup) oder
+#   sudo -u reifeos reifeos password
+enabled = true
+host = "0.0.0.0"       # "0.0.0.0" = aus dem ganzen Netz, "127.0.0.1" = nur vom Pi selbst
+port = 8080
+session_days = 30      # so lange bleibt ein Browser angemeldet, gezählt ab dem letzten Aufruf
+
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden
 store_interval_s = 60.0         # Messwert in die Datenbank schreiben, Sekunden

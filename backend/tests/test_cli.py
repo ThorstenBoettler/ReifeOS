@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from reifeos import __version__
-from reifeos.cli import EXIT_CONFIG, EXIT_FAILURE, main
+from reifeos.cli import EXIT_CONFIG, EXIT_FAILURE, EXIT_OK, main
 from reifeos.hardware import HardwareUnavailableError, gpio
 from reifeos.hardware.gpio import GpioRelayBoard
 
@@ -61,7 +61,10 @@ def test_run_fails_cleanly_when_data_dir_is_unusable(tmp_path: Path) -> None:
 def test_service_process_starts_and_stops_on_sigterm(tmp_path: Path) -> None:
     """End to end: the real process, as systemd would start and stop it."""
     path = tmp_path / "reifeos.toml"
-    path.write_text(f'data_dir = "{tmp_path / "data"}"\n', encoding="utf-8")
+    path.write_text(
+        f'data_dir = "{tmp_path / "data"}"\n[api]\nhost = "127.0.0.1"\nport = 0\n',
+        encoding="utf-8",
+    )
     env = {k: v for k, v in os.environ.items() if not k.startswith("REIFEOS_")}
     with subprocess.Popen(
         [sys.executable, "-m", "reifeos", "--config", str(path), "run"],
@@ -465,3 +468,70 @@ def test_display_command_without_display(
     out = capsys.readouterr().out
     assert f"Kein Display an {port}" in out
     assert "enable_uart=1" in out
+
+
+def test_password_command_sets_and_resets_the_password(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import getpass
+    from functools import partial
+
+    from reifeos import passwords
+    from reifeos.db import Database, auth, history
+
+    config = tmp_path / "reifeos.toml"
+    config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
+    command = ["--config", str(config), "password"]
+    answers: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        print(prompt, end="")
+        if not answers:
+            raise KeyboardInterrupt
+        return answers.pop(0)
+
+    monkeypatch.setattr(getpass, "getpass", answer)
+    assert main(command) == EXIT_FAILURE
+    assert "Keine Datenbank" in capsys.readouterr().err
+
+    db_path = tmp_path / "reifeos.sqlite3"
+
+    async def prepare() -> None:
+        async with Database(db_path) as db:
+            await db.write(partial(auth.add_session, token_hash=passwords.token_hash("alt")))
+
+    asyncio.run(prepare())
+
+    for given, problem in [
+        (["kurz"], "Das Passwort braucht mindestens 8 Zeichen."),
+        (["Schinken123", "Schinken124"], "Die beiden Eingaben sind verschieden."),
+        ([], "Abgebrochen."),
+    ]:
+        answers[:] = given
+        assert main(command) == EXIT_FAILURE
+        assert f"reifeos: {problem} Das Passwort bleibt, wie es war." in capsys.readouterr().err
+
+    answers[:] = ["Schinken123", "Schinken123"]
+    assert main(command) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "Neues Passwort: Noch einmal: " in out
+    assert "Passwort gesetzt." in out
+
+    answers[:] = ["Salami4567", "Salami4567"]
+    assert main(command) == EXIT_OK
+    assert "Passwort geändert, 0 Browser abgemeldet." in capsys.readouterr().out
+
+    async def check() -> None:
+        async with Database(db_path) as db:
+            hashed = await db.read(auth.password_hash)
+            assert hashed is not None
+            assert passwords.verify(hashed, "Salami4567")
+            assert await db.read(auth.count_sessions) == 0
+            events = [e for e in await db.read(history.events) if e.kind == "password_set"]
+            assert [e.message for e in events] == [
+                "Passwort auf dem Pi gesetzt (reifeos password)",
+                "Passwort auf dem Pi gesetzt (reifeos password), 1 Sitzung(en) beendet",
+            ]
+
+    asyncio.run(check())

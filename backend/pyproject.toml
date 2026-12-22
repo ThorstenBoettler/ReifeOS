@@ -13,9 +13,12 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
+    "argon2-cffi>=25.1",
     "bleak>=3.1 ; sys_platform == 'linux'",
+    "fastapi>=0.168",
     "gpiod>=2.6 ; sys_platform == 'linux'",
     "pydantic-settings>=2.16",
+    "uvicorn>=0.58",
 ]
 
 [project.scripts]
@@ -26,6 +29,7 @@ Grundlage = "https://github.com/Tronje-the-Falconer/Pi-Ager"
 
 [dependency-groups]
 dev = [
+  "httpx>=0.29",
   "mypy>=2.5",
   "pytest>=9.2",
   "pytest-asyncio>=1.5.0",
@@ -37,6 +41,11 @@ requires = ["uv_build>=0.11.32,<0.12.0"]
 build-backend = "uv_build"
 
 # --- Werkzeuge ---------------------------------------------------------------
+
+[tool.uv]
+# argon2-cffi-bindings 26 has no wheel for Intel Macs; 25.1 has wheels for the Pi, Linux
+# and both kinds of Mac, so no machine needs a C compiler to install ReifeOS
+constraint-dependencies = ["argon2-cffi-bindings<26"]
 
 [tool.ruff]
 target-version = "py313"

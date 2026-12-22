@@ -14,6 +14,10 @@ camera = true
 [simulator]
 speed = 1.0
 
+[api]
+host = "127.0.0.1"   # nur dieser Rechner: http://localhost:8080/api/docs
+port = 8080
+
 [core]
 measure_interval_s = 2.0
 store_interval_s = 10.0

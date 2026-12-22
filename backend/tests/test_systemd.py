@@ -47,6 +47,18 @@ def test_notify_failure_is_logged_not_raised(
     assert "sd_notify(READY=1) failed" in caplog.text
 
 
+def test_notify_never_blocks_when_nobody_reads(
+    notify_socket: tuple[socket.socket, str], caplog: pytest.LogCaptureFixture
+) -> None:
+    _, path = notify_socket
+    # the receiver's queue fills up (a few to some hundred datagrams), then each message
+    # is dropped right away instead of waiting
+    results = [notify("WATCHDOG=1", {"NOTIFY_SOCKET": path}) for _ in range(5000)]
+    assert results[0]
+    assert not results[-1]
+    assert "sd_notify(WATCHDOG=1) failed" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("env", "expected"),
     [

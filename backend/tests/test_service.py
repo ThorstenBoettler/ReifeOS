@@ -31,6 +31,14 @@ from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorContro
 from reifeos.service import run
 
 
+@pytest.fixture(autouse=True)
+def _api_on_the_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The service starts the API: in the tests on a free port that only this machine
+    reaches (no firewall question on a Mac)."""
+    monkeypatch.setenv("REIFEOS_API__HOST", "127.0.0.1")
+    monkeypatch.setenv("REIFEOS_API__PORT", "0")
+
+
 @pytest.fixture
 def notify_socket(socket_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[socket.socket]:
     path = str(socket_dir / "notify")
@@ -435,3 +443,64 @@ async def test_the_service_scans_for_the_mithermometer(
     # the very first measurement may come before the scan's first packet
     assert [(m.temperature_ext, m.humidity_ext) for m in stored][-1] == (17.81, 59.94)
     assert not [e for e in events if e.kind in {"sensor_failed", "task_crashed"}]
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port: int = sock.getsockname()[1]
+        return port
+
+
+async def test_the_service_serves_the_api(
+    tmp_path: Path,
+    notify_socket: socket.socket,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import httpx
+
+    port = free_port()
+    monkeypatch.setenv("REIFEOS_API__PORT", str(port))
+    stop = asyncio.Event()
+    service = asyncio.create_task(run(Settings(data_dir=tmp_path), stop))
+    assert (await receive(notify_socket)).startswith("READY=1")
+    assert "No password is set yet" in caplog.text
+    async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}") as client:
+        async with asyncio.timeout(5):
+            while True:
+                try:
+                    response = await client.get("/api/auth")
+                    break
+                except httpx.ConnectError:
+                    await asyncio.sleep(0.05)
+        assert response.json() == {"password_set": False, "logged_in": False}
+        assert (await client.get("/api/system")).status_code == 401
+        setup = await client.post("/api/auth/setup", json={"password": "Schinken123"})
+        assert setup.status_code == 204
+        system = (await client.get("/api/system")).json()
+        assert system["hardware"] == "simulator"
+    stop.set()
+    await asyncio.wait_for(service, timeout=10)
+    conn = connect(tmp_path / "reifeos.sqlite3", read_only=True)
+    try:
+        kinds = [event.kind for event in history.events(conn)]
+    finally:
+        conn.close()
+    assert "password_set" in kinds
+
+
+async def test_the_api_can_be_switched_off(
+    tmp_path: Path, notify_socket: socket.socket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    port = free_port()
+    monkeypatch.setenv("REIFEOS_API__PORT", str(port))
+    monkeypatch.setenv("REIFEOS_API__ENABLED", "false")
+    stop = asyncio.Event()
+    service = asyncio.create_task(run(Settings(data_dir=tmp_path), stop))
+    assert (await receive(notify_socket)).startswith("READY=1")
+    await asyncio.sleep(0.2)
+    with pytest.raises(OSError), socket.create_connection(("127.0.0.1", port), timeout=1):
+        pass
+    stop.set()
+    await asyncio.wait_for(service, timeout=10)

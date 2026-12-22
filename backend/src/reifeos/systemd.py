@@ -21,7 +21,8 @@ def notify(state: str, environ: dict[str, str] | None = None) -> bool:
 
     Returns ``True`` if the message was sent, ``False`` when not running under systemd
     or when sending failed. Failures are logged, never raised: losing a notification
-    must not take the service down.
+    must not take the service down. Sending never waits: if the receiver does not pick
+    up its messages, this one is dropped instead of blocking the event loop.
     """
     address = (os.environ if environ is None else environ).get("NOTIFY_SOCKET")
     if not address:
@@ -32,8 +33,9 @@ def notify(state: str, environ: dict[str, str] | None = None) -> bool:
         # Python sockets are close-on-exec anyway (PEP 446); SOCK_CLOEXEC would only
         # break the development run on macOS, which lacks the flag.
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.setblocking(False)
             sock.connect(address)
-            sock.sendall(state.encode())
+            sock.send(state.encode())
     except OSError as exc:
         logger.warning("sd_notify(%s) failed: %s", state, exc)
         return False
