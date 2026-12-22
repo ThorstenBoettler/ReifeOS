@@ -6,7 +6,7 @@
   top bar (router.ts, ACTIONS); on the phone it is the first line here.
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import CabinetGraphic from '@/components/overview/CabinetGraphic.vue'
@@ -20,6 +20,9 @@ import ReadoutCard from '@/components/overview/ReadoutCard.vue'
 import RelayTiles from '@/components/overview/RelayTiles.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useLive } from '@/stores/live'
+
+// the charts (uPlot) load after the rest of the page
+const HistoryCharts = defineAsyncComponent(() => import('@/components/history/HistoryCharts.vue'))
 
 const live = useLive()
 const { t } = useI18n()
@@ -48,6 +51,11 @@ const measured = computed(() => {
       <div class="side">
         <ReadoutCard class="phone-only" :status="live.status" :stale="stale" />
         <ProgramPanel class="wide-only" :status="live.status" />
+        <HistoryCharts
+          class="panel wide-only"
+          compact
+          :kinds="['temperature', 'humidity', 'relays']"
+        />
         <ProgramCard class="phone-only" :status="live.status" />
         <RelayTiles class="phone-only" :status="live.status" />
         <MeasurementList class="phone-only" :status="live.status" />

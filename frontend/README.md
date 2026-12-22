@@ -108,9 +108,35 @@ Mockup 1 und 3:
 - **Hinweise** oben: sicherer Zustand, ausgefallene Sensoren, Stromausfall, schwache
   USV-Batterie, keine Verbindung.
 
-Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: der Verlauf (4.4),
-„Sollwerte ändern“ (4.5), Gewichtsverlust und Ziel der Waagen (4.7) sowie „seit“ und
-„bis“ an den Relais, wofür die API noch nichts liefert.
+Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: „Sollwerte ändern“
+(4.5), Gewichtsverlust und Ziel der Waagen (4.7) sowie „seit“ und „bis“ an den Relais,
+wofür die API noch nichts liefert.
+
+## Verlauf
+
+Die Diagramme (`src/components/history/`, Seite `src/views/HistoryView.vue`) zeichnet
+[uPlot](https://github.com/leeoniya/uPlot) (MIT) auf Canvas. Es wird nur mit der Seite
+„Verlauf“ und dem Verlaufsfeld der Übersicht nachgeladen (66 kB, gepackt 28 kB).
+
+- **Seite „Verlauf“:** Temperatur und Feuchte mit Sollwert (gestrichelt), Außenfühler
+  (dünn) und Abtauen (grau hinterlegt), Gewicht je Waage, Fleischfühler, darunter die
+  Relais als Streifen (je dunkler, desto länger waren sie im Abschnitt an). Links der
+  neueste Wert, unter dem Mauszeiger der Wert dort. Alle Diagramme zeigen denselben
+  Zeitraum und folgen derselben Maus.
+- **Übersicht** (ab 900 Pixel): Temperatur, Feuchte und Relais der letzten 24 Stunden.
+- **Zeitraum** 1 Std, 24 Std, 7 Tage, 30 Tage. Der Pi mittelt in der Datenbank auf etwa
+  einen Wert je Pixel, auch bei 30 Tagen kommen nur so viele Werte, wie das Diagramm breit
+  ist (am Handy rund 350, 30 kB).
+- **Zoom:** mit der Maus einen Bereich markieren, am Handy mit zwei Fingern auseinander
+  ziehen; ein Finger verschiebt. Der gezoomte Ausschnitt wird danach in feinerer Auflösung
+  geladen. Doppelklick oder „Ganzer Zeitraum“ geht zurück. Auf und ab wischen bleibt beim
+  Scrollen der Seite.
+- **Live:** Ohne Zoom kommen neue Werte mit jeder gespeicherten Messung dazu (über die
+  Live-Verbindung, höchstens alle 30 Sekunden oder einmal je Abschnitt).
+- **Lücken:** Wo der Pi länger nichts gespeichert hat (aus, Fühler weg), bricht die Linie
+  ab; ein einzelner Wert dazwischen ist ein Punkt.
+- **Flüssig am Handy:** Beim Zoomen zeichnet jedes Diagramm höchstens einmal je Bild, und
+  nur die Diagramme, die gerade zu sehen sind.
 
 ## Aufbau
 
@@ -124,13 +150,18 @@ Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: der Verla
 | `src/i18n.ts`, `src/locales/` | Sprachen und Texte                                                   |
 | `src/components/`             | Rahmen mit Navigation, Logo, Hell/Dunkel-Schalter, Platzhalter       |
 | `src/components/overview/`    | Übersicht: Schrankgrafik, Statuszeile, Programm, Kacheln, Hinweise   |
+| `src/components/history/`     | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
 | `src/views/`                  | Seiten: Anmeldung, Übersicht, System, „Mehr“, Platzhalter            |
 | `src/styles/base.css`         | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
 | `public/theme.js`             | Hell oder Dunkel vor dem ersten Zeichnen                             |
 | `scripts/compress.mjs`        | gzip-Kopien nach dem Bau                                             |
-| `e2e/`                        | Playwright-Tests und der Start des Dienstes dafür                    |
+| `src/testing/`                | Ersatz für API, WebSocket und uPlot in den Vitest-Tests              |
+| `e2e/`                        | Playwright-Tests, der Start des Dienstes und 30 Tage Testverlauf     |
 
 Der Dienst schickt die Seiten mit einer Content-Security-Policy: Skripte, Styles und
 Verbindungen nur vom Pi selbst. Was davon abweicht, meldet der Browser in den
 Playwright-Tests als Fehler. Die Playwright-Tests laufen in zwei Gruppen: erst die
-Anmeldung (sie legt das Passwort fest), dann die Seiten (`login.spec.ts`, `pages.spec.ts`).
+Anmeldung (sie legt das Passwort fest, `login.spec.ts`), dann die Seiten (`pages.spec.ts`,
+`overview.spec.ts`, `history.spec.ts`). Vor dem Start legt `e2e/seed-history.py` 30 Tage
+erfundenen Verlauf an (ein Wert je Minute, Abtauen alle acht Stunden, eine Pause von zwei
+Stunden), damit die Diagramme etwas zum Zeigen und Zoomen haben.

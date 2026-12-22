@@ -1116,6 +1116,20 @@
             "title": "Compressor Current",
             "type": "array"
           },
+          "defrosting": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Defrosting",
+            "type": "array"
+          },
           "end": {
             "title": "End",
             "type": "integer"
@@ -1204,6 +1218,34 @@
             "title": "Meat 4",
             "type": "array"
           },
+          "setpoint_humidity": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Setpoint Humidity",
+            "type": "array"
+          },
+          "setpoint_temperature": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Setpoint Temperature",
+            "type": "array"
+          },
           "start": {
             "title": "Start",
             "type": "integer"
@@ -1287,7 +1329,10 @@
           "meat_4",
           "weight_1",
           "weight_2",
-          "compressor_current"
+          "compressor_current",
+          "setpoint_temperature",
+          "setpoint_humidity",
+          "defrosting"
         ],
         "title": "MeasurementSeries",
         "type": "object"

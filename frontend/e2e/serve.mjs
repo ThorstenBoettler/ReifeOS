@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * Starts the real service with the simulator and an empty data folder for the browser
- * tests: the built interface (npm run build), the API and the login, as on the Pi.
+ * Starts the real service with the simulator and a new data folder for the browser tests:
+ * the built interface (npm run build), the API and the login, as on the Pi, with 30 days
+ * of made-up history (e2e/seed-history.py).
  */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,6 +29,21 @@ writeFileSync(
         '',
     ].join('\n'),
 )
+
+// 30 days of history for the charts (step 4.4)
+const seeded = spawnSync(
+    'uv',
+    [
+        'run',
+        '--project',
+        '../backend',
+        'python',
+        'e2e/seed-history.py',
+        join(data, 'reifeos.sqlite3'),
+    ],
+    { stdio: 'inherit' },
+)
+if (seeded.status !== 0) process.exit(seeded.status ?? 1)
 
 const service = spawn(
     'uv',

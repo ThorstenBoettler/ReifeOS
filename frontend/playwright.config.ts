@@ -23,7 +23,7 @@ export default defineConfig({
     { name: 'login', testMatch: 'login.spec.ts', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'pages',
-      testMatch: ['pages.spec.ts', 'overview.spec.ts'],
+      testMatch: ['pages.spec.ts', 'overview.spec.ts', 'history.spec.ts'],
       dependencies: ['login'],
       use: { ...devices['Desktop Chrome'] },
     },

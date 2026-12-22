@@ -597,3 +597,35 @@ async def test_the_light_button_does_nothing_in_the_safe_state(
     await core.measure_once()
     await core.control_once()
     assert cabinet.relays[Relay.LIGHT] and cabinet.relays[Relay.UV]
+
+
+async def test_measurements_keep_the_setpoints_and_the_defrosting(db: Database) -> None:
+    class Targets:
+        def __init__(self) -> None:
+            self.setpoints: tuple[float, float] | None = (12.0, 78.0)
+            self.defrosting = True
+
+        def decide(self, status: CabinetStatus) -> Mapping[Relay, bool]:
+            return {}
+
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    hardware = build_simulated_hardware(cabinet, display=False, camera=False)
+    strategy = Targets()
+    core = make_core(hardware, db, strategy=strategy)
+    await core.measure_once()
+    snapshot = core.snapshot()
+    assert snapshot is not None
+    assert (snapshot.setpoint_temperature, snapshot.setpoint_humidity) == (12.0, 78.0)
+    assert snapshot.defrosting == 1.0
+
+    strategy.setpoints, strategy.defrosting = None, False
+    snapshot = core.snapshot()
+    assert snapshot is not None
+    assert (snapshot.setpoint_temperature, snapshot.setpoint_humidity) == (None, None)
+    assert snapshot.defrosting == 0.0
+
+    # a strategy without setpoints stores none
+    plain = make_core(hardware, db)
+    await plain.measure_once()
+    snapshot = plain.snapshot()
+    assert snapshot is not None and snapshot.defrosting is None

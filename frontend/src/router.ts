@@ -31,6 +31,7 @@ type View = RouteComponent | (() => Promise<RouteComponent>)
 /** The pages that already have content of their own; the others are still empty. */
 const VIEWS: Partial<Record<PageName, View>> = {
   overview: OverviewView,
+  history: () => import('@/views/HistoryView.vue'),
   system: () => import('@/views/SystemView.vue'),
 }
 

@@ -112,13 +112,14 @@ describe('overview', () => {
     )
     confirm!.click()
     await flushPromises()
-    expect(calls.at(-1)).toEqual({ method: 'PUT', path: '/api/control', body: { running: false } })
+    const control = () => calls.filter((call) => call.path === '/api/control')
+    expect(control()).toEqual([{ method: 'PUT', path: '/api/control', body: { running: false } }])
 
     await receive({ running: false })
     expect(bar.get('[data-test=control-state]').text()).toBe('Angehalten')
     await bar.get('button').trigger('click')
     await flushPromises()
-    expect(calls.at(-1)?.body).toEqual({ running: true })
+    expect(control().at(-1)?.body).toEqual({ running: true })
   })
 
   it('shows the day of the running program and the phases around it', async () => {
