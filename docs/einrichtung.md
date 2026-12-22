@@ -61,7 +61,7 @@ Browser erscheint.
 
 **Material:** Raspberry Pi 4, SD-Karte ab 16 GB, Netzteil, der gleiche Klimasensor wie
 im Schrank, ein Relaismodul, Steckbrett und Jumper-Kabel. Eine zweite SD-Karte für den
-Testlauf am Schrank (Schritt 4.8) bereitlegen.
+[Testlauf am Schrank](testlauf-schrank.md) (Schritt 4.8) bereitlegen.
 
 > **Sicherheit:** Am Steckbrett nur Kleinspannung. Zum Testen der Relais reichen die
 > LEDs auf dem Modul, es wird kein Gerät mit 230 V angeschlossen.

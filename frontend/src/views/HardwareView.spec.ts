@@ -135,6 +135,15 @@ describe('the page "Hardware"', () => {
     expect(plain(app.text())).toContain('Steht in /etc/reifeos/reifeos.toml auf dem Pi.')
   })
 
+  it.each([
+    [{}, 'Kein Display eingebaut.'],
+    [{ backend: 'simulator', display: true }, 'Im Simulator ist das Display nur nachgebildet.'],
+  ])('says why there is no display to ask (%o)', async (changes, text) => {
+    serve(hardware(changes))
+    await open()
+    expect(app.get('[data-test=no-display]').text()).toContain(text)
+  })
+
   it('offers the probe types only on the inputs the service reads', async () => {
     serve()
     await open()

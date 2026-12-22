@@ -19,6 +19,11 @@ import { useFormat } from '@/composables/useFormat'
 
 type FirmwareOut = components['schemas']['FirmwareOut']
 
+const props = defineProps<{
+  /** The [hardware] settings, to tell why the service has no display to ask. */
+  settings?: Record<string, unknown>
+}>()
+
 const { t } = useI18n()
 const format = useFormat()
 const describeError = useErrorText()
@@ -79,6 +84,14 @@ async function send(): Promise<void> {
   }
 }
 
+// The simulator imitates the display unless [simulator] real_display drives a real one;
+// only a real display has a state and takes firmware.
+const absentText = computed(() =>
+  props.settings?.display === true && props.settings.backend === 'simulator'
+    ? t('hardware.display.simulated')
+    : t('hardware.display.none'),
+)
+
 const percent = computed(() =>
   state.value && state.value.total > 0
     ? Math.floor((state.value.sent / state.value.total) * 100)
@@ -103,7 +116,7 @@ const last = computed(() => {
       <h2 id="display-title">{{ t('hardware.display.title') }}</h2>
     </div>
     <div class="body">
-      <p v-if="absent" class="hint" data-test="no-display">{{ t('hardware.display.none') }}</p>
+      <p v-if="absent" class="hint" data-test="no-display">{{ absentText }}</p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <template v-if="state">
         <dl class="facts">

@@ -2173,3 +2173,9 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 Erwartet: wie in 4.6 etwa 61 bis 67 MB. Das Protokoll liest der Systemhelfer, und die
 CSV-Datei entsteht beim Senden; beides sollte den Dienst nicht wachsen lassen.
+
+## 4.8 Testlauf am Schrank (Freigabe 2)
+
+Der Testlauf läuft nicht am Test-Pi, sondern im Schrank, mit einer zweiten SD-Karte im
+Zero 2 W. Vorbereitung, Kartentausch, Prüfungen und der Weg zurück zu Pi-Ager stehen in
+[Testlauf am Schrank](testlauf-schrank.md).

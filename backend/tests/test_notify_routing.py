@@ -134,7 +134,7 @@ async def test_import_takes_the_choice_over_but_no_access_data(
     conn.close()
     report = await db.write(lambda c: import_piager(c, piager, history=False))
     assert "notifications" in report.settings
-    assert any("config_pushover" in w and "/api/notifications" in w for w in report.warnings)
+    assert any("config_pushover" in w and "„Benachrichtigungen“" in w for w in report.warnings)
     setup = await db.read(control_settings.load)
     assert setup.notifications == NotificationSettings(
         events={

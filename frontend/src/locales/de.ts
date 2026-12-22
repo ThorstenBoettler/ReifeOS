@@ -727,7 +727,9 @@ export default {
     },
     display: {
       title: 'Display',
-      none: 'Kein Display eingerichtet. Ein Nextion-Display trägt man in der Konfiguration des Pi ein (hardware.display).',
+      none: 'Kein Display eingebaut. Ein Nextion-Display schaltest du oben bei „Verbaute Komponenten im Reifeschrank“ mit „Ändern“ ein.',
+      simulated:
+        'Im Simulator ist das Display nur nachgebildet. Zustand, Modell und neue Firmware gibt es mit einem echten Nextion-Display am Pi.',
       state: 'Zustand',
       connected: 'verbunden',
       notConnected: 'antwortet nicht',
