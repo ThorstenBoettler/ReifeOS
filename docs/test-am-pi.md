@@ -1950,8 +1950,9 @@ Die Datenbank aus 4.4 (mit den Pi-Ager-Programmen) passt dafür gut.
 1. Eine Phase des laufenden Programms aufklappen, die Feuchte ändern, „Speichern“.
    Erwartet: „Gespeichert: Phase …, Luftfeuchte von … auf …“. Ist es die laufende
    Phase, stellt die Regelung den Wert sofort um (Übersicht).
-2. „Als CSV exportieren“ und die Datei in Pi-Ager (Einstellungen, Reifetabelle
-   hochladen) oder mit einem Texteditor ansehen: gleiche Spalten wie Pi-Agers Export.
+2. „Als CSV exportieren“ und die Datei mit einem Texteditor ansehen. Erwartet: dieselben
+   Spalten wie Pi-Agers Export, beginnend mit `modus,setpoint_humidity,…`. (Pi-Ager
+   selbst bleibt dafür unberührt.)
 3. Dieselbe Datei umbenennen und mit „CSV importieren“ wieder einlesen. Erwartet: ein
    neues Programm mit dem Dateinamen als Namen. Noch einmal importieren: „Es gibt schon
    ein Reifeprogramm …“.
