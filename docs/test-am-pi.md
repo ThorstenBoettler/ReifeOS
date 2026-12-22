@@ -2146,7 +2146,9 @@ Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hard
 4. Android (Chrome): die HTTPS-Adresse öffnen, Menü ⋮ → „App installieren“ (oder „Zum
    Startbildschirm hinzufügen“ → „Installieren“). iPhone (Safari): Teilen → „Zum
    Home-Bildschirm“. Erwartet: das Symbol mit dem Haken auf rotem Grund; die App öffnet
-   ohne Browserleiste, mit der Anmeldung bzw. der Übersicht.
+   ohne Browserleiste, mit der Anmeldung bzw. der Übersicht. Stand das Symbol schon ohne
+   Bild auf dem Home-Bildschirm (iOS 27, vor dem Nachtrag), es löschen und neu hinzufügen:
+   iOS holt das Symbol nur beim Hinzufügen.
 5. Nur Android: Handy in den Flugmodus, App öffnen. Erwartet: „Der Reifeschrank ist gerade
    nicht erreichbar“ mit „Noch einmal versuchen“. Flugmodus aus, „Noch einmal versuchen“:
    ReifeOS ist wieder da.

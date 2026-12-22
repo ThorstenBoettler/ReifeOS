@@ -252,7 +252,10 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
 
 ReifeOS lässt sich wie eine App auf den Startbildschirm legen. Dafür gibt es
 `public/manifest.webmanifest` (Name, Farben, Start unter `/`, ohne Browserleiste), Symbole
-in `public/icons/` und `apple-touch-icon` für iPhone und iPad. Die Symbole erzeugt
+in `public/icons/` und `apple-touch-icon` für iPhone und iPad. Das Symbol für iPhone und
+iPad schreibt der Bau als `data:`-URI direkt in `index.html` (`inlineTouchIcon` in
+`vite.config.ts`): Seit iOS 27 lädt „Zum Home-Bildschirm“ das Symbol mit einem eigenen
+Lader, der es von keiner Adresse bekommt, egal was der Server antwortet. Die Symbole erzeugt
 `node scripts/icons.mjs` aus dem Logo (Playwright zeichnet sie; nur nach einer Änderung am
 Logo nötig).
 
