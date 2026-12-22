@@ -683,8 +683,23 @@ export default {
       activeHigh: '3.3 V',
       yes: 'yes',
       no: 'no',
-      howToChange:
-        'This is changed in {file} on the Pi, then restart the service: sudo systemctl restart reifeos',
+      change: 'Change',
+      changeTitle: 'Change the parts in the cabinet',
+      changeText:
+        'ReifeOS writes them into its configuration and restarts, which takes about half a minute. The control is off meanwhile. Should ReifeOS not start with the new parts, the old ones apply again.',
+      saveRestart: 'Save and restart',
+      address: 'I2C address',
+      usual: 'usual',
+      externalType: 'Kind of outside sensor',
+      mithermometer: 'MiThermometer (Bluetooth)',
+      mithermometerName: 'Name or address of the MiThermometer',
+      mithermometerHint: 'As in the Pi-Ager web interface, e.g. ATC_800BF3.',
+      currentHint: 'Measures on input 4 of the meat probes, then at most 3 probes fit.',
+      restarting: 'ReifeOS is restarting …',
+      restarted: 'ReifeOS is running again.',
+      restartTimeout:
+        'ReifeOS is not back after 3 minutes. Please look on the Pi: journalctl -u reifeos',
+      where: 'Kept in {file} on the Pi.',
     },
     offsets: {
       title: 'Humidity correction',

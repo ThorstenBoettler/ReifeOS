@@ -734,6 +734,27 @@ export interface paths {
         };
         /** Welche Hardware der Dienst nutzt (Abschnitt [hardware] der Konfiguration) */
         get: operations["get_hardware_api_system_hardware_get"];
+        /**
+         * Teile im Schrank ändern; ReifeOS startet danach neu
+         * @description Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von /etc/reifeos/reifeos.toml (die alte Datei bleibt als reifeos.toml.bak) und startet den Dienst neu. Läuft er mit den neuen Teilen nicht an, gilt die alte Datei wieder; das Ergebnis steht danach in GET /api/system/hardware/change.
+         */
+        put: operations["put_hardware_api_system_hardware_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/hardware/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ergebnis der letzten Änderung der Teile seit dem Start des Pi */
+        get: operations["get_hardware_change_api_system_hardware_change_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1087,6 +1108,12 @@ export interface components {
             temperature: number;
         };
         /**
+         * ClimateSensorType
+         * @description Climate sensors on the I2C bus, the ones Pi-Ager supports without DHT and SHT75.
+         * @enum {string}
+         */
+        ClimateSensorType: "sht3x" | "sht85" | "sht4x" | "aht1x" | "aht2x" | "aht30";
+        /**
          * ClimateSettings
          * @description What the user sets for the climate control. Defaults as in a new Pi-Ager 4.1.3.
          */
@@ -1378,6 +1405,7 @@ export interface components {
             /** Ts */
             ts: number;
         };
+        ExternalSensorType: components["schemas"]["ClimateSensorType"] | "mithermometer";
         /**
          * FanTimerSettings
          * @description Circulation or exhaust fan: ``on_s`` on, then ``off_s`` pause.
@@ -1414,6 +1442,50 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HardwareChangeOut */
+        HardwareChangeOut: {
+            /** In S */
+            in_s: number;
+            /** Restarting */
+            restarting: boolean;
+        };
+        /** HardwareChangeResult */
+        HardwareChangeResult: {
+            /** At */
+            at: number;
+            /** Keys */
+            keys: string[];
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * HardwareIn
+         * @description The parts that can change in the browser; what is left out stays.
+         */
+        HardwareIn: {
+            /** Camera */
+            camera?: boolean | null;
+            /** Current Sensor */
+            current_sensor?: boolean | null;
+            /** Display */
+            display?: boolean | null;
+            /** External Sensor */
+            external_sensor?: boolean | null;
+            /** External Sensor Address */
+            external_sensor_address?: number | null;
+            external_sensor_type?: components["schemas"]["ExternalSensorType"] | null;
+            /** Meat Probes */
+            meat_probes?: number | null;
+            /** Mithermometer */
+            mithermometer?: string | null;
+            /** Scales */
+            scales?: number | null;
+            /** Sensor Address */
+            sensor_address?: number | null;
+            sensor_type?: components["schemas"]["ClimateSensorType"] | null;
         };
         /** HardwareOut */
         HardwareOut: {
@@ -4392,6 +4464,120 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_hardware_api_system_hardware_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HardwareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareChangeOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Teile passen so nicht zusammen, der Grund steht dabei. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_hardware_change_api_system_hardware_change_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareChangeResult"] | null;
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

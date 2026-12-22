@@ -197,7 +197,9 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   Rückfrage, Pi-Agers Assistent in drei Schritten und „Werte eintragen“ für Referenzwert
   und Nullpunkt aus Pi-Ager.
 - **Hardware** (`HardwareView.vue`, `src/components/hardware/`): welche Teile der Dienst
-  nutzt (Abschnitt `[hardware]` der Konfiguration, nur zum Ansehen), Feuchte-Korrektur
+  nutzt (Abschnitt `[hardware]` der Konfiguration; „Ändern“ öffnet `PartsDialog.vue`, der
+  Systemhelfer schreibt die Datei und startet den Dienst neu, `restart.ts` wartet darauf
+  und zeigt das Ergebnis), Feuchte-Korrektur
   je Sensor, Fühlertyp je Eingang (nur die Eingänge, die der Dienst liest), was der
   Schalter mit Licht und UV macht, und neue Firmware fürs Nextion-Display.
 

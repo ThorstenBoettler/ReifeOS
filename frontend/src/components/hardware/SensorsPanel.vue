@@ -1,16 +1,30 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   Which parts the service uses (Pi-Ager's "change sensors", "scales", "TFT Display"): the
-  [hardware] part of the configuration file, as the service runs with it.
+  [hardware] part of the configuration file, as the service runs with it. "Ändern" has
+  the system helper write them and restart the service; the panel waits for it.
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { LoaderCircle, Pencil } from '@lucide/vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import OutcomeLine from '@/components/form/OutcomeLine.vue'
+
 import type { HardwareOut } from './draft'
+import PartsDialog from './PartsDialog.vue'
+import { useRestart } from './restart'
 
 const props = defineProps<{ state: HardwareOut }>()
+/** The service runs again (with the new parts or the old ones): load everything anew. */
+const emit = defineEmits<{ restarted: [] }>()
 const { t } = useI18n()
+const editing = ref(false)
+const restart = useRestart()
+
+async function restarting(before: number): Promise<void> {
+  if (await restart.wait(before)) emit('restarted')
+}
 
 const hex = (value: unknown) =>
   typeof value === 'number' ? `0x${value.toString(16).padStart(2, '0')}` : ''
@@ -59,6 +73,16 @@ const rows = computed(() => {
   <section class="panel" aria-labelledby="parts-title">
     <div class="panel-h">
       <h2 id="parts-title">{{ t('hardware.parts.title') }}</h2>
+      <button
+        type="button"
+        class="btn sm edit"
+        :disabled="restart.waiting.value"
+        data-test="parts-edit"
+        @click="editing = true"
+      >
+        <Pencil aria-hidden="true" />
+        {{ t('hardware.parts.change') }}
+      </button>
     </div>
     <div class="body">
       <dl class="facts" data-test="parts">
@@ -67,10 +91,16 @@ const rows = computed(() => {
           <dd>{{ row.value }}</dd>
         </template>
       </dl>
+      <p v-if="restart.waiting.value" class="waiting" role="status" data-test="parts-restarting">
+        <LoaderCircle class="spin" aria-hidden="true" />
+        {{ t('hardware.parts.restarting') }}
+      </p>
+      <OutcomeLine :outcome="restart.outcome.value" />
       <p v-if="state.config_file" class="hint">
-        {{ t('hardware.parts.howToChange', { file: state.config_file }) }}
+        {{ t('hardware.parts.where', { file: state.config_file }) }}
       </p>
     </div>
+    <PartsDialog v-model:open="editing" :state="state" @restarting="restarting" />
   </section>
 </template>
 
@@ -95,5 +125,35 @@ dt {
 dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.edit {
+  margin-left: auto;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.spin {
+  width: 18px;
+  height: 18px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
 }
 </style>

@@ -2008,14 +2008,39 @@ Am Rechner stehen die Seiten links unter „Einstellungen“, am Handy unter „
 Am Test-Pi gibt es keine Wägezellen; die Waagen-Seite sagt dann „Es ist keine Waage
 angeschlossen“. Den Assistenten probieren wir am Schrank in 4.8.
 
-1. „Hardware“ öffnen. Erwartet oben „Teile im Schrank“ mit „Raspberry Pi mit echter
-   Hardware“ und dem, was in `/etc/reifeos/reifeos.toml` steht. Ändern geht dort auf dem
-   Pi, danach `sudo systemctl restart reifeos`.
+1. „Hardware“ öffnen. Erwartet oben „Teile im Schrank“ mit dem, was in
+   `/etc/reifeos/reifeos.toml` steht, und darunter „Steht in /etc/reifeos/reifeos.toml auf
+   dem Pi.“
 2. Feuchte-Korrektur des Klimasensors auf 1,5 % stellen, speichern. Erwartet: Die Feuchte
    in der Übersicht steigt um 1,5. Danach zurück auf 0.
 3. „Schalter“: Licht auf „nichts“, speichern, Tür bzw. Schalter öffnen. Erwartet: das
    Licht bleibt aus. Danach wieder „an, solange der Schalter offen ist“.
 4. „Display“: Erwartet „Kein Display eingerichtet“ (am Test-Pi ohne Display).
+
+### Teile im Schrank ändern
+
+1. Bei „Teile im Schrank“ auf „Ändern“. Erwartet: der Dialog mit den Teilen, wie sie in
+   der Datei stehen. Die Fleischfühler um einen erhöhen (oder die Webcam einschalten),
+   „Speichern und neu starten“. Erwartet: „ReifeOS startet neu …“, nach etwa einer halben
+   Minute „ReifeOS läuft mit den neuen Teilen.“ und die neue Zahl in der Liste. Unter
+   „Fleischfühler“ gibt es jetzt einen Eingang mehr.
+2. Auf dem Pi nachsehen, was sich geändert hat:
+
+   ```sh
+   ssh pi@reifeos-test.local 'sudo diff /etc/reifeos/reifeos.toml.bak /etc/reifeos/reifeos.toml'
+   ```
+
+   Erwartet: nur die eine Zeile, Kommentare und die anderen Abschnitte stehen wie vorher.
+   Danach im Dialog wieder den alten Wert einstellen.
+3. Etwas, das nicht passt: Außensensor an, Art „MiThermometer (Bluetooth)“, Name leer
+   lassen, speichern. Erwartet: der Grund in Rot im Dialog, ReifeOS startet nicht neu
+   und die Datei bleibt, wie sie ist. Läuft der Test-Pi mit `real_mithermometer = true`
+   unter `[simulator]`, gilt dasselbe für „Außensensor aus“.
+4. Den Rückfall auf die alten Teile, wenn ReifeOS mit den neuen nicht anläuft, prüfen die
+   automatischen Tests. Am Pi lässt er sich kaum auslösen, denn ein fehlendes Teil merkt
+   ReifeOS erst beim Messen (als Alarm) und nicht beim Start. Falls du ihn doch einmal
+   siehst: Im Dialog steht dann der Grund aus dem Journal und „Die alten Teile gelten
+   wieder.“
 
 ### Speicher
 
