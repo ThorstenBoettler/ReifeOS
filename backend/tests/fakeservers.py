@@ -112,7 +112,7 @@ class _SmtpHandler(socketserver.StreamRequestHandler):
             raw = self.rfile.readline()
             if not raw:
                 return
-            line = raw.decode().rstrip("\r\n")
+            line = raw.decode(errors="replace").rstrip("\r\n")
             verb = line.split(" ", 1)[0].upper()
             if verb == "EHLO":
                 self.wfile.write(b"250-fake.test\r\n250-AUTH PLAIN\r\n250 8BITMIME\r\n")

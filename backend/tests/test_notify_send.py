@@ -93,6 +93,25 @@ async def test_mail_errors_are_named() -> None:
         await SENDERS[MessageChannel.EMAIL](mail_config(free_port()), MESSAGE)
 
 
+async def test_ssl_on_a_port_without_it_is_explained() -> None:
+    """Port 587 with "security": "ssl": the server answers in plain text (seen at the Pi)."""
+    with FakeSmtp() as smtp:
+        config = mail_config(smtp.port, security="ssl")
+        with pytest.raises(SendError, match=f"spricht auf Port {smtp.port} kein SSL") as error:
+            await SENDERS[MessageChannel.EMAIL](config, MESSAGE)
+    assert "Port 587 mit STARTTLS" in str(error.value)
+
+
+async def test_port_465_without_ssl_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:
+    def silent(*args: object, **kwargs: object) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr("smtplib.SMTP.connect", silent)
+    config = mail_config(465, security="starttls")
+    with pytest.raises(SendError, match=r"antwortet nicht binnen 30 s\. Port 465 braucht SSL"):
+        await SENDERS[MessageChannel.EMAIL](config, MESSAGE)
+
+
 # --- Pushover ------------------------------------------------------------------------------
 
 

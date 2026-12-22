@@ -164,9 +164,23 @@ def _send_email(config: EmailChannel, message: Message) -> None:
     except smtplib.SMTPException as exc:
         raise SendError(f"Fehler beim Mailserver: {exc}") from None
     except ssl.SSLError as exc:
-        raise SendError(f"Verschlüsselung zum Mailserver gescheitert: {_reason(exc)}") from None
+        text = f"Verschlüsselung zum Mailserver gescheitert: {_reason(exc)}"
+        if config.tls == "ssl" and exc.reason == "WRONG_VERSION_NUMBER":
+            text = f"Der Mailserver spricht auf Port {config.port} kein SSL. {_MAIL_PORTS}"
+        raise SendError(text) from None
+    except TimeoutError:
+        text = f"Der Mailserver antwortet nicht binnen {TIMEOUT_S:.0f} s"
+        if config.tls != "ssl" and config.port == 465:
+            text += f". Port 465 braucht SSL. {_MAIL_PORTS}"
+        raise SendError(text) from None
     except OSError as exc:
         raise SendError(f"Mailserver nicht erreichbar: {_reason(exc)}") from None
+
+
+_MAIL_PORTS: Final = (
+    'Meist passt Port 465 mit SSL oder Port 587 mit STARTTLS ("security" weglassen, dann '
+    "richtet es sich nach dem Port)."
+)
 
 
 def _smtp_text(exc: "smtplib.SMTPException") -> str:
