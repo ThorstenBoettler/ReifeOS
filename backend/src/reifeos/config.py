@@ -295,6 +295,9 @@ class ApiSettings(BaseModel):
     """TCP port; 0 lets the system pick a free one (for tests)."""
     session_days: int = Field(default=30, ge=1, le=365)
     """A login lasts this many days after the last request from that browser."""
+    web_dir: Path | None = None
+    """The built web interface (step 4.1); ``None``: the one in the package
+    (``reifeos/web``, from ``npm run build`` in ``frontend/``)."""
 
 
 class Settings(BaseSettings):

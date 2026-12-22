@@ -122,8 +122,9 @@ async def test_other_routes_are_only_the_documentation(api: Api) -> None:
         for route in iter_route_contexts(api.app.routes)
         if not isinstance(route.original_route, APIRoute)
     }
-    # the WebSocket checks the login itself: tests/test_api_live.py
-    assert others == {"/api/openapi.json", "/api/docs", "/api/live"}
+    # the WebSocket checks the login itself: tests/test_api_live.py; the files of the web
+    # interface are public like any login page, and never answer under /api: test_api_web.py
+    assert others == {"/api/openapi.json", "/api/docs", "/api/live", "/{path:path}"}
 
 
 async def test_the_openapi_page_lists_every_endpoint(api: Api) -> None:

@@ -37,7 +37,7 @@ kommerziell ein.
 | Ordner      | Inhalt                                                       |
 | ----------- | ------------------------------------------------------------ |
 | `backend/`  | Kerndienst in Python 3.13 (asyncio, FastAPI)                 |
-| `frontend/` | Weboberfläche mit Vue 3 und TypeScript (ab Schritt 4.1)      |
+| `frontend/` | Weboberfläche mit Vue 3 und TypeScript                       |
 | `image/`    | Bau des fertigen SD-Karten-Images (ab Schritt 5.1)           |
 | `docs/`     | Einrichtung, Entwicklung und Bedienung                       |
 
@@ -48,10 +48,9 @@ kommerziell ein.
 - [Prüfen am Test-Pi](docs/test-am-pi.md)
 - [Vergleichstest mit Pi-Ager (Freigabe 1)](docs/vergleichstest.md)
 
-Kurzfassung für das Backend:
+Kurzfassung:
 
 ```sh
-cd backend
-uv sync
-uv run pytest
+cd backend && uv sync && uv run pytest
+cd ../frontend && npm ci && npm test
 ```

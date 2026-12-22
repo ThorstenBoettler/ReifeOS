@@ -46,6 +46,54 @@ jobs:
       - name: pytest
         run: uv run --no-sync pytest
 
+  frontend:
+    name: Frontend (Lint, Typen, Vitest, Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: TypeScript-Typen passen zu openapi.json
+        run: npm run api:types && git diff --exit-code src/api/schema.d.ts
+
+      - name: Lint und Formatierung
+        run: npm run lint
+
+      - name: Vitest
+        run: npm test
+
+      - name: Bauen (mit Typprüfung)
+        run: npm run build
+
+      - name: Dienst für die Browsertests
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Chromium für Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright gegen den echten Dienst
+        run: npm run e2e
+
   scripts:
     name: Skripte (shellcheck)
     runs-on: ubuntu-latest
