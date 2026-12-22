@@ -6,6 +6,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
 import BackupPanel from '@/components/system/BackupPanel.vue'
 import HotspotPanel from '@/components/system/HotspotPanel.vue'
@@ -56,6 +57,9 @@ onMounted(() => {
       </dl>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <p class="links">
+        <RouterLink to="/changelog" data-test="system-changelog">{{
+          t('pages.changelog.title')
+        }}</RouterLink>
         <a href="/api/docs">{{ t('system.apiDocs') }}</a>
       </p>
     </section>
@@ -96,6 +100,9 @@ dt {
 
 .problem,
 .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
   padding: 14px 20px 0;
 }
 

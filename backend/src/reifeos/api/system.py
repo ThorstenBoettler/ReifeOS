@@ -4,9 +4,9 @@
 import asyncio
 import time
 import zoneinfo
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
@@ -19,6 +19,7 @@ from reifeos.config import (
 )
 from reifeos.helper import checks
 from reifeos.helper.hardware import validated
+from reifeos.helper.journal import MAX_LINES
 
 router = APIRouter(prefix="/api/system", tags=["System"])
 
@@ -162,6 +163,33 @@ async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> Har
 async def get_hardware_change(helper: HelperDep) -> HardwareChangeResult | None:
     value = await ask(helper, "hardware.status")
     return None if value is None else HardwareChangeResult.model_validate(value)
+
+
+class LogOut(BaseModel):
+    unit: Literal["reifeos", "helper"]
+    lines: list[str]
+    """Oldest first, as journalctl writes them: time, program, message."""
+    truncated: bool
+    """Older lines were left out, because an answer of the helper is at most 64 KiB."""
+
+
+@router.get(
+    "/log",
+    summary="Die neuesten Zeilen aus dem Protokoll des Dienstes oder des Systemhelfers",
+    description=(
+        "Was ReifeOS zur Fehlersuche ins Journal schreibt (journalctl -u reifeos), gelesen "
+        "vom Systemhelfer. Die Meldungen für Menschen stehen unter GET /api/events."
+    ),
+    responses=HELPER_RESPONSES,
+)
+async def get_log(
+    helper: HelperDep,
+    unit: Literal["reifeos", "helper"] = "reifeos",
+    lines: Annotated[int, Query(ge=1, le=MAX_LINES)] = 200,
+    warnings: Annotated[bool, Query(description="Nur Warnungen und Fehler")] = False,
+) -> LogOut:
+    answer = await ask(helper, "log.read", {"unit": unit, "lines": lines, "warnings": warnings})
+    return LogOut.model_validate(answer)
 
 
 class TimeStatus(BaseModel):

@@ -23,6 +23,8 @@ writeFileSync(
         'meat_probes = 1',
         'scales = 2',
         'external_sensor = true',
+        // the simulator's picture for the page "Webcam" (step 4.7)
+        'camera = true',
         '[api]',
         'host = "127.0.0.1"',
         `port = ${port}`,

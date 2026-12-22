@@ -76,14 +76,21 @@ def same_origin(headers: Headers) -> bool:
     """The page that opens the WebSocket comes from this service.
 
     Browsers always send ``Origin`` with a WebSocket; a program without one (a script,
-    ``curl``) still needs the session cookie.
+    ``curl``) still needs the session cookie. Behind a reverse proxy the port may differ.
     """
     origin = headers.get("origin")
     if origin is None:
         return True
     parts = urlsplit(origin)
     host = headers.get("host", "")
-    return parts.scheme in {"http", "https"} and parts.netloc.lower() == host.lower()
+    if parts.scheme not in {"http", "https"}:
+        return False
+    if parts.netloc.lower() == host.lower():
+        return True
+    # A reverse proxy for HTTPS (Nginx Proxy Manager: Host $host) passes the name without
+    # the port it listens on, e.g. 8443. A page of another site cannot add the header.
+    proxied = "x-forwarded-proto" in headers
+    return proxied and parts.hostname == urlsplit(f"//{host}").hostname
 
 
 def message(kind: str, data: str) -> str:

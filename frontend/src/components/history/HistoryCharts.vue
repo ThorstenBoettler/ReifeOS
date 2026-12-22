@@ -13,7 +13,15 @@ import { useFormat } from '@/composables/useFormat'
 
 import LineChart, { type Line } from './LineChart.vue'
 import RelayStrips from './RelayStrips.vue'
-import { hasValues, lastValue, SPANS, useHistory, withGaps, type Measurements } from './useHistory'
+import {
+  hasValues,
+  lastValue,
+  liveValue,
+  SPANS,
+  useHistory,
+  withGaps,
+  type Measurements,
+} from './useHistory'
 
 export type Kind = 'temperature' | 'humidity' | 'relays' | 'weight' | 'meat'
 
@@ -71,10 +79,14 @@ const height = computed(() => (props.compact ? 128 : 170))
 type Column = keyof Omit<Measurements, 'start' | 'end' | 'bucket_s' | 'ts'>
 const column = (name: Column) => m.value?.[name] ?? []
 
-/** The value under the cursor, else the newest. */
+/** The value under the cursor; else, following now, the live one (as in the cabinet beside). */
 function shown(name: Column): number | null {
   const values = column(name)
   if (cursor.value !== null) return values[cursor.value] ?? null
+  if (history.following.value) {
+    const now = liveValue(name, history.status.value)
+    if (now !== undefined) return now
+  }
   return lastValue(values)
 }
 

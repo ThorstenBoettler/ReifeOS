@@ -4,16 +4,16 @@ Die Weboberfläche von ReifeOS: Vue 3 mit TypeScript, gebaut mit Vite. Der Diens
 liefert sie selbst aus, unter derselben Adresse wie die API
 (`http://<name-des-pi>.local:8080/`). Node.js braucht nur der PC, nicht der Pi.
 
-| Teil                              | Wofür                                                           |
-| --------------------------------- | --------------------------------------------------------------- |
-| Vue 3, vue-router, Pinia          | Seiten, Navigation, Zustand (angemeldet, Live-Werte)            |
-| vue-i18n                          | Deutsch und Englisch, nach Sprache des Browsers                 |
-| Reka UI                           | Bausteine ohne eigenes Aussehen (Auswahl, Dialoge, später Tabs) |
-| Lucide (`@lucide/vue`)            | Symbole, dieselben wie in den Mockups                           |
-| Archivo (`@fontsource-variable`)  | Schrift der Mockups, liegt im Paket statt bei Google            |
-| openapi-fetch, openapi-typescript | Aufrufe der API mit Typen aus ihrer OpenAPI-Beschreibung        |
-| Vitest, Vue Test Utils, happy-dom | Tests einzelner Teile ohne Browser                              |
-| Playwright                        | Browsertests gegen den echten Dienst mit Simulator              |
+| Teil                              | Wofür                                                     |
+| --------------------------------- | --------------------------------------------------------- |
+| Vue 3, vue-router, Pinia          | Seiten, Navigation, Zustand (angemeldet, Live-Werte)      |
+| vue-i18n                          | Deutsch und Englisch, nach Sprache des Browsers oder Wahl |
+| Reka UI                           | Bausteine ohne eigenes Aussehen (Auswahl, Dialoge, Tabs)  |
+| Lucide (`@lucide/vue`)            | Symbole, dieselben wie in den Mockups                     |
+| Archivo (`@fontsource-variable`)  | Schrift der Mockups, liegt im Paket statt bei Google      |
+| openapi-fetch, openapi-typescript | Aufrufe der API mit Typen aus ihrer OpenAPI-Beschreibung  |
+| Vitest, Vue Test Utils, happy-dom | Tests einzelner Teile ohne Browser                        |
+| Playwright                        | Browsertests gegen den echten Dienst mit Simulator        |
 
 Alles, was in die Oberfläche eingebaut wird, steht unter Lizenzen, die zur GPL passen: MIT,
 ISC (Lucide), Apache-2.0 (Teile von Reka UI) und die SIL Open Font License für Archivo
@@ -76,7 +76,6 @@ Titelzeile und unten fünf Tabs wie im Handy-Mockup. Seiten ohne eigenen Tab (Wa
 Ereignisse, die Einstellungen) stehen unter „Mehr“. Das Logo ist der Haken aus den Mockups,
 ein Platzhalter bis zum neuen Logo.
 
-Seiten ohne Inhalt sagen, welcher Schritt sie füllt und welche Pi-Ager-Seite sie ersetzen.
 Neue Seiten kommen in `src/navigation.ts`; der Router baut daraus seine Einträge, mit dem
 Inhalt aus `VIEWS` und, falls die Seite eine hat, der Statuszeile oben rechts aus `ACTIONS`
 (benannte Ansicht `actions` im Rahmen).
@@ -101,6 +100,10 @@ Mockup 1 und 3:
   Licht und UV leuchten in der Zeichnung, die Umluft dreht sich, der Befeuchter dampft.
   Darunter, was keinen Platz in der Zeichnung hat (Kernfühler 2 bis 4, Licht, UV,
   Entfeuchter), und der Außenfühler. Rechts das laufende Reifeprogramm mit vier Phasen.
+  Temperatur und Feuchte sind die neueste Messung, wie im Verlauf daneben. Pi-Agers
+  Monitor zeigte das Mittel der letzten 40 Minuten; das zeigt weiter das Display, und
+  die Grenzwerte gelten dafür (seit 4.7, vorher zeigte die Übersicht das Mittel und wich
+  vom Verlauf ab).
 - **Am Handy** Temperatur und Feuchte, das Programm als Karte mit allen Phasen in einem
   Balken, alle Relais als Kacheln, Waagen und Fühler als Liste.
 - **Statuszeile**: Regelung läuft, angehalten, sicherer Zustand oder keine Verbindung,
@@ -111,9 +114,9 @@ Mockup 1 und 3:
 - **Sollwerte ändern** (seit 4.5, `SetpointDialog.vue`): Betriebsart, Temperatur und
   Feuchte in einem Dialog, am Handy als Blatt von unten (Mockup 3), siehe unten.
 
-Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: Gewichtsverlust und
-Ziel der Waagen (4.7) sowie „seit“ und „bis“ an den Relais, wofür die API noch nichts
-liefert.
+Den Gewichtsverlust seit Programmstart zeigt seit 4.6 die Seite „Waagen“. Ein Ziel für den
+Gewichtsverlust und „seit“ und „bis“ an den Relais aus den Mockups kennen weder Pi-Ager noch
+die API; sie bleiben vorerst weg.
 
 ## Verlauf
 
@@ -135,7 +138,9 @@ Die Diagramme (`src/components/history/`, Seite `src/views/HistoryView.vue`) zei
   geladen. Doppelklick oder „Ganzer Zeitraum“ geht zurück. Auf und ab wischen bleibt beim
   Scrollen der Seite.
 - **Live:** Ohne Zoom kommen neue Werte mit jeder gespeicherten Messung dazu (über die
-  Live-Verbindung, höchstens alle 30 Sekunden oder einmal je Abschnitt).
+  Live-Verbindung, höchstens alle 30 Sekunden oder einmal je Abschnitt). Die Zahlen neben
+  den Diagrammen sind dann die aus dem Live-Status, wie in der Übersicht; unter dem Cursor
+  und beim Zoomen die des Diagramms.
 - **Lücken:** Wo der Pi länger nichts gespeichert hat (aus, Fühler weg), bricht die Linie
   ab; ein einzelner Wert dazwischen ist ein Punkt.
 - **Flüssig am Handy:** Beim Zoomen zeichnet jedes Diagramm höchstens einmal je Bild, und
@@ -203,17 +208,74 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   je Sensor, Fühlertyp je Eingang (nur die Eingänge, die der Dienst liest), was der
   Schalter mit Licht und UV macht, und neue Firmware fürs Nextion-Display.
 
+## Ereignisse, Webcam, Was ist neu
+
+Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
+
+| Pi-Ager                                 | ReifeOS                                              |
+| --------------------------------------- | ---------------------------------------------------- |
+| Monitor                                 | Übersicht                                            |
+| Diagramme                               | Verlauf                                              |
+| Einstellungen (mit den Werten von Hand) | Regelung, Sollwerte ändern in der Übersicht          |
+| Reifetabelle bearbeiten                 | Reifeprogramme                                       |
+| Waagen-Assistent                        | Waagen                                               |
+| Admin                                   | System, Hardware                                     |
+| Benachrichtigungen                      | Benachrichtigungen                                   |
+| Logs                                    | Ereignisse (Tabs „Ereignisse“ und „Protokoll“)       |
+| Webcam                                  | Webcam                                               |
+| Changelog                               | Was ist neu                                          |
+| phpLiteAdmin, phpinfo                   | bewusst keins: Die Datenbank schreibt nur der Dienst |
+
+- **Ereignisse** (`EventsView.vue`, Teile in `src/components/events/`): zwei Tabs. „Ereignisse“
+  (`EventList.vue`) listet Alarme, Warnungen und Meldungen, die neuesten oben, 100 auf einmal
+  und „Ältere laden“. Neue kommen live über `/api/live` dazu. Jede lässt sich als gesehen
+  markieren, oder alle auf einmal; „Als CSV“ lädt alle als Datei. „Protokoll“
+  (`LogPanel.vue`) zeigt die letzten Zeilen aus dem Journal des Dienstes oder des
+  Systemhelfers, auf Wunsch nur Warnungen und Fehler, und speichert sie als Textdatei. Das
+  ersetzt Pi-Agers Seite „Logs“ und den Blick per SSH. Der Tab steht in der Adresse
+  (`/events?tab=log`).
+- **Webcam** (`WebcamView.vue`): ein Bild auf Knopfdruck oder alle 30 Sekunden (nur,
+  solange die Seite sichtbar ist), speichern als JPEG, und daneben das Licht im Schrank wie
+  auf Pi-Agers Webcam-Seite: von Hand an oder zurück zur Zeitsteuerung. Ohne Webcam verweist
+  die Seite auf „Hardware“.
+- **Was ist neu** (`ChangelogView.vue`, `src/components/changelog.ts`): die `CHANGELOG.md`
+  aus dem Repository, beim Bau eingebaut. Gelesen werden nur Überschriften, Absätze, Listen,
+  `Code` und **fett**; HTML aus der Datei kommt nicht auf die Seite. Zu erreichen über die
+  Versionsnummer unten in der Seitenleiste, unter „System“ und unter „Mehr“.
+- **Sprache** (`LanguageSwitch.vue`): Deutsch oder Englisch, neben Hell/Dunkel in der
+  Seitenleiste und unter „Mehr“. Ohne Wahl gilt die Sprache des Browsers. Die Wahl steht im
+  Browser (`localStorage`). Pi-Agers gettext-Übersetzungen gehören zu seinen PHP-Seiten und
+  passen nicht zu den neuen; die Texte sind darum neu geschrieben, Deutsch und Englisch in
+  `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben.
+
+## App auf dem Handy
+
+ReifeOS lässt sich wie eine App auf den Startbildschirm legen. Dafür gibt es
+`public/manifest.webmanifest` (Name, Farben, Start unter `/`, ohne Browserleiste), Symbole
+in `public/icons/` und `apple-touch-icon` für iPhone und iPad. Die Symbole erzeugt
+`node scripts/icons.mjs` aus dem Logo (Playwright zeichnet sie; nur nach einer Änderung am
+Logo nötig).
+
+- Über **HTTPS** (etwa mit Nginx Proxy Manager vor dem Pi, siehe
+  [Backend-README](../backend/README.md#über-https-mit-einem-reverse-proxy)) installiert
+  Android sie als echte App, und `public/sw.js` registriert sich: Er hält nur die Seite
+  `offline.html` bereit, die erscheint, wenn der Pi nicht erreichbar ist. Daten speichert er
+  nicht, denn die Werte sollen live vom Pi kommen.
+- Über **http** im Heimnetz geht auf Android nur „Zum Startbildschirm hinzufügen“ (eine
+  Verknüpfung, die im Browser öffnet), am iPhone „Zum Home-Bildschirm“. Einen Service Worker
+  gibt es dort nicht, Browser erlauben ihn nur über HTTPS.
+
 ## Aufbau
 
 | Datei                           | Inhalt                                                               |
 | ------------------------------- | -------------------------------------------------------------------- |
 | `src/main.ts`                   | startet die App, schickt bei abgelaufener Sitzung zur Anmeldung      |
-| `src/navigation.ts`             | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy, füllender Schritt    |
+| `src/navigation.ts`             | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy                       |
 | `src/router.ts`                 | Seiten; alles außer der Anmeldung braucht einen angemeldeten Browser |
 | `src/api/client.ts`             | Aufrufe der API, Fehler mit dem Grund des Dienstes                   |
 | `src/stores/`                   | Anmeldung, Hell/Dunkel, Version und Hardware, Live-Verbindung        |
 | `src/i18n.ts`, `src/locales/`   | Sprachen und Texte                                                   |
-| `src/components/`               | Rahmen mit Navigation, Logo, Hell/Dunkel-Schalter, Platzhalter       |
+| `src/components/`               | Rahmen mit Navigation, Logo, Hell/Dunkel, Sprache, Changelog-Leser   |
 | `src/components/overview/`      | Übersicht: Schrankgrafik, Statuszeile, Programm, Kacheln, Hinweise   |
 | `src/components/history/`       | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
 | `src/components/form/`          | Felder, Dialoge, Leiste für ungespeicherte Änderungen                |
@@ -221,9 +283,12 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
 | `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Passwort, Neustart                   |
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
 | `src/components/hardware/`      | Teile im Schrank, Display-Firmware, Entwurf der Hardware-Seite       |
-| `src/views/`                    | Seiten: Anmeldung, Übersicht, System, „Mehr“, Platzhalter            |
+| `src/components/events/`        | Ereignisliste, Protokoll, Dateien speichern                          |
+| `src/views/`                    | die Seiten, eine Datei je Seite                                      |
 | `src/styles/base.css`           | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
 | `public/theme.js`               | Hell oder Dunkel vor dem ersten Zeichnen                             |
+| `public/manifest.webmanifest`   | App auf dem Handy, mit `icons/`, `sw.js` und `offline.html`          |
+| `scripts/icons.mjs`             | Symbole der App aus dem Logo                                         |
 | `scripts/compress.mjs`          | gzip-Kopien nach dem Bau                                             |
 | `src/testing/`                  | Ersatz für API, WebSocket und uPlot in den Vitest-Tests              |
 | `e2e/`                          | Playwright-Tests, der Start des Dienstes und 30 Tage Testverlauf     |
@@ -233,7 +298,8 @@ Verbindungen nur vom Pi selbst. Was davon abweicht, meldet der Browser in den
 Playwright-Tests als Fehler. Die Playwright-Tests laufen in zwei Gruppen: erst die
 Anmeldung (sie legt das Passwort fest, `login.spec.ts`), dann die Seiten (`pages.spec.ts`,
 `overview.spec.ts`, `history.spec.ts`, `settings.spec.ts`, `programs.spec.ts`,
-`admin.spec.ts`). Den Systemhelfer gibt es dort nicht; `admin.spec.ts` ersetzt seine
-Antworten mit `page.route`. Vor dem Start legt `e2e/seed-history.py` 30 Tage
+`admin.spec.ts`, `more.spec.ts`). Den Systemhelfer gibt es dort nicht; `admin.spec.ts` und
+`more.spec.ts` ersetzen seine Antworten mit `page.route`. Service Worker sind in den
+Browsertests aus, sonst läge zwischen Test und Dienst ein Zwischenspeicher. Vor dem Start legt `e2e/seed-history.py` 30 Tage
 erfundenen Verlauf an (ein Wert je Minute, Abtauen alle acht Stunden, eine Pause von zwei
 Stunden), damit die Diagramme etwas zum Zeigen und Zoomen haben.

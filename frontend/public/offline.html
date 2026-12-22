@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Shown by the installed app (public/sw.js) when the Pi does not answer. -->
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>ReifeOS</title>
+    <style>
+      body {
+        display: grid;
+        min-height: 100vh;
+        margin: 0;
+        place-items: center;
+        background: #e7ece6;
+        color: #1d2a28;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 22rem;
+        padding: 24px;
+        text-align: center;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      a {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 10px 18px;
+        border-radius: 8px;
+        background: #8a2e3b;
+        color: #fff;
+        text-decoration: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #141c1d;
+          color: #e5ece7;
+        }
+        a {
+          background: #d9707f;
+          color: #2a0e13;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Der Reifeschrank ist gerade nicht erreichbar</h1>
+      <p>Ist der Pi an, und hat das Handy Netz?</p>
+      <p lang="en">The curing cabinet cannot be reached right now.</p>
+      <a href="/">Noch einmal versuchen</a>
+    </main>
+  </body>
+</html>

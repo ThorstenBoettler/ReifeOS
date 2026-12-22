@@ -37,7 +37,8 @@ der Pi braucht dafür Internet.
 - Konfiguration: `/etc/reifeos/reifeos.toml` (Vorlage: [`deploy/reifeos.toml`](deploy/reifeos.toml))
 - Dienst: [`deploy/reifeos.service`](deploy/reifeos.service), läuft als Benutzer `reifeos`,
   wird nach einem Absturz und bei hängender Ereignisschleife (Watchdog, 30 s) neu gestartet
-- Logs: `journalctl -u reifeos` (nur Warnungen und Fehler: `journalctl -u reifeos -p warning`)
+- Logs: `journalctl -u reifeos` (nur Warnungen und Fehler: `journalctl -u reifeos -p warning`),
+  ohne SSH in der Oberfläche unter „Ereignisse“ → „Protokoll“
 - Systemhelfer: [`deploy/reifeos-helper.socket`](deploy/reifeos-helper.socket) und
   [`deploy/reifeos-helper.service`](deploy/reifeos-helper.service), Logs mit
   `journalctl -u reifeos-helper`. Für das Backup installiert `install.sh` das Paket
@@ -623,6 +624,7 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
 | `GET /api/history/relays` | je Relais der Anteil eingeschaltet, ebenso ausgedünnt |
 | `GET /api/events` | Ereignisse, die neuesten zuerst, seitenweise (`before`), `open=true` nur ungesehene |
 | `POST /api/events/{id}/acknowledge`, `POST /api/events/acknowledge` | eins oder alle als gesehen markieren |
+| `GET /api/events/export` | alle Ereignisse als CSV-Datei, die neuesten zuerst (Schritt 4.7) |
 
 - **Einstellungen ändern:** `PATCH /api/settings` nimmt je Einstellung ein Objekt, das in
   die gespeicherte gemischt wird (JSON Merge Patch): `{"climate": {"setpoint_temperature":
@@ -660,6 +662,13 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
   eines Abschnitts also der Anteil). Ältere Messungen und der Verlauf aus Pi-Ager haben
   diese Werte nicht (`null`).
 - Start und Stopp über die API stehen im Ereignis als „im Browser“.
+- **Ereignisse als Datei** (Schritt 4.7): `GET /api/events/export` schickt alle Ereignisse
+  als `reifeos-ereignisse-JJJJ-MM-TT.csv` (UTF-8 mit BOM, damit auch Excel die Umlaute erkennt, Kopfzeile `Zeit,Schwere,Art,Meldung,Gesehen`,
+  Zeiten in der Zeitzone des Pi). Die Datei entsteht beim Senden, je 500 Ereignisse auf
+  einmal aus der Datenbank; der Dienst hält nie alle im Speicher. Meldungen, die mit `=`,
+  `+`, `-` oder `@` beginnen, bekommen ein `'` davor, damit eine Tabellenkalkulation sie
+  nicht als Formel ausführt. Start und Ende des Dienstes stehen seit 4.7 mit Text in den
+  Ereignissen; ältere Einträge benennt die Oberfläche selbst.
 
 ### Live-Daten (Schritt 3.3)
 
@@ -810,6 +819,7 @@ kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht�
 | `GET`, `PUT`, `POST /api/system/backup` | Backup einrichten, Stand, jetzt sichern |
 | `PUT /api/system/hardware`, `GET .../hardware/change` | Teile im Schrank in `/etc/reifeos/reifeos.toml` (Schritt 4.6) |
 | `GET`, `PUT /api/display/firmware` | Display-Firmware aufspielen, Fortschritt |
+| `GET /api/system/log` | die letzten Zeilen aus dem Journal des Dienstes oder des Helfers (Schritt 4.7) |
 
 **WLAN wechseln** antwortet sofort mit 202, denn die Verbindung, über die die Antwort
 käme, ist danach vielleicht weg. Eine Sekunde später schaltet NetworkManager um und wartet
@@ -861,6 +871,15 @@ anderen Datei (`--config`), antwortet die API mit 409, denn der Helfer kennt nur
 Damit der Helfer `/etc/reifeos` schreiben darf, steht es in `deploy/reifeos-helper.service`
 unter `ReadWritePaths`.
 
+**Protokoll** (Schritt 4.7, ersetzt Pi-Agers Seite „Logs“): `GET
+/api/system/log?unit=reifeos&lines=200` liefert die letzten Zeilen aus dem Journal, wie
+`journalctl -u reifeos -n 200 -o short-iso`. `unit=helper` nimmt die des Helfers,
+`warnings=true` nur Warnungen und Fehler, `lines` geht bis 500. Der Dienst darf das Journal
+selbst nicht lesen (sein Benutzer ist in keiner der Gruppen dafür), darum fragt er den
+Helfer (Aktion `log.read`). Der kennt nur diese beiden Units und feste Schalter für
+`journalctl`. Passen die Zeilen nicht in eine Antwort des Helfers (64 KiB), kommen die
+neuesten, die passen, mit `truncated: true`.
+
 **Display-Firmware** braucht keinen Helfer: Der Dienst besitzt die serielle Schnittstelle
 ohnehin. `PUT /api/display/firmware` nimmt die Datei als Inhalt der Anfrage, eine `.tft` für
 das Modell des Displays oder eine `.zip` mit genau einer `.tft` wie Pi-Agers `pi-ager.zip`
@@ -883,8 +902,10 @@ Der Browser zeigt es mit `<img src="/api/camera">`; jede Anfrage nimmt ein neues
 
 Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
-(Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
-das entscheidet sich mit der Oberfläche. Speicher: FastAPI, uvicorn und Argon2 brauchen
+(Standard 8080), `session_days` und `trusted_proxies` (siehe
+[Über HTTPS mit einem Reverse-Proxy](#über-https-mit-einem-reverse-proxy)). Der Dienst
+bleibt bei Port 8080 und http; Port 80 bräuchte zusätzliche Rechte, und HTTPS macht besser
+ein Proxy davor, der sich um die Zertifikate kümmert (entschieden am 22.12.2026). Speicher: FastAPI, uvicorn und Argon2 brauchen
 zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash. Damit der Dienst diesen Speicher
 danach wieder abgibt, setzt `deploy/reifeos.service` `MALLOC_MMAP_THRESHOLD_` (sonst
 bleibt er nach ein paar Anmeldungen etwa 20 MB größer).
@@ -909,6 +930,49 @@ trotzdem, und `/` sagt, wie man sie baut.
 `[api] web_dir` nimmt eine andere gebaute Oberfläche, etwa zum Ausprobieren. Die Typen der
 API für die Oberfläche kommen aus ihrer OpenAPI-Beschreibung:
 `uv run python -m reifeos.api.openapi` (oder `npm run api` im Ordner `frontend`).
+
+### Über HTTPS mit einem Reverse-Proxy
+
+Der Dienst selbst spricht nur http. Für HTTPS, etwa um ReifeOS von unterwegs zu erreichen
+oder als App aufs Handy zu legen, kommt ein Reverse-Proxy davor, zum Beispiel Nginx Proxy
+Manager (NPM). Der Proxy hält das Zertifikat und reicht die Anfragen über http im Heimnetz
+an den Pi weiter. Im Heimnetz bleibt `http://<name-des-pi>.local:8080/` daneben nutzbar
+(mit eigener Anmeldung, Cookies gelten je Adresse).
+
+In NPM unter „Proxy Hosts“ → „Add Proxy Host“:
+
+1. **Details:** „Domain Names“ der Name, unter dem ReifeOS erreichbar sein soll
+   (`reifeos.example.de`), „Scheme“ `http`, „Forward Hostname / IP“ die feste IP-Adresse
+   des Pi (am Router reservieren; `.local`-Namen löst NPM im Docker meist nicht auf),
+   „Forward Port“ `8080`. **„Websockets Support“ einschalten**, sonst bleiben die
+   Live-Werte bei „Keine Verbindung zum Pi“. „Block Common Exploits“ darf an sein.
+2. **SSL:** „Request a new SSL Certificate“ (Let's Encrypt), „Force SSL“ und „HTTP/2
+   Support“ an.
+3. Speichern und `https://reifeos.example.de/` öffnen: Anmeldung, Live-Werte in der
+   Übersicht und Ereignisse sollten wie im Heimnetz gehen.
+
+Dann dem Dienst sagen, dass er dem Proxy trauen darf:
+
+```toml
+[api]
+trusted_proxies = ["192.168.1.5"]   # Adresse, von der NPM den Pi erreicht
+```
+
+Welche Adresse das ist, steht nach einer Anmeldung über den Proxy im Log:
+`journalctl -u reifeos | grep "Login from"` zeigt ohne diese Einstellung die Adresse des
+Proxys statt der des Browsers. Ein Netz geht auch (`"172.16.0.0/12"`). Danach den Dienst
+neu starten (`sudo systemctl restart reifeos`). Erst damit
+
+- zählt die Login-Sperre (fünf falsche Passwörter) je Browser statt für alle zusammen, die
+  über den Proxy kommen, und das Log nennt die richtige Adresse;
+- bekommt das Sitzungs-Cookie `Secure` (nur über HTTPS).
+
+Ohne die Einstellung geht alles andere trotzdem. Kopfzeilen wie `X-Forwarded-For` nimmt
+der Dienst nur von diesen Adressen und vom Pi selbst an; jeder andere könnte damit sonst
+eine falsche Adresse vortäuschen und die Login-Sperre umgehen. Den WebSocket für die
+Live-Werte nimmt der Dienst nur von Seiten unter derselben Adresse an; hinter einem Proxy
+auf einem anderen Port erkennt er die eigene Seite an `X-Forwarded-Proto`, das NPM
+mitschickt.
 
 ## Aufbau
 

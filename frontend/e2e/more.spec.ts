@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/** Step 4.7: events and log, webcam, what is new, the language, and the app on the phone. */
+import { expect, test } from '@playwright/test'
+
+import { complaints, PASSWORD } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  const answer = await page.request.post('/api/auth/login', { data: { password: PASSWORD } })
+  expect(answer.status()).toBe(204)
+})
+
+test('events from the service, as a file too', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/events')
+  // the simulator started the control when the service came up
+  await expect(page.locator('[data-test=event]').first()).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Als CSV' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^reifeos-ereignisse-\d{4}-\d\d-\d\d\.csv$/)
+  expect(problems).toEqual([])
+})
+
+test('the log of the service', async ({ page }) => {
+  const problems = complaints(page)
+  // the browser tests have no system helper (it runs as root on the Pi)
+  await page.route('**/api/system/log?*', (route) =>
+    route.fulfill({
+      json: {
+        unit: 'reifeos',
+        lines: ['2026-12-22T21:30:00+01:00 reifeos[612]: Regelung gestartet'],
+        truncated: false,
+      },
+    }),
+  )
+  await page.goto('/events')
+  await page.getByRole('tab', { name: 'Protokoll' }).click()
+  await expect(page).toHaveURL(/\/events\?tab=log$/)
+  await expect(page.locator('[data-test=log-lines-text]')).toHaveText(/Regelung gestartet/)
+  expect(problems).toEqual([])
+})
+
+test('a picture from the webcam and the light', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/webcam')
+  const picture = page.locator('[data-test=webcam-picture]')
+  await expect(picture).toBeVisible()
+  // the simulator's picture has arrived and is drawn
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0)
+  // "Licht an" or, while the timer has it on, "Dauerhaft an"
+  const toggle = page.locator('[data-test=light-toggle]')
+  const before = await toggle.textContent()
+  await toggle.click()
+  await expect(page.locator('[data-test=light-state]')).toHaveText('Von Hand eingeschaltet.')
+  await expect(toggle).toHaveText('Zurück zur Zeitsteuerung')
+  await toggle.click()
+  await expect(toggle).toHaveText(before ?? '')
+  expect(problems).toEqual([])
+})
+
+test('what is new, and English', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/system')
+  await page.getByRole('link', { name: 'Was ist neu' }).click()
+  await expect(page.getByRole('heading', { name: 'Was ist neu', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(/^0\.1\.0/)
+
+  await page.getByRole('radio', { name: 'English' }).click()
+  await expect(page.getByRole('heading', { name: "What's new", level: 1 })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: "What's new", level: 1 })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('en')
+  await page.getByRole('radio', { name: 'Deutsch' }).click()
+  await expect(page.getByRole('heading', { name: 'Was ist neu', level: 1 })).toBeVisible()
+  expect(problems).toEqual([])
+})
+
+test('everything a phone needs to install the app', async ({ page, request }) => {
+  await page.goto('/')
+  const href = await page.locator('link[rel=manifest]').getAttribute('href')
+  expect(href).toBe('/manifest.webmanifest')
+  const answer = await request.get(href ?? '')
+  expect(answer.headers()['content-type']).toBe('application/manifest+json')
+  const manifest = (await answer.json()) as {
+    display: string
+    start_url: string
+    icons: { src: string; sizes: string; purpose?: string }[]
+  }
+  expect(manifest.display).toBe('standalone')
+  expect(manifest.start_url).toBe('/')
+  expect(manifest.icons.map((icon) => icon.sizes)).toEqual(['192x192', '512x512', '512x512'])
+  for (const icon of [...manifest.icons.map((icon) => icon.src), '/icons/apple-touch-icon.png']) {
+    const png = await request.get(icon)
+    expect(png.status(), icon).toBe(200)
+    expect(png.headers()['content-type']).toBe('image/png')
+  }
+  const worker = await request.get('/sw.js')
+  expect(worker.headers()['content-type']).toBe('text/javascript; charset=utf-8')
+  expect((await request.get('/offline.html')).status()).toBe(200)
+})

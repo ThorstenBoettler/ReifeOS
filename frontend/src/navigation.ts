@@ -22,24 +22,21 @@ export interface Page {
   group: 'main' | 'settings'
   /** In the bottom bar on the phone; the other pages are under "Mehr". */
   tab: boolean
-  /** The step of the plan that fills the page. */
-  step: string
 }
 
 export const PAGES = [
-  { name: 'overview', path: '/', icon: Gauge, group: 'main', tab: true, step: '4.3' },
-  { name: 'history', path: '/history', icon: ChartSpline, group: 'main', tab: true, step: '4.4' },
-  { name: 'programs', path: '/programs', icon: ListChecks, group: 'main', tab: true, step: '4.5' },
-  { name: 'scales', path: '/scales', icon: Scale, group: 'main', tab: false, step: '4.6' },
-  { name: 'webcam', path: '/webcam', icon: Camera, group: 'main', tab: true, step: '4.7' },
-  { name: 'events', path: '/events', icon: Bell, group: 'main', tab: false, step: '4.7' },
+  { name: 'overview', path: '/', icon: Gauge, group: 'main', tab: true },
+  { name: 'history', path: '/history', icon: ChartSpline, group: 'main', tab: true },
+  { name: 'programs', path: '/programs', icon: ListChecks, group: 'main', tab: true },
+  { name: 'scales', path: '/scales', icon: Scale, group: 'main', tab: false },
+  { name: 'webcam', path: '/webcam', icon: Camera, group: 'main', tab: true },
+  { name: 'events', path: '/events', icon: Bell, group: 'main', tab: false },
   {
     name: 'control',
     path: '/settings/control',
     icon: SlidersHorizontal,
     group: 'settings',
     tab: false,
-    step: '4.5',
   },
   {
     name: 'hardware',
@@ -47,7 +44,6 @@ export const PAGES = [
     icon: Cpu,
     group: 'settings',
     tab: false,
-    step: '4.6',
   },
   {
     name: 'notifications',
@@ -55,7 +51,6 @@ export const PAGES = [
     icon: Send,
     group: 'settings',
     tab: false,
-    step: '4.6',
   },
   {
     name: 'system',
@@ -63,7 +58,6 @@ export const PAGES = [
     icon: Server,
     group: 'settings',
     tab: false,
-    step: '4.6',
   },
 ] as const satisfies readonly Page[]
 

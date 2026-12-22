@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeI18n } from '@/i18n'
 import { fakeApi, type Call } from '@/testing/fakeApi'
-import { fakeSocket } from '@/testing/fakeSocket'
+import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 import { FakePlot } from '@/testing/uplot'
 
 import HistoryCharts from './HistoryCharts.vue'
@@ -49,6 +49,7 @@ const relays: Relays = {
 }
 
 let calls: Call[]
+let sockets: typeof FakeSocket
 
 function open(series = measurements(), props: Record<string, unknown> = {}) {
   ;({ calls } = fakeApi({
@@ -69,7 +70,7 @@ describe('history charts', () => {
     setActivePinia(createPinia())
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW * 1000)
-    fakeSocket()
+    sockets = fakeSocket()
   })
 
   afterEach(() => {
@@ -160,6 +161,44 @@ describe('history charts', () => {
     expect(wrapper.get('[data-test=chart-temperature]').text()).toContain('15,1')
     expect(wrapper.get('[data-test=chart-humidity]').text()).toContain('79')
     expect(wrapper.get('[data-test=window]').text()).not.toContain('bis')
+  })
+
+  it('shows the live values beside the charts while following now', async () => {
+    // the stored values are means of a minute and come once a minute: the cabinet beside
+    // the charts shows the newest reading, and so do they
+    const wrapper = open()
+    await flushPromises()
+    sockets.last.open()
+    sockets.last.send(
+      'status',
+      makeStatus({
+        climate: { temperature: 15.64, humidity: 83.4, humidity_abs: 11, battery_v: null },
+        weights: [1765, null],
+      }),
+    )
+    await flushPromises()
+    const temperature = wrapper.get('[data-test=chart-temperature]').text()
+    expect(temperature).toContain('15,6')
+    expect(temperature).toContain('Außen 18,4 °C')
+    expect(wrapper.get('[data-test=chart-humidity]').text()).toContain('83')
+    expect(wrapper.get('[data-test=chart-weight]').text()).toContain('1.765')
+
+    // under the cursor, the chart's value
+    wrapper
+      .getComponent<typeof LineChart>('[data-test=chart-humidity] .line-chart')
+      .vm.$emit('cursor', 2)
+    await flushPromises()
+    expect(wrapper.get('[data-test=chart-humidity]').text()).toContain('81')
+
+    // zoomed into the past: the newest value of that window
+    wrapper
+      .getComponent<typeof LineChart>('[data-test=chart-humidity] .line-chart')
+      .vm.$emit('cursor', null)
+    wrapper
+      .getComponent<typeof LineChart>('[data-test=chart-temperature] .line-chart')
+      .vm.$emit('zoom', NOW - 7200, NOW - 3600, true)
+    await flushPromises()
+    expect(wrapper.get('[data-test=chart-temperature]').text()).toContain('15,2')
   })
 
   it('says so when there is nothing to show', async () => {

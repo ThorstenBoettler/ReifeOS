@@ -17,6 +17,8 @@ export interface LiveMeasurement {
   [value: string]: number | null
 }
 export type LiveState = 'connecting' | 'open' | 'waiting'
+/** A new event as `GET /api/events` lists it; `id` is null if the database missed it. */
+export type LiveEvent = Omit<components['schemas']['EventOut'], 'id'> & { id: number | null }
 
 /** Close code of the service without a valid session (reifeos.api.live). */
 export const NOT_LOGGED_IN = 4401
@@ -40,6 +42,8 @@ export const useLiveStore = defineStore('live', () => {
   const clockOffset = ref(0)
   /** The newest stored measurement; the charts load again when it changes. */
   const measurement = shallowRef<LiveMeasurement | null>(null)
+  /** The newest event since the connection opened; the page "Ereignisse" adds it on top. */
+  const event = shallowRef<LiveEvent | null>(null)
 
   let socket: WebSocket | null = null
   let users = 0
@@ -83,7 +87,7 @@ export const useLiveStore = defineStore('live', () => {
       clockOffset.value = next.time - Date.now() / 1000
     }
     if (message.type === 'measurement') measurement.value = message.data as LiveMeasurement
-    // events: the page of step 4.7
+    if (message.type === 'event') event.value = message.data as LiveEvent
   }
 
   function disconnect(): void {
@@ -109,7 +113,7 @@ export const useLiveStore = defineStore('live', () => {
     if (users === 0) disconnect()
   }
 
-  return { status, state, clockOffset, measurement, acquire, release }
+  return { status, state, clockOffset, measurement, event, acquire, release }
 })
 
 /** Live data for the component that calls it, while it is shown. */

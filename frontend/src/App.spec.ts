@@ -70,7 +70,6 @@ describe('frame around the pages', () => {
     const app = await open('/')
     expect(app.get('.appbar h1').text()).toBe('ReifeOS')
     expect(app.get('.topbar h1').text()).toBe('Übersicht')
-    expect(app.find('[data-test=placeholder]').exists()).toBe(false)
   })
 
   it('logs out', async () => {
@@ -80,5 +79,32 @@ describe('frame around the pages', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     await flushPromises()
     expect(app.find('nav.side').exists()).toBe(false)
+  })
+  it('switches between Deutsch and English, for this browser', async () => {
+    const app = await open('/settings/hardware')
+    const english = app.get('nav.side [data-test=language-en]')
+    expect(english.text()).toBe('EN')
+    await english.trigger('click')
+    await flushPromises()
+    expect(app.get('.topbar h1').text()).toBe('Hardware')
+    expect(app.get('nav.side [data-test=version-line]').text()).toBe('Version 0.2.0')
+    expect(app.get('nav.side').text()).toContain('Overview')
+    expect(localStorage.getItem('reifeos.locale')).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    await app.get('nav.side [data-test=language-de]').trigger('click')
+    await flushPromises()
+    expect(app.get('nav.side').text()).toContain('Übersicht')
+    expect(localStorage.getItem('reifeos.locale')).toBe('de')
+  })
+
+  it('shows what is new behind the version', async () => {
+    const app = await open('/')
+    expect(app.get('nav.side [data-test=version-line]').attributes('href')).toBe('/changelog')
+    await router.push('/changelog')
+    await flushPromises()
+    expect(app.get('.topbar h1').text()).toBe('Was ist neu')
+    expect(app.get('[data-test=changelog] h2').text()).toMatch(/^0\.1\.0/)
+    // the words for readers of the file stay out
+    expect(app.get('[data-test=changelog]').text()).not.toContain('Hier steht')
   })
 })

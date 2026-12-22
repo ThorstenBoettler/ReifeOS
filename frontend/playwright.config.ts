@@ -16,6 +16,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     locale: 'de-DE',
     trace: 'off',
+    // 127.0.0.1 counts as HTTPS for the browser: no service worker between page.route and the app
+    serviceWorkers: 'block',
     launchOptions: chromium ? { executablePath: chromium } : {},
   },
   projects: [
@@ -30,6 +32,7 @@ export default defineConfig({
         'settings.spec.ts',
         'programs.spec.ts',
         'admin.spec.ts',
+        'more.spec.ts',
       ],
       dependencies: ['login'],
       use: { ...devices['Desktop Chrome'] },
