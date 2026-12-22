@@ -653,6 +653,8 @@ export default {
     action1: 'Measure empty',
     action2: 'Measure with weight',
     action3: 'Tare',
+    knownMissing: 'Please enter the mass of the weight.',
+    referenceMissing: 'The reference value must not be 0.',
     known: 'Known weight',
     measuring: 'Measuring for a few seconds …',
     finished: 'Done, the scale is calibrated.',
@@ -665,6 +667,25 @@ export default {
     valuesSaved: 'Values saved.',
   },
   hardware: {
+    parts: {
+      title: 'Parts in the cabinet',
+      backend: 'Mode',
+      backends: { simulator: 'Simulator', raspberry_pi: 'Raspberry Pi with real hardware' },
+      sensor: 'Climate sensor',
+      external: 'Outside sensor',
+      meatProbes: 'Meat probes',
+      current: 'Current sensor on the compressor',
+      scales: 'Scales',
+      display: 'Nextion display',
+      camera: 'Webcam',
+      relays: 'Relays switch at',
+      activeLow: '0 V (like the usual Pi-Ager boards)',
+      activeHigh: '3.3 V',
+      yes: 'yes',
+      no: 'no',
+      howToChange:
+        'This is changed in {file} on the Pi, then restart the service: sudo systemctl restart reifeos',
+    },
     offsets: {
       title: 'Humidity correction',
       about:
@@ -678,7 +699,8 @@ export default {
       about: 'Which probe is plugged into which input. Each type has its own curve.',
       channel: 'Input {n}',
       none: 'no probe',
-      current: 'current',
+      currentChannel: 'Input {n} (current sensor)',
+      noInputs: 'No meat probes are set up (meat_probes under [hardware]).',
       now: 'measures {value} °C now',
     },
     switch: {

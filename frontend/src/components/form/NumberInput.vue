@@ -25,6 +25,8 @@ const props = withDefaults(
     step?: number
     /** Places after the decimal point. */
     digits?: number
+    /** At most this many places (at least 2); typed values snap to `step`. */
+    maxDigits?: number
     unit?: string
     steppers?: boolean
     disabled?: boolean
@@ -37,6 +39,7 @@ const props = withDefaults(
     max: undefined,
     step: 1,
     digits: 0,
+    maxDigits: 2,
     unit: '',
     steppers: false,
     placeholder: undefined,
@@ -47,7 +50,7 @@ const { t, locale } = useI18n()
 
 const formatOptions = computed<Intl.NumberFormatOptions>(() => ({
   minimumFractionDigits: props.digits,
-  maximumFractionDigits: Math.max(props.digits, 2),
+  maximumFractionDigits: Math.max(props.digits, props.maxDigits),
   useGrouping: false,
 }))
 

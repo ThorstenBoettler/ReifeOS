@@ -167,7 +167,15 @@ async def run(
                     else None
                 )
                 await _add_api(
-                    cabinet, db, events, settings, helper, backup, firmware, hardware.camera
+                    cabinet,
+                    db,
+                    events,
+                    settings,
+                    helper,
+                    backup,
+                    firmware,
+                    hardware.camera,
+                    config_file,
                 )
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
@@ -251,6 +259,7 @@ async def _add_api(
     backup: Backup,
     firmware: DisplayFirmware | None,
     camera: Camera | None = None,
+    config_file: Path | None = None,
 ) -> None:
     context = ApiContext(
         db=db,
@@ -264,6 +273,8 @@ async def _add_api(
         backup=backup,
         firmware=firmware,
         camera=camera,
+        hardware_settings=settings.hardware,
+        config_file=config_file,
     )
     server = ApiServer(create_app(context), settings.api, events)
     cabinet.core.add_task(TaskSpec("api", server.run))

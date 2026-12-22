@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/**
+ * The "Fertig, wenn" of step 4.6: everything of Pi-Ager's pages "Admin" and
+ * "Benachrichtigungen" can be reached. The simulator has no system helper; its answers
+ * are stand-ins here (page.route).
+ */
+import { expect, test, type Page } from '@playwright/test'
+
+import { complaints, PASSWORD } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  const answer = await page.request.post('/api/auth/login', { data: { password: PASSWORD } })
+  expect(answer.status()).toBe(204)
+})
+
+async function values(page: Page) {
+  const answer = await page.request.get('/api/settings')
+  return ((await answer.json()) as { values: Record<string, Record<string, unknown>> }).values
+}
+
+test('set up, test and remove a channel; route an event', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/notifications')
+  const row = page.locator('[data-test=channel-email]')
+  await expect(row).toContainText('nicht eingerichtet')
+  await row.getByRole('button', { name: 'Einrichten E-Mail' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'E-Mail einrichten' })
+  await dialog.getByRole('textbox', { name: 'Server *' }).fill('127.0.0.1')
+  await dialog.getByRole('spinbutton', { name: 'Port' }).fill('9')
+  await dialog.getByRole('combobox', { name: 'Verschlüsselung' }).selectOption('none')
+  await dialog.getByRole('textbox', { name: 'Benutzername' }).fill('schrank@example.org')
+  await dialog.getByLabel('Passwort').fill('geheim')
+  await dialog.getByRole('textbox', { name: 'Empfänger *' }).fill('koch@example.org')
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(row).toContainText('127.0.0.1:9')
+  // nothing listens on port 9: the test says so
+  await row.getByRole('button', { name: 'Test senden E-Mail' }).click()
+  await expect(row.getByRole('alert')).toContainText('nicht erreichbar')
+
+  // the password stays on the Pi
+  const stored = await (await page.request.get('/api/notifications')).json()
+  expect(stored.channels.email.password).toBe('***')
+
+  // which events go where
+  await page.locator('[data-test=route-power_restored-email]').check()
+  await page.locator('[data-test=beep-power_restored]').selectOption('long')
+  const bar = page.locator('[data-test=unsaved]')
+  await expect(bar).toContainText('Strom wieder da: E-Mail, Summer lang')
+  await bar.getByRole('button', { name: 'Speichern' }).click()
+  await expect(bar.getByRole('status')).toContainText('Gespeichert')
+  const now = await values(page)
+  expect((now.notifications.events as Record<string, string[]>).power_restored).toEqual(['email'])
+  expect((now.buzzer.events as Record<string, string>).power_restored).toBe('long')
+
+  await row.getByRole('button', { name: 'Entfernen E-Mail' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Entfernen' }).click()
+  await expect(row).toContainText('E-Mail entfernt.')
+  await expect(row).toContainText('nicht eingerichtet')
+  expect(problems).toEqual([])
+})
+
+test('hardware: correction, probe type and the parts in the cabinet', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/hardware')
+  await expect(page.locator('[data-test=parts]')).toContainText('Simulator')
+  // e2e/serve.mjs sets up one meat probe
+  await expect(page.locator('[data-test=probe-2]')).toHaveCount(0)
+
+  const offset = page.getByRole('spinbutton', { name: 'Klimasensor' })
+  await offset.fill('-2,5')
+  await offset.press('Tab')
+  await page.getByRole('combobox', { name: 'Eingang 1' }).selectOption({ label: 'MAVERICK' })
+  const bar = page.locator('[data-test=unsaved]')
+  await expect(bar).toContainText('Klimasensor von 0 % auf -2,5 % und Eingang 1: MAVERICK')
+  await bar.getByRole('button', { name: 'Speichern' }).click()
+  await expect(bar.getByRole('status')).toContainText('Gespeichert')
+  const calibrations = await (await page.request.get('/api/calibrations')).json()
+  expect(calibrations.humidity_offsets.climate).toBe(-2.5)
+  expect(calibrations.meat_probes[0].name).toBe('MAVERICK')
+
+  // back as it was
+  await page.request.put('/api/calibrations/humidity/climate', { data: { humidity_offset: 0 } })
+  await page.request.put('/api/calibrations/probes/1', { data: { type: 1 } })
+  expect(problems).toEqual([])
+})
+
+test('scales: values by hand, tare after asking; the simulator cannot be calibrated', async ({
+  page,
+}) => {
+  const problems = complaints(page)
+  await page.goto('/scales')
+  const card = page.locator('[data-test=scale-1]')
+  await expect(card).toContainText('nicht kalibriert')
+  // tare needs a calibrated scale
+  await expect(card.getByRole('button', { name: 'Tara' })).toBeDisabled()
+
+  // Pi-Ager's values, decimals included
+  await card.getByRole('button', { name: 'Werte eintragen' }).click()
+  const values = page.getByRole('dialog', { name: 'Werte von Waage 1 eintragen' })
+  await values.getByRole('spinbutton', { name: 'Referenzwert' }).fill('0,1')
+  await values.getByRole('spinbutton', { name: 'Nullpunkt' }).fill('535,1')
+  await values.getByRole('button', { name: 'Speichern' }).click()
+  await expect(card.getByRole('status')).toContainText('Werte gespeichert.')
+  await expect(card).toContainText('kalibriert')
+  const scale = (await (await page.request.get('/api/calibrations')).json()).scales[0]
+  expect([scale.reference_unit, scale.offset]).toEqual([0.1, 535.1])
+
+  await card.getByRole('button', { name: 'Tara' }).click()
+  await page
+    .getByRole('alertdialog', { name: 'Waage 1 tarieren?' })
+    .getByRole('button', { name: 'Tara' })
+    .click()
+  await expect(card.getByRole('status')).toContainText('Tariert')
+
+  await card.getByRole('button', { name: 'Kalibrieren' }).click()
+  const wizard = page.getByRole('dialog', { name: 'Waage 1 kalibrieren' })
+  await wizard.getByRole('button', { name: 'Leer messen' }).click()
+  await wizard.getByRole('spinbutton', { name: 'Bekanntes Gewicht' }).fill('500')
+  await wizard.getByRole('button', { name: 'Mit Gewicht messen' }).click()
+  await expect(wizard.getByRole('alert')).toContainText('Simulator')
+  await wizard.getByRole('button', { name: 'Abbrechen' }).click()
+  expect(problems).toEqual([])
+})
+
+test('system: find a WLAN and connect, with the helper as a stand-in', async ({ page }) => {
+  const problems = complaints(page)
+  const json = (body: unknown, status = 200) => ({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+  await page.route('**/api/system/network', (route) =>
+    route.fulfill(
+      json({
+        wifi: {
+          device: 'wlan0',
+          state: 'connected',
+          connection: 'reifeos-wlan',
+          ssid: 'Keller-WLAN',
+          signal: 64,
+          addresses: ['192.168.178.57'],
+          country: 'DE',
+        },
+        hotspot: { configured: false, active: false, ssid: null, address: null },
+        ethernet: [],
+        saved: [],
+        last_change: null,
+      }),
+    ),
+  )
+  await page.route('**/api/system/network/scan', (route) =>
+    route.fulfill(
+      json([{ ssid: 'Werkstatt', signal: 82, channel: 1, security: 'WPA2', in_use: false }]),
+    ),
+  )
+  let sent: unknown = null
+  await page.route('**/api/system/network/wifi', (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill(json({ switching: true, address: null }, 202))
+  })
+
+  await page.goto('/settings/system')
+  await expect(page.locator('[data-test=wifi-ssid]')).toContainText('Keller-WLAN')
+  await page.getByRole('button', { name: 'Nach WLANs suchen' }).click()
+  await page.locator('[data-test="pick-Werkstatt"]').click()
+  const dialog = page.getByRole('dialog', { name: /Werkstatt/ })
+  await dialog.getByLabel('Passwort').fill('geheim123')
+  await dialog.getByRole('button', { name: 'Verbinden' }).click()
+  await expect(page.getByText('Der Pi wechselt in „Werkstatt“')).toBeVisible()
+  expect(sent).toEqual({ ssid: 'Werkstatt', password: 'geheim123', country: 'DE', hidden: false })
+  // without the helper the rest of the page says so
+  await expect(page.locator('main')).toContainText('Systemhelfer')
+  expect(problems).toEqual([])
+})

@@ -572,6 +572,7 @@ dafür Internet.
 | `POST /api/auth/logout` | nein | abmelden |
 | `PUT /api/auth/password` | nein | Passwort ändern, meldet alle anderen Browser ab |
 | `GET /api/system` | nein | Version, Hardware, Start des Dienstes |
+| `GET /api/system/hardware` | nein | Abschnitt `[hardware]` der Konfiguration (mit Standardwerten), Pfad der Datei, Klimasensor-Typen mit Adressen |
 
 **Anmeldung:** Es gibt ein Passwort ohne Benutzernamen und kein Standardpasswort. Beim
 ersten Start setzt man es mit `POST /api/auth/setup` (auf der Doku-Seite mit „Try it

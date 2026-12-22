@@ -90,6 +90,10 @@ function enter(): void {
   entering.value = true
 }
 async function saveValues(): Promise<void> {
+  if (!values.value.reference_unit) {
+    enterProblem.value = t('scales.referenceMissing')
+    return
+  }
   enterBusy.value = true
   enterProblem.value = null
   try {
@@ -191,7 +195,6 @@ async function saveValues(): Promise<void> {
       :confirm="t('form.save')"
       :busy="enterBusy"
       :problem="enterProblem"
-      :blocked="!values.reference_unit"
       :test-id="`enter-dialog-${scale.number}`"
       @confirm="saveValues"
     >
@@ -203,7 +206,8 @@ async function saveValues(): Promise<void> {
           :id="`scale-${scale.number}-ref`"
           v-model="values.reference_unit"
           :label="t('scales.referenceUnit')"
-          :digits="0"
+          :step="0.0001"
+          :max-digits="4"
           nullable
         />
       </div>
@@ -213,7 +217,8 @@ async function saveValues(): Promise<void> {
           :id="`scale-${scale.number}-offset`"
           v-model="values.offset"
           :label="t('scales.offset')"
-          :digits="0"
+          :step="0.0001"
+          :max-digits="4"
         />
       </div>
     </FormDialog>

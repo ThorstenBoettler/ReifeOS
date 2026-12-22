@@ -12,6 +12,32 @@ import type { components } from '@/api/schema'
 export type SwitchAction = components['schemas']['SwitchAction']
 export type ProbeType = components['schemas']['ProbeType']
 export type Calibrations = components['schemas']['CalibrationsOut']
+export type HardwareOut = components['schemas']['HardwareOut']
+
+/** The input of the MCP3204 that measures the current when there is a current sensor. */
+export const CURRENT_CHANNEL = 4
+
+/**
+ * The inputs the service reads (`meat_probes` under [hardware], and input 4 with a
+ * current sensor) and the probe types each one can take.
+ */
+export function probeInputs(
+  hardware: HardwareOut['settings'],
+  types: ProbeType[],
+): { channel: string; current: boolean; types: ProbeType[] }[] {
+  const probes = typeof hardware.meat_probes === 'number' ? hardware.meat_probes : 0
+  const inputs = []
+  for (let channel = 1; channel <= 4; channel++) {
+    const current = channel === CURRENT_CHANNEL && hardware.current_sensor === true
+    if (!current && channel > probes) continue
+    inputs.push({
+      channel: String(channel),
+      current,
+      types: types.filter((type) => (type.kind === 'current') === current),
+    })
+  }
+  return inputs
+}
 
 export interface HardwareDraft {
   /** Sensor (climate, climate_external) -> percentage points added to the humidity. */

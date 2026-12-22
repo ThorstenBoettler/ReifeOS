@@ -42,6 +42,11 @@ watch(open, (now) => {
 const path = { params: { path: { number: props.number } } }
 
 async function next(): Promise<void> {
+  // the number counts once the box is left, which the click on this button does
+  if (step.value === 2 && !grams.value) {
+    problem.value = t('scales.knownMissing')
+    return
+  }
   busy.value = true
   problem.value = null
   try {
@@ -92,6 +97,7 @@ async function next(): Promise<void> {
             :label="t('scales.known')"
             :min="1"
             :max="100000"
+            :step="0.1"
             unit="g"
             nullable
           />
@@ -113,7 +119,7 @@ async function next(): Promise<void> {
             v-if="step < 4"
             type="button"
             class="btn primary"
-            :disabled="busy || (step === 2 && !grams)"
+            :disabled="busy"
             :data-test="`wizard-${number}-next`"
             @click="next"
           >

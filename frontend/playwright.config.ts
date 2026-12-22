@@ -29,6 +29,7 @@ export default defineConfig({
         'history.spec.ts',
         'settings.spec.ts',
         'programs.spec.ts',
+        'admin.spec.ts',
       ],
       dependencies: ['login'],
       use: { ...devices['Desktop Chrome'] },

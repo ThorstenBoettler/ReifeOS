@@ -14,12 +14,15 @@ import NumberInput from '@/components/form/NumberInput.vue'
 import type { Outcome } from '@/components/form/outcome'
 import UnsavedBar from '@/components/form/UnsavedBar.vue'
 import DisplayPanel from '@/components/hardware/DisplayPanel.vue'
+import SensorsPanel from '@/components/hardware/SensorsPanel.vue'
 import {
   draftOf,
+  probeInputs,
   store,
   SWITCH_ACTIONS,
   useHardwareText,
   type HardwareDraft,
+  type HardwareOut,
   type ProbeType,
 } from '@/components/hardware/draft'
 import { useDraft } from '@/composables/useDraft'
@@ -35,6 +38,7 @@ const text = useHardwareText()
 
 const { saved, draft, dirty, take, discard } = useDraft<HardwareDraft>()
 const types = ref<ProbeType[]>([])
+const hardware = ref<HardwareOut | null>(null)
 const loadError = ref<string | null>(null)
 const busy = ref(false)
 const outcome = ref<Outcome | null>(null)
@@ -43,12 +47,14 @@ let fade: ReturnType<typeof setTimeout> | undefined
 async function load(): Promise<void> {
   loadError.value = null
   try {
-    const [calibrations, probeTypes, settings] = await Promise.all([
+    const [calibrations, probeTypes, settings, parts] = await Promise.all([
       api.GET('/api/calibrations'),
       api.GET('/api/calibrations/probe-types'),
       api.GET('/api/settings'),
+      api.GET('/api/system/hardware'),
     ])
     types.value = unwrap(probeTypes)
+    hardware.value = unwrap(parts)
     take(draftOf(unwrap(calibrations), unwrap(settings).values.switch))
   } catch (error) {
     loadError.value = describeError(error)
@@ -96,6 +102,9 @@ function setOffset(sensor: string, value: number | null): void {
 }
 
 const meat = computed(() => live.status?.meat ?? [])
+const inputs = computed(() =>
+  hardware.value ? probeInputs(hardware.value.settings, types.value) : [],
+)
 const switchOptions = (light: 'light' | 'uv') =>
   SWITCH_ACTIONS.map((value) => ({ value, label: t(`hardware.switch.${light}Actions.${value}`) }))
 </script>
@@ -106,6 +115,8 @@ const switchOptions = (light: 'light' | 'uv') =>
       {{ loadError }}
       <button type="button" class="btn sm" @click="load">{{ t('form.retry') }}</button>
     </p>
+
+    <SensorsPanel v-if="hardware" :state="hardware" />
 
     <template v-if="draft">
       <section class="panel" aria-labelledby="offsets-title">
@@ -146,30 +157,38 @@ const switchOptions = (light: 'light' | 'uv') =>
           <h2 id="probes-title">{{ t('hardware.probes.title') }}</h2>
         </div>
         <p class="about">{{ t('hardware.probes.about') }}</p>
-        <div class="rows">
+        <div v-if="inputs.length" class="rows">
           <div
-            v-for="(_, channel) in draft.probes"
-            :key="channel"
+            v-for="input in inputs"
+            :key="input.channel"
             class="row"
-            :data-test="`probe-${channel}`"
+            :data-test="`probe-${input.channel}`"
           >
-            <label class="label" :for="`probe-${channel}`">{{
-              t('hardware.probes.channel', { n: channel })
+            <label class="label" :for="`probe-${input.channel}`">{{
+              t(input.current ? 'hardware.probes.currentChannel' : 'hardware.probes.channel', {
+                n: input.channel,
+              })
             }}</label>
-            <select :id="`probe-${channel}`" v-model="draft.probes[channel]" class="input">
-              <option :value="null">{{ t('hardware.probes.none') }}</option>
-              <option v-for="probe in types" :key="probe.number" :value="probe.number">
-                {{ probe.name
-                }}{{ probe.kind === 'current' ? ` (${t('hardware.probes.current')})` : '' }}
+            <select
+              :id="`probe-${input.channel}`"
+              v-model="draft.probes[input.channel]"
+              class="input"
+            >
+              <option v-if="!input.current" :value="null">{{ t('hardware.probes.none') }}</option>
+              <option v-for="probe in input.types" :key="probe.number" :value="probe.number">
+                {{ probe.name }}
               </option>
             </select>
-            <p v-if="meat[Number(channel) - 1] != null" class="hint">
+            <p v-if="!input.current && meat[Number(input.channel) - 1] != null" class="hint">
               {{
-                t('hardware.probes.now', { value: format.temperature(meat[Number(channel) - 1]!) })
+                t('hardware.probes.now', {
+                  value: format.temperature(meat[Number(input.channel) - 1]!),
+                })
               }}
             </p>
           </div>
         </div>
+        <p v-else class="about none" data-test="no-probes">{{ t('hardware.probes.noInputs') }}</p>
       </section>
 
       <section class="panel" aria-labelledby="switch-title">
@@ -226,6 +245,10 @@ const switchOptions = (light: 'light' | 'uv') =>
   margin: 0;
   padding: 6px 20px 0;
   color: var(--ink-2);
+}
+
+.about.none {
+  padding-bottom: 20px;
 }
 
 .rows {

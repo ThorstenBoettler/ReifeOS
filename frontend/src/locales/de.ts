@@ -654,6 +654,8 @@ export default {
     action1: 'Leer messen',
     action2: 'Mit Gewicht messen',
     action3: 'Tara',
+    knownMissing: 'Bitte die Masse des Gewichts eingeben.',
+    referenceMissing: 'Der Referenzwert darf nicht 0 sein.',
     known: 'Bekanntes Gewicht',
     measuring: 'Misst einige Sekunden …',
     finished: 'Fertig, die Waage ist kalibriert.',
@@ -666,6 +668,25 @@ export default {
     valuesSaved: 'Werte gespeichert.',
   },
   hardware: {
+    parts: {
+      title: 'Teile im Schrank',
+      backend: 'Betrieb',
+      backends: { simulator: 'Simulator', raspberry_pi: 'Raspberry Pi mit echter Hardware' },
+      sensor: 'Klimasensor',
+      external: 'Außensensor',
+      meatProbes: 'Fleischfühler',
+      current: 'Stromsensor am Kompressor',
+      scales: 'Waagen',
+      display: 'Nextion-Display',
+      camera: 'Webcam',
+      relays: 'Relais schalten bei',
+      activeLow: '0 V (wie die üblichen Pi-Ager-Platinen)',
+      activeHigh: '3,3 V',
+      yes: 'ja',
+      no: 'nein',
+      howToChange:
+        'Geändert wird das in {file} auf dem Pi, danach den Dienst neu starten: sudo systemctl restart reifeos',
+    },
     offsets: {
       title: 'Feuchte-Korrektur',
       about:
@@ -679,7 +700,8 @@ export default {
       about: 'Welcher Fühler an welchem Eingang steckt. Jeder Typ hat seine eigene Kennlinie.',
       channel: 'Eingang {n}',
       none: 'kein Fühler',
-      current: 'Strom',
+      currentChannel: 'Eingang {n} (Stromsensor)',
+      noInputs: 'Es sind keine Fleischfühler eingerichtet (meat_probes unter [hardware]).',
       now: 'misst gerade {value} °C',
     },
     switch: {
