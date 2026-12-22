@@ -1,10 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <script setup lang="ts">
+import { Eye, EyeOff } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { ApiError, OfflineError } from '@/api/client'
+import { ApiError } from '@/api/client'
+import AppLogo from '@/components/AppLogo.vue'
+import { useErrorText } from '@/composables/useErrorText'
 import { safeNext } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -12,6 +15,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+const describe = useErrorText()
 
 const password = ref('')
 const repeat = ref('')
@@ -19,12 +23,6 @@ const visible = ref(false)
 const busy = ref(false)
 const problem = ref<string | null>(null)
 const setupMode = computed(() => auth.passwordSet === false)
-
-function describe(error: unknown): string {
-  if (error instanceof OfflineError) return t('errors.offline')
-  if (error instanceof ApiError) return error.message
-  return t('errors.unknown', { message: String(error) })
-}
 
 async function goOn(): Promise<void> {
   await router.replace(safeNext(route.query.next))
@@ -74,18 +72,22 @@ onMounted(() => {
 
 <template>
   <main class="login">
-    <form class="card" novalidate @submit.prevent="submit">
-      <p class="wordmark">{{ t('app.name') }}</p>
+    <form class="card panel" novalidate @submit.prevent="submit">
+      <p class="brand">
+        <AppLogo />
+        <span class="wordmark">{{ t('app.name') }}</span>
+      </p>
 
       <template v-if="auth.known">
         <h1>{{ setupMode ? t('login.setupTitle') : t('login.title') }}</h1>
         <p v-if="setupMode" class="hint">{{ t('login.setupHint') }}</p>
 
-        <label for="password">{{ t('login.password') }}</label>
+        <label for="password" class="label">{{ t('login.password') }}</label>
         <div class="field">
           <input
             id="password"
             v-model="password"
+            class="input"
             :type="visible ? 'text' : 'password'"
             :autocomplete="setupMode ? 'new-password' : 'current-password'"
             autofocus
@@ -98,19 +100,17 @@ onMounted(() => {
             :aria-pressed="visible"
             @click="visible = !visible"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-              <circle cx="12" cy="12" r="3" />
-              <path v-if="visible" d="M4 4l16 16" />
-            </svg>
+            <EyeOff v-if="visible" aria-hidden="true" />
+            <Eye v-else aria-hidden="true" />
           </button>
         </div>
 
         <template v-if="setupMode">
-          <label for="repeat">{{ t('login.repeat') }}</label>
+          <label for="repeat" class="label">{{ t('login.repeat') }}</label>
           <input
             id="repeat"
             v-model="repeat"
+            class="input"
             :type="visible ? 'text' : 'password'"
             autocomplete="new-password"
             required
@@ -120,14 +120,22 @@ onMounted(() => {
 
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 
-      <button v-if="auth.known" type="submit" class="primary" :disabled="busy">
+      <button v-if="auth.known" type="submit" class="btn primary submit" :disabled="busy">
         {{ busy ? t('login.busy') : setupMode ? t('login.setupSubmit') : t('login.submit') }}
       </button>
-      <button v-else-if="problem" type="button" class="primary" :disabled="busy" @click="retry">
+      <button
+        v-else-if="problem"
+        type="button"
+        class="btn primary submit"
+        :disabled="busy"
+        @click="retry"
+      >
         {{ t('login.retry') }}
       </button>
 
-      <p v-if="auth.known && !setupMode" class="small">{{ t('login.forgotten') }}</p>
+      <p v-if="auth.known && !setupMode" class="hint small">
+        {{ t('login.forgotten') }} <code>sudo -u reifeos reifeos password</code>
+      </p>
     </form>
   </main>
 </template>
@@ -137,84 +145,82 @@ onMounted(() => {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: 24px 16px;
 }
 
 .card {
-  width: min(100%, 24rem);
+  width: min(100%, 380px);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 2rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  gap: 8px;
+  padding: 28px 28px 24px;
+  box-shadow: var(--shadow);
 }
 
-.wordmark {
-  margin: 0;
-  color: var(--accent);
-  font-weight: 800;
-  letter-spacing: 0.04em;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.brand .wordmark {
+  font-size: 22px;
 }
 
 h1 {
-  margin: 0.25rem 0 0.5rem;
-  font-size: 1.5rem;
+  font-size: 22px;
+  font-weight: 650;
+  font-stretch: 108%;
+  letter-spacing: -0.01em;
 }
 
-.hint,
-.small {
-  margin: 0 0 0.5rem;
-  color: var(--muted);
+.hint {
+  margin-bottom: 4px;
 }
 
-.small {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-}
-
-label {
-  margin-top: 0.5rem;
-  font-weight: 600;
+.label {
+  margin-top: 10px;
 }
 
 .field {
   position: relative;
 }
 
-.field input {
-  width: 100%;
-  padding-right: 2.75rem;
+.field .input {
+  padding-right: 46px;
 }
 
 .reveal {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 2.75rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
   padding: 0;
   border: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
   background: none;
-  color: var(--muted);
+  color: var(--ink-2);
   cursor: pointer;
 }
 
-.reveal svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
 .problem {
-  margin: 0.5rem 0 0;
-  color: var(--danger);
+  margin-top: 8px;
 }
 
-.primary {
-  margin-top: 1rem;
+.submit {
+  height: 42px;
+  margin-top: 16px;
+}
+
+.small {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+code {
+  font-size: 12px;
+  white-space: nowrap;
 }
 </style>

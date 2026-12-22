@@ -1708,3 +1708,48 @@ Nach 3.6 waren es 64 MB. Die Oberfläche liegt nur als Dateien im Paket und wird
 Abruf von der Karte gelesen; der Dienst sollte kaum wachsen, auch nicht nach mehreren
 Anmeldungen (vor der Einstellung `MALLOC_MMAP_THRESHOLD_` im Dienst waren es danach etwa
 20 MB mehr). Die Zahl bitte mitschicken.
+
+## 4.2 Design und Navigation
+
+Fertig ist der Schritt, wenn alle Seiten leer im endgültigen Design stehen und sich hell und
+dunkel umschalten lassen. `deploy.sh` holt die neuen Pakete (Reka UI, Symbole, Schrift)
+selbst mit `npm ci`.
+
+### Aufspielen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+### Am Rechner
+
+1. `http://reifeos-test.local:8080/` öffnen und anmelden. Erwartet: links die Seitenleiste
+   wie im Mockup, mit Logo, sechs Seiten, darunter „Einstellungen“ mit Regelung, Hardware,
+   Benachrichtigungen und System. Die Schrift ist Archivo wie in den Mockups.
+2. Jede Seite anklicken: oben ihr Titel, links ist sie markiert, darunter eine Fläche
+   „Diese Seite füllt Schritt …“ mit der Pi-Ager-Seite, die sie ersetzt. „System“ zeigt
+   dazu Version, Hardware und Startzeit.
+3. Unten in der Seitenleiste die drei Knöpfe: Sonne = hell, Mond = dunkel, der dritte =
+   wie das Gerät. Auf „Dunkel“ und neu laden: Die Seite bleibt dunkel und blitzt beim
+   Laden nicht hell auf.
+4. „Abmelden“ unten in der Seitenleiste führt zur Anmeldung.
+
+### Am Handy
+
+1. Dieselbe Adresse im Browser. Erwartet: oben „ReifeOS“ mit Logo und Glocke, unten fünf
+   Tabs (Übersicht, Verlauf, Programme, Webcam, Mehr), nichts lässt sich seitlich
+   verschieben.
+2. „Mehr“: Waagen, Ereignisse, die Einstellungen, darunter „Darstellung“ und „Abmelden“.
+   Auf „Waagen“: Der Titel oben heißt „Waagen“, unten bleibt „Mehr“ markiert.
+3. Unter „Darstellung“ zwischen Hell, Dunkel und Automatisch wechseln.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Am Dienst ändert sich nichts; nach PR 31 und ein paar Anmeldungen sollte er wieder bei
+etwa 64 MB liegen.
+

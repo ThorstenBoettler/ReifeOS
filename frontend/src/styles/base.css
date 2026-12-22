@@ -1,84 +1,270 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Colours of the ReifeOS mockups; the full theme with fonts and the switch follows in 4.2. */
+/*
+ * The theme from the ReifeOS mockups: colours for light and dark, the font Archivo and
+ * the shared building blocks (buttons, fields, panels). public/theme.js and
+ * src/stores/theme.ts set data-theme on <html>.
+ */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #e7ece6;
   --surface: #f8faf6;
-  --text: #1d2a28;
-  --muted: #5b6a67;
-  --line: #d3dbd2;
+  --surface-2: #eff3ee;
+  --ink: #1d2a28;
+  --ink-2: #53635f;
+  --ink-3: #80908b;
+  --line: #d2dad3;
+  --line-strong: #b9c4bd;
   --accent: #8a2e3b;
-  --on-accent: #f8faf6;
-  --danger: #a1262f;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  line-height: 1.5;
+  --accent-hover: #74242f;
+  --accent-ink: #fff;
+  --accent-soft: #f3e4e5;
+  --temp: #b86e12;
+  --temp-soft: rgb(184 110 18 / 12%);
+  --hum: #1f6ea8;
+  --hum-soft: rgb(31 110 168 / 11%);
+  --weight: #6a4ce2;
+  --good: #1e7a33;
+  --good-dot: #0aac23;
+  --warn: #fbb315;
+  --crit: #dc3c3d;
+  --danger: #b3262f;
+  --on-ink: #f3f6f2;
+  --shadow: 0 1px 2px rgb(29 42 40 / 6%), 0 4px 16px -8px rgb(29 42 40 / 18%);
+
+  --font:
+    'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --radius: 8px;
+  --radius-panel: 14px;
+  --nav-width: 224px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #131a19;
-    --surface: #1c2523;
-    --text: #e6ece9;
-    --muted: #9fb0ab;
-    --line: #2e3a37;
-    --accent: #d9707f;
-    --on-accent: #131a19;
-    --danger: #f08a8f;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141c1d;
+  --surface: #1d2829;
+  --surface-2: #243032;
+  --ink: #e5ece7;
+  --ink-2: #a3b2ad;
+  --ink-3: #74847f;
+  --line: #2f3c3d;
+  --line-strong: #3e4d4e;
+  --accent: #d9707f;
+  --accent-hover: #e68593;
+  --accent-ink: #2a0e13;
+  --accent-soft: rgb(217 112 127 / 16%);
+  --temp: #d4892a;
+  --temp-soft: rgb(212 137 42 / 16%);
+  --hum: #3e9bdb;
+  --hum-soft: rgb(62 155 219 / 15%);
+  --weight: #9887ef;
+  --good: #4cc764;
+  --danger: #f08a8f;
+  --on-ink: #172021;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 20px -10px rgb(0 0 0 / 50%);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  font-feature-settings: 'tnum' 1;
+  color: var(--ink);
   background: var(--bg);
-  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
 }
 
 a {
   color: var(--accent);
+  text-underline-offset: 2px;
 }
 
-input {
-  font: inherit;
-  color: inherit;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--bg);
+a:hover {
+  color: var(--accent-hover);
 }
 
-input:focus-visible,
-button:focus-visible {
+:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-button {
-  font: inherit;
-  padding: 0.6rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+/* Icons from Lucide take the size of the text around them unless a component says more. */
+.lucide {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   background: var(--surface);
-  color: var(--text);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
 }
 
-button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+.btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
-button:disabled {
+.btn:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: default;
+}
+
+.btn .lucide {
+  width: 16px;
+  height: 16px;
+}
+
+.btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn.primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.btn.ghost:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.btn.sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* Fields: 16 px on the phone, smaller makes iOS zoom in when the field gets the focus */
+.input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+
+.panel-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 16px 20px 0;
+}
+
+.panel-h h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.problem {
+  color: var(--danger);
+  font-weight: 550;
+}
+
+/* The wordmark next to the logo: Archivo wide */
+.wordmark {
+  font-weight: 700;
+  font-stretch: 118%;
+  letter-spacing: -0.01em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
 }

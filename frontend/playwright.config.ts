@@ -18,7 +18,16 @@ export default defineConfig({
     trace: 'off',
     launchOptions: chromium ? { executablePath: chromium } : {},
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // the login sets the password on the first start; the other tests log in with it
+    { name: 'login', testMatch: 'login.spec.ts', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'pages',
+      testMatch: 'pages.spec.ts',
+      dependencies: ['login'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
   webServer: {
     command: 'node e2e/serve.mjs',
     url: `http://127.0.0.1:${port}/api/auth`,
