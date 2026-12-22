@@ -337,10 +337,16 @@ def main(argv: list[str] | None = None) -> int:
     if listener is None:
         if args.socket is None:
             parser.error("ohne systemd-Socket ist --socket nötig")
-        Path(args.socket).unlink(missing_ok=True)
+        path = Path(args.socket)
+        path.unlink(missing_ok=True)
+        # listening before the socket gets its name: whoever finds the file can connect
+        # (between bind and listen a client is refused)
+        unnamed = path.with_name(f".{path.name}.{os.getpid()}")
+        unnamed.unlink(missing_ok=True)
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        listener.bind(args.socket)
+        listener.bind(str(unnamed))
         listener.listen(8)
+        unnamed.replace(path)
     table = actions(Network(), Clock(), BackupStore(), HardwareConfig(), Journal())
     helper = Helper(table, allowed_uids=_allowed(args.user), idle_s=args.idle)
     logger.info("ReifeOS system helper %s ready", __version__)

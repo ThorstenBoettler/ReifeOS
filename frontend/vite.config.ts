@@ -54,6 +54,9 @@ export default defineConfig({
       allow: [
         searchForWorkspaceRoot(process.cwd()),
         fileURLToPath(new URL('../CHANGELOG.md', import.meta.url)),
+        // as imported (?raw): Vitest's module cache skips the import analysis that would
+        // otherwise let it through, and then fails with "Denied ID" once the file changes
+        fileURLToPath(new URL('../CHANGELOG.md', import.meta.url)) + '?raw',
       ],
     },
     proxy: {

@@ -26,7 +26,7 @@ from reifeos.notify.channels import (
     TelegramChannel,
 )
 from reifeos.notify.credentials import CredentialStore
-from reifeos.notify.notifier import QUEUE_SIZE, NotConfiguredError, Notifier
+from reifeos.notify.notifier import CHANGED_KIND, QUEUE_SIZE, NotConfiguredError, Notifier
 from reifeos.notify.routing import Message
 from reifeos.notify.send import SendError
 
@@ -234,6 +234,13 @@ async def test_configure_stores_keeps_secrets_and_reports(setup: Setup) -> None:
     assert not any("geheim" in json.dumps(e.data) + e.message for e in events)
 
 
+def events_on(fake: FakeBroker, topic: str) -> list[str]:
+    """The events the broker got on ``topic``, without the notifier's own
+    ``notifications_changed``: whether that one reaches a new connection depends on how
+    fast paho's client is ready, so it may or may not be there."""
+    return [kind for kind in fake.payloads(topic) if kind != CHANGED_KIND]
+
+
 async def test_mqtt_follows_its_access_data(setup: Setup) -> None:
     fake = FakeBroker()
     await fake.start()
@@ -245,13 +252,13 @@ async def test_mqtt_follows_its_access_data(setup: Setup) -> None:
             await notifier.configure(Channel.MQTT, mqtt)
             await until(lambda: notifier.mqtt_connected is True)
             await setup.events.emit("power_failed", "alarm", "Strom weg")
-            await fake.wait_for(lambda: fake.payloads("schrank/status/event") == ["power_failed"])
+            await fake.wait_for(lambda: events_on(fake, "schrank/status/event") == ["power_failed"])
 
             await notifier.configure(Channel.MQTT, mqtt.model_copy(update={"topic": "reife"}))
             await fake.wait_for(lambda: bool(fake.payloads("reife/status/online")))
             await until(lambda: notifier.mqtt_connected is True)
             await setup.events.emit("switch_opened", "info")
-            await fake.wait_for(lambda: fake.payloads("reife/status/event") == ["switch_opened"])
+            await fake.wait_for(lambda: events_on(fake, "reife/status/event") == ["switch_opened"])
 
             await notifier.configure(Channel.MQTT, None)
             assert notifier.mqtt_connected is None
