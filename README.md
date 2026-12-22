@@ -45,6 +45,8 @@ kommerziell ein.
 
 - [Einrichtung von PC und Test-Pi](docs/einrichtung.md)
 - [Arbeitsweise und Regeln](docs/entwicklung.md)
+- [Prüfen am Test-Pi](docs/test-am-pi.md)
+- [Vergleichstest mit Pi-Ager (Freigabe 1)](docs/vergleichstest.md)
 
 Kurzfassung für das Backend:
 

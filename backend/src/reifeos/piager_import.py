@@ -132,7 +132,7 @@ def open_copy(path: Path) -> sqlite3.Connection:
     source = sqlite3.connect(uri, uri=True)
     source.row_factory = sqlite3.Row
     try:
-        tables = _tables(source)
+        tables = tables_of(source)
     except sqlite3.DatabaseError as exc:
         source.close()
         raise PiAgerImportError(f"{path} ist keine SQLite-Datenbank: {exc}") from exc
@@ -142,7 +142,7 @@ def open_copy(path: Path) -> sqlite3.Connection:
     return source
 
 
-def _tables(source: sqlite3.Connection) -> set[str]:
+def tables_of(source: sqlite3.Connection) -> set[str]:
     return {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
@@ -150,7 +150,7 @@ def _rows(source: sqlite3.Connection, table: str) -> list[dict[str, JsonValue]]:
     return [dict(row) for row in source.execute(f"SELECT * FROM {_quote(table)} ORDER BY rowid")]
 
 
-def _key_values(source: sqlite3.Connection, table: str) -> dict[str, JsonValue]:
+def key_values(source: sqlite3.Connection, table: str) -> dict[str, JsonValue]:
     """Newest value per key of a Pi-Ager key/value table (as Pi-Ager itself reads it)."""
     rows = source.execute(
         f"SELECT key, value FROM {_quote(table)} "
@@ -167,12 +167,12 @@ def import_piager(
     report = ImportReport()
     source = open_copy(path)
     try:
-        tables = _tables(source)
+        tables = tables_of(source)
         if "system" in tables:
-            version = _key_values(source, "system").get("pi_ager_version")
+            version = key_values(source, "system").get("pi_ager_version")
             report.pi_ager_version = str(version) if version is not None else ""
         program_ids, incomplete = _import_programs(conn, source, tables, report, timestamp)
-        config = _key_values(source, "config")
+        config = key_values(source, "config")
         _import_settings(conn, source, tables, config, report, timestamp, program_ids, path)
         _import_program_run(conn, source, tables, config, program_ids, incomplete, report)
         _import_calibrations(conn, source, tables, config, report, timestamp)
@@ -254,7 +254,7 @@ def _import_program_run(
     """Continue the aging table Pi-Ager was running, where it was."""
     if "current_values" not in tables:
         return
-    current = _key_values(source, "current_values")
+    current = key_values(source, "current_values")
     if _int(current.get("status_agingtable")) != 1:
         return
     piager_id = str(_int(config.get("agingtable")))
@@ -298,16 +298,14 @@ def _int(value: JsonValue) -> int | None:
     return None if number is None else round(number)
 
 
-def _import_settings(
-    conn: sqlite3.Connection,
-    source: sqlite3.Connection,
-    tables: set[str],
-    config: dict[str, JsonValue],
-    report: ImportReport,
-    timestamp: int,
-    program_ids: dict[str, JsonValue],
-    path: Path,
-) -> None:
+def piager_values(
+    source: sqlite3.Connection, tables: set[str], config: dict[str, JsonValue]
+) -> dict[str, JsonValue]:
+    """Pi-Ager's settings as the import stores them, under ``piager.*`` keys.
+
+    The mapping functions of :mod:`reifeos.control.settings` take them as they are; the
+    comparison with a recording (step 2.12) uses them without storing anything.
+    """
     values: dict[str, JsonValue] = {"piager.config": config}
     for table in LIST_TABLES:
         if table in tables:
@@ -318,9 +316,23 @@ def _import_settings(
             if rows:
                 values[f"piager.{table}"] = {k: v for k, v in rows[0].items() if k != "id"}
     if "current_values" in tables:
-        current = _key_values(source, "current_values")
+        current = key_values(source, "current_values")
         switches = {key: current[key] for key in CURRENT_VALUE_SWITCHES if key in current}
         values["piager.current_values"] = switches
+    return values
+
+
+def _import_settings(
+    conn: sqlite3.Connection,
+    source: sqlite3.Connection,
+    tables: set[str],
+    config: dict[str, JsonValue],
+    report: ImportReport,
+    timestamp: int,
+    program_ids: dict[str, JsonValue],
+    path: Path,
+) -> None:
+    values = piager_values(source, tables, config)
     values["piager.import"] = {
         "source": path.name,
         "imported_at": timestamp,
@@ -411,7 +423,7 @@ def _import_calibrations(
     for number in (1, 2):
         table = f"scale{number}_settings"
         if table in tables:
-            calibrations.save(conn, f"scale_{number}", _key_values(source, table), timestamp)
+            calibrations.save(conn, f"scale_{number}", key_values(source, table), timestamp)
             report.calibrations.append(f"scale_{number}")
 
     if "meat_sensortypes" not in tables:

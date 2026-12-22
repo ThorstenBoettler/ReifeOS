@@ -22,7 +22,7 @@ measurement the pass works with, which was read 10 s later.
 """
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 PASSES = 3
@@ -64,6 +64,10 @@ class CompressorCheckState:
     not_stopping_next: float = 0.0
     not_running_reported: bool = False
     not_running_next: float = 0.0
+
+    def copy(self) -> "CompressorCheckState":
+        """An independent copy."""
+        return replace(self, relay_history=self.relay_history.copy())
 
 
 def compressor_check(

@@ -40,7 +40,7 @@ both lie over what the timers ask for.
 """
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import IntEnum
 
 from reifeos.hardware import Relay
@@ -132,6 +132,12 @@ class TimerState:
             exhaust=FanTimerState(p.exhaust, now),
             uv=LightTimerState(p.uv, now, now, now),
             light=LightTimerState(p.light, now, now, now),
+        )
+
+    def copy(self) -> "TimerState":
+        """An independent copy (the settings in it are immutable and shared)."""
+        return TimerState(
+            replace(self.circulation), replace(self.exhaust), replace(self.uv), replace(self.light)
         )
 
 

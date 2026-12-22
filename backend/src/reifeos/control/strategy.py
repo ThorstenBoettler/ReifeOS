@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The control strategy the core runs: Pi-Ager's climate control, timers and defrosting."""
 
+import copy
 import logging
+import math
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import replace
+from typing import Self
 
 from reifeos.control.climate import ClimateParameters, ClimateState, control_step
 from reifeos.control.compressor_check import (
@@ -35,6 +39,11 @@ NO_DEFROST = DefrostParameters(active=False)
 NO_COMPRESSOR_CHECK = CompressorCheckParameters(active=False)
 
 
+def whole_seconds(seconds: float) -> float:
+    """The time as Pi-Ager's control sees it: ``get_current_time`` is ``int(time.time())``."""
+    return float(math.floor(seconds))
+
+
 def _decimal(value: float, digits: int) -> str:
     return f"{value:.{digits}f}".replace(".", ",")
 
@@ -61,7 +70,11 @@ class ClimateStrategy:
     Pi-Ager.
 
     ``clock`` measures the intervals (monotonic, or the simulated time), ``wall_clock``
-    gives the unix time for the timers that switch at a time of day.
+    gives the unix time for the timers that switch at a time of day. Both count in whole
+    seconds, as in Pi-Ager: a timer that starts anew at the end of its period (the
+    defrost cycle, the fan timers) loses the fraction of a second each time. With the
+    fractions, the 6-hour defrost cycle moved about a minute against Pi-Ager's in eight
+    weeks (found by the comparison in step 2.12).
 
     When the control is started again after a stop (:meth:`restart`), everything begins
     afresh as at the start of the service, like Pi-Ager's main loop when it starts.
@@ -138,6 +151,20 @@ class ClimateStrategy:
         self.compressor_check_state = CompressorCheckState()
         self._compressor_on = self._protect_compressor_at_start
 
+    def twin(self) -> Self:
+        """An independent copy with the same settings and memory.
+
+        The comparison with a Pi-Ager recording (step 2.12) tries slightly different
+        readings with it, without touching the control itself. Events are not copied.
+        """
+        twin = copy.copy(self)
+        twin.state = replace(self.state)
+        twin.timer_state = self.timer_state.copy() if self.timer_state is not None else None
+        twin.defrost_state = replace(self.defrost_state) if self.defrost_state else None
+        twin.compressor_check_state = self.compressor_check_state.copy()
+        twin._events = []
+        return twin
+
     @property
     def defrosting(self) -> bool:
         """The cabinet defrosts right now."""
@@ -159,7 +186,8 @@ class ClimateStrategy:
             return dict.fromkeys(Relay, False)
         if status.climate is None:
             return {}
-        now = self._clock()
+        clock = self._clock()
+        now = whole_seconds(clock)
         self._protect_compressor(p, status.relays[Relay.COOLING], now)
         relays = dict(status.relays)
         defrosting = self._defrost_check(p, status.climate, now)
@@ -179,7 +207,8 @@ class ClimateStrategy:
         self._add_timers(decision, now, defrosting)
         assert self.defrost_state is not None
         defrost_timer(self.defrost_parameters, self.defrost_state, now)
-        self._check_compressor(decision[Relay.COOLING], status.compressor_current, now)
+        # Pi-Ager repeats the compressor alarms with time.time(), not in whole seconds
+        self._check_compressor(decision[Relay.COOLING], status.compressor_current, clock)
         self._compressor_on = decision[Relay.COOLING]
         return decision
 
@@ -224,7 +253,9 @@ class ClimateStrategy:
             return
         if self.timer_state is None:
             self.timer_state = TimerState.start(self.timer_parameters, now)
-        timers = timer_step(self.timer_parameters, self.timer_state, now, self._wall_clock())
+        timers = timer_step(
+            self.timer_parameters, self.timer_state, now, whole_seconds(self._wall_clock())
+        )
         decision[Relay.EXHAUST_FAN] = decision[Relay.EXHAUST_FAN] or timers[Relay.EXHAUST_FAN]
         if not defrosting:  # defrosting decides the circulation fan alone
             decision[Relay.CIRCULATION_FAN] = (
