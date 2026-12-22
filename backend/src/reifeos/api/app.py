@@ -5,7 +5,16 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, FastAPI
 
-from reifeos.api import auth, calibrations, history, operation, programs, settings, system
+from reifeos.api import (
+    auth,
+    calibrations,
+    history,
+    live,
+    operation,
+    programs,
+    settings,
+    system,
+)
 from reifeos.api.common import database_failed
 from reifeos.api.context import ApiContext
 
@@ -22,6 +31,11 @@ Sitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.
 
 Fehler kommen als `{"detail": "..."}` mit dem Grund auf Deutsch. Ändert ein Aufruf
 etwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).
+
+Live-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse
+und gespeicherte Messwerte, sobald sie sich ändern, jeweils als
+`{"type": "status" | "event" | "measurement", "data": {...}}`. Ohne Anmeldung schließt er
+sofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.
 """
 
 
@@ -38,8 +52,10 @@ def create_app(context: ApiContext) -> FastAPI:
     app.state.context = context
     app.add_exception_handler(sqlite3.Error, database_failed)
     app.include_router(auth.public_router)
+    app.include_router(live.router)  # checks the login itself: WebSockets have no 401
     protected = APIRouter(dependencies=[Depends(auth.require_login)])
     for module in (operation, settings, programs, calibrations, history, auth, system):
         protected.include_router(module.router)
+    protected.include_router(live.view_router)
     app.include_router(protected)
     return app

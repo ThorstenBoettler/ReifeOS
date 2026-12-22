@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A page to try /api/live (step 3.3) until the real interface comes (phase 4). -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReifeOS live</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 1.5rem; color: #222; background: #faf8f5; }
+  h1 { font-size: 1.3rem; margin: 0 0 .3rem; }
+  #state { margin-bottom: 1rem; color: #666; }
+  #state.on { color: #2a7a3a; }
+  #state.off { color: #b23a2a; }
+  table { border-collapse: collapse; margin-bottom: 1.2rem; }
+  th { text-align: left; font-weight: 500; color: #666; padding: .2rem 1.2rem .2rem 0; }
+  td { padding: .2rem .4rem; border-radius: 4px; transition: background 1.5s; }
+  td.new { background: #ffe9a8; transition: none; }
+  #log { list-style: none; padding: 0; margin: 0; font: 13px/1.5 ui-monospace, monospace; }
+  #log li { border-top: 1px solid #e6e1da; padding: .15rem 0; }
+</style>
+</head>
+<body>
+<h1>ReifeOS live</h1>
+<div id="state">verbinde …</div>
+<table id="values"></table>
+<h2 style="font-size:1rem">Nachrichten, die neuesten oben</h2>
+<ul id="log"></ul>
+<script>
+"use strict";
+const rows = [
+  ["time", "Uhrzeit am Pi"],
+  ["running", "Regelung"],
+  ["climate", "Klima"],
+  ["setpoints", "Sollwerte"],
+  ["relays", "Relais an"],
+  ["switch", "Schalter"],
+  ["faults", "Störungen"],
+  ["program", "Reifeprogramm"],
+];
+const cells = {};
+const table = document.getElementById("values");
+for (const [key, label] of rows) {
+  const tr = table.insertRow();
+  const th = document.createElement("th");
+  th.textContent = label;
+  tr.appendChild(th);
+  cells[key] = tr.insertCell();
+}
+const number = (value, digits) =>
+  value === null || value === undefined ? "--" : value.toFixed(digits).replace(".", ",");
+const clock = (ts) => new Date(ts * 1000).toLocaleTimeString("de-DE");
+
+function show(key, text) {
+  const cell = cells[key];
+  if (cell.textContent === text) return;
+  cell.textContent = text;
+  if (key === "time") return;
+  cell.classList.add("new");
+  setTimeout(() => cell.classList.remove("new"), 50);
+}
+
+function showStatus(s) {
+  show("time", clock(s.time));
+  show("running", s.running ? "läuft" : "angehalten");
+  const c = s.climate;
+  show("climate", c ? `${number(c.temperature, 1)} °C, ${number(c.humidity, 0)} %` : "--");
+  const p = s.setpoints;
+  show("setpoints", p ? `${p.mode_name}, ${number(p.temperature, 1)} °C, ${number(p.humidity, 0)} %` : "keine");
+  const on = Object.keys(s.relays).filter((relay) => s.relays[relay]);
+  show("relays", on.length ? on.join(", ") : "keins");
+  show("switch", s.inputs ? (s.inputs.switch_closed ? "geschlossen" : "offen") : "--");
+  show("faults", [...s.safe_state, ...s.failed_sensors].join(", ") || "keine");
+  show("program", s.program ? `${s.program.program_name}, Phase ${s.program.phase ?? "?"}` : "keins");
+}
+
+function log(text) {
+  const list = document.getElementById("log");
+  const item = document.createElement("li");
+  item.textContent = `${new Date().toLocaleTimeString("de-DE")}  ${text}`;
+  list.prepend(item);
+  while (list.children.length > 50) list.lastChild.remove();
+}
+
+const state = document.getElementById("state");
+let wait = 1;
+function connect() {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const socket = new WebSocket(`${scheme}://${location.host}/api/live`);
+  socket.onopen = () => {
+    state.textContent = "verbunden";
+    state.className = "on";
+    wait = 1;
+  };
+  socket.onmessage = (message) => {
+    const { type, data } = JSON.parse(message.data);
+    if (type === "status") {
+      showStatus(data);
+      log("status");
+    } else if (type === "event") {
+      log(`Ereignis ${data.kind}: ${data.message}`);
+    } else if (type === "measurement") {
+      log(`Messwert gespeichert: ${number(data.temperature, 1)} °C, ${number(data.humidity, 0)} %`);
+    }
+  };
+  socket.onclose = (closed) => {
+    state.className = "off";
+    if (closed.code === 4401) {
+      state.textContent = "nicht angemeldet: erst unter /api/docs anmelden, dann neu laden";
+      return;
+    }
+    state.textContent = `getrennt (${closed.code} ${closed.reason}), neuer Versuch in ${wait} s`;
+    setTimeout(connect, wait * 1000);
+    wait = Math.min(wait * 2, 30);
+  };
+}
+connect();
+</script>
+</body>
+</html>

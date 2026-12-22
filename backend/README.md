@@ -598,6 +598,42 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
   Abschnitts sie an waren (0 bis 1), und liest die Schaltvorgänge dabei einzeln.
 - Start und Stopp über die API stehen im Ereignis als „im Browser“.
 
+### Live-Daten (Schritt 3.3)
+
+Pi-Agers Seiten fragen den Pi mit sechs Timern alle 5 bis 10 Sekunden ab: Werte, Status,
+Reifeprogramm, Uhrzeit und zwei Diagramme. Hier öffnet der Browser einen WebSocket,
+`ws://reifeos-test.local:8080/api/live`, und der Dienst schickt, was sich geändert hat,
+sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
+
+| `type` | wann | `data` |
+| --- | --- | --- |
+| `status` | sofort nach dem Verbinden, dann bei jeder Änderung: jede Messrunde, jedes Relais, Schalter und USV, Licht-Taste, Einstellungen, Programme, Störungen | wie `GET /api/status`; ein unveränderter Status kommt nicht noch einmal |
+| `event` | jedes neue Ereignis | wie ein Eintrag von `GET /api/events` (`id` ist `null`, wenn die Datenbank es nicht speichern konnte) |
+| `measurement` | jeder gespeicherte Messwert (alle `store_interval_s`) | eine Zeile des Verlaufs, um ein Diagramm aus `GET /api/history/measurements` fortzusetzen |
+
+- Ausprobieren: angemeldet `http://reifeos-test.local:8080/api/live/view` öffnen. Die
+  Seite zeigt den Status, färbt jede Änderung kurz gelb und listet die Nachrichten. Sie ist
+  ein Behelf, bis die Oberfläche in Phase 4 kommt.
+- **Anmeldung** wie überall mit dem Sitzungs-Cookie, das der Browser mitschickt. Ohne
+  gültige Sitzung schließt der Dienst die Verbindung sofort mit Code **4401** und dem Grund
+  „nicht angemeldet“ (einen WebSocket kann man nicht mit 401 ablehnen, das sähe der Browser
+  nicht), ebenso später, wenn die Sitzung endet (abmelden, neues Passwort; geprüft jede
+  Minute). Eine offene Verbindung zählt als Benutzung der Sitzung.
+- **Fremde Seiten** können sich nicht verbinden: Der Browser schickt beim WebSocket immer
+  `Origin` mit, und passt der nicht zur Adresse des Pi, gibt es HTTP 403. Programme ohne
+  `Origin` (ein Skript) brauchen trotzdem das Cookie.
+- **Niemand wartet auf einen Browser:** Ereignisse und Messwerte stehen für jeden Browser
+  in einer eigenen Warteschlange (höchstens 100), vom Status nur ein Merker; den Status
+  liest der Dienst erst, wenn er sendet. Wer weiter zurückfällt oder 10 Sekunden lang
+  nichts abnimmt, wird mit Code **1013** getrennt und verbindet sich neu. uvicorn prüft
+  alle 20 Sekunden mit einem Ping, ob der Browser noch da ist. Höchstens 20 Browser
+  gleichzeitig, der nächste bekommt 1013. Beim Neustart des Dienstes kommt Code 1012.
+- Der Browser schickt nichts, was er schickt, wird ignoriert (höchstens 4 kB je Nachricht).
+- WebSocket über [wsproto](https://github.com/python-hyper/wsproto) (24 kB, reines Python,
+  baut wie die HTTP-Seite auf h11 auf), ohne Kompression (`permessage-deflate` kostet etwa
+  300 kB je Browser, im LAN bringt sie nichts). Speicher am PC: ohne Verbindung wie vorher,
+  mit einer etwa 0,6 MB mehr.
+
 Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
 (Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
@@ -610,9 +646,9 @@ zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), uvicorn als Aufgabe des Kerns (`server.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
-| `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
+| `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
