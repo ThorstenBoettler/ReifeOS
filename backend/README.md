@@ -639,6 +639,10 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
   mittelt in der Datenbank je gleich langem Abschnitt (`bucket_s`); Abschnitte ohne
   Messung fehlen, damit eine Lücke sichtbar bleibt. Für die Relais zählt er, wie viel jedes
   Abschnitts sie an waren (0 bis 1), und liest die Schaltvorgänge dabei einzeln.
+  Seit Schritt 4.4 speichert jeder Messwert auch den Sollwert (`setpoint_temperature`,
+  `setpoint_humidity`) und ob der Schrank gerade abtaut (`defrosting`, 1 oder 0, im Mittel
+  eines Abschnitts also der Anteil). Ältere Messungen und der Verlauf aus Pi-Ager haben
+  diese Werte nicht (`null`).
 - Start und Stopp über die API stehen im Ereignis als „im Browser“.
 
 ### Live-Daten (Schritt 3.3)

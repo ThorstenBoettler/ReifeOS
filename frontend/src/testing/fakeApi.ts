@@ -7,16 +7,21 @@ export type Handler = (request: Request, body: unknown) => Answer
 export interface Call {
   method: string
   path: string
+  /** The query parameters as strings, if there are any. */
+  query?: Record<string, string>
   body: unknown
 }
 
 export function fakeApi(routes: Record<string, Handler | Answer>) {
   const calls: Call[] = []
   const fetch = vi.fn(async (request: Request): Promise<Response> => {
-    const path = new URL(request.url).pathname
+    const url = new URL(request.url)
+    const path = url.pathname
     const text = await request.text()
     const body: unknown = text ? JSON.parse(text) : undefined
-    calls.push({ method: request.method, path, body })
+    const call: Call = { method: request.method, path, body }
+    if (url.search) call.query = Object.fromEntries(url.searchParams)
+    calls.push(call)
     const route = routes[`${request.method} ${path}`]
     if (route === undefined) return json(404, { detail: 'Not Found' })
     const [status, answer] = typeof route === 'function' ? route(request, body) : route

@@ -46,6 +46,34 @@ async def test_measurements_thinned_out(api: CabinetApi) -> None:
     assert set(series) >= {"compressor_current", "weight_2", "temperature_ext"}
 
 
+async def test_setpoints_and_defrosting_for_the_charts(api: CabinetApi) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        for i in range(10):
+            values = {"setpoint_temperature": 14.0 if i < 5 else 15.0, "setpoint_humidity": 80.0}
+            history.add_measurement(
+                conn, Measurement(T0 + 60 * i, defrosting=float(i in (2, 3)), **values)
+            )
+
+    await api.db.write(write)
+    series = (
+        await api.client.get(
+            "/api/history/measurements", params={"start": T0, "end": T0 + 600, "points": 10}
+        )
+    ).json()
+    assert series["setpoint_temperature"][::5] == [14.0, 15.0]
+    assert series["setpoint_humidity"] == [80.0] * 10
+    assert series["defrosting"] == [0, 0, 1, 1, 0, 0, 0, 0, 0, 0]
+
+    series = (
+        await api.client.get(
+            "/api/history/measurements", params={"start": T0, "end": T0 + 3000, "points": 10}
+        )
+    ).json()
+    assert series["bucket_s"] == 300
+    assert series["setpoint_temperature"] == [14.0, 15.0]
+    assert series["defrosting"] == [0.4, 0.0]  # two of the first five minutes
+
+
 async def test_measurements_of_the_last_day_by_default(api: CabinetApi) -> None:
     await add_measurements(api)
     series = (await api.client.get("/api/history/measurements")).json()

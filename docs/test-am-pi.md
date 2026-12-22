@@ -1826,3 +1826,89 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 Jede offene Übersicht hält eine WebSocket-Verbindung; mit zwei offenen Fenstern sollte
 der Dienst bei etwa 64 MB bleiben.
 
+
+## 4.4 Verlauf (Diagramme)
+
+Fertig, wenn: 30 Tage Verlauf lassen sich auf dem Handy flüssig ansehen und zoomen.
+
+Den Branch wie gewohnt auf den Test-Pi bringen: `backend/deploy/deploy.sh pi@reifeos-test.local`.
+Die neue Migration (Sollwert und Abtauen je Messung) läuft beim Start von selbst.
+
+### 30 Tage echter Verlauf auf dem Test-Pi
+
+Der Test-Pi hat bisher nur den Simulator-Verlauf seit seiner Einrichtung. Für 30 Tage
+den Pi-Ager-Verlauf in eine frische Datenbank übernehmen; die bisherige bleibt daneben
+liegen. Am Mac:
+
+```sh
+scp ~/ReifeOS-Daten/pi-ager-2026-12-21.sqlite3 pi@reifeos-test.local:/tmp/pi-ager.sqlite3
+ssh -t pi@reifeos-test.local
+```
+
+Auf dem Pi:
+
+```sh
+sudo systemctl stop reifeos
+sudo sh -c 'cd /var/lib/reifeos && mkdir vor-4.4 && mv reifeos.sqlite3* vor-4.4/'
+sudo -u reifeos reifeos import-piager /tmp/pi-ager.sqlite3   # dauert einige Minuten
+sudo -u reifeos reifeos password                              # neue Datenbank, neues Passwort
+sudo systemctl start reifeos
+```
+
+Zurück zur alten Datenbank: Dienst stoppen, `reifeos.sqlite3*` löschen, die Dateien aus
+`vor-4.4/` zurückschieben, starten.
+
+Wie schnell der Pi 30 Tage liefert (am Mac, `DEIN-PASSWORT` ersetzen):
+
+```sh
+PI=http://reifeos-test.local:8080
+curl -s -c /tmp/reifeos.cookie -H 'content-type: application/json' \
+  -d '{"password": "DEIN-PASSWORT"}' $PI/api/auth/login
+END=$(date +%s); START=$((END - 30*86400))
+for p in 350 1000; do
+  curl -s -o /dev/null -b /tmp/reifeos.cookie -w "$p Werte: %{time_total} s, %{size_download} Byte\n" \
+    "$PI/api/history/measurements?start=$START&end=$END&points=$p"
+done
+curl -s -o /dev/null -b /tmp/reifeos.cookie -w "Relais: %{time_total} s\n" \
+  "$PI/api/history/relays?start=$START&end=$END&points=1000"
+```
+
+Erwartet: jede Abfrage unter einer Sekunde (am Entwicklungsrechner 0,05 bis 0,1 s).
+
+### Am Rechner
+
+1. „Verlauf“ öffnen. Erwartet: Temperatur, Luftfeuchte, Gewicht (je Waage), Fleischfühler
+   und darunter die Relais, alle mit denselben Uhrzeiten. Links der neueste Wert.
+2. „30 Tage“: Die Diagramme füllen sich in etwa einer Sekunde. Vom Pi-Ager-Verlauf sind
+   bis zum Tag der Kopie Linien zu sehen, dann eine Lücke bis heute.
+3. Mit der Maus über ein Diagramm fahren: Ein Strich folgt in allen Diagrammen, links
+   stehen die Werte an dieser Stelle und oben die Uhrzeit.
+4. Einen Bereich markieren (ziehen): Es wird hineingezoomt, nach einem Moment mit feinerer
+   Auflösung. „Ganzer Zeitraum“ oder ein Doppelklick geht zurück.
+5. „Übersicht“: Rechts unter dem Reifeprogramm Temperatur, Feuchte und Relais der letzten
+   24 Stunden. Mit dem Simulator kommt jede Minute ein Wert dazu, ohne neu zu laden.
+6. Sollwert und Abtauen: Neue Messungen speichern den Sollwert (gestrichelt) und ob der
+   Schrank abtaut (grau hinterlegt). Der Pi-Ager-Verlauf hat beides nicht; mit dem
+   Simulator ist der Sollwert nach einigen Minuten als gestrichelte Linie da.
+
+### Am Handy
+
+1. „Verlauf“ antippen, „30 Tage“. Erwartet: Die Werte stehen über ihren Diagrammen, die
+   Relais als Streifen mit ihrem Symbol, alle Diagramme beginnen an derselben Stelle.
+2. Mit zwei Fingern auseinanderziehen: Es zoomt ohne Ruckeln, ein Finger verschiebt nach
+   links und rechts. Auf und ab wischen scrollt die Seite wie sonst.
+3. „Ganzer Zeitraum“ geht zurück.
+
+Das ist der eigentliche Prüfpunkt von 4.4: Zoomen und Verschieben sollen sich auf deinem
+Handy flüssig anfühlen. Am Entwicklungsrechner zeichnet der Browser dabei 60 Bilder in der
+Sekunde; bei auf ein Viertel gedrosseltem Prozessor sinkt es dort auf etwa 36, weil der
+Testbrowser ohne Grafikkarte zeichnet.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Die Diagramme rechnet der Browser; der Pi mittelt nur in der Datenbank. Nach einigen
+Abfragen über 30 Tage sollte der Dienst bei etwa 64 MB bleiben.

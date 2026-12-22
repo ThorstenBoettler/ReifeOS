@@ -45,6 +45,10 @@ class MeasurementSeries(BaseModel):
     weight_1: list[float | None]
     weight_2: list[float | None]
     compressor_current: list[float | None]
+    setpoint_temperature: list[float | None]
+    setpoint_humidity: list[float | None]
+    defrosting: list[float | None]
+    """Share of each stretch spent defrosting, 0 to 1."""
 
 
 class RelaySeries(BaseModel):

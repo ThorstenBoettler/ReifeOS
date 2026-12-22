@@ -1524,6 +1524,8 @@ export interface components {
             bucket_s: number;
             /** Compressor Current */
             compressor_current: (number | null)[];
+            /** Defrosting */
+            defrosting: (number | null)[];
             /** End */
             end: number;
             /** Humidity */
@@ -1538,6 +1540,10 @@ export interface components {
             meat_3: (number | null)[];
             /** Meat 4 */
             meat_4: (number | null)[];
+            /** Setpoint Humidity */
+            setpoint_humidity: (number | null)[];
+            /** Setpoint Temperature */
+            setpoint_temperature: (number | null)[];
             /** Start */
             start: number;
             /** Temperature */

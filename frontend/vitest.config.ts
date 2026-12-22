@@ -10,6 +10,7 @@ export default mergeConfig(
       environment: 'happy-dom',
       environmentOptions: { happyDOM: { url: 'http://reifeos.test/' } },
       include: ['src/**/*.spec.ts'],
+      setupFiles: ['src/testing/setup.ts'],
       restoreMocks: true,
       unstubGlobals: true,
     },

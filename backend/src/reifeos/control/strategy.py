@@ -170,6 +170,13 @@ class ClimateStrategy:
         """The cabinet defrosts right now."""
         return self.defrost_state is not None and self.defrost_state.defrosting
 
+    @property
+    def setpoints(self) -> tuple[float, float] | None:
+        """Temperature and humidity setpoints; ``None`` without climate settings."""
+        if self.settings is None:
+            return None
+        return self.settings.setpoint_temperature, self.settings.setpoint_humidity
+
     def humidity_setpoint(self) -> tuple[int, float] | None:
         """Mode and humidity setpoint, for the humidifier check of the monitor."""
         if self.settings is None:

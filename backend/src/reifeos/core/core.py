@@ -120,6 +120,22 @@ class Restartable(Protocol):
         ...
 
 
+@runtime_checkable
+class SetpointSource(Protocol):
+    """A control strategy with setpoints; they are stored with every measurement, for
+    the charts (step 4.4)."""
+
+    @property
+    def setpoints(self) -> tuple[float, float] | None:
+        """Temperature and humidity setpoints; ``None`` without climate settings."""
+        ...
+
+    @property
+    def defrosting(self) -> bool:
+        """The cabinet defrosts right now."""
+        ...
+
+
 class Monitor(Protocol):
     """Looks at the cabinet after every measurement round."""
 
@@ -450,6 +466,11 @@ class Core:
         climate, external = status.climate, status.climate_external
         meat = (*status.meat, None, None, None, None)
         weights = (*status.weights, None, None)
+        strategy = self.strategy
+        setpoints, defrosting = None, None
+        if isinstance(strategy, SetpointSource):
+            setpoints = strategy.setpoints
+            defrosting = 1.0 if strategy.defrosting else 0.0
         return Measurement(
             ts=int(status.measured_at),
             temperature=climate.temperature if climate else None,
@@ -463,4 +484,7 @@ class Core:
             weight_1=weights[0],
             weight_2=weights[1],
             compressor_current=status.compressor_current,
+            setpoint_temperature=setpoints[0] if setpoints else None,
+            setpoint_humidity=setpoints[1] if setpoints else None,
+            defrosting=defrosting,
         )

@@ -17,6 +17,9 @@ const PAGES = [
   ['System', '/settings/system'],
 ] as const
 
+/** Pages that are done; the others say in which step they come. */
+const READY: string[] = ['/', '/history']
+
 const DARK_BACKGROUND = 'rgb(20, 28, 29)'
 const LIGHT_BACKGROUND = 'rgb(231, 236, 230)'
 
@@ -44,7 +47,7 @@ test('every page is in the side bar', async ({ page }) => {
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
     await expect(link).toHaveAttribute('aria-current', 'page')
     const placeholder = page.locator('[data-test=placeholder]')
-    if (path === '/') await expect(placeholder).toHaveCount(0)
+    if (READY.includes(path)) await expect(placeholder).toHaveCount(0)
     else await expect(placeholder).toContainText('Schritt 4.')
     await expect(page).toHaveTitle(`${name} · ReifeOS`)
   }
