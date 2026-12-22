@@ -94,6 +94,26 @@ Erwartet: dieselben `dtoverlay`-Zeilen für I2C-Bus 3, SPI1 und die UART. Steht 
 noch etwas, das zur Hardware gehört (zum Beispiel ein weiteres `dtoverlay`), schick mir
 die Ausgabe, bevor es weitergeht.
 
+Im Schrank stand bei Pi-Ager außerdem (Stand 23.12.2026):
+
+- `dtparam=i2c_arm=on`: **nicht** übernehmen. Das schaltet I2C-Bus 1 auf GPIO 2/3, an
+  GPIO 3 hängt aber die Heizung. ReifeOS braucht nur Bus 3; auf der neuen Karte bleibt
+  die Zeile auskommentiert (`#dtparam=i2c_arm=on`), wie Raspberry Pi OS sie anlegt.
+- `dtparam=audio=on` und `dtoverlay=vc4-kms-v3d`: Vorgaben von Raspberry Pi OS, stehen
+  auf der neuen Karte schon und stören nicht.
+
+Die `gpio=`-Zeile fehlt bei Pi-Ager; auf der neuen Karte hält sie die Relais schon
+während des Starts aus. `total_mem` gehört nur auf den Test-Pi.
+
+Auf der neuen Karte nach dem Neustart gegenprüfen:
+
+```sh
+grep -E '^(dtoverlay|dtparam|enable_uart|gpio)' /boot/firmware/config.txt
+```
+
+Erwartet: `dtparam=audio=on`, `dtoverlay=vc4-kms-v3d`, die Overlays für Bus 3 und SPI1,
+`enable_uart=1`, `dtoverlay=miniuart-bt` und die `gpio=`-Zeile, aber kein `i2c_arm`.
+
 ### ReifeOS aufspielen
 
 Am Mac, im Hauptordner des Repositorys:
