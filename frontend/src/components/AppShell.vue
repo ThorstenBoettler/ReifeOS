@@ -342,8 +342,8 @@ main:focus {
   }
 
   .appbar-brand .logo {
-    width: 20px;
-    height: 27px;
+    width: 18px;
+    height: 26px;
   }
 
   .appbar-brand .wordmark {
