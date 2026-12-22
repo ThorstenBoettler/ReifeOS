@@ -18,6 +18,10 @@ writeFileSync(
         'log_level = "WARNING"',
         '[hardware]',
         'backend = "simulator"',
+        // what the overview draws: a meat probe, two scales, the outside sensor
+        'meat_probes = 1',
+        'scales = 2',
+        'external_sensor = true',
         '[api]',
         'host = "127.0.0.1"',
         `port = ${port}`,

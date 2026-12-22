@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/** Numbers, weights and times as the browser's language writes them (15,2 °C or 15.2 °C). */
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+export function useFormat() {
+  const { locale } = useI18n()
+  const formats = computed(() => {
+    const number = (digits: number) =>
+      new Intl.NumberFormat(locale.value, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      })
+    return {
+      one: number(1),
+      none: number(0),
+      moment: new Intl.DateTimeFormat(locale.value, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      day: new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short' }),
+      time: new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }),
+      dayTime: new Intl.DateTimeFormat(locale.value, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    }
+  })
+
+  return {
+    /** 15,2 */
+    temperature: (value: number) => formats.value.one.format(value),
+    /** 79 */
+    humidity: (value: number) => formats.value.none.format(value),
+    /** 1.360 */
+    grams: (value: number) => formats.value.none.format(value),
+    /** 8,9 */
+    decimal: (value: number) => formats.value.one.format(value),
+    /** Mo., 21. Dez., 08:15 */
+    moment: (seconds: number) => formats.value.moment.format(seconds * 1000),
+    /** 27. Dez. */
+    day: (seconds: number) => formats.value.day.format(seconds * 1000),
+    /** 14:00 */
+    time: (seconds: number) => formats.value.time.format(seconds * 1000),
+    /** 27. Dez., 14:00 */
+    dayTime: (seconds: number) => formats.value.dayTime.format(seconds * 1000),
+  }
+}

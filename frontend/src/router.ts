@@ -3,14 +3,17 @@
 import {
   createRouter,
   createWebHistory,
+  type RouteComponent,
   type RouteLocationRaw,
   type RouteRecordRaw,
   type Router,
   type RouterHistory,
 } from 'vue-router'
 
+import ControlBar from '@/components/overview/ControlBar.vue'
 import { PAGES, type PageName } from '@/navigation'
 import { useAuthStore } from '@/stores/auth'
+import OverviewView from '@/views/OverviewView.vue'
 import PlaceholderView from '@/views/PlaceholderView.vue'
 
 declare module 'vue-router' {
@@ -22,9 +25,18 @@ declare module 'vue-router' {
   }
 }
 
+/** A page's component, loaded with the app or on demand. */
+type View = RouteComponent | (() => Promise<RouteComponent>)
+
 /** The pages that already have content of their own; the others are still empty. */
-const VIEWS: Partial<Record<PageName, RouteRecordRaw['component']>> = {
+const VIEWS: Partial<Record<PageName, View>> = {
+  overview: OverviewView,
   system: () => import('@/views/SystemView.vue'),
+}
+
+/** What a page shows in the top bar beside its title (wide screens only). */
+const ACTIONS: Partial<Record<PageName, View>> = {
+  overview: ControlBar,
 }
 
 /** Only a path on this Pi, never another site (`//evil.example`). */
@@ -46,12 +58,15 @@ export function makeRouter(
         component: () => import('@/views/LoginView.vue'),
         meta: { public: true, title: 'login.title' },
       },
-      ...PAGES.map((page): RouteRecordRaw => ({
-        path: page.path,
-        name: page.name,
-        component: VIEWS[page.name] ?? PlaceholderView,
-        meta: { title: `pages.${page.name}.title` },
-      })),
+      ...PAGES.map((page): RouteRecordRaw => {
+        const actions = ACTIONS[page.name]
+        return {
+          path: page.path,
+          name: page.name,
+          components: { default: VIEWS[page.name] ?? PlaceholderView, ...(actions && { actions }) },
+          meta: { title: `pages.${page.name}.title` },
+        }
+      }),
       {
         path: '/more',
         name: 'more',

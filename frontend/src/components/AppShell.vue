@@ -7,7 +7,7 @@
 import { Bell, Cpu, LayoutGrid, LogOut, Tag } from '@lucide/vue'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import AppLogo from '@/components/AppLogo.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
@@ -82,6 +82,8 @@ onMounted(() => void system.load())
     <div class="main">
       <header class="topbar">
         <h1>{{ title }}</h1>
+        <!-- a page's own status and buttons (named view "actions" of its route) -->
+        <RouterView name="actions" class="actions" />
       </header>
 
       <header class="appbar">
@@ -255,6 +257,11 @@ onMounted(() => void system.load())
   align-items: center;
   gap: 16px;
   padding: 20px 32px 16px;
+}
+
+.actions {
+  flex: 1;
+  min-width: 0;
 }
 
 .topbar h1 {
