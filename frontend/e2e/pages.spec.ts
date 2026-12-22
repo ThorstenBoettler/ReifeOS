@@ -43,7 +43,9 @@ test('every page is in the side bar', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`${path}$`))
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
     await expect(link).toHaveAttribute('aria-current', 'page')
-    await expect(page.locator('[data-test=placeholder]')).toContainText('Schritt 4.')
+    const placeholder = page.locator('[data-test=placeholder]')
+    if (path === '/') await expect(placeholder).toHaveCount(0)
+    else await expect(placeholder).toContainText('Schritt 4.')
     await expect(page).toHaveTitle(`${name} · ReifeOS`)
   }
   await expect(page.locator('[data-test=hardware]')).toHaveText('Simulator')

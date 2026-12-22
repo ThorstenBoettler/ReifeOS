@@ -1753,3 +1753,76 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 Am Dienst ändert sich nichts; nach PR 31 und ein paar Anmeldungen sollte er wieder bei
 etwa 64 MB liegen.
 
+## 4.3 Übersicht
+
+Fertig ist der Schritt, wenn die Übersicht dem Mockup entspricht und sich live über den
+WebSocket aktualisiert.
+
+### Aufspielen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+Damit die Schrankgrafik alles zeigt, was sie kann, darf der Simulator Kernfühler, Waagen
+und Außenfühler nachbilden. Nur wenn der Test-Pi mit `backend = "simulator"` läuft, in
+`/etc/reifeos/reifeos.toml` unter `[hardware]` ergänzen:
+
+```toml
+meat_probes = 1
+scales = 2
+external_sensor = true
+```
+
+und den Dienst neu starten: `sudo systemctl restart reifeos`.
+
+### Am Rechner
+
+1. `http://reifeos-test.local:8080/` öffnen. Erwartet: links der Schrank wie im Mockup,
+   oben im Display Temperatur und Feuchte mit Sollwert, Relais-Schilder an ihrem Platz
+   (Abluft, Umluft, Befeuchter, Heizung, Kühlung), eingeschaltete dunkel. Mit dem
+   Simulator wie oben: Waage 1 und 2 und Kern 1 an den Stangen, darunter der Außenfühler.
+2. Oben rechts „Regelung läuft“, die Betriebsart, die Uhrzeit des Pi und „Anhalten“.
+3. Live: Die Werte im Display ändern sich etwa alle 10 Sekunden, ohne neu zu laden.
+4. Läuft ein Reifeprogramm, steht es rechts mit Tag, nächstem Phasenwechsel und vier
+   Phasen; sonst „Gerade läuft kein Reifeprogramm.“ Zum Ausprobieren am Mac eines
+   starten (Programm 1, ab Phase 2; welche es gibt, zeigt `GET /api/programs`):
+   ```sh
+   PI=http://reifeos-test.local:8080
+   curl -s -c /tmp/reifeos.cookie -H 'content-type: application/json' \
+     -d '{"password": "DEIN-PASSWORT"}' $PI/api/auth/login
+   curl -s -b /tmp/reifeos.cookie -H 'content-type: application/json' \
+     -d '{"program_id": 1, "phase": 2}' $PI/api/program-run
+   ```
+   Die Übersicht zeigt es sofort. Beenden: dasselbe mit `-X DELETE` und ohne `-d …`.
+5. „Anhalten“: Es kommt eine Rückfrage. „Abbrechen“ lässt alles laufen, „Anhalten“
+   schaltet alle Relais aus, oben steht „Angehalten“. „Starten“ schaltet zurück.
+
+### Live in zwei Fenstern
+
+1. Die Übersicht am Rechner und am Handy öffnen.
+2. Am Rechner „Anhalten“ und bestätigen. Erwartet: Am Handy steht innerhalb einer Sekunde
+   „Angehalten“, alle Kacheln sind hell. „Starten“ am Handy, am Rechner läuft es wieder.
+
+### Verbindung weg und wieder da
+
+1. Übersicht offen lassen, am Pi `sudo systemctl restart reifeos`.
+2. Erwartet: oben „Keine Verbindung zum Pi …“, die Werte werden blass. Sobald der Dienst
+   wieder läuft (einige Sekunden), verschwindet der Hinweis von selbst, ohne neu zu laden.
+
+### Am Handy
+
+Wie im Handy-Mockup: Statuszeile mit „Anhalten“, Temperatur und Feuchte groß, das
+Reifeprogramm als Karte (antippen führt zu den Reifeprogrammen), acht Relais-Kacheln,
+darunter Waagen und Fühler.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Jede offene Übersicht hält eine WebSocket-Verbindung; mit zwei offenen Fenstern sollte
+der Dienst bei etwa 64 MB bleiben.
+

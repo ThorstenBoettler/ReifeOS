@@ -6,9 +6,9 @@ liefert sie selbst aus, unter derselben Adresse wie die API
 
 | Teil                              | Wofür                                                           |
 | --------------------------------- | --------------------------------------------------------------- |
-| Vue 3, vue-router, Pinia          | Seiten, Navigation, Zustand (angemeldet, später Live-Werte)     |
+| Vue 3, vue-router, Pinia          | Seiten, Navigation, Zustand (angemeldet, Live-Werte)            |
 | vue-i18n                          | Deutsch und Englisch, nach Sprache des Browsers                 |
-| Reka UI                           | Bausteine ohne eigenes Aussehen (Auswahl, später Dialoge, Tabs) |
+| Reka UI                           | Bausteine ohne eigenes Aussehen (Auswahl, Dialoge, später Tabs) |
 | Lucide (`@lucide/vue`)            | Symbole, dieselben wie in den Mockups                           |
 | Archivo (`@fontsource-variable`)  | Schrift der Mockups, liegt im Paket statt bei Google            |
 | openapi-fetch, openapi-typescript | Aufrufe der API mit Typen aus ihrer OpenAPI-Beschreibung        |
@@ -76,9 +76,41 @@ Titelzeile und unten fünf Tabs wie im Handy-Mockup. Seiten ohne eigenen Tab (Wa
 Ereignisse, die Einstellungen) stehen unter „Mehr“. Das Logo ist der Haken aus den Mockups,
 ein Platzhalter bis zum neuen Logo.
 
-Die Seiten selbst sind noch leer und sagen, welcher Schritt sie füllt und welche Pi-Ager-Seite
-sie ersetzen. Neue Seiten kommen in `src/navigation.ts`; der Router baut daraus seine
-Einträge.
+Seiten ohne Inhalt sagen, welcher Schritt sie füllt und welche Pi-Ager-Seite sie ersetzen.
+Neue Seiten kommen in `src/navigation.ts`; der Router baut daraus seine Einträge, mit dem
+Inhalt aus `VIEWS` und, falls die Seite eine hat, der Statuszeile oben rechts aus `ACTIONS`
+(benannte Ansicht `actions` im Rahmen).
+
+## Live-Werte
+
+`src/stores/live.ts` hält die Verbindung zu `/api/live` (Schritt 3.3) und darin den
+letzten Status. Eine Seite, die Live-Werte zeigt, ruft `useLive()` auf; die erste öffnet
+die Verbindung, die letzte schließt sie. Bricht sie ab, verbindet der Store sich nach 1, 2,
+5 und dann alle 10 Sekunden neu und die Übersicht sagt so lange „Keine Verbindung zum Pi“.
+Schließt der Dienst sie mit 4401 (nicht angemeldet), geht es zur Anmeldung. Die Uhrzeit
+in der Statuszeile ist die des Pi: Der Store merkt sich den Unterschied zur Uhr des
+Browsers.
+
+## Übersicht
+
+Die Übersicht (`src/views/OverviewView.vue`, Teile in `src/components/overview/`) folgt
+Mockup 1 und 3:
+
+- **Ab 900 Pixel** die Schrankgrafik (`CabinetGraphic.vue`, SVG auf einem Raster von
+  400 × 790) mit Display, Relais an ihrem Platz, Waagen und Kernfühler 1 an den Stangen.
+  Licht und UV leuchten in der Zeichnung, die Umluft dreht sich, der Befeuchter dampft.
+  Darunter, was keinen Platz in der Zeichnung hat (Kernfühler 2 bis 4, Licht, UV,
+  Entfeuchter), und der Außenfühler. Rechts das laufende Reifeprogramm mit vier Phasen.
+- **Am Handy** Temperatur und Feuchte, das Programm als Karte mit allen Phasen in einem
+  Balken, alle Relais als Kacheln, Waagen und Fühler als Liste.
+- **Statuszeile**: Regelung läuft, angehalten, sicherer Zustand oder keine Verbindung,
+  dazu Betriebsart, Uhrzeit des Pi und Anhalten (mit Rückfrage) oder Starten.
+- **Hinweise** oben: sicherer Zustand, ausgefallene Sensoren, Stromausfall, schwache
+  USV-Batterie, keine Verbindung.
+
+Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: der Verlauf (4.4),
+„Sollwerte ändern“ (4.5), Gewichtsverlust und Ziel der Waagen (4.7) sowie „seit“ und
+„bis“ an den Relais, wofür die API noch nichts liefert.
 
 ## Aufbau
 
@@ -88,10 +120,11 @@ Einträge.
 | `src/navigation.ts`           | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy, füllender Schritt    |
 | `src/router.ts`               | Seiten; alles außer der Anmeldung braucht einen angemeldeten Browser |
 | `src/api/client.ts`           | Aufrufe der API, Fehler mit dem Grund des Dienstes                   |
-| `src/stores/`                 | Anmeldung, Hell/Dunkel, Version und Hardware des Dienstes            |
+| `src/stores/`                 | Anmeldung, Hell/Dunkel, Version und Hardware, Live-Verbindung        |
 | `src/i18n.ts`, `src/locales/` | Sprachen und Texte                                                   |
 | `src/components/`             | Rahmen mit Navigation, Logo, Hell/Dunkel-Schalter, Platzhalter       |
-| `src/views/`                  | Seiten: Anmeldung, System, „Mehr“, Platzhalter für die übrigen       |
+| `src/components/overview/`    | Übersicht: Schrankgrafik, Statuszeile, Programm, Kacheln, Hinweise   |
+| `src/views/`                  | Seiten: Anmeldung, Übersicht, System, „Mehr“, Platzhalter            |
 | `src/styles/base.css`         | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
 | `public/theme.js`             | Hell oder Dunkel vor dem ersten Zeichnen                             |
 | `scripts/compress.mjs`        | gzip-Kopien nach dem Bau                                             |

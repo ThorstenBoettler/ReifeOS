@@ -9,6 +9,7 @@ import { makeI18n } from '@/i18n'
 import { PAGES } from '@/navigation'
 import { makeRouter } from '@/router'
 import { fakeApi } from '@/testing/fakeApi'
+import { fakeSocket } from '@/testing/fakeSocket'
 
 let pinia: Pinia
 let router: Router
@@ -26,6 +27,7 @@ describe('frame around the pages', () => {
     pinia = createPinia()
     setActivePinia(pinia)
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }))
+    fakeSocket()
     fakeApi({
       'GET /api/auth': [200, { password_set: true, logged_in: true }],
       'GET /api/system': [200, { version: '0.2.0', hardware: 'simulator', started_at: 0 }],
@@ -68,7 +70,7 @@ describe('frame around the pages', () => {
     const app = await open('/')
     expect(app.get('.appbar h1').text()).toBe('ReifeOS')
     expect(app.get('.topbar h1').text()).toBe('Übersicht')
-    expect(app.get('[data-test=placeholder]').text()).toContain('Schritt 4.3')
+    expect(app.find('[data-test=placeholder]').exists()).toBe(false)
   })
 
   it('logs out', async () => {

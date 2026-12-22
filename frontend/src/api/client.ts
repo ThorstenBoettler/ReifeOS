@@ -36,6 +36,11 @@ export function onSessionLost(listener: Listener): void {
   sessionLost = listener
 }
 
+/** The session ended outside a request: the live connection was closed for it. */
+export function reportSessionLost(): void {
+  sessionLost()
+}
+
 export const api = createClient<paths>({
   baseUrl: '',
   // looked up at every call, so the tests can stand in for the network

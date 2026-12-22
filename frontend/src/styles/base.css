@@ -268,3 +268,44 @@ a:hover {
     animation-duration: 0s !important;
   }
 }
+
+/* Dialogs (Reka UI, rendered at the end of <body>) */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(10 16 16 / 45%);
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 21;
+  width: min(92vw, 420px);
+  padding: 22px;
+  transform: translate(-50%, -50%);
+  box-shadow: var(--shadow);
+}
+
+.dialog .title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.dialog .text {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.dialog .problem {
+  margin-top: 12px;
+}
+
+.dialog .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
