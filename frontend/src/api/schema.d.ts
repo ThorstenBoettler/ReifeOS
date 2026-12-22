@@ -755,8 +755,8 @@ export interface paths {
         /** Welche Hardware der Dienst nutzt (Abschnitt [hardware] der Konfiguration) */
         get: operations["get_hardware_api_system_hardware_get"];
         /**
-         * Teile im Schrank ändern; ReifeOS startet danach neu
-         * @description Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von /etc/reifeos/reifeos.toml (die alte Datei bleibt als reifeos.toml.bak) und startet den Dienst neu. Läuft er mit den neuen Teilen nicht an, gilt die alte Datei wieder; das Ergebnis steht danach in GET /api/system/hardware/change.
+         * Verbaute Komponenten ändern; ReifeOS startet danach neu
+         * @description Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von /etc/reifeos/reifeos.toml (die alte Datei bleibt als reifeos.toml.bak) und startet den Dienst neu. Läuft er mit den neuen Komponenten nicht an, gilt die alte Datei wieder; das Ergebnis steht danach in GET /api/system/hardware/change.
          */
         put: operations["put_hardware_api_system_hardware_put"];
         post?: never;
@@ -773,7 +773,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ergebnis der letzten Änderung der Teile seit dem Start des Pi */
+        /** Ergebnis der letzten Änderung der Komponenten seit dem Start des Pi */
         get: operations["get_hardware_change_api_system_hardware_change_get"];
         put?: never;
         post?: never;
@@ -4593,7 +4593,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Die Teile passen so nicht zusammen, der Grund steht dabei. */
+            /** @description Die Komponenten passen so nicht zusammen, der Grund steht dabei. */
             422: {
                 headers: {
                     [name: string]: unknown;

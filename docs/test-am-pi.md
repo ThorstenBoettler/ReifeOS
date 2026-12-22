@@ -2008,7 +2008,7 @@ Am Rechner stehen die Seiten links unter „Einstellungen“, am Handy unter „
 Am Test-Pi gibt es keine Wägezellen; die Waagen-Seite sagt dann „Es ist keine Waage
 angeschlossen“. Den Assistenten probieren wir am Schrank in 4.8.
 
-1. „Hardware“ öffnen. Erwartet oben „Teile im Schrank“ mit dem, was in
+1. „Hardware“ öffnen. Erwartet oben „Verbaute Komponenten im Reifeschrank“ mit dem, was in
    `/etc/reifeos/reifeos.toml` steht, und darunter „Steht in /etc/reifeos/reifeos.toml auf
    dem Pi.“
 2. Feuchte-Korrektur des Klimasensors auf 1,5 % stellen, speichern. Erwartet: Die Feuchte
@@ -2019,10 +2019,10 @@ angeschlossen“. Den Assistenten probieren wir am Schrank in 4.8.
 
 ### Teile im Schrank ändern
 
-1. Bei „Teile im Schrank“ auf „Ändern“. Erwartet: der Dialog mit den Teilen, wie sie in
+1. Bei „Verbaute Komponenten im Reifeschrank“ auf „Ändern“. Erwartet: der Dialog mit den Teilen, wie sie in
    der Datei stehen. Die Fleischfühler um einen erhöhen (oder die Webcam einschalten),
    „Speichern und neu starten“. Erwartet: „ReifeOS startet neu …“, nach etwa einer halben
-   Minute „ReifeOS läuft mit den neuen Teilen.“ und die neue Zahl in der Liste. Unter
+   Minute „ReifeOS läuft mit den neuen Komponenten.“ und die neue Zahl in der Liste. Unter
    „Fleischfühler“ gibt es jetzt einen Eingang mehr.
 2. Auf dem Pi nachsehen, was sich geändert hat:
 
@@ -2099,7 +2099,7 @@ Display und für die Grenzwerte).
 
 Am Test-Pi kommt das Bild aus dem Simulator (die echte Webcam passt nicht an den Pi 4).
 Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hardware einschalten“
-→ „Teile im Schrank“ → „Ändern“ die Webcam einschalten.
+→ „Verbaute Komponenten im Reifeschrank“ → „Ändern“ die Webcam einschalten.
 
 1. „Webcam“ öffnen. Erwartet: ein Bild mit Aufnahmezeit. „Neues Bild“: neue Zeit. „Bild
    speichern“: eine JPEG-Datei.
@@ -2155,6 +2155,15 @@ Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hard
 6. Über http im Heimnetz (`http://reifeos-test.local:8080`) geht weiterhin „Zum
    Startbildschirm hinzufügen“, aber nur als Verknüpfung, die im Browser öffnet. Das ist
    erwartet: Browser installieren Apps nur über HTTPS.
+
+### Nachtrag: Funde aus dem ersten Test
+
+1. „Benachrichtigungen“: bei Telegram auf „Einrichten“. Erwartet: der Dialog mit Bot-Token
+   und Chat-ID, im Text „@BotFather“. Die Knöpfe „Einrichten“ stehen auf Höhe des
+   Kanalnamens und rechts bündig mit „Test senden“ der eingerichteten Kanäle.
+2. „System“ → WLAN: Erwartet steht dein WLAN mit den Emojis im Namen richtig in der Liste
+   statt als „???????“. Verbinden nur, wenn der Test-Pi dieses WLAN wirklich nutzen soll.
+3. „Hardware“: Erwartet heißt die oberste Karte „Verbaute Komponenten im Reifeschrank“.
 
 ### Speicher
 

@@ -75,7 +75,7 @@ function serve(parts = hardware(), change: Handler = () => [202, { restarting: t
     'PUT /api/system/hardware': change,
     'GET /api/system/hardware/change': [
       200,
-      { ok: true, message: 'ReifeOS läuft mit den neuen Teilen.', keys: ['scales'], at: 1 },
+      { ok: true, message: 'ReifeOS läuft mit den neuen Komponenten.', keys: ['scales'], at: 1 },
     ],
     'GET /api/display/firmware': [503, { detail: 'Kein Display eingerichtet.' }],
     'PUT /api/calibrations/humidity/climate': [200, CALIBRATIONS],
@@ -232,7 +232,7 @@ describe('the page "Hardware"', () => {
     await flushPromises()
     expect(app.find('[data-test=parts-restarting]').exists()).toBe(false)
     expect(app.get('[data-test=parts]').element.parentElement?.textContent).toContain(
-      'ReifeOS läuft mit den neuen Teilen.',
+      'ReifeOS läuft mit den neuen Komponenten.',
     )
     // and the page loaded anew
     expect(calls.filter((call) => call.path === '/api/system/hardware').length).toBe(loads + 1)

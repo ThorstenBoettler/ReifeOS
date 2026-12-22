@@ -51,12 +51,12 @@ const rows = computed(() =>
         ].filter(Boolean)
       : []
     let state = t(config ? 'notifications.setUp' : 'notifications.notSetUp')
+    let good = config !== null
     if (channel === 'mqtt' && config && props.state.mqtt_connected !== null) {
-      state = t(
-        props.state.mqtt_connected ? 'notifications.connected' : 'notifications.disconnected',
-      )
+      good = props.state.mqtt_connected
+      state = t(good ? 'notifications.connected' : 'notifications.disconnected')
     }
-    return { channel, config, details: details.join(' · '), state, icon: ICONS[channel] }
+    return { channel, config, details: details.join(' · '), state, good, icon: ICONS[channel] }
   }),
 )
 
@@ -132,7 +132,7 @@ async function remove(): Promise<void> {
       <div class="about">
         <p class="name">
           {{ name(row.channel) }}
-          <span class="state" :class="{ on: row.config }">{{ row.state }}</span>
+          <span class="state" :class="{ on: row.good }">{{ row.state }}</span>
         </p>
         <p v-if="row.details" class="details">{{ row.details }}</p>
         <p
@@ -180,6 +180,8 @@ async function remove(): Promise<void> {
             >
           </button>
         </template>
+        <!-- keeps "Einrichten" in line with "Test senden" of the rows that are set up -->
+        <span v-else class="btn sm ghost placeholder" aria-hidden="true"><Trash2 /></span>
       </div>
     </li>
   </ul>
@@ -215,7 +217,7 @@ async function remove(): Promise<void> {
 .channel {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  align-items: start;
+  align-items: center;
   gap: 4px 14px;
   padding: 14px 20px;
   border-top: 1px solid var(--line);
@@ -228,7 +230,6 @@ async function remove(): Promise<void> {
 .icon {
   width: 22px;
   height: 22px;
-  margin-top: 2px;
   color: var(--ink-2);
 }
 
@@ -281,6 +282,10 @@ async function remove(): Promise<void> {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.placeholder {
+  visibility: hidden;
 }
 
 @container (width < 520px) {

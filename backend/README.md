@@ -574,8 +574,8 @@ dafür Internet.
 | `PUT /api/auth/password` | nein | Passwort ändern, meldet alle anderen Browser ab |
 | `GET /api/system` | nein | Version, Hardware, Start des Dienstes |
 | `GET /api/system/hardware` | nein | Abschnitt `[hardware]` der Konfiguration (mit Standardwerten), Pfad der Datei, Klimasensor-Typen mit Adressen |
-| `PUT /api/system/hardware` | nein | Teile im Schrank ändern (Sensoren, Fühler, Waagen, Display, Webcam); der Systemhelfer schreibt sie und startet den Dienst neu |
-| `GET /api/system/hardware/change` | nein | Ergebnis der letzten Änderung: läuft der Dienst mit den neuen Teilen, oder gelten die alten wieder? |
+| `PUT /api/system/hardware` | nein | Verbaute Komponenten ändern (Sensoren, Fühler, Waagen, Display, Webcam); der Systemhelfer schreibt sie und startet den Dienst neu |
+| `GET /api/system/hardware/change` | nein | Ergebnis der letzten Änderung: läuft der Dienst mit den neuen Komponenten, oder gelten die alten wieder? |
 
 **Anmeldung:** Es gibt ein Passwort ohne Benutzernamen und kein Standardpasswort. Beim
 ersten Start setzt man es mit `POST /api/auth/setup` (auf der Doku-Seite mit „Try it
@@ -817,7 +817,7 @@ kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht�
 | `GET /api/system/time/zones`, `PUT /api/system/time/zone` | Zeitzone |
 | `POST /api/system/reboot`, `POST /api/system/poweroff` | Neustart, Herunterfahren (nach 2 s) |
 | `GET`, `PUT`, `POST /api/system/backup` | Backup einrichten, Stand, jetzt sichern |
-| `PUT /api/system/hardware`, `GET .../hardware/change` | Teile im Schrank in `/etc/reifeos/reifeos.toml` (Schritt 4.6) |
+| `PUT /api/system/hardware`, `GET .../hardware/change` | Verbaute Komponenten in `/etc/reifeos/reifeos.toml` (Schritt 4.6) |
 | `GET`, `PUT /api/display/firmware` | Display-Firmware aufspielen, Fortschritt |
 | `GET /api/system/log` | die letzten Zeilen aus dem Journal des Dienstes oder des Helfers (Schritt 4.7) |
 
@@ -854,7 +854,7 @@ sie bis zum Schluss `.<Name>.part` und wird erst umbenannt, wenn sie ganz angeko
 Das Ergebnis kommt als Ereignis `backup_finished` oder `backup_failed` und lässt sich wie
 jedes andere melden.
 
-**Teile im Schrank** (entschieden am 22.12.2026: im Browser änderbar): `PUT
+**Verbaute Komponenten** (entschieden am 22.12.2026: im Browser änderbar): `PUT
 /api/system/hardware` nimmt die geänderten Schlüssel aus `[hardware]` (`sensor_type`,
 `sensor_address`, `external_sensor`, `external_sensor_type`, `external_sensor_address`,
 `mithermometer`, `meat_probes`, `current_sensor`, `scales`, `display`, `camera`; `null` setzt

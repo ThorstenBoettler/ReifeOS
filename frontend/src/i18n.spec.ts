@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest'
 
-import { pickLocale } from '@/i18n'
+import { LOCALES, makeI18n, pickLocale } from '@/i18n'
 import de from '@/locales/de'
 import en from '@/locales/en'
 
@@ -24,5 +24,13 @@ describe('languages', () => {
 
   it('has every text in both languages', () => {
     expect(keys(en).sort()).toEqual(keys(de).sort())
+  })
+
+  it.each(LOCALES)('can show every text in %s', (locale) => {
+    // vue-i18n reads {, }, @, $ and | as syntax: a stray "@BotFather" broke a whole dialog
+    const { t } = makeI18n(locale).global
+    for (const key of keys(de)) {
+      expect(() => t(key, { n: 2 }), key).not.toThrow()
+    }
   })
 })

@@ -134,7 +134,7 @@ def test_writes_keeps_a_copy_and_restarts(config: Path, tmp_path: Path) -> None:
     assert fake.calls == [["systemctl", "restart", "reifeos.service"]]
     assert helper.status({}, []).result == {
         "ok": True,
-        "message": "ReifeOS läuft mit den neuen Teilen.",
+        "message": "ReifeOS läuft mit den neuen Komponenten.",
         "keys": ["display", "scales"],
         "at": int(NOW),
     }
@@ -160,8 +160,8 @@ def test_puts_the_old_file_back_if_the_service_does_not_start(config: Path, tmp_
     result = helper.status({}, []).result
     assert result["ok"] is False
     assert result["message"] == (
-        "ReifeOS ist mit den neuen Teilen nicht angelaufen: Kein HX711 an GPIO 5 (Waage 1). "
-        "Auch mit den alten Teilen startet ReifeOS nicht, bitte auf dem Pi nachsehen: "
+        "ReifeOS ist mit den neuen Komponenten nicht angelaufen: Kein HX711 an GPIO 5 (Waage 1). "
+        "Auch mit den alten Komponenten startet ReifeOS nicht, bitte auf dem Pi nachsehen: "
         "journalctl -u reifeos"
     )
 
@@ -180,7 +180,7 @@ def test_old_parts_again(config: Path, tmp_path: Path) -> None:
     outcome = helper.configure({"changes": {"display": True}}, [])
     assert outcome.after is not None
     outcome.after()
-    assert helper.status({}, []).result["message"].endswith("Die alten Teile gelten wieder.")
+    assert helper.status({}, []).result["message"].endswith("Die alten Komponenten gelten wieder.")
 
 
 def test_refuses_parts_that_do_not_fit_and_odd_files(config: Path, tmp_path: Path) -> None:

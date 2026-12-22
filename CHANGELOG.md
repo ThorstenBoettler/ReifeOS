@@ -16,7 +16,7 @@ Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.
   laufende Phase des Programms übernehmen.
 - Editor für Reifeprogramme, Import und Export als CSV wie bei Pi-Ager.
 - Waagen mit Tara und dem Kalibrier-Assistenten.
-- Hardware: Teile im Schrank im Browser ändern, Feuchte-Korrektur, Fühlertypen, Schalter,
+- Hardware: verbaute Komponenten im Browser ändern, Feuchte-Korrektur, Fühlertypen, Schalter,
   Firmware fürs Nextion-Display.
 - Benachrichtigungen per E-Mail, Pushover, Telegram, WhatsApp (OpenWA) und MQTT.
 - System: WLAN, Hotspot, Uhrzeit, Backup auf eine NFS-Freigabe, Passwort, Neustart.
