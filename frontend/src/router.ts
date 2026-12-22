@@ -34,6 +34,9 @@ const VIEWS: Partial<Record<PageName, View>> = {
   history: () => import('@/views/HistoryView.vue'),
   programs: () => import('@/views/ProgramsView.vue'),
   control: () => import('@/views/ControlSettingsView.vue'),
+  scales: () => import('@/views/ScalesView.vue'),
+  hardware: () => import('@/views/HardwareView.vue'),
+  notifications: () => import('@/views/NotificationsView.vue'),
   system: () => import('@/views/SystemView.vue'),
 }
 

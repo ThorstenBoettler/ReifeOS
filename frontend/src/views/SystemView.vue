@@ -1,10 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The system page: WLAN, backup and the rest follow in step 4.6; version and hardware now. -->
+<!--
+  The page "System": what of Pi-Ager's page "Admin" is about the Pi itself. WLAN,
+  hotspot, clock, backup, password, restart; version and hardware of the service on top.
+-->
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import PlaceholderPanel from '@/components/PlaceholderPanel.vue'
+import BackupPanel from '@/components/system/BackupPanel.vue'
+import HotspotPanel from '@/components/system/HotspotPanel.vue'
+import { useNetwork } from '@/components/system/network'
+import PasswordPanel from '@/components/system/PasswordPanel.vue'
+import PowerPanel from '@/components/system/PowerPanel.vue'
+import TimePanel from '@/components/system/TimePanel.vue'
+import WifiPanel from '@/components/system/WifiPanel.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useHardwareName } from '@/composables/useHardwareName'
 import { useSystemStore } from '@/stores/system'
@@ -23,7 +32,12 @@ const started = computed(() =>
 )
 const problem = computed(() => (system.problem ? describe(system.problem) : null))
 
-onMounted(() => void system.load())
+const network = useNetwork()
+
+onMounted(() => {
+  void system.load()
+  void network.load()
+})
 </script>
 
 <template>
@@ -45,7 +59,20 @@ onMounted(() => void system.load())
         <a href="/api/docs">{{ t('system.apiDocs') }}</a>
       </p>
     </section>
-    <PlaceholderPanel page="system" />
+    <WifiPanel
+      :status="network.status.value"
+      :problem="network.problem.value"
+      @reload="network.load"
+    />
+    <HotspotPanel
+      v-if="network.status.value"
+      :status="network.status.value"
+      @reload="network.load"
+    />
+    <TimePanel />
+    <BackupPanel />
+    <PasswordPanel />
+    <PowerPanel />
   </div>
 </template>
 
@@ -53,7 +80,7 @@ onMounted(() => void system.load())
 .stack {
   display: grid;
   gap: 18px;
-  max-width: 40rem;
+  max-width: 46rem;
 }
 
 dl {
