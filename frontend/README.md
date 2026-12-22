@@ -17,7 +17,7 @@ liefert sie selbst aus, unter derselben Adresse wie die API
 
 Alles, was in die Oberfläche eingebaut wird, steht unter Lizenzen, die zur GPL passen: MIT,
 ISC (Lucide), Apache-2.0 (Teile von Reka UI) und die SIL Open Font License für Archivo
-(Urheber und Lizenz stehen in den Schriftdateien). Reka UI bringt nur Verhalten und
+(Urheber und Lizenz stehen in den Schriftdateien). [Reka UI](https://reka-ui.com) bringt nur Verhalten und
 Zugänglichkeit mit, das Aussehen ist eigenes CSS nach den Mockups (entschieden am
 22.12.2026). PrimeVue aus dem Plan scheidet aus: Ab Version 5 steht es unter einer eigenen
 Lizenz mit Schlüssel, die nicht zur GPL passt.

@@ -847,7 +847,9 @@ Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
 (Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
 das entscheidet sich mit der Oberfläche. Speicher: FastAPI, uvicorn und Argon2 brauchen
-zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
+zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash. Damit der Dienst diesen Speicher
+danach wieder abgibt, setzt `deploy/reifeos.service` `MALLOC_MMAP_THRESHOLD_` (sonst
+bleibt er nach ein paar Anmeldungen etwa 20 MB größer).
 
 ## Oberfläche
 
