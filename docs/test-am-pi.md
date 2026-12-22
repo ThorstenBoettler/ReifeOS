@@ -1310,3 +1310,67 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
 Nach 3.1 waren es 75 MB. Die Zahl nach der Schleife bitte mitschicken.
+
+## 3.3 Live-Daten im Browser
+
+Fertig ist der Schritt, wenn eine Änderung im Simulator ohne Neuladen im Browser
+erscheint. Die automatischen Tests prüfen das schon mit dem ganzen Dienst; am Test-Pi
+sieht man es mit eigenen Augen, über das echte Netz. Hardware braucht es keine.
+
+### Aufspielen und die Live-Seite öffnen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+1. `http://reifeos-test.local:8080/api/docs` öffnen und mit `POST /api/auth/login`
+   anmelden (falls die Sitzung von 3.2 nicht mehr gilt).
+2. Im selben Browser einen zweiten Tab mit `http://reifeos-test.local:8080/api/live/view`.
+   Oben steht grün „verbunden“, darunter Uhrzeit am Pi, Klima, Sollwerte, Relais und
+   Schalter. Alle 10 Sekunden kommt eine neue Messrunde (Uhrzeit springt), ohne dass die
+   Seite neu lädt.
+
+### Eine Änderung im Simulator
+
+Auf dem Pi:
+
+```sh
+ssh pi@reifeos-test.local
+sudo -u reifeos reifeos simulate switch closed
+```
+
+Auf der Live-Seite wechselt „Schalter“ innerhalb einer Sekunde auf „geschlossen“ und
+leuchtet kurz gelb, nicht erst mit der nächsten Messrunde. Danach:
+
+```sh
+sudo -u reifeos reifeos simulate power failed   # in der Liste: Ereignis power_failed
+sudo -u reifeos reifeos simulate reset          # alles wieder normal
+```
+
+### Aus dem anderen Tab
+
+- In der Doku-Seite `PUT /api/control` mit `{"running": false}`: Auf der Live-Seite steht
+  sofort „angehalten“, in der Liste das Ereignis `control_stopped`. Mit `{"running": true}`
+  wieder starten.
+- `PATCH /api/settings` mit `{"climate": {"setpoint_temperature": 13}}`: Die Sollwerte
+  ändern sich sofort. Danach auf den alten Wert zurückstellen.
+- Zweimal die Live-Seite offen (auch am Handy im selben WLAN, nach dem Anmelden dort):
+  beide zeigen dasselbe.
+
+### Abmelden und neu starten
+
+- `sudo systemctl restart reifeos` auf dem Pi: Die Live-Seite zeigt „getrennt (1012 …)“ und
+  verbindet sich nach ein paar Sekunden von selbst wieder.
+- In der Doku-Seite `POST /api/auth/logout`: Spätestens nach einer Minute zeigt die
+  Live-Seite „nicht angemeldet“.
+
+### Speicher
+
+Mit offener Live-Seite:
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Nach 3.2 waren es 79 MB. Die Zahl bitte mitschicken.

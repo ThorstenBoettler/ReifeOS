@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 
 RETRY_S = 30.0
 SHUTDOWN_S = 5
+WS_MAX_SIZE = 4096
+"""Bytes a browser may send in one WebSocket message; it has nothing to send."""
+WS_PING_S = 20.0
+"""A WebSocket whose browser does not answer a ping within this is closed."""
 
 
 def listen_socket(host: str, port: int) -> socket.socket:
@@ -71,7 +75,11 @@ class ApiServer:
             access_log=False,
             server_header=False,
             http="h11",
-            ws="none",
+            ws="wsproto",  # small and pure Python, on top of h11 like the HTTP side
+            ws_max_size=WS_MAX_SIZE,
+            ws_per_message_deflate=False,  # would cost 300 kB per browser, the LAN is fast
+            ws_ping_interval=WS_PING_S,
+            ws_ping_timeout=WS_PING_S,
             timeout_graceful_shutdown=SHUTDOWN_S,
         )
         server = _Server(config)

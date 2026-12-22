@@ -75,7 +75,8 @@ class PasswordChange(BaseModel):
     new_password: str = Field(max_length=4 * passwords.MAX_LENGTH)
 
 
-async def _session(ctx: ApiContext, token: str) -> Session | None:
+async def valid_session(ctx: ApiContext, token: str) -> Session | None:
+    """The session of a cookie, ``None`` if it is unknown or ran out."""
     session = await ctx.db.read(
         partial(auth_db.get_session, token_hash=passwords.token_hash(token))
     )
@@ -110,17 +111,25 @@ async def require_login(
     request: Request, response: Response, ctx: Context, token: Token
 ) -> Session:
     """The session of the request; 401 "nicht angemeldet" without a valid one."""
-    session = None if token is None else await _session(ctx, token)
+    session = None if token is None else await valid_session(ctx, token)
     if session is None:
         # a cookie that no longer works is removed from the browser
         headers = None if token is None else _cleared_cookie_header()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, NOT_LOGGED_IN, headers=headers)
     assert token is not None
-    now = int(ctx.clock())
-    if now - session.last_used_at >= TOUCH_INTERVAL_S:
-        await ctx.db.write(partial(auth_db.touch_session, token_hash=session.token_hash, ts=now))
+    if await touch(ctx, session):
         _set_cookie(response, request, token, ctx)  # the cookie lasts as long as the session
     return session
+
+
+async def touch(ctx: ApiContext, session: Session) -> bool:
+    """Note that the session is in use (at most every :data:`TOUCH_INTERVAL_S`);
+    ``True`` if it was due."""
+    now = int(ctx.clock())
+    if now - session.last_used_at < TOUCH_INTERVAL_S:
+        return False
+    await ctx.db.write(partial(auth_db.touch_session, token_hash=session.token_hash, ts=now))
+    return True
 
 
 CurrentSession = Annotated[Session, Depends(require_login)]
@@ -198,7 +207,7 @@ async def get_state(ctx: Context, token: Token) -> AuthState:
     """Ohne Anmeldung erreichbar, damit die Oberfläche weiß, ob sie das Einrichten oder
     den Login zeigen soll."""
     password_set = await ctx.db.read(auth_db.password_hash) is not None
-    logged_in = token is not None and await _session(ctx, token) is not None
+    logged_in = token is not None and await valid_session(ctx, token) is not None
     return AuthState(password_set=password_set, logged_in=logged_in)
 
 

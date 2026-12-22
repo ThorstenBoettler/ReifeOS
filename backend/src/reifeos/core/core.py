@@ -32,6 +32,10 @@ plays the buzzer (:mod:`reifeos.control.alarms`).
 
 Measuring and controlling never depend on the database: if writing fails, it is logged
 and the cabinet keeps running.
+
+Whoever watches the cabinet live (the WebSocket of the API) learns from the feed
+(:attr:`Core.feed`, :mod:`reifeos.core.feed`) when the status changed and gets every
+event and every stored measurement.
 """
 
 import asyncio
@@ -163,6 +167,8 @@ class Core:
         """Percent RH added to the readings of ``climate`` and ``climate_external``."""
         self.status = CabinetStatus(running=running)
         self.events = events or EventLog(db)
+        self.feed = self.events.feed
+        """Tells the browsers that watch what changed (the event log shares it)."""
         self.monitor = monitor
         self.outputs = outputs
         self._desired = dict.fromkeys(Relay, False)
@@ -234,6 +240,7 @@ class Core:
             status.weights,
             status.compressor_current,
         )
+        self.feed.status_changed()
         self._measured.set()
         self._first_measurement.set()
 
@@ -268,6 +275,8 @@ class Core:
         if reading is None:
             return
         previous, self.status.inputs = self.status.inputs, reading
+        if reading != previous:
+            self.feed.status_changed()
         changed = previous is None or previous.switch_closed != reading.switch_closed
         if changed and self.outputs is not None and not self.status.safe_state:
             await self._switch_to(self._wanted(), "switch")
@@ -347,6 +356,7 @@ class Core:
     async def set_manual_light(self, on: bool) -> None:
         """The light button: hold the light on, or give it back to the timer."""
         self.status.manual_light = on
+        self.feed.status_changed()
         if not self.status.safe_state:
             await self._switch_to(self._wanted(), "light_button")
 
@@ -403,6 +413,7 @@ class Core:
     async def _record_relay_changes(self, changes: list[tuple[Relay, bool]], reason: str) -> None:
         if not changes:
             return
+        self.feed.status_changed()
         for relay, on in changes:
             logger.info("Relay %s %s (%s)", relay, "on" if on else "off", reason)
         ts = int(time.time())
@@ -425,10 +436,12 @@ class Core:
             await asyncio.sleep(self.settings.store_interval_s)
 
     async def store_once(self) -> None:
-        """Write the latest values to the database (raises if that fails)."""
+        """Write the latest values to the database (raises if that fails) and hand them
+        to the feed."""
         measurement = self.snapshot()
         if measurement is not None:
             await self.db.write(lambda conn: history.add_measurement(conn, measurement))
+            self.feed.measurement(measurement)
 
     def snapshot(self) -> Measurement | None:
         status = self.status
