@@ -96,6 +96,12 @@ test('everything a phone needs to install the app', async ({ page, request }) =>
     expect(png.status(), icon).toBe(200)
     expect(png.headers()['content-type']).toBe('image/png')
   }
+  // iOS 27 takes the Home Screen icon only from the page itself
+  const touch = await page.locator('link[rel=apple-touch-icon]').getAttribute('href')
+  expect(touch).toMatch(/^data:image\/png;base64,/)
+  const inlined = Buffer.from(touch?.split(',')[1] ?? '', 'base64')
+  const file = await (await request.get('/icons/apple-touch-icon.png')).body()
+  expect(inlined.equals(file)).toBe(true)
   const worker = await request.get('/sw.js')
   expect(worker.headers()['content-type']).toBe('text/javascript; charset=utf-8')
   expect((await request.get('/offline.html')).status()).toBe(200)

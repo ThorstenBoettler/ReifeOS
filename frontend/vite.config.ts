@@ -1,14 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 /** The Pi whose API the development server passes requests on to (`npm run dev`). */
 const api = process.env.REIFEOS_API ?? 'http://reifeos-test.local:8080'
 
+/** The icon iPhone and iPad put on the Home Screen, as a file in `public/`. */
+export const TOUCH_ICON = '/icons/apple-touch-icon.png'
+
+/**
+ * The touch icon inside `index.html` as a `data:` URI. Since iOS 27 the sheet "Zum
+ * Home-Bildschirm" loads the icon on its own and gets none from an address, whatever the
+ * server answers; an icon written into the page arrives. The file stays for everything else.
+ */
+export function inlineTouchIcon(): Plugin {
+  return {
+    name: 'reifeos-inline-touch-icon',
+    transformIndexHtml(html) {
+      const link = `rel="apple-touch-icon" sizes="180x180" href="${TOUCH_ICON}"`
+      if (!html.includes(link)) throw new Error(`index.html: kein <link ${link}>`)
+      const png = readFileSync(new URL(`./public${TOUCH_ICON}`, import.meta.url))
+      const data = `data:image/png;base64,${png.toString('base64')}`
+      return html.replace(link, link.replace(TOUCH_ICON, data))
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), inlineTouchIcon()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
