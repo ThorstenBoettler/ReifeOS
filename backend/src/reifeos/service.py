@@ -5,9 +5,11 @@ import asyncio
 import contextlib
 import logging
 import signal
+import time
 from collections.abc import Iterator
 
 from reifeos import __version__, systemd
+from reifeos.api import ApiContext, ApiServer, create_app
 from reifeos.cabinet import WATCH_INTERVAL_S, Cabinet
 from reifeos.config import HardwareBackend, Settings
 from reifeos.control import ClimateStrategy, operation
@@ -18,7 +20,7 @@ from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettin
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
-from reifeos.db import Database, calibrations, history
+from reifeos.db import Database, auth, calibrations, history
 from reifeos.hardware import create_hardware
 
 logger = logging.getLogger(__name__)
@@ -122,6 +124,8 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 core.add_task(TaskSpec("display", lambda: display.run(cabinet)))
             for name, job in hardware.jobs.items():
                 core.add_task(TaskSpec(name, job))
+            if settings.api.enabled:
+                await _add_api(core, db, events, settings)
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
             for problem in (setup.monitoring_problem, setup.switch_problem, setup.buzzer_problem):
@@ -159,6 +163,24 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 logger.exception("Could not store where the aging program is")
             await db.write(lambda conn: history.add_event(conn, "service_stopped", "info"))
     logger.info("ReifeOS stopped")
+
+
+async def _add_api(core: Core, db: Database, events: EventLog, settings: Settings) -> None:
+    context = ApiContext(
+        db=db,
+        settings=settings.api,
+        events=events,
+        version=__version__,
+        hardware=settings.hardware.backend.value,
+        started_at=int(time.time()),
+    )
+    server = ApiServer(create_app(context), settings.api, events)
+    core.add_task(TaskSpec("api", server.run))
+    if await db.read(auth.password_hash) is None:
+        logger.warning(
+            "No password is set yet, the API only allows setting it: POST /api/auth/setup "
+            "(see /api/docs) or on the Pi: sudo -u reifeos reifeos password"
+        )
 
 
 async def _serve(core: Core, stop: asyncio.Event) -> None:

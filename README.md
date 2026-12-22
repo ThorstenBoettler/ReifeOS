@@ -36,7 +36,7 @@ kommerziell ein.
 
 | Ordner      | Inhalt                                                       |
 | ----------- | ------------------------------------------------------------ |
-| `backend/`  | Kerndienst in Python 3.13 (asyncio, später FastAPI)          |
+| `backend/`  | Kerndienst in Python 3.13 (asyncio, FastAPI)                 |
 | `frontend/` | Weboberfläche mit Vue 3 und TypeScript (ab Schritt 4.1)      |
 | `image/`    | Bau des fertigen SD-Karten-Images (ab Schritt 5.1)           |
 | `docs/`     | Einrichtung, Entwicklung und Bedienung                       |

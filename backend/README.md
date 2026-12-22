@@ -501,12 +501,62 @@ Berührungen. Bewusst anders als bei Pi-Ager:
   Temperatur und Feuchte.
 - Die Firmware des Displays spielt ReifeOS noch nicht auf, das kommt mit Schritt 3.5.
 
+## API und Login
+
+Seit Schritt 3.1 hat der Dienst eine Web-Schnittstelle: FastAPI, ausgeliefert von uvicorn
+im selben Prozess wie Messen und Regeln. Auf ihr bauen die Oberfläche (Phase 4) und alles
+andere auf, was von außen auf den Schrank zugreift. Alle Endpunkte stehen mit Beschreibung
+auf der Seite `http://reifeos-test.local:8080/api/docs`, maschinenlesbar unter
+`/api/openapi.json`. Die Seite lädt ihre Skripte von cdn.jsdelivr.net, der Browser braucht
+dafür Internet.
+
+| Endpunkt | ohne Login | Aufgabe |
+| --- | --- | --- |
+| `GET /api/auth` | ja | ist ein Passwort gesetzt, ist dieser Browser angemeldet? |
+| `POST /api/auth/setup` | ja | Passwort beim ersten Start setzen und anmelden; danach 409 |
+| `POST /api/auth/login` | ja | anmelden, setzt das Sitzungs-Cookie |
+| `POST /api/auth/logout` | nein | abmelden |
+| `PUT /api/auth/password` | nein | Passwort ändern, meldet alle anderen Browser ab |
+| `GET /api/system` | nein | Version, Hardware, Start des Dienstes |
+
+**Anmeldung:** Es gibt ein Passwort ohne Benutzernamen und kein Standardpasswort. Beim
+ersten Start setzt man es mit `POST /api/auth/setup` (auf der Doku-Seite mit „Try it
+out“) oder auf dem Pi mit `sudo -u reifeos reifeos password`; es braucht mindestens 8
+Zeichen. Solange keins gesetzt ist, meldet das Log das beim Start. `reifeos password`
+setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab.
+
+- Der Login gibt dem Browser das Cookie `reifeos_session`: 32 Zufallsbytes, `HttpOnly`
+  (kein Skript kommt daran), `SameSite=Strict` (andere Webseiten können keine Anfragen
+  damit schicken), über https auch `Secure`. Es gilt `session_days` (Standard 30) Tage
+  nach dem letzten Aufruf.
+- Ohne gültige Sitzung antwortet jeder Endpunkt mit 401 und `{"detail": "nicht
+  angemeldet"}`, außer den dreien, mit denen man sich anmeldet. Ein Test geht dafür alle
+  Endpunkte durch, auch die, die noch dazukommen
+  ([`tests/test_api_auth.py`](tests/test_api_auth.py)).
+- Nach fünf falschen Passwörtern in Folge muss die Adresse eine Minute warten (429),
+  nach jedem weiteren doppelt so lange, höchstens 15 Minuten. Das gilt auch für das
+  bisherige Passwort beim Ändern. Jede Sperre ist ein Ereignis `login_blocked`.
+- Gespeichert wird nur der Argon2id-Hash des Passworts (19 MiB, zwei Durchläufe) und von
+  jeder Sitzung nur der SHA-256 ihres Tokens: Eine Kopie der Datenbank lässt niemanden
+  hinein. Hashes rechnet der Dienst einzeln in einem eigenen Thread, die Regelung läuft
+  dabei weiter.
+- Ereignisse: `password_set` (gesetzt oder geändert), `login_blocked`, `api_unavailable`
+  (der Port ist belegt; der Dienst versucht es alle 30 Sekunden wieder und regelt weiter).
+
+Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
+(Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
+(Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
+das entscheidet sich mit der Oberfläche. Speicher: FastAPI, uvicorn und Argon2 brauchen
+zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
+
 ## Aufbau
 
 | Modul | Aufgabe |
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |

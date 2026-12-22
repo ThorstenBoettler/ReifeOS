@@ -50,6 +50,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_compare_parser(commands)
     commands.add_parser(
+        "password",
+        help="Passwort für die API und die Oberfläche setzen oder zurücksetzen",
+        description="Fragt das neue Passwort zweimal ab und meldet alle Browser ab. Geht "
+        "auch, wenn das alte vergessen ist. Auf dem Pi als Dienstbenutzer: "
+        "sudo -u reifeos reifeos password",
+    )
+    commands.add_parser(
         "climate",
         help="Regelung anzeigen: Betriebsart, Sollwerte und alle Schaltpunkte",
         description="Zeigt, womit der Dienst beim nächsten Start regelt: die gespeicherten "
@@ -820,6 +827,54 @@ def _events(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _password(settings: Settings) -> int:
+    import getpass
+
+    from reifeos import passwords
+    from reifeos.db import auth, history
+
+    conn = _open_database(settings, "password", read_only=False)
+    try:
+        try:
+            password = getpass.getpass("Neues Passwort: ")
+            problem = passwords.problem(password)
+            if problem is None and getpass.getpass("Noch einmal: ") != password:
+                problem = "Die beiden Eingaben sind verschieden."
+        except (EOFError, KeyboardInterrupt):
+            print()
+            problem = "Abgebrochen."
+        if problem is not None:
+            print(f"reifeos: {problem} Das Passwort bleibt, wie es war.", file=sys.stderr)
+            return EXIT_FAILURE
+        hashed = passwords.hash_password(password)
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            first = auth.password_hash(conn) is None
+            auth.set_password(conn, hashed)
+            ended = auth.delete_sessions(conn)
+            history.add_event(
+                conn,
+                "password_set",
+                "info",
+                "Passwort auf dem Pi gesetzt (reifeos password)"
+                + ("" if ended == 0 else f", {ended} Sitzung(en) beendet"),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    except sqlite3.Error as exc:
+        print(f"reifeos: {settings.database_path}: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        conn.close()
+    if first:
+        print("Passwort gesetzt. Anmelden geht jetzt mit POST /api/auth/login.")
+    else:
+        print(f"Passwort geändert, {ended} Browser abgemeldet.")
+    return EXIT_OK
+
+
 def _show_config(settings: Settings) -> int:
     print(settings.model_dump_json(indent=2))
     print(f"# Datenbank: {settings.database_path}")
@@ -934,6 +989,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _program(settings, args)
         if args.command == "events":
             return _events(settings, args)
+        if args.command == "password":
+            return _password(settings)
     except CommandError as exc:
         print(f"reifeos: {exc}", file=sys.stderr)
         return EXIT_FAILURE

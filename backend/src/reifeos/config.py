@@ -276,6 +276,21 @@ class CoreSettings(BaseModel):
     """How often switch, UPS and power monitor are read (Pi-Ager's switch thread: 0.4 s)."""
 
 
+class ApiSettings(BaseModel):
+    """The web API of the service (step 3.1), with its documentation under ``/api/docs``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    enabled: bool = True
+    host: str = Field(default="0.0.0.0", min_length=1)
+    """Address to listen on: ``0.0.0.0`` reaches the API from the whole network, ``127.0.0.1``
+    only from the Pi itself, ``::`` also over IPv6."""
+    port: int = Field(default=8080, ge=0, le=65535)
+    """TCP port; 0 lets the system pick a free one (for tests)."""
+    session_days: int = Field(default=30, ge=1, le=365)
+    """A login lasts this many days after the last request from that browser."""
+
+
 class Settings(BaseSettings):
     """Effective configuration of the ReifeOS service."""
 
@@ -294,6 +309,7 @@ class Settings(BaseSettings):
     hardware: HardwareSettings = HardwareSettings()
     simulator: SimulatorSettings = SimulatorSettings()
     core: CoreSettings = CoreSettings()
+    api: ApiSettings = ApiSettings()
 
     @property
     def database_path(self) -> Path:

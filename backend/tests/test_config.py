@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from reifeos import config
 from reifeos.config import (
+    ApiSettings,
     ClimateSensorType,
     CompressorFault,
     ConfigError,
@@ -87,6 +88,9 @@ def test_broken_toml_is_reported(tmp_path: Path) -> None:
         '[hardware]\nbackend = "arduino"\n',
         "unknown_key = 1\n",
         "[hardware]\nunknown = 1\n",
+        "[api]\nport = 70000\n",
+        '[api]\nhost = ""\n',
+        "[api]\nsession_days = 0\n",
     ],
 )
 def test_invalid_values_are_rejected(tmp_path: Path, text: str) -> None:
@@ -97,8 +101,23 @@ def test_invalid_values_are_rejected(tmp_path: Path, text: str) -> None:
 
 def test_example_configs_are_valid() -> None:
     backend = Path(__file__).parent.parent
-    assert load_settings(backend / "deploy" / "reifeos.toml").data_dir == Path("/var/lib/reifeos")
-    assert load_settings(backend / "reifeos.dev.toml").data_dir == backend.parent / "data"
+    deployed = load_settings(backend / "deploy" / "reifeos.toml")
+    assert deployed.data_dir == Path("/var/lib/reifeos")
+    assert deployed.api == ApiSettings()
+    development = load_settings(backend / "reifeos.dev.toml")
+    assert development.data_dir == backend.parent / "data"
+    assert development.api.host == "127.0.0.1"
+
+
+def test_api_defaults_and_values_from_toml(tmp_path: Path) -> None:
+    assert Settings().api == ApiSettings(enabled=True, host="0.0.0.0", port=8080, session_days=30)
+    path = write(
+        tmp_path / "reifeos.toml",
+        '[api]\nenabled = false\nhost = "::"\nport = 8443\nsession_days = 7\n',
+    )
+    assert load_settings(path).api == ApiSettings(
+        enabled=False, host="::", port=8443, session_days=7
+    )
 
 
 def test_climate_sensors_from_toml(tmp_path: Path) -> None:
