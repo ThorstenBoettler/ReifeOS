@@ -10,7 +10,8 @@
  * Writes two files into backend/src/reifeos/display_data, both belong into git:
  * sheets.z (RGB565, little-endian, row by row, one sheet after the other, zlib) and
  * sprites.json (where everything is). Changing them means new firmware for the display:
- * raise VERSION, so that ReifeOS does not use a display that has the old pictures.
+ * raise VERSION, so that ReifeOS does not use a display that has the old pictures. Only the
+ * start picture (SPLASH) can change without that: the pages never use it.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -219,9 +220,10 @@ async function images() {
 /** Pieces with a page behind them that is not the usual background. */
 const ON = { warning: C.alarm, dismiss: C.alarm }
 
-const HOOK = `<svg width="78" height="102" viewBox="0 0 26 34" fill="none" style="overflow:visible"><path d="M7.6 7.2a4.6 4.6 0 1 1 5.6 4.5v12.2a5.4 5.4 0 1 1-6.1 5.3" stroke="${C.accent}" stroke-width="3" stroke-linecap="round"/></svg>`
+/** The hook of the browser icon (public/favicon.svg), like src/components/AppLogo.vue. */
+const HOOK = `<svg width="70" height="102" viewBox="0 0 13 19" fill="none"><path d="M6.5 1.5v6a5 5 0 1 1-5 5" stroke="${C.accent}" stroke-width="3" stroke-linecap="round"/></svg>`
 /** Shows while the display starts and until the service answers (on black, see display_firmware). */
-const SPLASH = `<div style="width:320px;height:240px;background:#000;position:relative"><div style="position:absolute;left:20px;top:58px">${HOOK}</div></div>`
+const SPLASH = `<div style="width:320px;height:240px;background:#000;position:relative"><div style="position:absolute;left:24px;top:58px">${HOOK}</div></div>`
 
 const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM || undefined,
