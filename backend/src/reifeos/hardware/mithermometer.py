@@ -60,6 +60,10 @@ RETRY_MIN_S: Final = 2.0
 RETRY_MAX_S: Final = 60.0
 BLUEZ_TIMEOUT_S: Final = 20.0
 """Starting or stopping the scan taking longer than this counts as a Bluetooth problem."""
+NO_RSSI: Final = -127
+"""bleak's signal strength when BlueZ reports none. BlueZ sends one with every packet it
+receives; without one, a property of the device changed (BlueZ drops the signal strength
+when Bluetooth is switched off), and the readings are the ones it kept from before."""
 
 FORMAT_HINT: Final = (
     "In der Firmware des MiThermometers (Telink Flasher, Advertising type) bitte "
@@ -179,6 +183,8 @@ class BlueZScanner:
             ) from exc
 
         def detected(device: "BLEDevice", advertisement: "AdvertisementData") -> None:
+            if advertisement.rssi == NO_RSSI:
+                return  # no packet, only the old values again: must not count as fresh
             callback(Advertisement(device.address, advertisement.service_data, advertisement.rssi))
 
         self._scanner = Bleak(detection_callback=detected)
