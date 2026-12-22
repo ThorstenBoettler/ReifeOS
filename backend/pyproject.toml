@@ -25,6 +25,7 @@ dependencies = [
 
 [project.scripts]
 reifeos = "reifeos.cli:main"
+reifeos-helper = "reifeos.helper.server:main"
 
 [project.urls]
 Grundlage = "https://github.com/Tronje-the-Falconer/Pi-Ager"

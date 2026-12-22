@@ -1474,3 +1474,127 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 Nach 3.3 waren es 60 MB (ohne Anmeldung seit dem Start). Mit MQTT verbunden rechne ich mit
 etwa 2 MB mehr. Die Zahl bitte mitschicken.
+
+## 3.5 Systemhelfer: Netzwerk, Uhr, Neustart, Backup
+
+Fertig ist der Schritt, wenn sich WLAN, Hotspot, Uhrzeit, Neustart und Backup über die API
+auslösen lassen und der Dienst keinen sudo-Eintrag hat. Die Display-Firmware prüfen nur
+die automatischen Tests, solange am Test-Pi kein Display hängt.
+
+Zwei Dinge vorher:
+
+- **Netzwerkkabel:** Beim Hotspot und beim WLAN-Wechsel verlässt der Pi kurz sein WLAN.
+  Hängt er zusätzlich am Kabel, bleibt die API die ganze Zeit erreichbar. Ohne Kabel geht
+  es auch, dann musst du dich mit Handy oder Mac in den Hotspot hängen (siehe unten).
+- **NFS-Freigabe für das Backup:** auf dem NAS eine Freigabe mit NFS-Zugriff für die
+  Adresse des Test-Pi, Schreibrecht für root (bei Synology unter „NFS-Berechtigungen“:
+  Squash „Keine Zuordnung“ oder „root zu admin zuordnen“). Die Freigabe, die Pi-Ager für
+  sein Backup benutzt, geht auch; ReifeOS legt nur eigene Dateien an und löscht nur
+  solche mit seinem Namen.
+
+### Aufspielen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+Dabei installiert `install.sh` beim ersten Mal das Paket `nfs-common` und richtet den
+Systemhelfer ein. Dann prüfen:
+
+```sh
+ssh pi@reifeos-test.local 'sudo -l -U reifeos; systemctl is-active reifeos-helper.socket; ls -l /run/reifeos-helper.sock'
+```
+
+Erwartet: „User reifeos is not allowed to run sudo …“, `active` und
+`srw-rw---- 1 root reifeos … /run/reifeos-helper.sock`. Endpunkte unter „System“ und
+„Display“ in `http://reifeos-test.local:8080/api/docs` (vorher anmelden).
+
+### Netzwerk ansehen
+
+`GET /api/system/network`: unter `wifi` dein WLAN mit Signal und `country`, unter
+`saved` die gespeicherten WLANs (vom Raspberry Pi Imager meist „preconfigured“). Danach
+`POST /api/system/network/scan`: die WLANs in der Nähe. Der Helfer läuft jetzt und beendet
+sich nach einer Minute wieder:
+
+```sh
+ssh pi@reifeos-test.local 'systemctl status reifeos-helper --no-pager | head -5'
+```
+
+### Uhr und Zeitzone
+
+`GET /api/system/time` zeigt Zeit, Zeitzone und `synchronized: true`. Ein
+`PUT /api/system/time` mit `{"time": 1766400000}` muss deshalb mit 409 abgelehnt werden
+(die Uhr kommt aus dem Internet). `PUT /api/system/time/zone` mit
+`{"zone": "Europe/Berlin"}` geht und ändert nichts, wenn sie schon stimmt.
+
+### Hotspot
+
+`PUT /api/system/network/hotspot` mit `{"ssid": "ReifeOS-Test", "password": "mindestens8"}`
+(ein Passwort deiner Wahl, 8 bis 63 Zeichen), dann `POST /api/system/network/hotspot/start`.
+Die Antwort kommt sofort, eine Sekunde später ist das WLAN „ReifeOS-Test“ zu sehen.
+
+- Mit Kabel: `GET /api/system/network` zeigt unter `hotspot` `active: true`.
+- Ohne Kabel: Handy oder Mac mit „ReifeOS-Test“ verbinden und
+  `http://10.42.0.1:8080/api/docs` öffnen, dort neu anmelden.
+
+Dann `POST /api/system/network/hotspot/stop`: der Pi geht zurück in dein WLAN (ohne Kabel
+wieder unter `reifeos-test.local`). Falls etwas hängen bleibt: Ein Neustart bringt immer
+das normale WLAN zurück.
+
+### WLAN wechseln, mit falschem Passwort
+
+`PUT /api/system/network/wifi` mit deinem WLAN-Namen und einem falschen Passwort:
+
+```json
+{"ssid": "<dein WLAN>", "password": "falschfalsch", "country": "DE"}
+```
+
+Antwort 202. Ohne Kabel ist der Pi jetzt bis zu einer Minute weg. Danach zeigt
+`GET /api/system/network` unter `last_change` `ok: false` mit „Das WLAN-Passwort stimmt nicht. Zurück auf …“
+und der Pi ist wieder in deinem WLAN wie vorher. Mit dem richtigen Passwort wiederholt,
+steht dort `ok: true`, und unter `saved` gibt es „reifeos-wlan“ mit `reifeos: true`.
+
+### Backup
+
+`PUT /api/system/backup` mit deiner Freigabe:
+
+```json
+{"share": "192.168.1.10:/volume1/backup", "keep": 3}
+```
+
+Dann `POST /api/system/backup` (202) und nach ein paar Sekunden `GET /api/system/backup`:
+unter `last` `ok: true` und der Dateiname, etwa `ReifeOS-reifeos-test_2026-12-23-101500.tar.gz`.
+Die Datei liegt auf dem NAS; darin sind `reifeos.sqlite3`, `reifeos.toml`,
+`credentials.json` (falls eingerichtet) und `manifest.json`. Viermal sichern: Danach liegen
+dort nur noch drei. Geht es nicht, steht der Grund in `last.message` (etwa „Das NAS
+verweigert den Zugriff …“) und als Ereignis `backup_failed`; Einzelheiten mit
+
+```sh
+ssh pi@reifeos-test.local 'journalctl -u reifeos-helper --since "-10min" --no-pager'
+```
+
+### Neustart
+
+`POST /api/system/reboot`: Nach etwa einer Minute ist der Pi wieder da, in
+`GET /api/events` stehen `system_reboot` und danach `service_started`.
+`POST /api/system/poweroff` nur, wenn du an den Stecker kommst: Der Pi bleibt aus, bis der
+Strom einmal weg war.
+
+### Display-Firmware
+
+Ohne Display am Test-Pi antwortet `GET /api/display/firmware` mit 503 „Es ist kein
+Nextion-Display eingerichtet.“ Mit Display (später, wie bei 2.10): `connected: true` und
+die Firmware-Nummer des Displays; die Pi-Ager-Datei für das Modell mit
+`curl -b cookies.txt -T pi-ager.tft …` schicken, das Display ist dann etwa eine Minute
+dunkel und zeigt danach die Hauptseite.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Nach 3.4 waren es 69 MB. Der Dienst selbst wächst kaum; der Helfer läuft nur bei Bedarf
+und braucht dann etwa 20 MB, die er nach einer Minute wieder freigibt. Die Zahl bitte
+mitschicken.

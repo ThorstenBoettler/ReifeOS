@@ -9,6 +9,7 @@ the same. The tests run in virtual time, so the timeouts of the protocol cost no
 import asyncio
 import errno
 import importlib.util
+import io
 import os
 import random
 import struct
@@ -16,7 +17,7 @@ import types
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import pytest
 
@@ -78,6 +79,12 @@ class FakeNextion:
     log: list[tuple[int, bytes]] = field(default_factory=list)
     deliver: Callable[[bytes], None] | None = None
     baud_open: int | None = None
+    upload: tuple[int, int] | None = None
+    """(size, baud rate) once ``whmi-wri`` came: then it takes firmware, no instructions."""
+    firmware: bytearray = field(default_factory=bytearray)
+    upload_answers: list[bytes] = field(default_factory=list)
+    """What it sends instead of 0x05: first when ready, then after each piece."""
+    upload_acks: int = 0
 
     def opened(self, baudrate: int, deliver: Callable[[bytes], None]) -> None:
         if self.missing:
@@ -87,18 +94,46 @@ class FakeNextion:
         if baudrate in self.unsupported:
             raise OSError(errno.EINVAL, "Invalid argument")
         self.baud_open, self.deliver = baudrate, deliver
+        if self.upload is not None and baudrate == self.upload[1]:
+            self._upload_answer()  # ready for the firmware
 
     def closed(self) -> None:
         self.baud_open = self.deliver = None
 
     def receive(self, baudrate: int, data: bytes) -> None:
         self.log.append((baudrate, data))
+        if self.upload is not None:
+            self._take_firmware(baudrate, data)
+            return
         if baudrate != self.baudrate:
             return  # garbage at the wrong speed
         for instruction in data.split(EOL)[:-1]:
-            reply = self.answer(instruction.decode("latin-1"))
+            text = instruction.decode("latin-1")
+            if text.startswith("whmi-wri "):
+                size, baud, _ = (int(part) for part in text[9:].split(","))
+                self.upload = (size, baud)
+                return  # switches to the upload speed, answers there
+            reply = self.answer(text)
             if reply is not None:
                 self.push(reply)
+
+    def _take_firmware(self, baudrate: int, data: bytes) -> None:
+        assert self.upload is not None
+        size, baud = self.upload
+        if baudrate != baud:
+            return
+        self.firmware += data
+        due = len(self.firmware) // 4096 + (len(self.firmware) >= size and size % 4096 > 0)
+        while self.upload_acks < due:
+            self.upload_acks += 1
+            self._upload_answer()
+        if len(self.firmware) >= size:
+            self.upload = None  # starts the new firmware
+
+    def _upload_answer(self) -> None:
+        answer = self.upload_answers.pop(0) if self.upload_answers else b"\x05"
+        if answer:
+            self.push(answer)
 
     def answer(self, text: str) -> bytes | None:
         if text in self.silent:
@@ -190,6 +225,11 @@ class Session:
     log: list[tuple[int, bytes]]
 
 
+def _open(path: Path) -> BinaryIO:
+    """The firmware file (opening a small local file does not hold up the loop)."""
+    return path.open("rb")
+
+
 def _event(kind: int, data: Any) -> Any:
     if kind in (EventType.TOUCH_COORDINATE, EventType.TOUCH_IN_SLEEP):
         return (int(kind), "coordinates")  # byte order differs on purpose
@@ -224,6 +264,10 @@ async def run_piager(device: FakeNextion, steps: list[Step], baudrate: int = 960
                     await asyncio.sleep(0.01)
                 case ("do", action):
                     action(device)
+                case ("upload", path, upload_baud):
+                    with _open(path) as file:
+                        await client.upload_firmware(file, upload_baud)
+                    results.append(("ok", None))
         except ref.NextionException as exc:
             results.append(("error", ERROR_NAMES[type(exc).__name__], str(exc)))
     await asyncio.sleep(1)  # background work (start-up handling)
@@ -231,9 +275,10 @@ async def run_piager(device: FakeNextion, steps: list[Step], baudrate: int = 960
 
 
 async def run_reifeos(
-    device: FakeNextion, steps: list[Step], baudrate: int = 9600
+    device: FakeNextion, steps: list[Step], baudrate: int = 9600, progress: list[int] | None = None
 ) -> tuple[Session, NextionClient]:
     events: list[Any] = []
+    progress = [] if progress is None else progress
 
     def on_event(event: Event) -> None:
         data = event.data
@@ -266,6 +311,11 @@ async def run_reifeos(
                     await asyncio.sleep(0.01)
                 case ("do", action):
                     action(device)
+                case ("upload", path, upload_baud):
+                    with _open(path) as file:
+                        size = os.fstat(file.fileno()).st_size
+                        await client.upload_firmware(file, size, upload_baud, progress.append)
+                    results.append(("ok", None))
         except NextionError as exc:
             results.append(("error", type(exc).__name__, str(exc)))
     await asyncio.sleep(1)
@@ -578,3 +628,72 @@ def test_errors_carry_command_and_code() -> None:
     assert issubclass(CommandTimeoutError, NextionError)
     assert issubclass(ConnectionFailedError, NextionError)
     assert DisplayInfo.from_reply(9600, b"comok 1") == DisplayInfo(9600)
+
+
+# --- firmware ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def firmware(tmp_path: Path) -> Path:
+    path = tmp_path / "pi-ager.tft"
+    path.write_bytes(random.Random(7).randbytes(3 * 4096 + 1000))
+    return path
+
+
+def test_firmware_upload_like_piager(virtual_time: VirtualTime, firmware: Path) -> None:
+    devices: list[FakeNextion] = []
+
+    def device() -> FakeNextion:
+        devices.append(FakeNextion())
+        return devices[-1]
+
+    session, _ = compare(virtual_time, device, [("connect",), ("upload", firmware, 115200)])
+    assert session.results == [("ok", None), ("ok", None)]
+    data = firmware.read_bytes()
+    assert devices[0].firmware == devices[1].firmware == data
+    assert [entry for entry in session.log if entry[0] == 9600][-4:] == [
+        (9600, b"sleep=0" + EOL),
+        (9600, b"usup=1" + EOL),
+        (9600, b"ussp=0" + EOL),
+        (9600, b"whmi-wri %d,115200,0" % len(data) + EOL),
+    ]
+    assert [len(chunk) for baud, chunk in session.log if baud == 115200] == [4096] * 3 + [1000]
+    assert devices[1].baud_open is None  # the port is closed, connect finds the display again
+
+
+def test_firmware_upload_reports_progress(virtual_time: VirtualTime, firmware: Path) -> None:
+    progress: list[int] = []
+    session, _ = virtual_time.run(
+        run_reifeos(FakeNextion(), [("connect",), ("upload", firmware, 57600)], progress=progress)
+    )
+    assert session.results[-1] == ("ok", None)
+    assert progress == [4096, 8192, 12288, 13288]
+
+
+@pytest.mark.parametrize(
+    ("answers", "message"),
+    [
+        ([b""], "Das Display nimmt die Firmware nicht an (keine Antwort)."),
+        ([b"\x1a\xff\xff\xff"], "Das Display nimmt die Firmware nicht an (Antwort 1affffff)."),
+        ([b"\x05", b"\x05", b""], "Das Display hat nach 8192 Bytes abgebrochen (keine Antwort)."),
+    ],
+)
+def test_firmware_upload_problems(
+    virtual_time: VirtualTime, firmware: Path, answers: list[bytes], message: str
+) -> None:
+    device = FakeNextion(upload_answers=list(answers))
+    session, _ = virtual_time.run(run_reifeos(device, [("connect",), ("upload", firmware, 115200)]))
+    assert session.results[-1] == ("error", "UploadFailedError", message)
+    assert device.baud_open is None
+
+
+def test_firmware_upload_needs_a_connection(firmware: Path) -> None:
+    client = NextionClient("/dev/serial0", 9600)
+
+    async def run() -> None:
+        with firmware.open("rb") as file, pytest.raises(ConnectionFailedError):
+            await client.upload_firmware(file, 100)
+        with pytest.raises(ValueError, match="1200"):
+            await client.upload_firmware(io.BytesIO(b"x"), 1, upload_baud=1200)
+
+    asyncio.run(run())

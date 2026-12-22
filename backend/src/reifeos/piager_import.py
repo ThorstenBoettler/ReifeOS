@@ -23,8 +23,11 @@ What is taken over:
 * **History**: measurements (``all_sensors``), weights (``all_scales``) and relay
   changes (``*_status``), only into a database without history of its own.
 
-Credentials (mail, Pushover, Telegram, MQTT, NFS) are deliberately **not** imported;
-from step 3.4 on they live in a file only the service can read.
+* **Backup**: where Pi-Ager stored its backups (``config_nfs_backup``) becomes the
+  setting ``backup`` of the data backup (step 3.5).
+
+Credentials (mail, Pushover, Telegram, MQTT) are deliberately **not** imported; from
+step 3.4 on they live in a file only the service can read.
 
 Everything happens in one transaction: a failing import leaves the ReifeOS database
 exactly as it was.
@@ -35,6 +38,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from reifeos import backup
 from reifeos.control import settings as control_settings
 from reifeos.db import calibrations, program_runs, programs, settings
 from reifeos.db._common import JsonValue, now
@@ -58,7 +62,6 @@ CREDENTIAL_TABLES = (
     "config_pushover",
     "config_telegram",
     "config_mqtt",
-    "config_nfs_backup",
 )
 
 # parameter tables stored as a list of rows
@@ -176,6 +179,8 @@ def import_piager(
         _import_settings(conn, source, tables, config, report, timestamp, program_ids, path)
         _import_program_run(conn, source, tables, config, program_ids, incomplete, report)
         _import_calibrations(conn, source, tables, config, report, timestamp)
+        if "config_nfs_backup" in tables:
+            _import_backup(conn, _rows(source, "config_nfs_backup"), report, timestamp)
         if history:
             _import_history(conn, source, tables, config, report)
         skipped = [t for t in CREDENTIAL_TABLES if t in tables]
@@ -404,6 +409,18 @@ def _import_settings(
     offsets = control_settings.humidity_offsets_from_piager(values)
     control_settings.save_humidity_offsets(conn, offsets, timestamp)
     report.calibrations.extend(sorted(offsets))
+
+
+def _import_backup(
+    conn: sqlite3.Connection, rows: list[dict[str, JsonValue]], report: ImportReport, ts: int
+) -> None:
+    """Where Pi-Ager stored its backups (``config_nfs_backup``), for ReifeOS' data backup."""
+    value, warning = backup.from_piager(rows)
+    if warning:
+        report.warnings.append(warning)
+    if value is not None:
+        settings.save(conn, {backup.BACKUP_KEY: value.model_dump(mode="json")}, ts)
+        report.settings = sorted({*report.settings, backup.BACKUP_KEY})
 
 
 def _mithermometer_hint(device: JsonValue) -> str:

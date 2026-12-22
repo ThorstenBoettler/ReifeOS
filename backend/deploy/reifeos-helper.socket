@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Socket des ReifeOS-Systemhelfers (Schritt 3.5). Nur root und die Gruppe reifeos, also der
+# Kerndienst, dürfen ihn öffnen. Die erste Anfrage startet reifeos-helper.service.
+# deploy/install.sh installiert die Unit nach /etc/systemd/system/ und schaltet sie ein.
+
+[Unit]
+Description=ReifeOS: Systemhelfer (Socket)
+Documentation=https://github.com/ThorstenBoettler/ReifeOS
+
+[Socket]
+ListenStream=/run/reifeos-helper.sock
+SocketUser=root
+SocketGroup=reifeos
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

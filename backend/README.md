@@ -38,6 +38,11 @@ der Pi braucht dafür Internet.
 - Dienst: [`deploy/reifeos.service`](deploy/reifeos.service), läuft als Benutzer `reifeos`,
   wird nach einem Absturz und bei hängender Ereignisschleife (Watchdog, 30 s) neu gestartet
 - Logs: `journalctl -u reifeos` (nur Warnungen und Fehler: `journalctl -u reifeos -p warning`)
+- Systemhelfer: [`deploy/reifeos-helper.socket`](deploy/reifeos-helper.socket) und
+  [`deploy/reifeos-helper.service`](deploy/reifeos-helper.service), Logs mit
+  `journalctl -u reifeos-helper`. Für das Backup installiert `install.sh` das Paket
+  `nfs-common`, falls es fehlt. Einen sudo-Eintrag für `reifeos` braucht es nicht; findet
+  `install.sh` doch einen, warnt es.
 
 ## Relais von Hand schalten
 
@@ -706,6 +711,90 @@ Ereignisse hebt es solange auf (QoS 1, höchstens 100). Die Testnachricht geht a
   (paho-mqtt mit eigenem Thread). Die Mail- und HTTP-Module (etwa 1 MB) lädt der Dienst
   erst, wenn eine Nachricht hinausgeht.
 
+### Systemhelfer: Netzwerk, Uhr, Neustart, Backup, Display-Firmware (Schritt 3.5)
+
+Manches darf nur root: WLAN einrichten, die Uhr stellen, den Pi neu starten, ein
+NFS-Laufwerk einhängen. Pi-Ager erlaubt dafür dem Webserver per sudo ein Skript, das
+seine Eingaben ungeprüft an die Shell gibt. In ReifeOS hat der Dienst weder sudo noch
+Root-Rechte (seine Unit hat `NoNewPrivileges=yes`, sudo ginge also gar nicht). Diese
+Aufgaben erledigt ein eigener kleiner Helfer, `reifeos-helper` (`src/reifeos/helper/`):
+
+- Er läuft als root, startet erst bei der ersten Anfrage über den Socket
+  `/run/reifeos-helper.sock` (systemd, [`deploy/reifeos-helper.socket`](deploy/reifeos-helper.socket))
+  und beendet sich nach 60 s ohne Anfrage. Öffnen dürfen den Socket nur root und die
+  Gruppe `reifeos`; der Helfer prüft zusätzlich, wer fragt.
+- Er kennt nur feste Aktionen und prüft jede Eingabe selbst (WLAN-Name, Passwort, Land,
+  Zeitzone, Freigabe, Mount-Optionen aus einer festen Liste). Programme startet er ohne
+  Shell; Passwörter stehen nie auf einer Befehlszeile, sondern in den Profilen von
+  NetworkManager (nur für root lesbar). Dateien bekommt er als offenen Dateideskriptor,
+  nie als Pfad.
+- Immer nur eine Änderung zugleich. Was die Verbindung kappt (WLAN wechseln, Hotspot,
+  Neustart), beantwortet er zuerst und tut es dann.
+- [`deploy/reifeos-helper.service`](deploy/reifeos-helper.service) gibt ihm nur die
+  Fähigkeiten, die er braucht (einhängen, WLAN-Land, Port unter 1024 für NFS), das
+  Dateisystem nur lesend außer den NetworkManager-Profilen und dem, was `raspi-config`
+  für das WLAN-Land schreibt. Das NFS-Laufwerk ist nur für ihn eingehängt.
+
+Ohne Helfer (am PC mit dem Simulator) antworten die Endpunkte mit 503. Fehler des Systems
+kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht“ als 409.
+
+| Endpunkt | wofür |
+| --- | --- |
+| `GET /api/system/network` | WLAN, Hotspot, Ethernet, gespeicherte WLANs, WLAN-Land, letzter Wechsel |
+| `POST /api/system/network/scan` | WLANs in der Nähe (nicht, während der Hotspot läuft) |
+| `PUT /api/system/network/wifi` | mit einem WLAN verbinden: `ssid`, `password`, `country` (`DE`), `hidden` |
+| `DELETE /api/system/network/wifi/{name}` | gespeichertes WLAN vergessen |
+| `PUT /api/system/network/hotspot` | Name und Passwort des Hotspots |
+| `POST /api/system/network/hotspot/start`, `.../stop` | Hotspot ein und aus |
+| `GET`, `PUT /api/system/time` | Uhrzeit (Unix-Sekunden), nur ohne Zeit aus dem Internet |
+| `GET /api/system/time/zones`, `PUT /api/system/time/zone` | Zeitzone |
+| `POST /api/system/reboot`, `POST /api/system/poweroff` | Neustart, Herunterfahren (nach 2 s) |
+| `GET`, `PUT`, `POST /api/system/backup` | Backup einrichten, Stand, jetzt sichern |
+| `GET`, `PUT /api/display/firmware` | Display-Firmware aufspielen, Fortschritt |
+
+**WLAN wechseln** antwortet sofort mit 202, denn die Verbindung, über die die Antwort
+käme, ist danach vielleicht weg. Eine Sekunde später schaltet NetworkManager um und wartet
+bis 45 s. Klappt es nicht (falsches Passwort, nicht in Reichweite), stellt der Helfer das
+alte Profil wieder her und verbindet sich wie vorher. Das Ergebnis steht danach unter
+`last_change` in `GET /api/system/network`.
+
+**Hotspot:** Der Pi macht ein eigenes WLAN auf (WPA2, Kanal 6) und ist darin unter
+`10.42.0.1` zu erreichen, etwa um ihn ohne Heimnetz einzurichten. Pi-Ager betreibt dafür ein
+zweites, virtuelles WLAN-Gerät neben dem normalen, mit Wachhund-Skripten, weil das
+wackelig läuft. Hier verlässt der Pi für den Hotspot sein WLAN (`stop` oder ein Neustart
+bringen es zurück). Dass er den Hotspot von selbst öffnet, wenn kein WLAN erreichbar ist,
+und eine Anmeldeseite darin kommen mit der Inbetriebnahme (Phase 5).
+
+**Uhr:** Der Pi hat keine Uhr mit Batterie. Ohne Internet kann der Browser seine Zeit
+schicken (`{"time": 1766400000}`); solange die Uhr über das Internet gestellt wird, lehnt
+der Helfer das ab (409).
+
+**Backup** (entschieden am 22.12.2026: nur die Daten, im laufenden Betrieb): eine Datei
+`<Name>_JJJJ-MM-TT-HHMMSS.tar.gz` auf einer NFS-Freigabe mit einer geprüften Kopie der
+Datenbank (SQLite-Backup, die Regelung läuft weiter), der Konfiguration
+`/etc/reifeos/reifeos.toml`, den Zugangsdaten `credentials.json` und einer kleinen
+Beschreibung (`manifest.json`). Weil die Zugangsdaten mit drin sind, sollte die Freigabe
+nicht für alle im Netz lesbar sein. Pi-Ager kopiert dagegen die ganze SD-Karte mit `dd` und
+hält dafür stundenlang die Regelung an. Einstellungen in `PUT /api/system/backup`: `share`
+(`192.168.1.10:/volume1/backup`), `options` (Standard `soft`; `nosuid,nodev,noexec` gelten
+immer, ohne `nfsvers` NFS-Version 3 wie bei Pi-Ager), `name` (sonst `ReifeOS-<Hostname>`),
+`keep` (3: so viele Backups bleiben, ältere löscht der Helfer). Der Pi-Ager-Import übernimmt
+die Freigabe aus `config_nfs_backup`. Die Archivdatei entsteht zuerst im Datenordner und
+wird danach gelöscht; dafür prüft der Dienst vorher den freien Platz. Auf der Freigabe heißt
+sie bis zum Schluss `.<Name>.part` und wird erst umbenannt, wenn sie ganz angekommen ist.
+Das Ergebnis kommt als Ereignis `backup_finished` oder `backup_failed` und lässt sich wie
+jedes andere melden.
+
+**Display-Firmware** braucht keinen Helfer: Der Dienst besitzt die serielle Schnittstelle
+ohnehin. `PUT /api/display/firmware` nimmt die Datei als Inhalt der Anfrage, eine `.tft` für
+das Modell des Displays oder eine `.zip` mit genau einer `.tft` wie Pi-Agers `pi-ager.zip`
+(höchstens 16 MB; Pi-Agers Dateien liegen unter `var/www/nextion/<Modell>/`). Die
+Übertragung ist die von Pi-Ager (`whmi-wri`, 115200 Baud, 4096 Bytes je Bestätigung); die
+Seiten des Displays warten so lange, danach sucht der Dienst das Display wieder und zeigt
+die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
+`display_firmware_finished` oder `display_firmware_failed`. Mit curl:
+`curl -b cookies.txt -T pi-ager.tft http://reifeos-test.local:8080/api/display/firmware`.
+
 Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
 (Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
@@ -718,13 +807,16 @@ zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |
 | `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
+| `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
+| `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |
+| `firmware.py` | Display-Firmware aus dem Browser annehmen und aufspielen |
 | `cabinet.py` | was Display und API vom Dienst sehen und ändern dürfen: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte, Einstellungen und Kalibrierungen im laufenden Betrieb |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
 | `piager_import.py` | `reifeos import-piager`: Übernahme aus einer Kopie der Pi-Ager-Datenbank |

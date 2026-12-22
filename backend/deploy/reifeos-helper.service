@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ReifeOS-Systemhelfer (Schritt 3.5): erledigt für den Kerndienst die wenigen Aufgaben, die
+# root brauchen (WLAN und Hotspot über NetworkManager, Uhrzeit, Neustart, Backup auf ein
+# NFS-Laufwerk). Er kennt nur feste Aktionen und prüft jede Eingabe selbst. So braucht der
+# Kerndienst weder sudo noch Root-Rechte. Startet bei Bedarf über reifeos-helper.socket
+# und beendet sich nach 60 s ohne Anfrage.
+# deploy/install.sh installiert die Unit nach /etc/systemd/system/.
+
+[Unit]
+Description=ReifeOS: Systemhelfer
+Documentation=https://github.com/ThorstenBoettler/ReifeOS
+Requires=reifeos-helper.socket
+After=reifeos-helper.socket network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/reifeos/venv/bin/reifeos-helper --user reifeos
+User=root
+Group=root
+Environment=PYTHONUNBUFFERED=1
+# Ergebnis des letzten WLAN-Wechsels: bleibt erhalten, wenn sich der Helfer beendet
+RuntimeDirectory=reifeos-helper
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+
+# Härtung: root, aber nur mit den Fähigkeiten, die die Aufgaben brauchen.
+# CAP_SYS_ADMIN: NFS einhängen; CAP_NET_ADMIN: WLAN-Land (iw reg set, rfkill);
+# CAP_NET_BIND_SERVICE: mount.nfs fragt den NFS-Server von einem Port unter 1024 aus.
+# Uhr, Zeitzone und Neustart erledigen timedated und systemd über D-Bus.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+# Das NFS-Laufwerk ist nur für den Helfer eingehängt, nicht im übrigen System.
+PrivateMounts=yes
+ProtectSystem=strict
+# NetworkManager-Profile; raspi-config schreibt das WLAN-Land in cmdline.txt und
+# schaltet WLAN in rfkill und im NetworkManager-Zustand ein.
+ReadWritePaths=-/etc/NetworkManager/system-connections -/boot/firmware
+ReadWritePaths=-/var/lib/systemd/rfkill -/var/lib/NetworkManager
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+# Bewusst kein ProtectClock und kein DevicePolicy: rfkill braucht /dev/rfkill.
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native

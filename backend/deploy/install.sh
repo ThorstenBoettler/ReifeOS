@@ -18,6 +18,9 @@
 #   - systemd-Unit reifeos.service, aktiviert und (neu) gestartet
 #   - reifeos-poweroff.path/.service: fährt den Pi herunter, wenn der Dienst es anfordert
 #     (USV-Akku schwach), ohne dass der Dienst Root-Rechte braucht
+#   - reifeos-helper.socket/.service: der Systemhelfer für WLAN, Hotspot, Uhrzeit, Neustart
+#     und Backup auf ein NFS-Laufwerk (Schritt 3.5), dazu nfs-common, falls es fehlt.
+#     Der Dienst selbst bekommt keinen sudo-Eintrag; findet das Skript doch einen, warnt es.
 #
 # Mehrfaches Ausführen ist gefahrlos und aktualisiert die Installation.
 
@@ -54,7 +57,8 @@ done
 [[ $EUID -eq 0 ]] || die "bitte mit sudo ausführen"
 [[ -n "$wheel" && -f "$wheel" ]] || die "ReifeOS-Paket (.whl) fehlt"
 [[ -z "$requirements" || -f "$requirements" ]] || die "$requirements nicht gefunden"
-for file in reifeos.service reifeos-poweroff.path reifeos-poweroff.service reifeos.toml; do
+for file in reifeos.service reifeos-poweroff.path reifeos-poweroff.service \
+    reifeos-helper.socket reifeos-helper.service reifeos.toml; do
     [[ -f "$here/$file" ]] || die "$here/$file fehlt"
 done
 
@@ -93,6 +97,13 @@ fi
 for group in "${HARDWARE_GROUPS[@]}"; do
     getent group "$group" > /dev/null || die "Gruppe $group fehlt. Ist das Raspberry Pi OS?"
 done
+
+# mount.nfs for the backup on a NFS share (step 3.5)
+if [[ ! -x /usr/sbin/mount.nfs && ! -x /sbin/mount.nfs ]]; then
+    info "Installiere nfs-common (Backup auf ein NFS-Laufwerk)"
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends nfs-common
+fi
 
 # --- Benutzer --------------------------------------------------------------------------
 
@@ -151,9 +162,24 @@ fi
 
 install -m 0644 "$here/reifeos.service" "$UNIT"
 install -m 0644 "$here/reifeos-poweroff.path" "$here/reifeos-poweroff.service" /etc/systemd/system/
+install -m 0644 "$here/reifeos-helper.socket" "$here/reifeos-helper.service" /etc/systemd/system/
 systemctl daemon-reload || true
 systemctl enable reifeos.service
 systemctl enable --now reifeos-poweroff.path
+systemctl enable --now reifeos-helper.socket
+# A helper that is still running has the old code; the next request starts the new one.
+systemctl stop reifeos-helper.service || true
+
+# The service gets everything that needs root from the helper. A sudo entry is not needed
+# (and does not work anyway: the unit has NoNewPrivileges=yes).
+sudo_rules=""
+if command -v sudo > /dev/null; then
+    sudo_rules="$(LC_ALL=C sudo -l -U "$SERVICE_USER" 2> /dev/null || true)"
+fi
+if [[ "$sudo_rules" == *"may run the following"* ]]; then
+    echo "Warnung: $SERVICE_USER hat einen sudo-Eintrag. ReifeOS braucht keinen, bitte" \
+        "entfernen (sudo -l -U $SERVICE_USER zeigt ihn, meist in /etc/sudoers.d/)." >&2
+fi
 
 if [[ $start -eq 1 ]]; then
     info "Starte reifeos.service neu"

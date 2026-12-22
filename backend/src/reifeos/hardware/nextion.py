@@ -25,9 +25,18 @@ As in Pi-Ager, ``set`` does nothing while the display sleeps (except ``sleep`` i
 the display would wake up from it. Pi-Ager kept those values for after the wake-up,
 but the code for it is switched off; the page logic writes everything again anyway.
 
-Not taken over: the firmware upload (``upload_firmware``), which comes with the system
-service of step 3.5 (the display keeps its firmware until then), and ``sleep()``,
-``wakeup()``, ``dim()``, which Pi-Ager does not use. Small differences, all where
+:meth:`NextionClient.upload_firmware` sends new firmware (a ``.tft`` file) like Pi-Ager's
+``upload_firmware`` (step 3.5): wake the display, ``whmi-wri size,baud,0``, open the port
+again at the upload speed, wait for ``0x05``, then 4096 bytes at a time, each answered
+with ``0x05``. Afterwards the display starts the new firmware and the port is closed;
+:meth:`NextionClient.connect` finds the display again. Unlike Pi-Ager it sends
+``usup``/``ussp`` even if it thought the display was asleep (Pi-Ager skips them then),
+waits until the upload instruction is out before it closes the port, reads the answers
+byte by byte instead of as whatever piece arrives, and checks that the whole file went
+out.
+
+Not taken over: ``sleep()``, ``wakeup()``, ``dim()``, which Pi-Ager does not use. Small
+differences, all where
 Pi-Ager would fail: a wrong answer to ``connect`` counts as no answer (Pi-Ager takes it
 and then fails reading the model from it), unknown characters are replaced instead of
 raising an error, touch coordinates are read in the display's byte order, and a display
@@ -45,7 +54,7 @@ import struct
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Any, Final
+from typing import Any, BinaryIO, Final
 
 from reifeos.hardware.serial import BAUDRATES, Port, PortOpener, SerialPort
 
@@ -61,6 +70,15 @@ WAKE_UP_TEXT: Final = "DRAKJHSUYDGBNCJHGJKSHBDN"
 """Ends the "active protocol reparse" mode, Pi-Ager sends it before ``connect``."""
 CONNECT_MESSAGES: Final = (b"connect", b"\xff\xffconnect")
 """The usual ``connect``, then the same to the broadcast address 65535."""
+UPLOAD_BAUDRATE: Final = 115200
+"""Speed of a firmware upload (Pi-Ager ``piager_upload_firmware.py --upload_baud``)."""
+UPLOAD_CHUNK: Final = 4096
+"""The display confirms every 4096 bytes of a firmware upload."""
+UPLOAD_ACK: Final = 0x05
+UPLOAD_READY_S: Final = 1.0
+"""Seconds the display may take to be ready for the firmware (Pi-Ager: 1 s)."""
+WAKE_UP_S: Final = 0.15
+"""Pi-Ager waits this long after waking the display for the upload."""
 
 PACKET_LENGTHS: Final = {
     0x00: 6,  # Nextion startup
@@ -138,6 +156,10 @@ class CommandFailedError(NextionError):
 
 class CommandTimeoutError(NextionError):
     pass
+
+
+class UploadFailedError(NextionError):
+    """The firmware upload went wrong (the text is for people, in German)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,6 +281,38 @@ def connect_delay(baudrate: int) -> float:
     return (1000000 / baudrate + 30) / 1000
 
 
+def transfer_s(size: int, baudrate: int) -> float:
+    """Seconds it takes to send ``size`` bytes: ten bits each (8N1)."""
+    return size * 10 / baudrate
+
+
+class RawReader:
+    """The display's answers during a firmware upload: single bytes, no 0xFF at the end."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+        self._arrived = asyncio.Event()
+
+    def feed(self, data: bytes) -> None:
+        self._buffer += data
+        self._arrived.set()
+
+    async def read_byte(self, wait_s: float) -> int:
+        """The next byte; ``TimeoutError`` if none comes within ``wait_s``."""
+        async with asyncio.timeout(wait_s):
+            while not self._buffer:
+                self._arrived.clear()
+                await self._arrived.wait()
+        byte = self._buffer[0]
+        del self._buffer[0]
+        return byte
+
+    def rest(self) -> bytes:
+        rest = bytes(self._buffer)
+        self._buffer.clear()
+        return rest
+
+
 class NextionClient:
     """The connection to the display (Pi-Ager ``pi_ager_nextion.client.Nextion``)."""
 
@@ -285,6 +339,8 @@ class NextionClient:
         self._command_lock = asyncio.Lock()
         self._sleeping = True
         self._background: set[asyncio.Task[None]] = set()
+        self._raw: RawReader | None = None
+        """Set while a firmware upload runs: what arrives goes here unparsed."""
 
     @property
     def sleeping(self) -> bool:
@@ -397,6 +453,10 @@ class NextionClient:
     # --- receiving ----------------------------------------------------------------------
 
     def _data_received(self, data: bytes) -> None:
+        if self._raw is not None:
+            logger.debug("received: %s", binascii.hexlify(data))
+            self._raw.feed(data)
+            return
         for packet in self._reader.feed(data):
             if is_event(packet):
                 self._handle_event(packet)
@@ -529,3 +589,95 @@ class NextionClient:
         if last_exception is not None:
             raise last_exception
         return None  # pragma: no cover - only after a failed reconnect, which keeps the timeout
+
+    # --- firmware -----------------------------------------------------------------------
+
+    async def upload_firmware(
+        self,
+        file: BinaryIO,
+        size: int,
+        upload_baud: int = UPLOAD_BAUDRATE,
+        progress: Callable[[int], None] | None = None,
+    ) -> None:
+        """Send ``size`` bytes of firmware from ``file`` (Pi-Ager ``upload_firmware``).
+
+        ``progress`` gets the bytes sent so far after every confirmed piece. Raises
+        :class:`UploadFailedError`, or another :class:`NextionError` if the display does
+        not wake up. Either way the port is closed afterwards; the display needs a few
+        seconds before :meth:`connect` finds it again.
+        """
+        if upload_baud not in BAUDRATES:
+            raise ValueError(f"Baudrate {upload_baud} wird nicht unterstützt")
+        if size <= 0:
+            raise UploadFailedError("Die Firmware-Datei ist leer.")
+        if self._port is None:
+            raise ConnectionFailedError("The display is not connected")
+        async with self._command_lock:
+            try:
+                await self._upload(file, size, upload_baud, progress)
+            finally:
+                self._raw = None
+                self.close()
+
+    async def _upload(
+        self,
+        file: BinaryIO,
+        size: int,
+        upload_baud: int,
+        progress: Callable[[int], None] | None,
+    ) -> None:
+        logger.info("About to upload %d bytes", size)
+        baudrate = self.baudrate or upload_baud
+        await self._command("sleep=0")
+        self._sleeping = False
+        await asyncio.sleep(WAKE_UP_S)
+        try:
+            await self._command("usup=1")
+            await self._command("ussp=0")
+        except CommandFailedError as exc:
+            logger.warning("Additional sleep configuration failed: %s", exc)
+
+        command = f"whmi-wri {size},{upload_baud},0"
+        self.write_command(command)
+        # the instruction has to be out before the port closes
+        await asyncio.sleep(transfer_s(len(command) + len(EOL), baudrate) + 0.05)
+        logger.info("Reconnecting at new baud rate: %d", upload_baud)
+        self.close()
+        raw = self._raw = RawReader()
+        try:
+            self._port = self._open_port(self.path, upload_baud, self._data_received)
+        except OSError as exc:
+            raise UploadFailedError(f"Die Schnittstelle ließ sich nicht öffnen: {exc}") from exc
+        await self._expect_ack(raw, UPLOAD_READY_S, "nimmt die Firmware nicht an")
+        logger.info("Device is ready to accept upload")
+
+        sent = 0
+        reported = -1
+        while chunk := file.read(UPLOAD_CHUNK):
+            if self._port is None:  # pragma: no cover - only if the port went away
+                raise UploadFailedError("Die Verbindung zum Display ist abgerissen.")
+            self._port.write(chunk)
+            # Pi-Ager: twelve bits per byte at the display's usual speed, plus a second
+            wait = len(chunk) * 12 / baudrate + 1
+            await self._expect_ack(raw, wait, f"hat nach {sent + len(chunk)} Bytes abgebrochen")
+            sent += len(chunk)
+            if progress is not None:
+                progress(sent)
+            percent = sent * 100 // size
+            if percent // 10 != reported // 10:
+                reported = percent
+                logger.info("Uploaded: %d %%", percent)
+        if sent != size:
+            raise UploadFailedError(
+                f"Die Datei war kürzer als angekündigt ({sent} von {size} Bytes)."
+            )
+        logger.info("Successfully uploaded %d bytes", sent)
+
+    async def _expect_ack(self, raw: RawReader, wait_s: float, problem: str) -> None:
+        try:
+            answer = await raw.read_byte(wait_s)
+        except TimeoutError:
+            raise UploadFailedError(f"Das Display {problem} (keine Antwort).") from None
+        if answer != UPLOAD_ACK:
+            rest = binascii.hexlify(bytes([answer]) + raw.rest()).decode()
+            raise UploadFailedError(f"Das Display {problem} (Antwort {rest}).")

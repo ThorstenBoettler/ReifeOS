@@ -49,6 +49,10 @@ does not end the handling of all further buttons; the display's own model shows 
 info page instead of the configured type; WLAN name and IP address are asked for every
 15 s instead of every 3 s; without a display at the start the service tries again every
 minute (Pi-Ager only at its next start).
+
+New firmware for the display (step 3.5, :meth:`NextionDisplay.upload_firmware`): the pages
+pause while it goes over, then the service looks for the display again and shows the main
+page, as after its own start.
 """
 
 import asyncio
@@ -58,7 +62,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, IntEnum, auto
 from pathlib import Path
-from typing import Final, Protocol
+from typing import BinaryIO, Final, Protocol
 
 from reifeos.control.settings import (
     SETPOINT_HUMIDITY_MAX,
@@ -94,6 +98,10 @@ NETWORK_REFRESH_S: Final = 15.0
 """WLAN name and IP address are asked for again after this time."""
 OFFLINE_TIMEOUT_S: Final = 2.0
 """At most this long for the offline page when the service stops."""
+FIRMWARE_RESTART_S: Final = 5.0
+"""After new firmware the display starts again: look for it every 5 s ..."""
+FIRMWARE_CONNECT_ATTEMPTS: Final = 12
+"""... for a minute at most; afterwards each instruction looks for it again."""
 COMMAND_TIMEOUT_S = 2.0
 """At most this long for ``iwgetid``, ``iw`` and ``hostname``."""
 NO_VALUE: Final = "--.-"
@@ -265,6 +273,14 @@ class Connection(DisplayClient, Protocol):
     async def connect(self) -> DisplayInfo: ...
 
     def shutdown(self) -> None: ...
+
+    async def upload_firmware(
+        self,
+        file: BinaryIO,
+        size: int,
+        upload_baud: int = ...,
+        progress: Callable[[int], None] | None = None,
+    ) -> None: ...
 
 
 type ConnectionFactory = Callable[[EventHandler], Connection]
@@ -665,13 +681,59 @@ class NextionDisplay:
         self._open_port = open_port
         self._connection_factory = connection_factory or self._nextion_client
         self.pages: DisplayPages | None = None
+        self._client: Connection | None = None
+        self._io = asyncio.Lock()
+        """Held by the pages for each step, and by a firmware upload all along."""
+
+    @property
+    def connected(self) -> bool:
+        """The display answered and the pages run (only then can firmware go over)."""
+        return self._client is not None and self.pages is not None
+
+    @property
+    def info(self) -> DisplayInfo | None:
+        """Model and firmware the display reported when connecting."""
+        return self._client.info if self._client is not None else None
+
+    async def upload_firmware(
+        self, file: BinaryIO, size: int, progress: Callable[[int], None]
+    ) -> None:
+        """Send new firmware to the display; the pages wait meanwhile (step 3.5).
+
+        Raises :class:`NextionError`. Either way it looks for the display again
+        afterwards and starts the pages anew once it answers.
+        """
+        client, pages = self._client, self.pages
+        if client is None or pages is None:
+            raise ConnectionFailedError("Es ist kein Display verbunden.")
+        async with self._io:
+            try:
+                await client.upload_firmware(file, size, progress=progress)
+            finally:
+                await self._start_again(client, pages)
+
+    async def _start_again(self, client: Connection, pages: "DisplayPages") -> None:
+        problem: NextionError | None = None
+        for _ in range(FIRMWARE_CONNECT_ATTEMPTS):
+            await asyncio.sleep(FIRMWARE_RESTART_S)
+            if self._client is not client:
+                return  # the service stopped the display meanwhile
+            try:
+                info = await client.connect()
+                await pages.start()
+            except NextionError as exc:
+                problem = exc
+                continue
+            logger.info("Display answers again, firmware %s", info.firmware)
+            return
+        logger.warning("Display not found again after the firmware upload: %s", problem)
 
     def _nextion_client(self, on_event: EventHandler) -> Connection:
         return NextionClient(self.port, self.baudrate, on_event=on_event, open_port=self._open_port)
 
     async def run(self, cabinet: DisplayCabinet) -> None:
         events: asyncio.Queue[Event] = asyncio.Queue()
-        client = await self._connect(events)
+        client = self._client = await self._connect(events)
         pages = self.pages = DisplayPages(
             client,
             cabinet,
@@ -680,7 +742,8 @@ class NextionDisplay:
             system=self.system,
         )
         try:
-            await pages.start()
+            async with self._io:
+                await pages.start()
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(self._handle_events(pages, events), name="display_buttons")
                 tasks.create_task(self._refresh(pages), name="display_refresh")
@@ -689,6 +752,7 @@ class NextionDisplay:
                 await asyncio.wait_for(pages.show_offline(), OFFLINE_TIMEOUT_S)
             raise
         finally:
+            self._client = None
             pages.stop()
             client.shutdown()
 
@@ -719,7 +783,8 @@ class NextionDisplay:
         while True:
             event = await events.get()
             try:
-                await pages.handle(event)
+                async with self._io:
+                    await pages.handle(event)
             except NextionError as exc:
                 logger.warning("Display: %s not handled: %s", event, exc)
 
@@ -727,7 +792,8 @@ class NextionDisplay:
         failing = False
         while True:
             try:
-                await pages.refresh()
+                async with self._io:
+                    await pages.refresh()
             except NextionError as exc:
                 if not failing:
                     logger.warning("Display does not answer: %s", exc)
