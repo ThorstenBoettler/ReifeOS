@@ -1586,8 +1586,34 @@ Strom einmal weg war.
 Ohne Display am Test-Pi antwortet `GET /api/display/firmware` mit 503 „Es ist kein
 Nextion-Display eingerichtet.“ Mit Display (später, wie bei 2.10): `connected: true` und
 die Firmware-Nummer des Displays; die Pi-Ager-Datei für das Modell mit
-`curl -b cookies.txt -T pi-ager.tft …` schicken, das Display ist dann etwa eine Minute
-dunkel und zeigt danach die Hauptseite.
+`curl -b cookies.txt -T pi-ager.tft …` schicken, das Display ist dann je nach Modell 5 bis
+8 Minuten beschäftigt und zeigt danach die Hauptseite.
+
+### Eigenes Aussehen für das Display
+
+Geht nur mit einem echten Display (Modell mit K oder T im Namen, zum Beispiel NX3224K028).
+Der Weg ist am PC geprüft, aber noch auf keinem echten Display. Deshalb vorher bereitlegen,
+womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unveränderter
+`pi-ager.tft` für das Modell (siehe 2.10).
+
+1. Im Browser „Hardware“ > „Display“: Modell und „Aussehen: Pi-Ager“. Den Link
+   „pi-ager.tft für … herunterladen“ nehmen, die Datei auswählen, „Aussehen von ReifeOS“
+   lassen, „Aufs Display spielen“.
+2. Das Display zeigt den Fortschritt, 5 bis 8 Minuten lang. Danach kommt kurz das Logo auf
+   Schwarz, dann die Startseite mit den großen Zahlen. Im Browser steht „Aussehen: ReifeOS“.
+3. Alle vier Seiten und das Licht antippen. Trifft jeder Tipp die Taste, auf die du drückst?
+   Sind alle Farben richtig (Zahlen fast weiß, aktive Seite rötlich)? Baut sich eine Seite in
+   weniger als einer Sekunde auf?
+4. „Regelung“: + gedrückt halten, dann „Speichern“. „Anhalten“ fragt nach; nach 5 Sekunden
+   ohne zweiten Tipp steht wieder „Anhalten“ da.
+5. „Mehr“: den QR-Code mit dem Handy öffnen. Helligkeit und „Dunkel nach“ durchtippen.
+6. Eine Minute warten: Das Display wird dunkel. Die erste Berührung macht es nur hell.
+7. Dem Display kurz den Strom nehmen: Spätestens 10 Sekunden später ist die Seite wieder da.
+8. `sudo systemctl stop reifeos`: „ReifeOS ist beendet“. Danach wieder starten.
+
+Zurück zu Pi-Agers Aussehen: dieselbe Datei noch einmal, diesmal mit „Datei unverändert“.
+Zeigt das Display nach dem Aufspielen einen Fehler oder gar nichts, die vorbereitete
+microSD-Karte ins Display stecken und den Strom einmal aus- und einschalten.
 
 ### Speicher
 

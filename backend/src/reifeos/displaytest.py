@@ -4,7 +4,8 @@
 It opens the port set in ``[hardware]`` (``display_port``, ``display_baudrate``), finds
 the speed like the service does and prints what the display tells about itself. With
 ``--watch`` it then prints every touch, sleep and wake-up of the display until Ctrl+C,
-with what the button does in Pi-Ager's firmware. The pages do not change meanwhile:
+with what the button does in Pi-Ager's firmware or, with ReifeOS' own firmware, where
+it was touched. The pages do not change meanwhile:
 that is the service's work. While the service talks to the display, the port is busy
 (``sudo systemctl stop reifeos`` first).
 """
@@ -15,7 +16,16 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import TextIO
 
-from reifeos.display import BUTTONS, Action, Connection, ConnectionFactory, GoTo, Page
+from reifeos.display import (
+    BUTTONS,
+    Action,
+    Connection,
+    ConnectionFactory,
+    GoTo,
+    Page,
+    firmware_look,
+)
+from reifeos.display_firmware import CANVAS_PAGE, Look
 from reifeos.hardware.nextion import (
     ConnectionFailedError,
     Event,
@@ -24,6 +34,7 @@ from reifeos.hardware.nextion import (
     NextionClient,
     NextionError,
     Touch,
+    TouchCoordinate,
 )
 
 ACTIONS = {
@@ -31,6 +42,12 @@ ACTIONS = {
     Action.THEME: "anderes Aussehen (Kühlschrank/Steak)",
     Action.START_STOP: "Regelung starten/anhalten",
     Action.SAVE: "Sollwerte speichern",
+}
+
+LOOKS: dict[Look, str] = {
+    "reifeos": "ReifeOS",
+    "outdated": "ReifeOS (andere Version, bitte neu aufspielen)",
+    "pi_ager": "Pi-Ager",
 }
 
 
@@ -45,6 +62,8 @@ def button_text(page: int, button: int) -> str:
 
 
 def page_text(page: object) -> str:
+    if page == CANVAS_PAGE:
+        return f"{CANVAS_PAGE} (leer, dort zeichnet ReifeOS)"
     try:
         return f"{int(str(page))} ({Page(int(str(page))).name.lower()})"
     except ValueError:
@@ -58,6 +77,10 @@ def event_text(event: Event) -> str:
             return f"Seite {touch.page_id}, Taste {touch.component_id} losgelassen"
         what = button_text(touch.page_id, touch.component_id)
         return f"Seite {touch.page_id}, Taste {touch.component_id} gedrückt: {what}"
+    if isinstance(event.data, TouchCoordinate):
+        at = event.data
+        what = "Berührt" if at.touch_event else "Losgelassen"
+        return f"{what} bei {at.x}, {at.y}"
     texts = {
         EventType.AUTO_SLEEP: "Das Display schläft (nach 60 s ohne Berührung).",
         EventType.AUTO_WAKE: "Das Display ist aufgewacht.",
@@ -117,6 +140,7 @@ async def show(
         print(f"  Seriennummer:  {info.serial_number or '-'}", file=out)
         print(f"  Speicher:      {info.flash_size or '-'} Byte", file=out)
         try:
+            print(f"  Aussehen:      {LOOKS[await firmware_look(client)]}", file=out)
             page = await client.get("dp")
             print(f"  Seite:         {page_text(page)}", file=out)
         except NextionError as exc:

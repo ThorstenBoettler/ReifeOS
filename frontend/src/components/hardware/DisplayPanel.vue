@@ -1,16 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   The Nextion display (Pi-Ager's "Nextion Display Firmware"): which one answers, and new
-  firmware onto it, a .tft or Pi-Ager's .zip. The control keeps running meanwhile; only
-  the display is dark for a few minutes.
+  firmware onto it, a .tft or Pi-Ager's .zip. The service can put ReifeOS' own look into
+  Pi-Ager's file first. The control keeps running meanwhile; only the display is dark for
+  a few minutes.
 -->
 <script setup lang="ts">
-import { MonitorUp, Upload } from '@lucide/vue'
+import { Download, MonitorUp, Upload } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, ApiError, errorMessage, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
+import ChoiceGroup from '@/components/form/ChoiceGroup.vue'
 import ConfirmDialog from '@/components/form/ConfirmDialog.vue'
 import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import { useAction } from '@/components/form/useAction'
@@ -18,6 +20,12 @@ import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 
 type FirmwareOut = components['schemas']['FirmwareOut']
+
+/** Pi-Ager's firmware files, in the version ReifeOS is based on. */
+const PI_AGER_FILES =
+  'https://github.com/Tronje-the-Falconer/Pi-Ager/raw/9caf2931457e36588232a1ed21092db63a19e759/var/www/nextion'
+/** The models it has files for that can carry ReifeOS' look; the F models pack their pictures. */
+const CONVERTIBLE = ['NX3224K024', 'NX3224K028', 'NX3224T024', 'NX3224T028']
 
 const props = defineProps<{
   /** The [hardware] settings, to tell why the service has no display to ask. */
@@ -33,6 +41,7 @@ const state = ref<FirmwareOut | null>(null)
 const absent = ref(false)
 const problem = ref<string | null>(null)
 const file = ref<File | null>(null)
+const look = ref<'reifeos' | 'original'>('reifeos')
 const asking = ref(false)
 const upload = useAction()
 let poll: ReturnType<typeof setTimeout> | undefined
@@ -69,7 +78,7 @@ async function send(): Promise<void> {
   if (!chosen) return
   const done = await upload.run(async () => {
     // the file is the body itself; openapi-fetch would make JSON of it
-    const response = await fetch('/api/display/firmware', {
+    const response = await fetch(`/api/display/firmware?look=${look.value}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: chosen,
@@ -91,6 +100,22 @@ const absentText = computed(() =>
     ? t('hardware.display.simulated')
     : t('hardware.display.none'),
 )
+
+const looks = computed(() => [
+  { value: 'reifeos' as const, label: t('hardware.display.looks.reifeos') },
+  { value: 'original' as const, label: t('hardware.display.looks.original') },
+])
+
+/** `NX3224K028` from `NX3224K028_011R`. */
+const model = computed(() => state.value?.model?.split('_')[0] ?? '')
+const download = computed(() =>
+  CONVERTIBLE.includes(model.value) ? `${PI_AGER_FILES}/${model.value}/pi-ager.tft` : null,
+)
+const fileHint = computed(() => {
+  if (look.value === 'original') return t('hardware.display.fileHint')
+  if (/^NX\d+F/.test(model.value)) return t('hardware.display.notForF', { model: model.value })
+  return t('hardware.display.convertHint')
+})
 
 const percent = computed(() =>
   state.value && state.value.total > 0
@@ -134,18 +159,40 @@ const last = computed(() => {
             <dt>{{ t('hardware.display.firmware') }}</dt>
             <dd>{{ state.firmware }}</dd>
           </template>
+          <template v-if="state.look">
+            <dt>{{ t('hardware.display.look') }}</dt>
+            <dd data-test="display-look">{{ t(`hardware.display.lookNow.${state.look}`) }}</dd>
+          </template>
         </dl>
         <div v-if="state.running" class="progress" role="status">
           <progress :value="state.sent" :max="state.total" />
           <span>{{ t('hardware.display.sending', { percent }) }}</span>
         </div>
         <template v-else>
-          <label class="label" for="display-file">{{ t('hardware.display.file') }}</label>
+          <h3>{{ t('hardware.display.file') }}</h3>
+          <ChoiceGroup
+            v-model="look"
+            :label="t('hardware.display.look')"
+            :options="looks"
+            :disabled="!state.connected"
+          />
+          <p class="hint" data-test="display-hint">
+            {{ fileHint }}
+            <a
+              v-if="look === 'reifeos' && download"
+              :href="download"
+              target="_blank"
+              rel="noreferrer"
+              data-test="display-download"
+              ><Download aria-hidden="true" />{{ t('hardware.display.download', { model }) }}</a
+            >
+          </p>
           <div class="row">
             <input
               id="display-file"
               type="file"
               accept=".tft,.zip"
+              :aria-label="t('hardware.display.file')"
               class="file"
               :disabled="!state.connected"
               data-test="display-file"
@@ -162,7 +209,6 @@ const last = computed(() => {
               {{ t('hardware.display.upload') }}
             </button>
           </div>
-          <p class="hint">{{ t('hardware.display.fileHint') }}</p>
         </template>
         <OutcomeLine :outcome="upload.outcome.value" />
         <OutcomeLine :outcome="last" />
@@ -191,6 +237,22 @@ const last = computed(() => {
 
 .hint {
   margin: 0;
+}
+
+h3 {
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+
+a {
+  color: var(--accent);
+}
+
+a :deep(svg) {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 
 .facts {

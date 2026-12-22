@@ -305,6 +305,8 @@ export interface paths {
          * Neue Firmware aufs Display spielen
          * @description Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine `.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, wie die `pi-ager.zip` von Pi-Ager, höchstens 16 MB. Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis (`display_firmware_finished` oder `display_firmware_failed`).
          *
+         *     Mit `look=reifeos` bekommt Pi-Agers `pi-ager.tft` vorher das Aussehen von ReifeOS (Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe geht die Datei unverändert aufs Display.
+         *
          *     Mit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`
          */
         put: operations["put_display_firmware_api_display_firmware_put"];
@@ -1469,6 +1471,7 @@ export interface components {
             /** Firmware */
             firmware: string | null;
             last: components["schemas"]["LastUpload"] | null;
+            look: components["schemas"]["Look"] | null;
             /** Model */
             model: string | null;
             /** Running */
@@ -1670,6 +1673,8 @@ export interface components {
              */
             unit: "reifeos" | "helper";
         };
+        /** @enum {string} */
+        Look: "reifeos" | "outdated" | "pi_ager";
         /** MeasurementSeries */
         MeasurementSeries: {
             /** Bucket S */
@@ -1833,6 +1838,8 @@ export interface components {
             saved: components["schemas"]["SavedWifi"][];
             wifi: components["schemas"]["WifiState"] | null;
         };
+        /** @enum {string} */
+        NewLook: "reifeos" | "original";
         /**
          * NotificationSettings
          * @description Which events go to which channels (none in a new Pi-Ager); MQTT gets them all.
@@ -3153,7 +3160,10 @@ export interface operations {
     };
     put_display_firmware_api_display_firmware_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `reifeos`: Aussehen von ReifeOS einbauen, `original`: Datei wie sie ist */
+                look?: components["schemas"]["NewLook"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3194,7 +3204,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Keine brauchbare Datei (leer, ZIP ohne genau eine .tft). */
+            /** @description Keine brauchbare Datei (leer, ZIP ohne genau eine .tft, mit `look=reifeos` nicht die von Pi-Ager). */
             422: {
                 headers: {
                     [name: string]: unknown;

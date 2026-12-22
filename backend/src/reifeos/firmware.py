@@ -19,6 +19,11 @@ needed:
   shows how far it got, the result is the event ``display_firmware_finished`` or
   ``display_firmware_failed`` and stays in :attr:`DisplayFirmware.last`.
 
+With the look "reifeos" Pi-Ager's file first gets ReifeOS' own look
+(:mod:`reifeos.display_firmware`), on the Pi, before it goes to the display. So nobody
+needs the Nextion Editor, and ReifeOS need not bring the display's own program along,
+which belongs to Nextion.
+
 Unlike Pi-Ager the file need not have a certain name and the firmware is not kept on the
 Pi afterwards. Which file fits which display stays the person's choice, as in Pi-Ager:
 the ``.tft`` does not say for which model it is built.
@@ -31,10 +36,11 @@ import zipfile
 from collections.abc import AsyncIterable, Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, BinaryIO, Final, Protocol, runtime_checkable
+from typing import Any, BinaryIO, Final, Literal, Protocol, runtime_checkable
 
 from reifeos.backup import megabytes
 from reifeos.core.events import EventLog
+from reifeos.display_firmware import Look, NotConvertibleError, convert
 from reifeos.hardware.nextion import DisplayInfo, NextionError
 
 logger = logging.getLogger(__name__)
@@ -45,11 +51,16 @@ UPLOAD_NAME: Final = ".display-firmware.upload"
 """What arrives from the browser, in the data folder."""
 FIRMWARE_NAME: Final = ".display-firmware.tft"
 """The firmware ready to go to the display."""
+ORIGINAL_NAME: Final = ".display-firmware.original"
+"""Pi-Ager's firmware before it gets ReifeOS' look."""
 ZIP_MAGIC: Final = b"PK\x03\x04"
 COPY_CHUNK: Final = 64 * 1024
 STARTED_KIND: Final = "display_firmware_started"
 FINISHED_KIND: Final = "display_firmware_finished"
 FAILED_KIND: Final = "display_firmware_failed"
+
+type NewLook = Literal["reifeos", "original"]
+"""ReifeOS' look put into Pi-Ager's firmware, or the file just as it is."""
 
 
 class FirmwareError(Exception):
@@ -69,6 +80,11 @@ class FirmwareTarget(Protocol):
 
     @property
     def info(self) -> DisplayInfo | None: ...
+
+    @property
+    def look(self) -> Look | None:
+        """Whose firmware the display has now."""
+        ...
 
     async def upload_firmware(
         self, file: BinaryIO, size: int, progress: Callable[[int], None]
@@ -136,6 +152,21 @@ def _extract(upload: Path, target: Path) -> int:
     return size
 
 
+def prepare(upload: Path, work_dir: Path, look: NewLook) -> int:
+    """``upload`` as the firmware to send, with ``look``; returns its size in bytes."""
+    target = work_dir / FIRMWARE_NAME
+    if look == "original":
+        return unpack(upload, target)
+    original = work_dir / ORIGINAL_NAME
+    try:
+        unpack(upload, original)
+        return convert(original, target)
+    except NotConvertibleError as exc:
+        raise FirmwareError(str(exc)) from None
+    finally:
+        original.unlink(missing_ok=True)
+
+
 def too_large() -> str:
     """The refusal of a too large file."""
     return f"Die Firmware ist größer als {MAX_BYTES // (1024 * 1024)} MB."
@@ -175,7 +206,7 @@ class DisplayFirmware:
         if not self.target.connected:
             raise FirmwareError("Es ist kein Display verbunden.")
 
-    async def receive(self, chunks: AsyncIterable[bytes]) -> int:
+    async def receive(self, chunks: AsyncIterable[bytes], look: NewLook = "original") -> int:
         """Store what arrives as the firmware to send; returns its size in bytes."""
         self.check_ready()
         self._receiving = True
@@ -193,7 +224,7 @@ class DisplayFirmware:
                 await asyncio.to_thread(file.close)
             if size == 0:
                 raise FirmwareError("Es kam keine Datei an.")
-            return await asyncio.to_thread(unpack, upload, self.work_dir / FIRMWARE_NAME)
+            return await asyncio.to_thread(prepare, upload, self.work_dir, look)
         finally:
             self._receiving = False
             await asyncio.to_thread(upload.unlink, missing_ok=True)

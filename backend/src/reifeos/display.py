@@ -2,11 +2,15 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager),
 # Datei opt/pi-ager/pi_ager_cl_nextion.py, Commit 9caf293.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""The pages and buttons of the cabinet display, as in Pi-Ager (step 2.10).
+"""The cabinet display and, on Pi-Ager's firmware, its pages and buttons (step 2.10).
 
-The display keeps Pi-Ager's firmware, so ReifeOS has to fill the same fields and react
-to the same buttons as Pi-Ager's display thread (``cl_nextion``). The firmware has two
-looks ("themes"), each with its own pages:
+Which pages ReifeOS shows depends on the firmware in the display (:func:`firmware_look`):
+ReifeOS' own ones (:class:`reifeos.display_pages.ReifePages`) if it is the firmware from
+:mod:`reifeos.display_firmware`, otherwise Pi-Ager's (:class:`DisplayPages`).
+
+With Pi-Ager's firmware ReifeOS has to fill the same fields and react to the same buttons
+as Pi-Ager's display thread (``cl_nextion``). The firmware has two looks ("themes"), each
+with its own pages:
 
 ======================  =============  ============
 page                    fridge         steak
@@ -51,8 +55,8 @@ info page instead of the configured type; WLAN name and IP address are asked for
 minute (Pi-Ager only at its next start).
 
 New firmware for the display (step 3.5, :meth:`NextionDisplay.upload_firmware`): the pages
-pause while it goes over, then the service looks for the display again and shows the main
-page, as after its own start.
+pause while it goes over, then the service looks for the display again, sees which firmware
+it has now and shows the main page, as after its own start.
 """
 
 import asyncio
@@ -70,8 +74,11 @@ from reifeos.control.settings import (
     SETPOINT_TEMPERATURE_MAX,
     SETPOINT_TEMPERATURE_MIN,
 )
+from reifeos.display_firmware import LOOK, MARKER_VARIABLE, Look, marker
+from reifeos.display_pages import ReifePages
 from reifeos.hardware.interfaces import DisplayCabinet, Relay
 from reifeos.hardware.nextion import (
+    CommandFailedError,
     ConnectionFailedError,
     DisplayInfo,
     Event,
@@ -272,6 +279,8 @@ class Connection(DisplayClient, Protocol):
 
     async def connect(self) -> DisplayInfo: ...
 
+    async def change_baudrate(self, baudrate: int) -> None: ...
+
     def shutdown(self) -> None: ...
 
     async def upload_firmware(
@@ -285,6 +294,42 @@ class Connection(DisplayClient, Protocol):
 
 type ConnectionFactory = Callable[[EventHandler], Connection]
 """Makes a connection that hands the display's events to the handler."""
+
+
+async def firmware_look(client: DisplayClient) -> Look:
+    """Which firmware the display has, from a text ReifeOS puts into its own."""
+    try:
+        found = await client.get(MARKER_VARIABLE)
+    except CommandFailedError:  # neither Pi-Ager's nor ReifeOS'
+        return "pi_ager"
+    if found == marker():
+        return "reifeos"
+    return "outdated" if str(found).startswith(LOOK) else "pi_ager"
+
+
+class Pages(Protocol):
+    """What the display shows and does: :class:`DisplayPages` or :class:`ReifePages`."""
+
+    @property
+    def light_on(self) -> bool:
+        """The light is on because of the button on the display."""
+        ...
+
+    async def start(self) -> None: ...
+
+    async def refresh(self) -> None: ...
+
+    async def handle(self, event: Event) -> None: ...
+
+    def due(self) -> float | None:
+        """When :meth:`tick` wants to be called (event loop time)."""
+        ...
+
+    async def tick(self) -> None: ...
+
+    async def show_offline(self) -> None: ...
+
+    def stop(self) -> None: ...
 
 
 class SystemInfo(Protocol):
@@ -348,6 +393,12 @@ class DisplayPages:
     def stop(self) -> None:
         if self._light_timer is not None:
             self._light_timer.cancel()
+
+    def due(self) -> float | None:
+        return None  # the light has its own timer, as in Pi-Ager
+
+    async def tick(self) -> None:
+        pass
 
     # --- values -------------------------------------------------------------------------
 
@@ -662,7 +713,7 @@ async def _output(*command: str) -> str:
 
 
 class NextionDisplay:
-    """The Nextion display on the UART, with Pi-Ager's pages (:class:`DisplayPages`)."""
+    """The Nextion display on the UART, with ReifeOS' pages or Pi-Ager's."""
 
     def __init__(
         self,
@@ -673,15 +724,21 @@ class NextionDisplay:
         open_port: PortOpener = SerialPort.open,
         system: SystemInfo | None = None,
         connection_factory: ConnectionFactory | None = None,
+        web_port: int | None = None,
     ) -> None:
         self.port = port
         self.baudrate = baudrate
         self.version = version
+        self.web_port = web_port
+        """Where the web interface is, for its address on the display."""
         self.system = system or PiSystem()
         self._open_port = open_port
         self._connection_factory = connection_factory or self._nextion_client
-        self.pages: DisplayPages | None = None
+        self.pages: Pages | None = None
+        self.look: Look | None = None
+        """The firmware in the display, ``None`` while there is none."""
         self._client: Connection | None = None
+        self._cabinet: DisplayCabinet | None = None
         self._io = asyncio.Lock()
         """Held by the pages for each step, and by a firmware upload all along."""
 
@@ -703,16 +760,16 @@ class NextionDisplay:
         Raises :class:`NextionError`. Either way it looks for the display again
         afterwards and starts the pages anew once it answers.
         """
-        client, pages = self._client, self.pages
-        if client is None or pages is None:
+        client = self._client
+        if client is None or self.pages is None:
             raise ConnectionFailedError("Es ist kein Display verbunden.")
         async with self._io:
             try:
                 await client.upload_firmware(file, size, progress=progress)
             finally:
-                await self._start_again(client, pages)
+                await self._start_again(client)
 
-    async def _start_again(self, client: Connection, pages: "DisplayPages") -> None:
+    async def _start_again(self, client: Connection) -> None:
         problem: NextionError | None = None
         for _ in range(FIRMWARE_CONNECT_ATTEMPTS):
             await asyncio.sleep(FIRMWARE_RESTART_S)
@@ -720,7 +777,7 @@ class NextionDisplay:
                 return  # the service stopped the display meanwhile
             try:
                 info = await client.connect()
-                await pages.start()
+                await self._show_pages(client)
             except NextionError as exc:
                 problem = exc
                 continue
@@ -728,33 +785,67 @@ class NextionDisplay:
             return
         logger.warning("Display not found again after the firmware upload: %s", problem)
 
+    async def _show_pages(self, client: Connection) -> None:
+        """The pages that fit the firmware in the display, from the start."""
+        look = await firmware_look(client)
+        if look == "outdated":
+            logger.warning(
+                "The firmware in the display is from another ReifeOS version, "
+                "showing Pi-Ager's pages until it is sent again"
+            )
+        old, cabinet = self.pages, self._cabinet
+        assert cabinet is not None
+        if old is not None:
+            old.stop()
+            if old.light_on:  # its timer is gone
+                await cabinet.set_light(False)
+        self.look = look
+        if look == "reifeos":
+            self.pages = ReifePages(
+                client,
+                cabinet,
+                version=self.version,
+                system=self.system,
+                web_port=self.web_port,
+            )
+        else:
+            self.pages = DisplayPages(
+                client,
+                cabinet,
+                model=_model_name(client),
+                version=self.version,
+                system=self.system,
+            )
+        await self.pages.start()
+
     def _nextion_client(self, on_event: EventHandler) -> Connection:
         return NextionClient(self.port, self.baudrate, on_event=on_event, open_port=self._open_port)
 
     async def run(self, cabinet: DisplayCabinet) -> None:
         events: asyncio.Queue[Event] = asyncio.Queue()
+        self._cabinet = cabinet
         client = self._client = await self._connect(events)
-        pages = self.pages = DisplayPages(
-            client,
-            cabinet,
-            model=_model_name(client),
-            version=self.version,
-            system=self.system,
-        )
         try:
             async with self._io:
-                await pages.start()
+                await self._show_pages(client)
             async with asyncio.TaskGroup() as tasks:
-                tasks.create_task(self._handle_events(pages, events), name="display_buttons")
-                tasks.create_task(self._refresh(pages), name="display_refresh")
+                tasks.create_task(self._handle_events(events), name="display_buttons")
+                tasks.create_task(self._refresh(), name="display_refresh")
         except asyncio.CancelledError:
             with contextlib.suppress(NextionError, TimeoutError):
-                await asyncio.wait_for(pages.show_offline(), OFFLINE_TIMEOUT_S)
+                await asyncio.wait_for(self._show_offline(), OFFLINE_TIMEOUT_S)
             raise
         finally:
             self._client = None
-            pages.stop()
+            self.look = None
+            if self.pages is not None:
+                self.pages.stop()
+                self.pages = None
             client.shutdown()
+
+    async def _show_offline(self) -> None:
+        if self.pages is not None:
+            await self.pages.show_offline()
 
     async def _connect(self, events: asyncio.Queue[Event]) -> Connection:
         """Connect, and try again every minute while there is no display."""
@@ -779,21 +870,39 @@ class NextionDisplay:
                 logger.info("Display found on %s", self.port)
             return client
 
-    async def _handle_events(self, pages: DisplayPages, events: asyncio.Queue[Event]) -> None:
+    async def _handle_events(self, events: asyncio.Queue[Event]) -> None:
+        """Touches one after the other, and in between what the pages do by the clock."""
+        loop = asyncio.get_running_loop()
         while True:
-            event = await events.get()
+            pages = self.pages
+            assert pages is not None
+            # a refresh may bring the next time forward: look again after each one
+            until = loop.time() + REFRESH_S
+            due = pages.due()
+            event: Event | None = None
+            try:
+                async with asyncio.timeout_at(until if due is None else min(due, until)):
+                    event = await events.get()
+            except TimeoutError:
+                if due is None or due > loop.time():
+                    continue
             try:
                 async with self._io:
-                    await pages.handle(event)
+                    pages = self.pages or pages  # new firmware brings new pages
+                    if event is None:
+                        await pages.tick()
+                    else:
+                        await pages.handle(event)
             except NextionError as exc:
-                logger.warning("Display: %s not handled: %s", event, exc)
+                logger.warning("Display: %s not handled: %s", event or "timer", exc)
 
-    async def _refresh(self, pages: DisplayPages) -> None:
+    async def _refresh(self) -> None:
         failing = False
         while True:
             try:
                 async with self._io:
-                    await pages.refresh()
+                    assert self.pages is not None
+                    await self.pages.refresh()
             except NextionError as exc:
                 if not failing:
                     logger.warning("Display does not answer: %s", exc)

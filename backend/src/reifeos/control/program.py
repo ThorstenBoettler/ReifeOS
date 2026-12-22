@@ -34,6 +34,7 @@ numbers anyway; ReifeOS keeps them. Pi-Ager stops the program thread with an err
 a phase runs in mode 0 (Kühlen, a missing log text); ReifeOS runs it.
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Self
@@ -163,6 +164,16 @@ _PHASE_ATTRIBUTES = {
     "exhaust.off_s": "exhaust_period_s",
 }
 """The attribute of :class:`Phase` for each of :data:`PHASE_FIELDS`."""
+
+
+def day_of(hours: Sequence[int], phase: int, elapsed_h: float) -> tuple[int, int]:
+    """Day and number of days of the whole program, as the overview counts them.
+
+    ``phase`` counts from 1; ``elapsed_h`` is the time spent in it.
+    """
+    days = max(1, math.ceil(sum(hours) / 24))
+    done = sum(hours[: phase - 1]) + math.floor(elapsed_h)
+    return min(done // 24 + 1, days), days
 
 
 def with_values(phase: Phase, values: Mapping[str, JsonValue]) -> Phase:

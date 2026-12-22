@@ -735,6 +735,18 @@ export default {
       model: 'Model',
       firmware: 'Firmware',
       file: 'New firmware',
+      look: 'Look',
+      lookNow: {
+        reifeos: 'ReifeOS',
+        outdated: 'Pi-Ager; the one of ReifeOS is from another version. Put it on again.',
+        pi_ager: 'Pi-Ager',
+      },
+      looks: { reifeos: "ReifeOS' look", original: 'File as it is' },
+      convertHint:
+        "Take Pi-Ager's pi-ager.tft for your model. ReifeOS puts its own look into it and then sends it. The same file unchanged always brings the old look back.",
+      download: 'Download pi-ager.tft for {model}',
+      notForF:
+        "ReifeOS' look is not available for {model}, only for models with K or T in their name. Pi-Ager's file works unchanged.",
       fileHint: "A .tft file for this model or Pi-Ager's pi-ager.zip.",
       upload: 'Put on the display',
       confirmTitle: 'Put new firmware on the display?',

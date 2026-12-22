@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ValidationError
 
 from reifeos import probetest
-from reifeos.control import describe, edit
+from reifeos.control import describe, display_options, edit
 from reifeos.control import settings as control_settings
 from reifeos.control.alarms import Alarms
 from reifeos.control.climate import absolute_humidity, absolute_humidity_exact
@@ -49,7 +49,7 @@ from reifeos.control.monitoring_settings import (
     SwitchSettings,
 )
 from reifeos.control.operation import is_running, start, stop
-from reifeos.control.program import changed_values, phase_values, with_values
+from reifeos.control.program import changed_values, day_of, phase_values, with_values
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.control.settings import (
     CLIMATE_SENSORS,
@@ -63,7 +63,13 @@ from reifeos.core import Core
 from reifeos.db import Database, calibrations, program_runs, programs
 from reifeos.db._common import JsonValue
 from reifeos.db.program_runs import ProgramRun
-from reifeos.hardware import DisplayValues, Scale
+from reifeos.hardware import (
+    DisplayOptions,
+    DisplayProblem,
+    DisplayProgram,
+    DisplayValues,
+    Scale,
+)
 from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibrationError
 from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
 from reifeos.notify.notifier import Notifier
@@ -95,6 +101,10 @@ class SettingsChange:
 def rounded(value: float) -> float:
     """To 0.01 as Pi-Ager rounds its means (``int(x * 100 + 0.5) / 100``)."""
     return int(value * 100 + 0.5) / 100
+
+
+def _decimal(value: float) -> str:
+    return f"{value:.1f}".replace(".", ",")
 
 
 class Cabinet:
@@ -160,7 +170,52 @@ class Cabinet:
             meat=status.meat,
             weights=status.weights,
             relays=dict(status.relays),
+            light=status.manual_light,
+            program=self._display_program(),
+            problem=self._display_problem(temperature),
         )
+
+    def _display_program(self) -> DisplayProgram | None:
+        runner = self.program
+        position = runner.position() if runner is not None else None
+        if runner is None or position is None or runner.current is None:
+            return None
+        _, phase, elapsed_s = position
+        hours = [phase.duration_hours or 0 for phase in runner.current.phases]
+        day, days = day_of(hours, phase, elapsed_s / runner.hour_s)
+        return DisplayProgram(runner.current.program_name, day, days)
+
+    def _display_problem(self, temperature: float | None) -> DisplayProblem | None:
+        """The most urgent thing the person at the cabinet should know, in few words."""
+        if self.core.status.safe_state:
+            return DisplayProblem(
+                "climate_sensor_failed",
+                "Klimasensor antwortet nicht",
+                "Alle Geräte sind aus, bis er wieder misst. Prüfe das Kabel.",
+            )
+        limits, parameters = self.monitor.limits, self.monitor.parameters.limits
+        if self.core.status.running and (limits.high_reached or limits.low_reached):
+            high = limits.high_reached
+            now = "" if temperature is None else f"Im Mittel {_decimal(temperature)}\u00a0°C. "
+            limit = _decimal(parameters.high if high else parameters.low)
+            return DisplayProblem(
+                "temperature_high" if high else "temperature_low",
+                "Zu warm im Schrank" if high else "Zu kalt im Schrank",
+                f"{now}Die Grenze liegt bei {limit}\u00a0°C.",
+            )
+        if self.monitor.power_failed:
+            return DisplayProblem(
+                "power_failed",
+                "Stromausfall",
+                "Der Pi läuft über die USV. Prüfe Stecker und Sicherung.",
+            )
+        return None
+
+    async def display_options(self) -> DisplayOptions:
+        return await self.db.read(display_options.load)
+
+    async def save_display_options(self, options: DisplayOptions) -> None:
+        await self.db.write(lambda conn: display_options.save(conn, options))
 
     # --- light, start and stop ----------------------------------------------------------
 
@@ -197,12 +252,12 @@ class Cabinet:
     async def program_running(self) -> bool:
         return await self.db.read(program_runs.running) is not None
 
-    async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+    async def save_setpoints(self, temperature: float, humidity: float, mode: int) -> bool:
         """Store and use new setpoints and mode; ``False`` if nothing was saved."""
         async with self.settings_lock:
             return await self._save_setpoints(temperature, humidity, mode)
 
-    async def _save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+    async def _save_setpoints(self, temperature: float, humidity: float, mode: int) -> bool:
         climate = self.strategy.settings
         if climate is None:
             logger.warning("No climate settings, the display cannot change the setpoints")
@@ -238,7 +293,7 @@ class Cabinet:
         data: dict[str, JsonValue] = {"source": "display", "changes": changed_values(before, after)}
         await self.core.events.emit("settings_changed", "info", message, data)
         logger.info(
-            "Setpoints from the display: %.0f °C, %.0f %%, mode %d", temperature, humidity, mode
+            "Setpoints from the display: %g °C, %g %%, mode %d", temperature, humidity, mode
         )
         return True
 

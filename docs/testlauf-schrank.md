@@ -354,6 +354,10 @@ Der zweite Teil aus dem Plan: eine kurze erste Reifung mit einem kleinen Stück.
 kurzes Reifeprogramm starten und Phasenwechsel, Sollwerte und Befeuchter beobachten. Bis
 dahin bleibt es beim Kühlbetrieb.
 
+Dann kann auch das Display sein neues Aussehen bekommen, wenn du willst:
+[Eigenes Aussehen für das Display](test-am-pi.md#eigenes-aussehen-für-das-display). Im
+Testlauf bleibt es besser bei Pi-Agers Seiten.
+
 ## Was ich danach brauche
 
 - wie lange der Testlauf lief,

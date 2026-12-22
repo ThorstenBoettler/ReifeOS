@@ -736,6 +736,18 @@ export default {
       model: 'Modell',
       firmware: 'Firmware',
       file: 'Neue Firmware',
+      look: 'Aussehen',
+      lookNow: {
+        reifeos: 'ReifeOS',
+        outdated: 'Pi-Ager, das von ReifeOS ist aus einer anderen Version. Spiele es neu auf.',
+        pi_ager: 'Pi-Ager',
+      },
+      looks: { reifeos: 'Aussehen von ReifeOS', original: 'Datei unverändert' },
+      convertHint:
+        'Nimm die pi-ager.tft von Pi-Ager für dein Modell. ReifeOS baut sein eigenes Aussehen ein und spielt sie dann auf. Zurück geht es jederzeit mit derselben Datei unverändert.',
+      download: 'pi-ager.tft für {model} herunterladen',
+      notForF:
+        'Für {model} gibt es das Aussehen von ReifeOS nicht, nur für Modelle mit K oder T im Namen. Pi-Agers Datei geht unverändert.',
       fileHint: 'Eine .tft-Datei für dieses Modell oder die pi-ager.zip von Pi-Ager.',
       upload: 'Aufs Display spielen',
       confirmTitle: 'Neue Firmware aufs Display spielen?',

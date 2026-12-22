@@ -137,6 +137,35 @@ class Scale(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class DisplayProgram:
+    """The running aging program, as the display shows it."""
+
+    name: str
+    day: int
+    """From 1."""
+    days: int
+
+
+@dataclass(frozen=True, slots=True)
+class DisplayProblem:
+    """Something the person at the cabinet should know now (ReifeOS' own pages)."""
+
+    kind: str
+    title: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class DisplayOptions:
+    """How bright the display is and when it goes dark (ReifeOS' own pages)."""
+
+    brightness: int = 100
+    """Percent."""
+    dark_after_s: int = 60
+    """Seconds without a touch, 0 for never."""
+
+
+@dataclass(frozen=True, slots=True)
 class DisplayValues:
     """What the display shows, as the service sees it right now (step 2.10)."""
 
@@ -162,6 +191,12 @@ class DisplayValues:
     weights: tuple[float | None, ...] = ()
     """One per configured scale, grams; ``None`` if it failed."""
     relays: Mapping[Relay, bool] = field(default_factory=dict)
+    light: bool = False
+    """The light is held on by hand, here or in the browser."""
+    program: DisplayProgram | None = None
+    """The running aging program (only ReifeOS' own pages show it)."""
+    problem: DisplayProblem | None = None
+    """What needs attention, the most urgent first (only on ReifeOS' own pages)."""
 
 
 class DisplayCabinet(Protocol):
@@ -181,9 +216,15 @@ class DisplayCabinet(Protocol):
         """An aging program runs (then the display does not change the setpoints)."""
         ...
 
-    async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+    async def save_setpoints(self, temperature: float, humidity: float, mode: int) -> bool:
         """New setpoints and mode; ``False`` (nothing saved) while a program runs."""
         ...
+
+    async def display_options(self) -> DisplayOptions:
+        """Brightness and when the display goes dark, as stored."""
+        ...
+
+    async def save_display_options(self, options: DisplayOptions) -> None: ...
 
 
 class Display(Protocol):

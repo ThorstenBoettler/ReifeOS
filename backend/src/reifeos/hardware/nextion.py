@@ -80,6 +80,9 @@ UPLOAD_READY_S: Final = 1.0
 WAKE_UP_S: Final = 0.15
 """Pi-Ager waits this long after waking the display for the upload."""
 
+BAUD_CHANGE_S: Final = 0.05
+"""Seconds the display gets to change its speed."""
+
 PACKET_LENGTHS: Final = {
     0x00: 6,  # Nextion startup
     0x24: 4,  # serial buffer overflow
@@ -375,6 +378,27 @@ class NextionClient:
     async def reconnect(self) -> None:
         self.close()
         await self.connect()
+
+    async def change_baudrate(self, baudrate: int) -> None:
+        """Go on at another speed, until the display restarts (not in Pi-Ager).
+
+        ReifeOS' own pages draw every letter by itself and need more than 9600 baud.
+        If the display does not answer at the new speed, :meth:`connect` looks for it.
+        """
+        if baudrate not in BAUDRATES:
+            raise ValueError(f"Baudrate {baudrate} wird nicht unterstützt")
+        async with self._command_lock:
+            before = self.baudrate
+            if self._port is None or before is None or before == baudrate:
+                return
+            command = f"baud={baudrate}"
+            self.write_command(command)
+            # the instruction has to be out before the port closes; its answer comes at
+            # one speed or the other, so nobody waits for it
+            await asyncio.sleep(transfer_s(len(command) + len(EOL), before) + BAUD_CHANGE_S)
+            self.close()
+            self.baudrate = baudrate
+            await self.connect()
 
     def close(self) -> None:
         """Close the port (a reconnect opens it again)."""

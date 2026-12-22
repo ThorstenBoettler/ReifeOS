@@ -14,8 +14,10 @@ from apitest import CabinetApi, open_api
 from reifeos import firmware as firmware_module
 from reifeos.api import display as display_api
 from reifeos.db import Database
+from reifeos.display_firmware import Look, convert
 from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware.nextion import DisplayInfo, UploadFailedError
+from tft import pi_ager_tft
 
 TFT = bytes(range(256)) * 40
 
@@ -24,6 +26,7 @@ class FakeDisplay:
     def __init__(self) -> None:
         self.connected = True
         self.info: DisplayInfo | None = DisplayInfo(9600, model="NX3224T024_011R", firmware="163")
+        self.look: Look | None = "pi_ager"
         self.received: list[bytes] = []
         self.release = asyncio.Event()
         self.problem: str | None = None
@@ -86,6 +89,7 @@ async def test_send_firmware(api: CabinetApi, screen: FakeDisplay, work: Path) -
         "connected": True,
         "model": "NX3224T024_011R",
         "firmware": "163",
+        "look": "pi_ager",
         "running": False,
         "sent": 0,
         "total": 0,
@@ -127,6 +131,35 @@ async def test_pi_ager_zip(api: CabinetApi, screen: FakeDisplay) -> None:
     assert response.status_code == 202, response.text
     await finished(api)
     assert screen.received == [TFT]
+
+
+@pytest.mark.parametrize("packed", [False, True])
+async def test_reifeos_look(
+    api: CabinetApi, screen: FakeDisplay, work: Path, tmp_path: Path, packed: bool
+) -> None:
+    """Pi-Ager's file gets ReifeOS' look on the way to the display."""
+    original = pi_ager_tft()
+    (tmp_path / "pi-ager.tft").write_bytes(original)
+    convert(tmp_path / "pi-ager.tft", tmp_path / "reifeos.tft")
+    screen.release.set()
+    content = zipped(pi_ager_tft=original) if packed else original
+    response = await api.client.put("/api/display/firmware?look=reifeos", content=content)
+    assert response.status_code == 202, response.text
+    await finished(api)
+    assert screen.received == [(tmp_path / "reifeos.tft").read_bytes()]
+    assert leftovers(work) == []
+
+
+async def test_reifeos_look_needs_pi_agers_file(
+    api: CabinetApi, screen: FakeDisplay, work: Path
+) -> None:
+    response = await api.client.put("/api/display/firmware?look=reifeos", content=TFT)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Das ist keine Firmware für ein Nextion-Display."}
+    assert leftovers(work) == []
+    response = await api.client.put("/api/display/firmware?look=steak", content=TFT)
+    assert response.status_code == 422
+    assert screen.received == []
 
 
 @pytest.mark.parametrize(

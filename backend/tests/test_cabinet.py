@@ -3,6 +3,7 @@
 
 import asyncio
 import sqlite3
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -14,10 +15,11 @@ from reifeos.control import settings as control_settings
 from reifeos.control.climate import absolute_humidity, absolute_humidity_exact
 from reifeos.control.monitoring import Monitor
 from reifeos.control.monitoring_settings import MonitoringSettings
+from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, Supervisor
 from reifeos.db import Database, history, program_runs, programs, settings
 from reifeos.db.programs import Phase
-from reifeos.hardware import ClimateReading, Relay
+from reifeos.hardware import ClimateReading, DisplayOptions, DisplayProgram, Relay
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
 
 FAST = CoreSettings(measure_interval_s=0.01, store_interval_s=0.02, sensor_timeout_s=0.05)
@@ -56,9 +58,11 @@ async def events(db: Database) -> list[history.Event]:
     return list(reversed(await db.read(lambda c: history.events(c, limit=100))))
 
 
-async def start_program(db: Database) -> None:
+async def start_program(
+    db: Database, phases: Sequence[Phase] = (Phase(24, 1, 14.0, 85.0),)
+) -> None:
     def write(conn: sqlite3.Connection) -> None:
-        program_id = programs.create(conn, "Salami", [Phase(24, 1, 14.0, 85.0)])
+        program_id = programs.create(conn, "Salami", list(phases))
         program = programs.get(conn, program_id)
         assert program is not None
         program_runs.start(conn, program)
@@ -110,6 +114,75 @@ async def test_display_values_without_settings(db: Database) -> None:
     values = make_cabinet(db, None).display_values()
     assert (values.temperature_setpoint, values.humidity_setpoint, values.mode) == (None,) * 3
     assert values.humidity_abs_external is None
+
+
+async def test_display_shows_the_program_and_its_day(db: Database) -> None:
+    cabinet = make_cabinet(db)
+    clock = Clock()
+    runner = cabinet.program = ProgramRunner(db, cabinet.strategy, clock=clock)
+    assert cabinet.display_values().program is None
+    await start_program(db, [Phase(36, 1, 14.0, 85.0), Phase(60, 1, 12.0, 80.0)])
+    await runner.step()
+    assert cabinet.display_values().program == DisplayProgram("Salami", 1, 4)
+    clock.now = 24 * 3600
+    await runner.step()
+    assert cabinet.display_values().program == DisplayProgram("Salami", 2, 4)
+    clock.now = 36 * 3600
+    await runner.step()  # the second phase begins in the middle of day 2
+    assert cabinet.display_values().program == DisplayProgram("Salami", 2, 4)
+    clock.now = 48 * 3600
+    await runner.step()
+    assert cabinet.display_values().program == DisplayProgram("Salami", 3, 4)
+
+
+async def test_display_shows_what_needs_attention(db: Database) -> None:
+    cabinet = make_cabinet(db)
+    status, limits = cabinet.core.status, cabinet.monitor.limits
+
+    def problem() -> tuple[str, str]:
+        found = cabinet.display_values().problem
+        return ("", "") if found is None else (found.kind, found.text)
+
+    assert problem() == ("", "")
+    cabinet.monitor.power_failed = True
+    assert problem()[0] == "power_failed"
+    limits.high_reached = True
+    status.climate = ClimateReading(36.04, 80.0)
+    cabinet.monitor.check(status)
+    limits.high_reached = True
+    assert problem() == (
+        "temperature_high",
+        "Im Mittel 36,0\u00a0°C. Die Grenze liegt bei 35,0\u00a0°C.",
+    )
+    limits.high_reached, limits.low_reached = False, True
+    assert problem()[0] == "temperature_low"
+    status.running = False  # stopped on purpose: the limits do not count
+    assert problem()[0] == "power_failed"
+    status.safe_state_reasons.add("climate_sensor")
+    assert problem()[0] == "climate_sensor_failed"
+
+
+async def test_display_options_are_stored(db: Database) -> None:
+    cabinet = make_cabinet(db)
+    assert await cabinet.display_options() == DisplayOptions(100, 60)
+    await cabinet.save_display_options(DisplayOptions(50, 0))
+    assert await cabinet.display_options() == DisplayOptions(50, 0)
+    for stored, expected in (
+        ({"brightness": 0, "dark_after_s": -5}, DisplayOptions(10, 0)),
+        ({"brightness": 500, "dark_after_s": "bald"}, DisplayOptions(100, 60)),
+        ({"brightness": True}, DisplayOptions()),
+        ("hell", DisplayOptions()),
+    ):
+        await db.write(lambda conn, value=stored: settings.save(conn, {"display": value}))  # type: ignore[misc]
+        assert await cabinet.display_options() == expected
+
+
+async def test_the_light_button_shows_in_the_values(db: Database) -> None:
+    cabinet = make_cabinet(db)
+    await cabinet.set_light(True)
+    assert cabinet.display_values().light
+    await cabinet.set_light(False)
+    assert not cabinet.display_values().light
 
 
 # --- start and stop -------------------------------------------------------------------------
