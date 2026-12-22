@@ -634,7 +634,7 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
   Mit `"program_phase": true` (seit Schritt 4.5) speichert der Dienst geänderte
   Betriebsart, Sollwerte und Lüfterzeiten in derselben Transaktion auch in der laufenden
   Phase des Programms und seines Laufs, so bleiben sie auch nach einem Neustart. Ohne
-  laufendes Programm gibt das 422.
+  laufendes Programm gibt das 422, ebenso über 60 °C (mehr nimmt eine Phase nicht).
 - **Gleichzeitig:** Eine Änderung über die API und ein Phasenwechsel lesen, speichern und
   übergeben die Einstellungen nacheinander (eine Sperre), so überschreibt keiner den
   anderen. Geschrieben wird ohnehin nur über die eine schreibende Verbindung der

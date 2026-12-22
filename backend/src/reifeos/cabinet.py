@@ -279,7 +279,7 @@ class Cabinet:
         where = "Im Browser" if source == "api" else "Mit reifeos settings"
         message = f"{where} geändert: {text}" if text else f"{where} gespeichert, ohne Änderung."
         if saved:
-            message += f" {saved}"
+            message = f"{message.removesuffix('.')}. {saved}"
         data: dict[str, JsonValue] = {
             "source": source,
             "keys": [change.key for change in changed],
@@ -311,6 +311,12 @@ class Cabinet:
         values = {name: value for name, value in new.items() if old.get(name) != value}
         if not values:
             return ""
+        temperature = values.get("setpoint_temperature")
+        if isinstance(temperature, int | float) and temperature > programs.PHASE_TEMPERATURE_MAX:
+            raise edit.EditError(
+                f"In einer Phase gehen höchstens {programs.PHASE_TEMPERATURE_MAX} °C. "
+                "Nichts wurde gespeichert."
+            )
         number = self.program_phase(run)
         phases = list(run.phases)
         phases[number - 1] = with_values(phases[number - 1], values)

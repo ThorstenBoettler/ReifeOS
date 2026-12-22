@@ -101,7 +101,7 @@ describe('overview', () => {
     expect(bar.get('[data-test=control-state]').text()).toBe('Regelung läuft')
     expect(bar.get('[data-test=mode]').text()).toBe('Automatik + Befeuchten')
 
-    await bar.get('button').trigger('click')
+    await bar.get('[data-test=stop-control]').trigger('click')
     await flushPromises()
     const dialog = document.querySelector<HTMLElement>('[role=alertdialog]')
     expect(dialog?.textContent).toContain('Regelung anhalten?')
@@ -117,7 +117,7 @@ describe('overview', () => {
 
     await receive({ running: false })
     expect(bar.get('[data-test=control-state]').text()).toBe('Angehalten')
-    await bar.get('button').trigger('click')
+    await bar.get('[data-test=start-control]').trigger('click')
     await flushPromises()
     expect(control().at(-1)?.body).toEqual({ running: true })
   })

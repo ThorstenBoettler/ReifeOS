@@ -269,7 +269,7 @@ async def test_also_in_the_running_phase(api: CabinetApi) -> None:
         assert phases[0] == Phase(24, 1, 18.0, 90.0)  # only the running phase
         assert phases[1] == Phase(72, temperature=13.5, humidity=82.0, exhaust_duration_s=600)
     (changed,) = await api.events("settings_changed")
-    assert changed.message.endswith("Auch in Phase 2 von „Salami“ gespeichert.")
+    assert changed.message.endswith("55 min Pause). Auch in Phase 2 von „Salami“ gespeichert.")
     # the runner takes the new phases without changing anything again
     await runner.step()
     assert await api.events("program_changed") == []
@@ -283,4 +283,20 @@ async def test_also_in_the_phase_needs_a_running_program(api: CabinetApi) -> Non
     )
     assert response.status_code == 422
     assert response.json()["detail"].startswith("Es läuft kein Reifeprogramm")
+    assert climate_of(api) == CLIMATE
+
+
+async def test_a_phase_takes_at_most_60_degrees(api: CabinetApi) -> None:
+    def start(conn: sqlite3.Connection) -> None:
+        program_id = programs.create(conn, "Salami", [Phase(24, 1, 18.0, 90.0)])
+        program = programs.get(conn, program_id)
+        assert program is not None
+        program_runs.start(conn, program)
+
+    await api.db.write(start)
+    response = await api.client.patch(
+        "/api/settings", json={"climate": {"setpoint_temperature": 65}, "program_phase": True}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith("In einer Phase gehen höchstens 60 °C.")
     assert climate_of(api) == CLIMATE

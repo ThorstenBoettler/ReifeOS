@@ -30,12 +30,10 @@ from reifeos.control.settings import (
 )
 from reifeos.db import program_runs, programs
 from reifeos.db.program_runs import ProgramRun
-from reifeos.db.programs import Phase, Program
+from reifeos.db.programs import PHASE_TEMPERATURE_MAX, Phase, Program
 
 router = APIRouter(tags=["Reifeprogramme"], responses=RESPONSES)
 
-PHASE_TEMPERATURE_MAX = 60
-"""The database takes phases up to 60 °C (the settings up to 70 °C)."""
 NOT_FOUND = "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
 NAME_TAKEN = "Es gibt schon ein Reifeprogramm „{name}“."
 TOO_FEW_PHASES = (

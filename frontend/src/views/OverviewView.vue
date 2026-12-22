@@ -18,6 +18,7 @@ import ProgramCard from '@/components/overview/ProgramCard.vue'
 import ProgramPanel from '@/components/overview/ProgramPanel.vue'
 import ReadoutCard from '@/components/overview/ReadoutCard.vue'
 import RelayTiles from '@/components/overview/RelayTiles.vue'
+import SetpointDialog from '@/components/overview/SetpointDialog.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useLive } from '@/stores/live'
 
@@ -50,6 +51,9 @@ const measured = computed(() => {
 
       <div class="side">
         <ReadoutCard class="phone-only" :status="live.status" :stale="stale" />
+        <div v-if="live.state === 'open'" class="phone-only setpoint-button">
+          <SetpointDialog />
+        </div>
         <ProgramPanel class="wide-only" :status="live.status" />
         <HistoryCharts
           class="panel wide-only"
@@ -66,6 +70,10 @@ const measured = computed(() => {
 </template>
 
 <style scoped>
+.setpoint-button {
+  display: grid;
+}
+
 .overview {
   display: grid;
   gap: 18px;
