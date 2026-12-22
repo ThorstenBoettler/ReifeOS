@@ -33,6 +33,10 @@ RuntimeDirectory=reifeos
 RuntimeDirectoryMode=0750
 ConfigurationDirectory=reifeos
 Environment=PYTHONUNBUFFERED=1
+# Speicher nach einer Anmeldung zurückgeben: Der Passwort-Hash braucht kurz 19 MiB. Ohne
+# feste Grenze nimmt glibc solche Blöcke nach dem ersten Mal aus dem Heap und behält sie,
+# der Dienst bliebe nach ein paar Anmeldungen etwa 20 MB größer.
+Environment=MALLOC_MMAP_THRESHOLD_=131072
 
 # Härtung: Der Dienst braucht nur sein Datenverzeichnis und die Hardware-Geräte.
 NoNewPrivileges=yes

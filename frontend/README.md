@@ -13,9 +13,10 @@ liefert sie selbst aus, unter derselben Adresse wie die API
 | Playwright                        | Browsertests gegen den echten Dienst mit Simulator          |
 
 Alle Pakete, die in die Oberfläche eingebaut werden, stehen unter freien Lizenzen (MIT).
-Eine Bibliothek mit fertigen Bausteinen (Dialoge, Auswahllisten, Meldungen) kommt mit dem
-Design in Schritt 4.2. PrimeVue aus dem Plan scheidet aus: Ab Version 5 steht es unter einer
-eigenen Lizenz mit Schlüssel, die nicht zur GPL passt.
+Die Bausteine (Dialoge, Auswahllisten, Meldungen) kommen ab Schritt 4.2 von
+[Reka UI](https://reka-ui.com), ohne eigenes Aussehen; das Aussehen ist eigenes CSS nach den
+Mockups (entschieden am 22.12.2026). PrimeVue aus dem Plan scheidet aus: Ab Version 5 steht
+es unter einer eigenen Lizenz mit Schlüssel, die nicht zur GPL passt.
 
 ## Entwickeln
 
