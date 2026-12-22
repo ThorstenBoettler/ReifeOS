@@ -6,6 +6,8 @@
 Description=ReifeOS Reifeschrank-Steuerung
 Documentation=https://github.com/ThorstenBoettler/ReifeOS
 After=network.target time-sync.target
+# Nur eine Reihenfolge: Das MiThermometer kommt über BlueZ, wenn es läuft.
+After=bluetooth.service
 # Nie aufgeben: Ein Reifeschrank soll nach einem Fehler immer wieder anlaufen.
 StartLimitIntervalSec=0
 

@@ -344,3 +344,23 @@ async def test_probe_4_stays_a_probe_without_a_current_sensor(db: Database, piag
     await db.write(lambda c: import_piager(c, piager))
     rows = await db.read(lambda c: history.measurements(c, 0, 2**40))
     assert (rows[2].meat_4, rows[2].compressor_current) == (0.4, None)
+
+
+@pytest.mark.parametrize(("name", "shown"), [("ATC_800BF3", "ATC_800BF3"), ("", "ATC_…")])
+async def test_the_mithermometer_is_pointed_out(
+    db: Database, piager: Path, name: str, shown: str
+) -> None:
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert not any("MiThermometer" in w for w in report.warnings)
+    with sqlite3.connect(piager) as conn:
+        conn.execute("UPDATE config SET value = 14 WHERE key = 'secondsensortype'")
+        conn.execute("UPDATE atc_device_name SET name = ? WHERE id = 1", (name,))
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert (
+        f"Pi-Ager liest als zweiten Sensor das MiThermometer {shown} über Bluetooth. In ReifeOS "
+        "dafür in der Konfiguration unter [hardware] external_sensor = true, external_sensor_type "
+        f'= "mithermometer" und mithermometer = "{shown}" setzen'
+    ) in report.warnings
+    stored = await db.read(lambda c: settings.get(c, "piager.atc_device_name"))
+    assert stored == {"name": name}

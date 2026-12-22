@@ -5,7 +5,8 @@ The core only talks to these protocols. There are two implementations:
 
 * :mod:`reifeos.hardware.simulator`: a simulated cabinet for the PC, CI and tests,
 * the real drivers for the Raspberry Pi: relays, inputs and buzzer in
-  :mod:`reifeos.hardware.gpio`, climate sensors in :mod:`reifeos.hardware.climate`, meat
+  :mod:`reifeos.hardware.gpio`, climate sensors in :mod:`reifeos.hardware.climate` and,
+  over Bluetooth, :mod:`reifeos.hardware.mithermometer`, meat
   probes and current sensor in :mod:`reifeos.hardware.mcp3204`, scales in
   :mod:`reifeos.hardware.hx711`, the display in :mod:`reifeos.display` with
   :mod:`reifeos.hardware.nextion`; the camera follows in step 3.6.
@@ -19,7 +20,7 @@ decides what to do (see step 1.5: safe state and alarm after repeated failures).
 """
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -52,6 +53,8 @@ class ClimateReading:
     """Degrees Celsius."""
     humidity: float
     """Relative humidity in percent."""
+    battery_v: float | None = None
+    """Battery voltage of a wireless sensor (the MiThermometer), else ``None``."""
 
 
 class ClimateSensor(Protocol):
@@ -207,6 +210,9 @@ class Hardware:
     """Tells whether the compressor really runs (step 2.5)."""
     inputs: Inputs | None = None
     buzzer: Buzzer | None = None
+    jobs: Mapping[str, Callable[[], Awaitable[None]]] = field(default_factory=dict)
+    """Work a driver needs done all the time, by name, run by the service next to the
+    core: the Bluetooth scan for the MiThermometer (step 2.11)."""
     clock: Callable[[], float] = time.monotonic
     """Seconds in the cabinet's time, for the timers of the control: real time on the
     Pi, simulated time with the simulator (which can run in time-lapse)."""

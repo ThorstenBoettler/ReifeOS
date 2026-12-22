@@ -63,9 +63,10 @@ def build_parser() -> argparse.ArgumentParser:
     _add_display_parsers(commands)
     sensor = commands.add_parser(
         "sensor",
-        help="Klimasensoren am I2C-Bus ablesen, zum Verdrahten und Testen",
+        help="Klimasensoren ablesen (I2C-Bus, MiThermometer), zum Verdrahten und Testen",
         description="Liest die unter [hardware] eingestellten Sensoren (sensor_type, "
-        "external_sensor) direkt am I2C-Bus, egal welches backend eingestellt ist.",
+        "external_sensor) direkt am I2C-Bus, egal welches backend eingestellt ist. Ein "
+        "MiThermometer wird über Bluetooth empfangen, auch während der Dienst läuft.",
     )
     sensor.add_argument(
         "--watch",

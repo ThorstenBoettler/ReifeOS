@@ -6,7 +6,7 @@ import logging
 from collections.abc import Mapping
 
 from reifeos import __version__
-from reifeos.config import HardwareBackend, Settings
+from reifeos.config import ClimateSensorType, HardwareBackend, Settings
 from reifeos.db._common import JsonValue
 from reifeos.hardware import gpio
 from reifeos.hardware.climate import I2CClimateSensor
@@ -19,6 +19,7 @@ from reifeos.hardware.mcp3204 import (
     open_mcp3204,
     probe_setup,
 )
+from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.hardware.simulator import (
     CabinetParameters,
     SimulatedCabinet,
@@ -30,6 +31,9 @@ logger = logging.getLogger(__name__)
 
 type Calibrations = Mapping[str, Mapping[str, JsonValue]]
 """The stored calibrations (``meat_probe_1``, ``scale_1`` ...), as ``calibrations.get_all``."""
+
+MITHERMOMETER_JOB = "mithermometer"
+"""Name of the job that scans for the MiThermometer (:attr:`Hardware.jobs`)."""
 
 
 class MirroredRelays:
@@ -92,6 +96,13 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
     )
     if sim.real_display:
         hardware = dataclasses.replace(hardware, display=nextion_display(settings))
+    if sim.real_mithermometer:
+        thermometer = mithermometer(settings)
+        hardware = dataclasses.replace(
+            hardware,
+            climate_external=thermometer,
+            jobs={**hardware.jobs, MITHERMOMETER_JOB: thermometer.run},
+        )
     if sim.gpio_relays:
         real = gpio.open_gpio_relays(active_low=hw.relays_active_low)
         assert hardware.buzzer is not None
@@ -111,20 +122,32 @@ def nextion_display(settings: Settings) -> Display:
     return NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
 
 
-def create_climate_sensors(settings: Settings) -> tuple[I2CClimateSensor, I2CClimateSensor | None]:
+def mithermometer(settings: Settings) -> MiThermometer:
+    """The MiThermometer of ``[hardware] mithermometer``; its scan runs as a job."""
+    address = settings.hardware.mithermometer_address
+    assert address is not None  # the configuration makes sure
+    return MiThermometer(address)
+
+
+def create_climate_sensors(
+    settings: Settings,
+) -> tuple[I2CClimateSensor, I2CClimateSensor | MiThermometer | None]:
     """The climate sensor in the cabinet and, if configured, the one outside.
 
     Nothing is opened yet: a missing sensor shows up on the first read, as a failed read
-    and an alarm, not as a service that does not start.
+    and an alarm, not as a service that does not start. The MiThermometer only receives
+    once its :meth:`~MiThermometer.run` runs.
     """
     hw = settings.hardware
     bus = I2CBus(hw.i2c_bus)
     internal = I2CClimateSensor(hw.sensor_type, bus, hw.sensor_address)
-    external = (
-        I2CClimateSensor(hw.external_sensor_type, bus, hw.external_sensor_address)
-        if hw.external_sensor
-        else None
-    )
+    external: I2CClimateSensor | MiThermometer | None = None
+    if hw.external_sensor:
+        external_type = hw.external_sensor_type
+        if isinstance(external_type, ClimateSensorType):
+            external = I2CClimateSensor(external_type, bus, hw.external_sensor_address)
+        else:
+            external = mithermometer(settings)
     return internal, external
 
 
@@ -158,6 +181,7 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
     relays = gpio.open_gpio_relays(active_low=hw.relays_active_low)
     for problem in problems:
         logger.warning("%s", problem)
+    jobs = {MITHERMOMETER_JOB: external.run} if isinstance(external, MiThermometer) else {}
     return Hardware(
         climate=climate,
         relays=relays,
@@ -168,6 +192,7 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
         current_sensor=current_sensor,
         inputs=gpio.open_gpio_inputs(),
         buzzer=gpio.open_gpio_buzzer(),
+        jobs=jobs,
     )
 
 

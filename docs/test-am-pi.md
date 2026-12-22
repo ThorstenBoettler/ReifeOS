@@ -1049,3 +1049,133 @@ sudo systemctl restart reifeos
 ```
 
 **Fertig, wenn:** Das Display zeigt die Werte und alle Tasten reagieren wie bei Pi-Ager.
+
+## 2.11 MiThermometer über Bluetooth
+
+Dass ReifeOS die Pakete des MiThermometers genauso umrechnet und nach 120 Sekunden ohne
+Paket genauso aufgibt wie Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers
+Originalcode. Am Test-Pi geht es um den echten Empfang: Der Test-Pi hört das
+MiThermometer des Schranks mit, und dann werden Verbindungsabbrüche ausgelöst.
+
+Am Schrank ändert sich nichts. Das Thermometer sendet seine Werte an jeden, der zuhört;
+Pi-Ager empfängt sie weiter wie bisher. Das Thermometer dabei **nicht** anfassen und die
+Batterie drin lassen, sonst meldet auch Pi-Ager den Ausfall. Den Test-Pi so aufstellen,
+dass er höchstens ein paar Meter vom Thermometer entfernt ist.
+
+### Bluetooth am Test-Pi
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+ssh -t pi@reifeos-test.local
+bluetoothctl list
+```
+
+Erwartet ist eine Zeile wie `Controller B8:27:EB:12:34:56 reifeos-test [default]`. Wie
+bei Pi-Ager läuft Bluetooth über die Mini-UART (`dtoverlay=miniuart-bt` aus der
+[Einrichtung](einrichtung.md)); die UART an GPIO 14 und 15 bleibt fürs Display frei.
+
+- `bluetoothctl: command not found`: `sudo apt install bluez`, dann
+  `backend/deploy/deploy.sh` noch einmal (es trägt den Dienst in die Gruppe `bluetooth`
+  ein, die erst mit bluez kommt).
+- Keine Zeile: `sudo systemctl status hciuart bluetooth` zeigt, was fehlt;
+  `rfkill list` zeigt, ob Bluetooth gesperrt ist (`sudo rfkill unblock bluetooth`).
+
+### Ablesen
+
+Der Name des Thermometers steht im Pi-Ager-Webinterface bei den Einstellungen des
+zweiten Sensors, z. B. `ATC_800BF3`. In `/etc/reifeos/reifeos.toml` unter `[hardware]`
+drei Zeilen ändern bzw. ergänzen (`backend` bleibt `"simulator"`):
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   [hardware]  external_sensor = true
+#               external_sensor_type = "mithermometer"
+#               mithermometer = "ATC_800BF3"
+reifeos sensor --watch 5      # Ende mit Ctrl+C
+```
+
+Erwartet (Zahlen als Beispiel; die Zeile "Innen" meldet einen Fehler, solange am
+Test-Pi kein Klimasensor hängt):
+
+```text
+Warte bis zu 15 s auf das MiThermometer …
+Lese alle 5 s, Ende mit Ctrl+C.
+20:15:03
+Innen  SHT3x an 0x44 (I2C-Bus 3): Fehler: SHT3x an 0x44 (I2C-Bus 3) antwortet nicht. ...
+Außen  MiThermometer A4:C1:38:80:0B:F3 (Bluetooth):  17,8 °C   59,9 %  (Batterie 2,45 V (35 %), Empfang -71 dBm, vor 2 s)
+```
+
+Temperatur, Feuchte und Batterie sollen zu dem passen, was Pi-Agers Webinterface beim
+zweiten Sensor zeigt (Pi-Ager rechnet noch einen eingestellten Feuchte-Offset dazu).
+"vor … s" bleibt meist unter 10.
+
+- `Das MiThermometer sendet im Format „atc1441“` oder `nicht im Format „Custom“`: Das
+  Thermometer sendet anders, als Pi-Ager es braucht. Das kann am Schrank nicht sein,
+  solange Pi-Ager dort Werte zeigt; dann ist es ein anderes Thermometer.
+- `Noch keine Daten empfangen` ohne weiteren Hinweis: Name falsch oder Thermometer zu
+  weit weg.
+- `Kein Zugriff auf den Bluetooth-Dienst`: `sudo usermod -aG bluetooth pi`, abmelden,
+  wieder anmelden.
+
+### Verbindungsabbrüche
+
+`reifeos sensor --watch 5` weiterlaufen lassen und in einer zweiten Verbindung
+(`ssh -t pi@reifeos-test.local`) nacheinander:
+
+1. **Bluetooth-Dienst neu starten:** `sudo systemctl restart bluetooth`. Die Werte bleiben
+   stehen und "vor … s" wächst bis gut 60, dann startet ReifeOS den Scan neu und die
+   Werte kommen wieder frisch ("vor 2 s"). Ein Fehler erscheint dabei nicht, weil ein
+   Paket 120 Sekunden gilt.
+2. **Bluetooth sperren:** `sudo rfkill block bluetooth`. Gut zwei Minuten nach dem
+   letzten Paket steht in der Zeile "Außen"
+   `Fehler: ... Seit 121 s keine Daten (außer Reichweite, Batterie leer oder Bluetooth
+   gestört). Bluetooth ist ausgeschaltet (sudo rfkill unblock bluetooth).`
+   Der Befehl läuft weiter.
+3. **Wieder freigeben:** `sudo rfkill unblock bluetooth`. Nach spätestens gut einer
+   Minute (so lange wartet der Scan höchstens bis zum nächsten Versuch) kommen wieder
+   Werte.
+
+### Im Dienst
+
+Jetzt dasselbe im Dienst: Mit `real_mithermometer` kommen die Außenwerte des simulierten
+Schranks vom echten Thermometer, der Rest bleibt simuliert. `DEBUG` ist nur zum Prüfen
+da, damit jede Messung im Log steht.
+
+```sh
+sudo nano /etc/reifeos/reifeos.toml
+#   log_level = "DEBUG"
+#   [simulator]  real_mithermometer = true
+sudo systemctl restart reifeos
+journalctl -u reifeos -f | grep -E "Measured|MiThermometer|Bluetooth|sensor_"
+```
+
+Direkt nach dem Start steht einmal `Reading climate_external failed: ... Noch keine
+Daten empfangen.`, weil die erste Messung vor dem ersten Paket kommt. Danach alle
+10 Sekunden eine Zeile mit `external=ClimateReading(temperature=17.81, humidity=59.94,
+battery_v=2.448)`. Dann wie oben `sudo rfkill block bluetooth`: Nach gut zwei Minuten
+folgen `Reading climate_external failed: ... Seit 121 s keine Daten ...` und nach drei
+solchen Messungen
+
+```text
+Event sensor_failed: MiThermometer A4:C1:38:80:0B:F3 (Bluetooth): Seit 141 s keine Daten ...
+```
+
+Nach `sudo rfkill unblock bluetooth` folgen `Bluetooth scan for the MiThermometer ...
+runs again` und `Event sensor_recovered`. `sudo -u reifeos reifeos events` zeigt beide
+Ereignisse. Der Dienst läuft die ganze Zeit weiter (`systemctl status reifeos`), der
+sichere Zustand kommt nicht, weil der zweite Sensor nur eine Warnung ist.
+
+### Zurückstellen
+
+```sh
+sudo rfkill unblock bluetooth           # falls noch gesperrt
+sudo nano /etc/reifeos/reifeos.toml
+#   log_level = "INFO"
+#   [simulator]  real_mithermometer = false
+#   [hardware]   external_sensor = false (oder lassen, wenn der Test-Pi beim Schrank bleibt)
+sudo systemctl restart reifeos
+```
+
+**Fertig, wenn:** Die Werte kommen am Test-Pi an und Verbindungsabbrüche werden
+abgefangen.

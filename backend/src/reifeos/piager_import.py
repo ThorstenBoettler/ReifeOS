@@ -72,12 +72,19 @@ LIST_TABLES = (
     "meat_sensortypes",
 )
 # parameter tables with a single row, stored as one object
-SINGLE_ROW_TABLES = ("config_defrost", "config_current_check", "humidity_offset")
+SINGLE_ROW_TABLES = (
+    "config_defrost",
+    "config_current_check",
+    "humidity_offset",
+    "atc_device_name",
+)
 CURRENT_VALUE_SWITCHES = ("status_uv_manual",)
 """Keys of ``current_values`` that are settings rather than readings: whether the UV
 light is paused (0) or runs by its timer (1)."""
 PIAGER_CURRENT_SENSORS = frozenset({18, 19})
 """Pi-Ager's meat probe types for the current transducer (LEM-HO6P-AC and -DC)."""
+PIAGER_MITHERMOMETER = 14
+"""Pi-Ager's second sensor type of the MiThermometer (``secondsensortype``)."""
 
 MEAT_PROBE_FIELDS = {
     "a": "a",
@@ -374,11 +381,23 @@ def _import_settings(
             "ReifeOS dafür in der Konfiguration unter [hardware] current_sensor = true setzen "
             "und meat_probes höchstens 3"
         )
+    if _int(config.get("secondsensortype")) == PIAGER_MITHERMOMETER:
+        report.warnings.append(_mithermometer_hint(values.get("piager.atc_device_name")))
     settings.save(conn, values, timestamp)
     report.settings = sorted(values)
     offsets = control_settings.humidity_offsets_from_piager(values)
     control_settings.save_humidity_offsets(conn, offsets, timestamp)
     report.calibrations.extend(sorted(offsets))
+
+
+def _mithermometer_hint(device: JsonValue) -> str:
+    name = device.get("name") if isinstance(device, dict) else None
+    shown = name.strip() if isinstance(name, str) and name.strip() else "ATC_…"
+    return (
+        f"Pi-Ager liest als zweiten Sensor das MiThermometer {shown} über Bluetooth. In "
+        "ReifeOS dafür in der Konfiguration unter [hardware] external_sensor = true, "
+        f'external_sensor_type = "mithermometer" und mithermometer = "{shown}" setzen'
+    )
 
 
 def _import_calibrations(

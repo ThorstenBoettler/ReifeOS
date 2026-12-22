@@ -11,6 +11,9 @@ from reifeos.config import (
     ConfigError,
     HardwareBackend,
     HardwareSettings,
+    Settings,
+    SimulatorSettings,
+    bluetooth_address,
     load_settings,
     sensor_address,
 )
@@ -106,7 +109,9 @@ def test_climate_sensors_from_toml(tmp_path: Path) -> None:
     )
     hw = load_settings(path).hardware
     assert (hw.i2c_bus, hw.sensor_type, hw.sensor_address) == (4, ClimateSensorType.SHT4X, 0x45)
+    assert hw.external_sensor_type is ClimateSensorType.AHT2X
     assert sensor_address(hw.external_sensor_type, hw.external_sensor_address) == 0x38
+    assert not hw.uses_mithermometer
 
 
 def test_default_climate_sensor_is_pi_agers_sht3x_on_bus_3() -> None:
@@ -141,6 +146,20 @@ def test_default_climate_sensor_is_pi_agers_sht3x_on_bus_3() -> None:
             {"backend": "raspberry_pi", "current_sensor": True, "meat_probes": 4},
             r"höchstens 3 Fleischfühler",
         ),
+        (
+            {"external_sensor": True, "external_sensor_type": "mithermometer"},
+            r'fehlt mithermometer, .* mithermometer = "ATC_800BF3"',
+        ),
+        (
+            {
+                "external_sensor_type": "mithermometer",
+                "mithermometer": "ATC_800BF3",
+                "external_sensor_address": 0x45,
+            },
+            "keine I2C-Adresse",
+        ),
+        ({"mithermometer": "LYWSD03MMC"}, r"'LYWSD03MMC': erwartet wird der Name"),
+        ({"external_sensor_type": "dht22"}, "external_sensor_type"),
     ],
 )
 def test_invalid_hardware_is_rejected(values: dict[str, object], message: str) -> None:
@@ -171,3 +190,48 @@ def test_simulated_compressor_fault_from_toml(tmp_path: Path) -> None:
     path.write_text('[simulator]\ncompressor_fault = "kaputt"\n', encoding="utf-8")
     with pytest.raises(ConfigError, match="compressor_fault"):
         load_settings(path)
+
+
+@pytest.mark.parametrize(
+    ("value", "address"),
+    [
+        ("ATC_800BF3", "A4:C1:38:80:0B:F3"),  # as Pi-Ager: "a4:c1:38:" + name[4:6] ...
+        (" atc_800bf3 ", "A4:C1:38:80:0B:F3"),
+        ("a4:c1:38:80:0b:f3", "A4:C1:38:80:0B:F3"),
+        ("A4-C1-38-12-34-56", "A4:C1:38:12:34:56"),
+    ],
+)
+def test_bluetooth_address_from_name_or_address(value: str, address: str) -> None:
+    assert bluetooth_address(value) == address
+
+
+@pytest.mark.parametrize("value", ["ATC_800BF", "ATC_800BFG", "MHO_800BF3", "A4:C1:38:80:0B"])
+def test_bluetooth_address_rejects_other_text(value: str) -> None:
+    with pytest.raises(ValueError, match="erwartet wird"):
+        bluetooth_address(value)
+
+
+def test_mithermometer_from_toml(tmp_path: Path) -> None:
+    path = write(
+        tmp_path / "reifeos.toml",
+        '[hardware]\nbackend = "raspberry_pi"\nexternal_sensor = true\n'
+        'external_sensor_type = "mithermometer"\nmithermometer = "ATC_800BF3"\n',
+    )
+    hw = load_settings(path).hardware
+    assert hw.external_sensor_type == config.MITHERMOMETER
+    assert hw.uses_mithermometer
+    assert hw.mithermometer_address == "A4:C1:38:80:0B:F3"
+    # without the external sensor switched on, the name may stay for later
+    off = HardwareSettings(external_sensor_type="mithermometer", mithermometer="ATC_800BF3")
+    assert not off.uses_mithermometer
+    assert HardwareSettings().mithermometer_address is None
+
+
+def test_real_mithermometer_needs_the_thermometer_as_external_sensor() -> None:
+    with pytest.raises(ValidationError, match=r"real_mithermometer = true braucht"):
+        Settings(simulator=SimulatorSettings(real_mithermometer=True))
+    hardware = HardwareSettings(
+        external_sensor=True, external_sensor_type="mithermometer", mithermometer="ATC_800BF3"
+    )
+    settings = Settings(hardware=hardware, simulator=SimulatorSettings(real_mithermometer=True))
+    assert settings.simulator.real_mithermometer

@@ -29,6 +29,8 @@ CONFIG_DIR=/etc/reifeos
 UNIT=/etc/systemd/system/reifeos.service
 SERVICE_USER=reifeos
 HARDWARE_GROUPS=(gpio i2c spi dialout)
+# Only if the group exists: BlueZ lets this group use Bluetooth (MiThermometer, step 2.11)
+OPTIONAL_GROUPS=(bluetooth)
 MIN_PYTHON=3.13
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -99,7 +101,13 @@ if ! id "$SERVICE_USER" &> /dev/null; then
     useradd --system --user-group --home-dir /var/lib/reifeos --no-create-home \
         --shell /usr/sbin/nologin --comment "ReifeOS" "$SERVICE_USER"
 fi
-usermod --groups "$(IFS=,; echo "${HARDWARE_GROUPS[*]}")" "$SERVICE_USER"
+groups=("${HARDWARE_GROUPS[@]}")
+for group in "${OPTIONAL_GROUPS[@]}"; do
+    if getent group "$group" > /dev/null; then
+        groups+=("$group")
+    fi
+done
+usermod --groups "$(IFS=,; echo "${groups[*]}")" "$SERVICE_USER"
 
 # --- Kernelmodul für I2C ---------------------------------------------------------------
 
