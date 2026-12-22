@@ -203,6 +203,10 @@ Bewusst anders als bei Pi-Ager:
   „täglich ab“ richtet sich nach der Uhrzeit. Pi-Ager nimmt für alles die Uhrzeit.
 - Die Umluft folgt dem UV-Licht im selben Durchlauf. Bei Pi-Ager setzt ein eigener Thread
   das UV-Relais bis zu 0,4 s später, die Umluft zieht dann einen Durchlauf später nach.
+- Wie bei Pi-Ager rechnet die Regelung in ganzen Sekunden (Pi-Ager:
+  `int(time.time())`): Startet ein Takt neu, etwa der Abtauzyklus, fällt der Bruchteil
+  der Sekunde weg. Mit Bruchteilen wanderte das Abtauen in acht Wochen um eine Minute
+  gegen Pi-Ager (gefunden im Vergleichstest, Schritt 2.12).
 - Wie bei Pi-Ager prüfen die Timer die Zeit einmal pro Messrunde (alle 10 s). Eine Pause
   der Lüfter dauert deshalb eine Runde länger als eingestellt, der Lauf danach eine Runde
   kürzer. Ein Lichtfenster „täglich ab“, das über Mitternacht geht, wird nach einem
@@ -509,6 +513,8 @@ Berührungen. Bewusst anders als bei Pi-Ager:
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
 | `cabinet.py` | was das Display vom Dienst sieht und ändern darf: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
+| `piager_import.py` | `reifeos import-piager`: Übernahme aus einer Kopie der Pi-Ager-Datenbank |
+| `piager_compare.py` | `reifeos compare-piager`: Vergleich der Regelung mit Pi-Agers Aufzeichnung (Freigabe 1) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen, auch das MiThermometer |
 | `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |
@@ -551,3 +557,25 @@ UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen, sondern in
 in einem Import von vor Schritt 2.4, bleibt das UV-Licht aus. Lief in Pi-Ager gerade eine
 Reifetabelle, setzt ReifeOS sie in derselben Phase und Stunde fort (seit Schritt 2.6);
 ein Programm, das in ReifeOS lief, wird dabei angehalten.
+
+## Vergleich mit Pi-Ager (Freigabe 1)
+
+Spielt die Messwerte aus einer Kopie der Pi-Ager-Datenbank in die ReifeOS-Regelung ein,
+mit den Einstellungen aus derselben Kopie, und vergleicht die Schaltentscheidungen mit
+Pi-Agers aufgezeichneten Relaiswechseln. Die Kopie wird nur gelesen, Dienst und
+ReifeOS-Datenbank werden nicht gebraucht.
+
+```sh
+uv run reifeos compare-piager ~/ReifeOS-Daten/pi-ager-2026-12-22.sqlite3
+uv run reifeos compare-piager kopie.sqlite3 --from 2026-11-01 --to "2026-11-15 12:00" --all
+```
+
+Ohne `--from` beginnt der Vergleich beim letzten Start von Pi-Ager oder der letzten
+Änderung seiner Einstellungen. Pi-Ager regelt etwa alle 6 s, zeichnet aber nur alle 72 s
+einen Messwert auf; dazwischen verbindet der Vergleich die Werte linear und lässt die
+Regelung wie Pi-Ager zwölfmal je Messwert entscheiden. Bleiben die Relais länger als
+150 s (`--tolerance`) verschieden, ist das eine Abweichung. Jede wird darauf geprüft, ob
+Pi-Ager einen Wert zwischen zwei Aufzeichnungen gesehen hat: Schaltet ReifeOS mit Werten,
+die höchstens 0,05 K und 0,5 % daneben liegen, genauso, ist sie durch das Messraster
+erklärt. Der Rückgabewert ist 1, wenn eine Abweichung nicht erklärt ist. Vorgehen und
+Ergebnis mit Thorstens Schrank: [Vergleichstest](../docs/vergleichstest.md).

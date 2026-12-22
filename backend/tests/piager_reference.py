@@ -14,7 +14,8 @@ surrounds those blocks is new:
 * stand-ins for Pi-Ager's modules: the database is a dict of config values and tables,
   the GPIO pins are a dict (active low, as in Pi-Ager), the logger does nothing, the
   messenger collects the events in :data:`events`, ``time.time()`` is
-  :data:`current_time`, and ``pi_ager_names`` turns ``xyz_key`` into ``"xyz"``;
+  :data:`current_time` and ``get_current_time()`` its whole seconds (as in Pi-Ager,
+  ``int(time.time())``), and ``pi_ager_names`` turns ``xyz_key`` into ``"xyz"``;
 * :func:`set_sensors` does what ``get_sensordata`` does with the values of the sensors
   (rounding, dew point and absolute humidity from the sensor class);
 * :func:`start` is what Pi-Ager does before the first pass: ``set_system_starttime``
@@ -170,7 +171,7 @@ class _Database:
         return current_check
 
     def get_current_time(self):
-        return current_time
+        return int(current_time)  # pi_ager_database.get_current_time: int(time.time())
 
     def get_status_uv_manual(self):
         return current_values["status_uv_manual"]
@@ -832,12 +833,12 @@ def start(now):
     """What Pi-Ager does before the first pass, at the time ``now``."""
     global current_time
     current_time = now
-    # pi_ager_init.set_system_starttime()
+    # pi_ager_init.set_system_starttime(): system_starttime=int(time.time())
     for name in (
         "system_starttime", "circulation_air_start", "exhaust_air_start", "uv_starttime",
         "uv_stoptime", "light_starttime", "light_stoptime", "defrost_cycle_start",
     ):
-        setattr(pi_ager_init, name, now)
+        setattr(pi_ager_init, name, int(now))
     _init_loop()
 
 

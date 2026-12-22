@@ -260,6 +260,28 @@ def test_same_switching_and_events_as_pi_ager(seed: int) -> None:
         assert ours == theirs, (i, now, pair.setup, pair.strategy.defrost_state)
 
 
+@pytest.mark.parametrize("seed", range(20))
+def test_same_switching_with_fractions_of_a_second(seed: int) -> None:
+    """Pi-Ager's timers count whole seconds (``int(time.time())``), a real clock does not:
+    with passes at any fraction of a second, every timer that starts anew (defrost
+    cycle, fans, compressor delay, humidifier block) still runs exactly like Pi-Ager's
+    (step 2.12 found the defrost cycle moving by about a minute in eight weeks)."""
+    rng = random.Random(1000 + seed)
+    p = random_climate(
+        rng, rng.choice(list(Mode)), rng.choice(list(Dehumidification)), rng.random() > 0.5
+    )
+    defrost = replace(random_defrost(rng, p.setpoint_temperature), cycle_hours=1)
+    setup = Setup(p, random_timers(rng), defrost, random_check(rng))
+    pair = Pair(setup)
+    physics = Physics(rng, p)
+    now = START + rng.random() * 86_400
+    for i in range(1500):
+        now += rng.choice((5, 6, 6, 6, 7, 10, 30, 61, 300)) + rng.random()
+        climate, current = physics.next(pair.relays)
+        ours, theirs = pair.step(now, climate, current)
+        assert ours == theirs, (i, now, pair.setup, pair.strategy.defrost_state)
+
+
 def events_of_a_random_run(seed: int) -> list[str]:
     """The events of the run of ``seed`` above, ReifeOS alone (the same random numbers)."""
     rng = random.Random(seed)

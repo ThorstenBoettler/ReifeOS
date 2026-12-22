@@ -1179,3 +1179,15 @@ sudo systemctl restart reifeos
 
 **Fertig, wenn:** Die Werte kommen am Test-Pi an und Verbindungsabbrüche werden
 abgefangen.
+
+## 2.12 Freigabe 1: Vergleichstest
+
+Braucht keinen Test-Pi: Der Vergleich läuft am Mac mit einer frischen Kopie der
+Pi-Ager-Datenbank, Anleitung und Ergebnis in [vergleichstest.md](vergleichstest.md).
+Wer sehen möchte, wie lange er auf dem Pi braucht, kopiert die Kopie nach `/tmp` auf den
+Test-Pi und startet ihn dort:
+
+```sh
+scp ~/ReifeOS-Daten/pi-ager-2026-12-22.sqlite3 pi@reifeos-test.local:/tmp/kopie.sqlite3
+ssh pi@reifeos-test.local 'time sudo -u reifeos reifeos compare-piager /tmp/kopie.sqlite3; rm /tmp/kopie.sqlite3'
+```

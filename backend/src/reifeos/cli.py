@@ -48,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
     )
+    _add_compare_parser(commands)
     commands.add_parser(
         "climate",
         help="Regelung anzeigen: Betriebsart, Sollwerte und alle Schaltpunkte",
@@ -825,6 +826,68 @@ def _show_config(settings: Settings) -> int:
     return EXIT_OK
 
 
+def _moment(text: str) -> float:
+    """A local time on the command line: 2026-10-26, 2026-10-26 16:20 or ISO 8601."""
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f'keine Zeit: {text!r} (so: 2026-10-26 oder "2026-10-26 16:20")'
+        ) from None
+
+
+def _add_compare_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    from reifeos.piager_compare import TOLERANCE_S
+
+    compare = commands.add_parser(
+        "compare-piager",
+        help="Regelung mit der Aufzeichnung in einer Pi-Ager-Kopie vergleichen (Freigabe 1)",
+        description="Spielt die Messwerte aus einer Kopie der Pi-Ager-Datenbank in die "
+        "ReifeOS-Regelung ein und vergleicht deren Schaltentscheidungen mit den "
+        "aufgezeichneten Relaiswechseln. Liest nur die Kopie, braucht weder den Dienst noch "
+        "die ReifeOS-Datenbank. Rückgabe 1, wenn eine Abweichung nicht erklärt ist.",
+    )
+    compare.add_argument("source", type=Path, metavar="KOPIE", help="Kopie von pi-ager.sqlite3")
+    compare.add_argument(
+        "--from",
+        dest="start",
+        type=_moment,
+        metavar="ZEIT",
+        help='Beginn, z. B. 2026-10-26 oder "2026-10-26 16:20" (Standard: der letzte Start '
+        "von Pi-Ager oder die letzte Änderung seiner Einstellungen)",
+    )
+    compare.add_argument(
+        "--to", dest="end", type=_moment, metavar="ZEIT", help="Ende (Standard: letzter Messwert)"
+    )
+    compare.add_argument(
+        "--tolerance",
+        type=_seconds,
+        default=TOLERANCE_S,
+        metavar="SEKUNDEN",
+        help=f"so lange dürfen die Relais verschieden sein (Standard: {round(TOLERANCE_S)})",
+    )
+    compare.add_argument("--all", action="store_true", help="jede Abweichung einzeln zeigen")
+
+
+def _compare_piager(args: argparse.Namespace) -> int:
+    from reifeos.piager_compare import CompareError, compare, report
+
+    print(
+        f"Spiele die Aufzeichnung aus {args.source} ein (auf dem Pi einige Minuten) ...",
+        file=sys.stderr,
+    )
+    try:
+        recording, result = compare(args.source, args.start, args.end, tolerance_s=args.tolerance)
+    except CompareError as exc:
+        print(f"reifeos: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    for line in report(recording, result, tolerance_s=args.tolerance, every_deviation=args.all):
+        print(line)
+    return EXIT_FAILURE if result.unexplained else EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -842,6 +905,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run(settings)
     if args.command == "import-piager":
         return _import_piager(settings, args.source, history=not args.no_history)
+    if args.command == "compare-piager":
+        return _compare_piager(args)
     if args.command == "relay":
         return _relay(settings, args)
     if args.command == "sensor":

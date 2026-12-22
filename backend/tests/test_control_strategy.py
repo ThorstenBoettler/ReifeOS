@@ -4,7 +4,15 @@ from dataclasses import dataclass
 import pytest
 
 from reifeos.config import CoreSettings
-from reifeos.control import ClimateSettings, ClimateStrategy, Dehumidification, Mode
+from reifeos.control import (
+    ClimateSettings,
+    ClimateStrategy,
+    CompressorCheckSettings,
+    DefrostSettings,
+    Dehumidification,
+    Mode,
+    TimerSettings,
+)
 from reifeos.control.climate import dehumidifying_on_at, humidifier_off_at, humidifier_on_at
 from reifeos.control.defrost import DefrostState
 from reifeos.core import CabinetStatus, Core
@@ -77,6 +85,37 @@ def test_a_stop_ends_a_running_defrost() -> None:
         "defrost_stopped",
         "Abtauen beendet, die Regelung wurde angehalten",
     )
+
+
+def test_a_twin_decides_on_its_own() -> None:
+    """The comparison with Pi-Ager tries other readings on a twin (step 2.12)."""
+    now = 0.0
+    strategy = ClimateStrategy(
+        ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10, compressor_delay_s=60),
+        TimerSettings.model_validate({"circulation": {"on_s": 300, "off_s": 600}}),
+        DefrostSettings(cycle_hours=1),
+        CompressorCheckSettings(),
+        clock=lambda: now,
+        protect_compressor_at_start=False,
+    )
+    warm = CabinetStatus(climate=ClimateReading(12.0, 70.0))
+    assert strategy.decide(warm)[Relay.COOLING]
+    twin = strategy.twin()
+    now = 30.0
+    cold = CabinetStatus(
+        climate=ClimateReading(8.0, 70.0), relays={**warm.relays, Relay.COOLING: True}
+    )
+    assert not twin.decide(cold)[Relay.COOLING]  # the twin switches off and waits
+    assert twin.state.compressor_delay_running
+    assert not strategy.state.compressor_delay_running
+    assert strategy.timer_state is not twin.timer_state
+    assert strategy.defrost_state is not twin.defrost_state
+    assert strategy.compressor_check_state.relay_history is not (
+        twin.compressor_check_state.relay_history
+    )
+    # the control itself still runs the compressor (on at 11.3 °C, off at 9.7 °C)
+    between = CabinetStatus(climate=ClimateReading(10.5, 70.0), relays=cold.relays)
+    assert strategy.decide(between)[Relay.COOLING]
 
 
 @dataclass(frozen=True)
