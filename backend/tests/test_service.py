@@ -20,6 +20,13 @@ from reifeos.db import Database, history, program_runs, programs, settings
 from reifeos.db._common import JsonValue
 from reifeos.db.database import connect
 from reifeos.db.programs import Phase
+from reifeos.hardware import factory
+from reifeos.hardware.mithermometer import (
+    SERVICE_DATA_UUID,
+    Advertisement,
+    AdvertisementCallback,
+    MiThermometer,
+)
 from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControl, write_control
 from reifeos.service import run
 
@@ -371,3 +378,60 @@ async def test_probes_current_sensor_and_scale_on_the_pi(
     assert buses == [1]  # Pi-Ager's SPI bus 1
     assert first.weight_1 == pytest.approx(10.0)
     assert "Fühler 2 hat keinen Typ" in caplog.text
+
+
+class BluetoothInRange:
+    """A scan that receives one MiThermometer packet when it starts (17.81 °C, 59.94 %)."""
+
+    def __init__(self) -> None:
+        self.starts = 0
+        self.stops = 0
+
+    def factory(self, callback: AdvertisementCallback) -> "BluetoothInRange.Scan":
+        return BluetoothInRange.Scan(self, callback)
+
+    class Scan:
+        def __init__(self, bluetooth: "BluetoothInRange", callback: AdvertisementCallback) -> None:
+            self.bluetooth = bluetooth
+            self.callback = callback
+
+        async def start(self) -> None:
+            self.bluetooth.starts += 1
+            data = bytes(6) + (1781).to_bytes(2, "little") + (5994).to_bytes(2, "little")
+            data += (2448).to_bytes(2, "little") + bytes((35, 1, 5))
+            self.callback(Advertisement("A4:C1:38:80:0B:F3", {SERVICE_DATA_UUID: data}, -70))
+
+        async def stop(self) -> None:
+            self.bluetooth.stops += 1
+
+
+async def test_the_service_scans_for_the_mithermometer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fertig, wenn (2.11), in the simulator: the values arrive in the service."""
+    bluetooth = BluetoothInRange()
+    monkeypatch.setattr(
+        factory,
+        "MiThermometer",
+        lambda address: MiThermometer(address, scanner_factory=bluetooth.factory),
+    )
+    settings_ = Settings(
+        data_dir=tmp_path,
+        core=CoreSettings(measure_interval_s=0.05, store_interval_s=0.1),
+        hardware=HardwareSettings(
+            external_sensor=True,
+            external_sensor_type="mithermometer",
+            mithermometer="ATC_800BF3",
+        ),
+        simulator=SimulatorSettings(real_mithermometer=True),
+    )
+    stop = asyncio.Event()
+    asyncio.get_running_loop().call_later(0.5, stop.set)
+    await run(settings_, stop)
+    assert (bluetooth.starts, bluetooth.stops) == (1, 1)  # stopped with the service
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        stored = await db.read(lambda c: history.measurements(c, 0, 2**40))
+        events = await db.read(lambda c: history.events(c, limit=1000))
+    # the very first measurement may come before the scan's first packet
+    assert [(m.temperature_ext, m.humidity_ext) for m in stored][-1] == (17.81, 59.94)
+    assert not [e for e in events if e.kind in {"sensor_failed", "task_crashed"}]

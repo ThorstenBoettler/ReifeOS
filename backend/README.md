@@ -68,6 +68,63 @@ Konfiguration (`sensor_type`, `sensor_address`, `external_sensor_type` ...). Der
 liest direkt am Bus, auch wenn der Dienst noch mit dem Simulator läuft. Zugriff über
 `/dev/i2c-3`, der Benutzer braucht die Gruppe `i2c`.
 
+Der zweite Sensor kann auch ein MiThermometer über Bluetooth sein, siehe unten.
+
+## MiThermometer über Bluetooth
+
+Seit Schritt 2.11 kann der zweite Sensor (außerhalb des Schranks) ein Xiaomi
+MiThermometer 2 (LYWSD03MMC) sein, wie bei Pi-Ager (zweiter Sensortyp 14). Es braucht
+die eigene Firmware von pvvx ("ATC_MiThermometer") mit dem Advertising type **Custom**,
+also so, wie es für Pi-Ager eingerichtet ist. Das Thermometer sendet alle paar Sekunden
+seine Werte an jeden, der zuhört; es gibt keine Verbindung und kein Koppeln. Darum kann
+ein zweiter Pi es mithören, ohne Pi-Ager zu stören.
+
+```toml
+[hardware]
+external_sensor = true
+external_sensor_type = "mithermometer"
+mithermometer = "ATC_800BF3"   # Name wie im Pi-Ager-Webinterface, oder die Bluetooth-Adresse
+```
+
+```sh
+reifeos sensor --watch   # wartet bis 15 s auf das erste Paket, zeigt Batterie, Empfang und Alter
+```
+
+`reifeos sensor` geht auch, während der Dienst läuft: BlueZ, der Bluetooth-Dienst des
+Systems, reicht die Pakete an beide weiter. Der Benutzer braucht Zugriff auf BlueZ
+(Gruppe `bluetooth`; für den Dienst trägt `deploy/install.sh` sie ein). Mit
+`[simulator] real_mithermometer = true` kommen die Außenwerte des simulierten Schranks
+vom echten Thermometer, zum Ausprobieren ohne andere Sensoren.
+
+Ein Paket gilt 120 Sekunden lang, wie Pi-Agers `Mi_Timeout`. Kommt so lange keins (außer
+Reichweite, Batterie leer, Bluetooth gestört), liefert der Sensor nichts mehr: Die Werte
+bleiben leer, und nach drei leeren Messungen meldet der Kern `sensor_failed` (Warnung),
+wie Pi-Ager `Mi_Sensor_failed`. Kommen wieder Pakete, folgt `sensor_recovered`. Der Scan
+selbst gibt nie auf: Läuft BlueZ nicht, ist Bluetooth aus oder fehlt der Adapter,
+versucht er es nach 2 Sekunden wieder, dann nach immer längeren Pausen bis zu einer
+Minute. Kam 60 Sekunden lang kein Paket, startet er den Scan neu, weil BlueZ nicht
+meldet, wenn ein eigener Neustart den Scan beendet hat. Der Feuchte-Offset aus Pi-Ager
+(`humidity_offset`, Spalte MiThermometer) gilt wie bei den anderen Sensoren.
+
+Die Umrechnung der Pakete und das Zeitlimit sind aus Pi-Agers `ATC_xxxxxx.py` und
+`sensors/pi_ager_cl_sensor_MiThermometer.py` übernommen; die Tests vergleichen sie mit
+dem Originalcode (`tests/piager_mithermometer_reference.py`). Bewusst anders als bei
+Pi-Ager:
+
+- bleak über BlueZ statt bluepy: Der Scan läuft im Dienst, nicht als eigener Prozess,
+  und das letzte Paket bleibt im Speicher statt in der Tabelle `atc_data`. bleak wird
+  nur geladen, wenn ein MiThermometer eingestellt ist (einige MB Speicher).
+- BlueZ scannt aktiv; passiv geht mit BlueZ nur mit dessen experimentellen Funktionen.
+  Das Thermometer antwortet dann zusätzlich auf Anfragen des Pi, was seine Batterie kaum
+  belastet.
+- Pakete in einem anderen Format (atc1441, BTHome, Xiaomi) werden gemeldet, mit dem
+  Hinweis auf „Custom“. Pi-Ager rechnet sie in falsche Werte um.
+- Die Warnung kommt nach drei leeren Messungen, also etwa 30 Sekunden nach dem
+  Zeitlimit; Pi-Ager meldet sofort. Direkt nach dem Start des Dienstes ist die erste
+  Messung leer, bis das erste Paket da ist (eine Zeile im Log, keine Warnung).
+- Die Batteriespannung steht in der Messung des Sensors (`reifeos sensor`), die
+  Oberfläche zeigt sie ab Phase 3; Pi-Ager schreibt sie in `current_values`.
+
 ## Regelung
 
 Der Dienst regelt Temperatur und Feuchte wie Pi-Ager: fünf Betriebsarten (Kühlen,
@@ -448,12 +505,12 @@ Berührungen. Bewusst anders als bei Pi-Ager:
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`) |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
 | `cabinet.py` | was das Display vom Dienst sieht und ändern darf: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
-| `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen |
+| `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen, auch das MiThermometer |
 | `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |
 | `scaletest.py` | `reifeos scale`: Waagen ablesen, tarieren und kalibrieren |
 | `iotest.py` | `reifeos simulate`, `reifeos inputs` und `reifeos buzzer` (`reifeos events` steht in `cli.py`) |

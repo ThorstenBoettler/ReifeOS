@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import asyncio
 import contextlib
+import dataclasses
 import sqlite3
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
@@ -266,6 +267,19 @@ async def test_humidity_offsets_are_added_to_the_climate_readings(db: Database) 
     assert core.status.climate_external == ClimateReading(20.0, 0.0)  # never below 0 %
     snapshot = core.snapshot()
     assert snapshot is not None and snapshot.humidity == 57.5
+
+
+async def test_humidity_offset_keeps_the_battery_of_the_mithermometer(db: Database) -> None:
+    class Thermometer:
+        async def read(self) -> ClimateReading:
+            return ClimateReading(17.81, 59.94, battery_v=2.448)
+
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    simulated = build_simulated_hardware(cabinet, display=False, camera=False)
+    hardware = dataclasses.replace(simulated, climate_external=Thermometer())
+    core = Core(FAST, hardware, db, humidity_offsets={"climate_external": 1.0})
+    await core.measure_once()
+    assert core.status.climate_external == ClimateReading(17.81, 60.94, battery_v=2.448)
 
 
 async def test_core_reads_the_current_sensor_and_logs_strategy_events(db: Database) -> None:

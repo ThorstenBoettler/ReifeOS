@@ -35,6 +35,7 @@ and the cabinet keeps running.
 """
 
 import asyncio
+import dataclasses
 import logging
 import sqlite3
 import time
@@ -271,7 +272,7 @@ class Core:
         if reading is None or not offset:
             return reading
         humidity = min(100.0, max(0.0, reading.humidity + offset))
-        return ClimateReading(temperature=reading.temperature, humidity=humidity)
+        return dataclasses.replace(reading, humidity=humidity)
 
     async def _set_safe_state_reason(self, reason: str, active: bool) -> None:
         """Add or remove a reason for the safe state and act on the transition."""

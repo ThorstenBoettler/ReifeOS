@@ -120,6 +120,8 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
             display = hardware.display
             if display is not None:
                 core.add_task(TaskSpec("display", lambda: display.run(cabinet)))
+            for name, job in hardware.jobs.items():
+                core.add_task(TaskSpec(name, job))
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
             for problem in (setup.monitoring_problem, setup.switch_problem, setup.buzzer_problem):

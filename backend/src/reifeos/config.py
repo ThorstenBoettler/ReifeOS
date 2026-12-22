@@ -12,6 +12,7 @@ Relative paths in the TOML file are resolved against the directory of that file,
 development config can point at ``../data`` and works from any working directory.
 """
 
+import re
 from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
@@ -96,6 +97,35 @@ def sensor_address(sensor_type: ClimateSensorType, address: int | None) -> int:
     return SENSOR_ADDRESSES[sensor_type][0] if address is None else address
 
 
+MITHERMOMETER: Final = "mithermometer"
+"""``external_sensor_type`` of a Xiaomi MiThermometer 2 (LYWSD03MMC) with the custom
+firmware, received over Bluetooth (step 2.11). Pi-Ager's second sensor type 14."""
+
+type ExternalSensorType = ClimateSensorType | Literal["mithermometer"]
+
+_ATC_NAME = re.compile(r"ATC_([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})")
+_ADDRESS = re.compile(r"[0-9A-F]{2}([:-][0-9A-F]{2}){5}")
+
+
+def bluetooth_address(name_or_address: str) -> str:
+    """The Bluetooth address of a MiThermometer, e.g. ``A4:C1:38:80:0B:F3``.
+
+    Pi-Ager asks for the name the custom firmware sends, ``ATC_`` and the last six digits
+    of the address, and puts Xiaomi's prefix A4:C1:38 in front (``ATC_xxxxxx.py``). An
+    address works as well, with colons or dashes. Raises ``ValueError`` for anything else.
+    """
+    value = name_or_address.strip().upper()
+    if match := _ATC_NAME.fullmatch(value):
+        return ":".join(("A4", "C1", "38", *match.groups()))
+    if _ADDRESS.fullmatch(value):
+        return value.replace("-", ":")
+    raise ValueError(
+        f"mithermometer = {name_or_address!r}: erwartet wird der Name wie im "
+        "Pi-Ager-Webinterface (z. B. ATC_800BF3) oder die Bluetooth-Adresse "
+        "(z. B. A4:C1:38:80:0B:F3)."
+    )
+
+
 class HardwareSettings(BaseModel):
     """Which hardware is used and which optional parts are installed."""
 
@@ -112,8 +142,12 @@ class HardwareSettings(BaseModel):
     """Its I2C address; ``None`` is the usual address of the type."""
     external_sensor: bool = False
     """Second climate sensor outside the cabinet."""
-    external_sensor_type: ClimateSensorType = ClimateSensorType.SHT3X
+    external_sensor_type: ExternalSensorType = ClimateSensorType.SHT3X
+    """One of the I2C sensors, or ``"mithermometer"`` for the Bluetooth thermometer."""
     external_sensor_address: int | None = None
+    mithermometer: str | None = None
+    """The MiThermometer, by the name Pi-Ager's web interface shows (``ATC_800BF3``) or by
+    its Bluetooth address. Needed with ``external_sensor_type = "mithermometer"``."""
     meat_probes: int = Field(default=0, ge=0, le=4)
     """Number of core temperature probes, on channels 1 to N of the MCP3204. Their types
     are calibrations (``reifeos probes set``, or taken over by the Pi-Ager import)."""
@@ -135,17 +169,43 @@ class HardwareSettings(BaseModel):
     (Pi-Ager: LEM HO 6-P as meat probe 4); with it the control notices when the cooling
     fails."""
 
+    @property
+    def mithermometer_address(self) -> str | None:
+        """The Bluetooth address of :attr:`mithermometer`, if set."""
+        return None if self.mithermometer is None else bluetooth_address(self.mithermometer)
+
+    @property
+    def uses_mithermometer(self) -> bool:
+        """The external sensor is the MiThermometer."""
+        return self.external_sensor and self.external_sensor_type == MITHERMOMETER
+
     @model_validator(mode="after")
     def _check_parts(self) -> Self:
         _check_address("sensor_address", self.sensor_type, self.sensor_address)
-        _check_address(
-            "external_sensor_address", self.external_sensor_type, self.external_sensor_address
-        )
+        if self.mithermometer is not None:
+            bluetooth_address(self.mithermometer)
+        external_type = self.external_sensor_type
+        if isinstance(external_type, ClimateSensorType):
+            _check_address("external_sensor_address", external_type, self.external_sensor_address)
+        else:
+            if self.external_sensor_address is not None:
+                raise ValueError(
+                    "Das MiThermometer hat keine I2C-Adresse: external_sensor_address "
+                    "bitte weglassen."
+                )
+            if self.external_sensor and self.mithermometer is None:
+                raise ValueError(
+                    'Mit external_sensor_type = "mithermometer" fehlt mithermometer, der '
+                    'Name wie im Pi-Ager-Webinterface, z. B. mithermometer = "ATC_800BF3".'
+                )
         if self.backend is not HardwareBackend.RASPBERRY_PI:
             return self
         internal = sensor_address(self.sensor_type, self.sensor_address)
-        external = sensor_address(self.external_sensor_type, self.external_sensor_address)
-        if self.external_sensor and internal == external:
+        if (
+            self.external_sensor
+            and isinstance(external_type, ClimateSensorType)
+            and internal == sensor_address(external_type, self.external_sensor_address)
+        ):
             raise ValueError(
                 f"Innen- und Außensensor haben beide die I2C-Adresse {internal:#04x}. "
                 "Einer braucht eine andere Adresse (sensor_address bzw. "
@@ -192,6 +252,10 @@ class SimulatorSettings(BaseModel):
     real_display: bool = False
     """Show the simulated cabinet on the real Nextion display (``display_port``), to try
     pages and buttons on a Pi without sensors."""
+    real_mithermometer: bool = False
+    """Take the external sensor's values from the real MiThermometer (``[hardware]
+    mithermometer``) instead of simulating them, to try it with the service on a Pi
+    without other sensors."""
 
 
 class CoreSettings(BaseModel):
@@ -234,6 +298,15 @@ class Settings(BaseSettings):
     @property
     def database_path(self) -> Path:
         return self.data_dir / DATABASE_FILENAME
+
+    @model_validator(mode="after")
+    def _check_real_parts(self) -> Self:
+        if self.simulator.real_mithermometer and not self.hardware.uses_mithermometer:
+            raise ValueError(
+                "real_mithermometer = true braucht unter [hardware] external_sensor = true, "
+                'external_sensor_type = "mithermometer" und mithermometer = "ATC_…".'
+            )
+        return self
 
     @classmethod
     def settings_customise_sources(

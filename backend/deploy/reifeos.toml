@@ -31,6 +31,12 @@ sensor_type = "sht3x"             # Sensor im Schrank
 external_sensor_type = "sht3x"    # zweiter Sensor, wenn external_sensor = true
 # external_sensor_address = 0x45
 
+# Statt am I2C-Bus kann der zweite Sensor ein MiThermometer über Bluetooth sein (Pi-Agers
+# Typ 14, Firmware von pvvx mit Advertising type „Custom“). Dann:
+#   external_sensor_type = "mithermometer"
+#   mithermometer = "ATC_800BF3"     # Name wie im Pi-Ager-Webinterface oder die Adresse
+# Empfang prüfen mit  reifeos sensor --watch  (geht auch, während der Dienst läuft)
+
 # Waagen ablesen, tarieren und kalibrieren mit  reifeos scale  (siehe reifeos scale --help).
 #
 # Fleischfühler und Stromsensor am Wandler MCP3204. Pi-Ager nutzt SPI-Bus 1 (CS GPIO 16).
@@ -64,6 +70,7 @@ noise = true                 # Messrauschen wie bei echten Sensoren
 gpio_relays = false          # echte Relais und Summer am GPIO mitschalten (Test-Pi ohne Sensoren)
 compressor_fault = "none"    # Kompressor ausfallen lassen: "none", "no_start", "no_stop"
 real_display = false         # den simulierten Schrank auf dem echten Display zeigen
+real_mithermometer = false   # Außenwerte vom echten MiThermometer (siehe [hardware])
 # Schalter, USV, Stromausfall und Defekte im laufenden Betrieb:  reifeos simulate
 
 [core]
