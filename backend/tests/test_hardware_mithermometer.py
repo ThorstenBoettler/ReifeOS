@@ -20,6 +20,7 @@ from reifeos.hardware import SensorError
 from reifeos.hardware.mithermometer import (
     BLUEZ_TIMEOUT_S,
     FORMAT_HINT,
+    NO_RSSI,
     RESCAN_AFTER_S,
     SERVICE_DATA_UUID,
     STALE_AFTER_S,
@@ -448,6 +449,11 @@ async def test_bleak_packets_reach_the_callback(fake_bleak: type[FakeBleak]) -> 
     data = types.SimpleNamespace(service_data={SERVICE_DATA_UUID: b"\x01"}, rssi=-60)
     bleak.detection_callback(device, data)
     assert received == [Advertisement(ADDRESS, {SERVICE_DATA_UUID: b"\x01"}, -60)]
+    # seen on the test Pi after "rfkill block bluetooth": BlueZ drops the signal strength,
+    # bleak reports the device again with -127 dBm and the old service data
+    stale = types.SimpleNamespace(service_data={SERVICE_DATA_UUID: b"\x01"}, rssi=NO_RSSI)
+    bleak.detection_callback(device, stale)
+    assert len(received) == 1
     await scanner.stop()
     assert not bleak.started
 
