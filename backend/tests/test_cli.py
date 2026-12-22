@@ -185,10 +185,12 @@ def test_settings_command_shows_and_changes(
     asyncio.run(create())
     assert main([*base, "show"]) == 0
     shown = json.loads(capsys.readouterr().out)
-    assert {key: shown.pop(key) for key in ("monitoring", "switch", "buzzer")} == {
+    defaults = ("monitoring", "switch", "buzzer", "notifications")
+    assert {key: shown.pop(key) for key in defaults} == {
         "monitoring": MonitoringSettings().model_dump(mode="json"),
         "switch": {"light": "none", "uv": "none"},
         "buzzer": BuzzerSettings().model_dump(mode="json"),
+        "notifications": {"events": {}},
     }  # these work with their defaults
     assert shown == dict.fromkeys(("climate", "timers", "defrost", "compressor_check"))
 

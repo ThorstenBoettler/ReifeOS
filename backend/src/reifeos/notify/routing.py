@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""How a message about an event reads, the same on every channel (step 3.4).
+
+Which events become messages is a setting, ``notifications``
+(:class:`~reifeos.control.monitoring_settings.NotificationSettings`).
+"""
+
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Final
+
+from reifeos.control.monitoring_settings import EventKind
+from reifeos.db.history import Severity
+
+EVENT_TITLES: Final[dict[str, str]] = {
+    EventKind.TEMPERATURE_LOW: "Temperatur zu niedrig",
+    EventKind.TEMPERATURE_HIGH: "Temperatur zu hoch",
+    EventKind.HUMIDIFIER_FAILURE: "Befeuchter ohne Wirkung",
+    EventKind.UPS_BATTERY_LOW: "USV-Batterie schwach",
+    EventKind.UPS_BATTERY_OK: "USV-Batterie wieder in Ordnung",
+    EventKind.POWER_FAILED: "Stromausfall",
+    EventKind.POWER_RESTORED: "Strom wieder da",
+    EventKind.SWITCH_CLOSED: "Schalter geschlossen",
+    EventKind.SWITCH_OPENED: "Schalter geöffnet",
+    EventKind.DEFROST_STARTED: "Abtauen begonnen",
+    EventKind.DEFROST_STOPPED: "Abtauen beendet",
+    EventKind.COMPRESSOR_NOT_RUNNING: "Kompressor läuft nicht an",
+    EventKind.COMPRESSOR_NOT_STOPPING: "Kompressor geht nicht aus",
+    EventKind.SENSOR_FAILED: "Sensor ausgefallen",
+    EventKind.SENSOR_RECOVERED: "Sensor wieder da",
+    EventKind.SAFE_STATE_ENTERED: "Alles aus (sicherer Zustand)",
+    EventKind.SAFE_STATE_LEFT: "Sicherer Zustand beendet",
+    EventKind.PROGRAM_STARTED: "Reifeprogramm gestartet",
+    EventKind.PROGRAM_PHASE: "Nächste Phase des Reifeprogramms",
+    EventKind.PROGRAM_FINISHED: "Reifeprogramm beendet",
+    EventKind.PROGRAM_STOPPED: "Reifeprogramm angehalten",
+    EventKind.PROGRAM_FAILED: "Reifeprogramm abgebrochen",
+    EventKind.CONTROL_STARTED: "Regelung gestartet",
+    EventKind.CONTROL_STOPPED: "Regelung angehalten",
+    EventKind.TASK_CRASHED: "Interner Fehler im Dienst",
+}
+"""The subject of a message per event, in German."""
+TEST_KIND: Final = "test"
+TEST_TITLE: Final = "Testnachricht"
+
+
+# --- the message -------------------------------------------------------------------------
+
+MAX_TEXT: Final = 1000
+"""Characters of the event text in a message at most (Pushover takes 1024)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Message:
+    """What one event says to people, the same on every channel."""
+
+    kind: str
+    severity: Severity
+    title: str
+    text: str
+    host: str
+    time: float
+    key: str = field(default_factory=lambda: uuid.uuid4().hex)
+    """Stays the same on every retry, so a gateway can drop a duplicate."""
+
+    @property
+    def subject(self) -> str:
+        return f"ReifeOS {self.host}: {self.title}"
+
+    @property
+    def body(self) -> str:
+        """The text and when it happened, in the Pi's local time."""
+        when = time.strftime("%d.%m.%Y %H:%M:%S", time.localtime(self.time))
+        text = self.text if self.text and self.text != self.title else ""
+        return f"{text}\n{when}" if text else when
+
+    @property
+    def full_text(self) -> str:
+        """Subject and body in one, for the chat channels."""
+        return f"{self.subject}\n{self.body}"
+
+
+def message_for(
+    kind: str, severity: Severity, text: str, host: str, now: float | None = None
+) -> Message:
+    title = TEST_TITLE if kind == TEST_KIND else EVENT_TITLES.get(kind, kind)
+    shortened = text if len(text) <= MAX_TEXT else text[: MAX_TEXT - 1] + "…"
+    return Message(kind, severity, title, shortened, host, time.time() if now is None else now)
+
+
+def probe_message(host: str, now: float | None = None) -> Message:
+    return message_for(
+        TEST_KIND,
+        "info",
+        "Diese Nachricht hat ReifeOS zum Test geschickt. Wenn sie ankommt, stimmen die "
+        "Zugangsdaten.",
+        host,
+        now,
+    )

@@ -17,6 +17,7 @@ dependencies = [
     "bleak>=3.1 ; sys_platform == 'linux'",
     "fastapi>=0.168",
     "gpiod>=2.6 ; sys_platform == 'linux'",
+    "paho-mqtt>=2.2",
     "pydantic-settings>=2.16",
     "uvicorn>=0.58",
     "wsproto>=1.3",

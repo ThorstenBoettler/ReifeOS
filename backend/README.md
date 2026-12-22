@@ -634,6 +634,78 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
   300 kB je Browser, im LAN bringt sie nichts). Speicher am PC: ohne Verbindung wie vorher,
   mit einer etwa 0,6 MB mehr.
 
+### Benachrichtigungen und MQTT (Schritt 3.4)
+
+Der Dienst meldet Ereignisse per E-Mail, Pushover, Telegram und WhatsApp und schickt alle
+Werte und Ereignisse an einen MQTT-Broker.
+
+**Zugangsdaten** stehen nicht in der Datenbank (Pi-Ager: im Klartext, nur das
+Mail-Passwort verschlüsselt, mit dem Schlüssel auf derselben Karte), sondern in
+`/var/lib/reifeos/credentials.json`, lesbar nur für den Benutzer `reifeos` (0600). Eine
+Kopie der Datenbank enthält also keine, und der Pi-Ager-Import übernimmt keine. Die Datei
+wird immer ganz neu geschrieben und dann umbenannt, ein Stromausfall lässt die alte oder
+die neue zurück. Eingetragen wird über die API:
+
+| Endpunkt | wofür |
+| --- | --- |
+| `GET /api/notifications` | eingerichtete Kanäle; Passwort, Token und Key als `***` |
+| `PUT /api/notifications/{kanal}` | Kanal einrichten oder ändern: `email`, `pushover`, `telegram`, `openwa`, `mqtt`; `***` behält das Gespeicherte |
+| `DELETE /api/notifications/{kanal}` | Kanal entfernen |
+| `POST /api/notifications/{kanal}/test` | Testnachricht, sofort und ohne Wiederholung: 204 vom Server angenommen, 409 nicht eingerichtet, 502 mit dem Grund |
+
+- **E-Mail:** `host`, `port` (587), `security` (`ssl`, `starttls`, `none`; ohne Angabe wie
+  Pi-Ager nach dem Port: 465 SSL, 587 STARTTLS), `username` und `password` (ohne: keine
+  Anmeldung), `sender` (sonst der Benutzername), `recipients` (bis zu 10, je eine Mail).
+- **Pushover:** `user_key`, `api_token`. Alarme kommen mit Priorität 1.
+- **Telegram:** `bot_token` (von @BotFather), `chat_id` (Zahl, eine Gruppe negativ, oder
+  `@kanal`).
+- **WhatsApp über [OpenWA](https://github.com/rmyndharis/OpenWA)** (selbst betriebenes
+  Gateway): `url` (`http://192.168.1.100:2785`), `api_key`, `session` (ID oder Name),
+  `chat_id` (Nummer mit Ländervorwahl, `+49 151 123-45678`; eine Gruppen-ID mit
+  `"group": true`; oder eine ganze Chat-ID mit `@`). Dieselben Werte und Regeln wie im
+  ioBroker-Adapter für OpenWA.
+- **MQTT:** `host`, `port` (1883), `tls`, `username`, `password`, `topic` (Anfang aller
+  Topics, sonst der Hostname wie bei Pi-Ager), `interval_s` (10).
+
+**Welche Ereignisse wohin gehen**, ist eine Einstellung wie die anderen: `notifications`
+in `GET`/`PATCH /api/settings`, etwa
+`{"notifications": {"events": {"power_failed": ["email", "pushover"]}}}`. Was sich melden
+lässt und mit welchem Betreff, steht in `GET /api/notifications` unter `events`. Ein
+neuer Pi-Ager meldet nichts; der Import übernimmt die Auswahl aus
+`config_messenger_event` (nur aktive Zeilen) und `config_messenger_exception`. Pi-Ager
+meldet eine Ausnahme und hält dann an; in ReifeOS gehen ein interner Fehler
+(`task_crashed`), ein ausgefallener Sensor und der sichere Zustand an die Kanäle aller
+aktiven Ausnahme-Zeilen.
+
+**Zustellung:** Pi-Ager schickt aus der Regelschleife und wartet auf jeden Server, ein
+Fehler steht nur im Log. Hier hat jeder Kanal eine eigene Warteschlange (höchstens 20),
+ein langsamer Mailserver hält weder die Regelung noch die anderen Kanäle auf. Geht eine
+Nachricht nicht durch, versucht der Dienst es nach 30 Sekunden und nach 5 Minuten noch
+einmal (OpenWA bekommt dabei denselben `Idempotency-Key`, damit nichts doppelt ankommt),
+danach nennt das Ereignis `notification_failed` den Grund. Betreff
+`ReifeOS <Hostname>: <Ereignis>`, darunter der Text und die Uhrzeit.
+
+**MQTT** mit Pi-Agers Topics, damit vorhandene Auswertungen (ioBroker, Home Assistant)
+weiter funktionieren: alle `interval_s` Sekunden `<prefix>/status/<wert>` mit Pi-Agers
+Namen (`status_piager`, `temperature_avg`, `humidity_avg`, `humidity_abs_avg`,
+`sensor_extern_*`, `temperature_meat1` bis `4`, `status_heater`,
+`status_cooling_compressor`, `status_humidifier`, `status_exhaust_air`,
+`status_circulating_air`, `status_uv`, `status_light`, `status_dehumidifier`, `scale1`,
+`scale2`, `pi_switch_state`, `power_monitor_state`, `UPS_battery_state`) und
+`<prefix>/status/event` mit der Art jedes Ereignisses, nicht nur der gewählten. Neu sind
+`<prefix>/event` mit dem ganzen Ereignis als JSON und `<prefix>/status/online` (`1` oder
+`0`, vom Broker behalten, auch als letzter Wille). Pi-Ager verbindet sich für jede Runde
+neu; hier bleibt die Verbindung offen, und paho-mqtt verbindet sich selbst wieder.
+Ereignisse hebt es solange auf (QoS 1, höchstens 100). Die Testnachricht geht an
+`<prefix>/test` und gilt als angekommen, wenn der Broker sie bestätigt.
+
+- Ist die Datei für andere lesbar (etwa von Hand hineinkopiert), macht der Dienst sie beim
+  Start privat und schreibt das ins Log. Ist sie kaputt, läuft er ohne Benachrichtigungen
+  weiter und meldet `credentials_unreadable`.
+- Speicher am PC: ohne Kanäle 58,6 MB (nach 3.3: 58,1), mit MQTT verbunden 60,8 MB
+  (paho-mqtt mit eigenem Thread). Die Mail- und HTTP-Module (etwa 1 MB) lädt der Dienst
+  erst, wenn eine Nachricht hinausgeht.
+
 Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
 (Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
@@ -646,11 +718,12 @@ zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |
+| `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
 | `cabinet.py` | was Display und API vom Dienst sehen und ändern dürfen: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte, Einstellungen und Kalibrierungen im laufenden Betrieb |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |

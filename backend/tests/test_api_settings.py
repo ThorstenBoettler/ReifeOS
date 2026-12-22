@@ -43,12 +43,14 @@ async def test_all_settings_as_they_apply(api: CabinetApi) -> None:
         "monitoring",
         "switch",
         "buzzer",
+        "notifications",
     }
     assert ClimateSettings.model_validate(values["climate"]) == CLIMATE
     assert TimerSettings.model_validate(values["timers"]) == TIMERS
     assert values["defrost"] is None
     assert values["monitoring"]["temperature_high"] == 35.0  # the defaults apply
     assert values["switch"] == {"light": "none", "uv": "none"}
+    assert values["notifications"] == {"events": {}}  # no event goes to people
     assert body["source"] == "ReifeOS"
     assert body["problems"] == []
     assert body["program"] is None

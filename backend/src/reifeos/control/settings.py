@@ -31,7 +31,7 @@ import itertools
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Annotated, Self
+from typing import Annotated, Final, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -43,12 +43,14 @@ from reifeos.control.monitoring_settings import (
     BuzzerSettings,
     EventKind,
     MonitoringSettings,
+    NotificationSettings,
     SwitchSettings,
 )
 from reifeos.control.switch import SwitchAction
 from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
 from reifeos.db import calibrations, settings
 from reifeos.db._common import JsonValue
+from reifeos.notify.channels import MessageChannel
 
 CLIMATE_KEY = "climate"
 TIMERS_KEY = "timers"
@@ -57,6 +59,7 @@ COMPRESSOR_CHECK_KEY = "compressor_check"
 MONITORING_KEY = "monitoring"
 SWITCH_KEY = "switch"
 BUZZER_KEY = "buzzer"
+NOTIFICATIONS_KEY = "notifications"
 CLIMATE_SENSORS = ("climate", "climate_external")
 SETPOINT_TEMPERATURE_MIN = -11
 SETPOINT_TEMPERATURE_MAX = 70
@@ -655,6 +658,66 @@ def buzzer_from_piager(values: Mapping[str, JsonValue]) -> BuzzerSettings | None
         raise SettingsError(validation_message(exc)) from None
 
 
+PIAGER_COLUMNS: Final = {
+    "e-mail": MessageChannel.EMAIL,
+    "pushover": MessageChannel.PUSHOVER,
+    "telegram": MessageChannel.TELEGRAM,
+}
+PIAGER_MESSAGE_EVENTS: Final = {
+    "Mi_Sensor_failed": EventKind.SENSOR_FAILED,
+    "Mi_Sensor_ok": EventKind.SENSOR_RECOVERED,
+}
+"""Events Pi-Ager only reports as messages, beyond those it also beeps for."""
+PIAGER_EXCEPTION_EVENTS: Final = (
+    EventKind.TASK_CRASHED,
+    EventKind.SENSOR_FAILED,
+    EventKind.SAFE_STATE_ENTERED,
+)
+"""What a Pi-Ager exception is in ReifeOS: a crash, a failing sensor, the stop."""
+
+
+def notifications_from_piager(values: Mapping[str, JsonValue]) -> NotificationSettings | None:
+    """The channels per event from ``config_messenger_event`` and ``_exception``.
+
+    Only active rows count, as in Pi-Ager; its access data stay behind (they go into
+    ReifeOS' own file, step 3.4). Pi-Ager reports an exception (a sensor
+    that fails, a crash) on the channels of its row and then stops; ReifeOS reports a
+    crash, a failed sensor and the safe state on the channels of all active rows.
+    ``None`` if the import has neither table.
+    """
+    events, exceptions = (
+        values.get("piager.config_messenger_event"),
+        values.get("piager.config_messenger_exception"),
+    )
+    if not isinstance(events, list) and not isinstance(exceptions, list):
+        return None
+    routing: dict[EventKind, list[MessageChannel]] = {}
+
+    def add(kind: EventKind, row: Mapping[str, JsonValue]) -> None:
+        for column, channel in PIAGER_COLUMNS.items():
+            if _flag(row.get(column)):
+                channels = routing.setdefault(kind, [])
+                if channel not in channels:
+                    channels.append(channel)
+
+    for row in events if isinstance(events, list) else []:
+        if not isinstance(row, dict) or not _flag(row.get("active")):
+            continue
+        name = str(row.get("event"))
+        kind = PIAGER_EVENTS.get(name) or PIAGER_MESSAGE_EVENTS.get(name)
+        if kind is not None:
+            add(kind, row)
+    for row in exceptions if isinstance(exceptions, list) else []:
+        if isinstance(row, dict) and _flag(row.get("active")):
+            for kind in PIAGER_EXCEPTION_EVENTS:
+                add(kind, row)
+    return NotificationSettings(events=routing)
+
+
+def _flag(value: JsonValue) -> bool:
+    return _number(value) == 1
+
+
 def humidity_offsets_from_piager(values: Mapping[str, JsonValue]) -> dict[str, float]:
     """Humidity offsets of the sensors Pi-Ager had configured (table ``humidity_offset``)."""
     config, offsets = values.get("piager.config"), values.get("piager.humidity_offset")
@@ -713,6 +776,9 @@ class ControlSetup:
     buzzer: BuzzerSettings | None = None
     """``None``: the default beep sequences, no event sounds one."""
     buzzer_problem: str = ""
+    notifications: NotificationSettings | None = None
+    """``None``: no event is reported to people (MQTT gets them all anyway)."""
+    notifications_problem: str = ""
 
 
 def load(conn: sqlite3.Connection) -> ControlSetup:
@@ -748,6 +814,13 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
     buzzer, buzzer_problem = _load_optional(
         stored, BUZZER_KEY, BuzzerSettings, buzzer_from_piager, "den Summer"
     )
+    notifications, notifications_problem = _load_optional(
+        stored,
+        NOTIFICATIONS_KEY,
+        NotificationSettings,
+        notifications_from_piager,
+        "die Benachrichtigungen",
+    )
     setup = ControlSetup(
         None,
         offsets,
@@ -763,6 +836,8 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
         switch_problem=switch_problem,
         buzzer=buzzer,
         buzzer_problem=buzzer_problem,
+        notifications=notifications,
+        notifications_problem=notifications_problem,
     )
     if CLIMATE_KEY in stored:
         try:

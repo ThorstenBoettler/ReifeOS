@@ -3,7 +3,7 @@
 
 Writing an event must never break the caller. If the database is unavailable the
 event still appears in the journal and the core carries on. A listener (the buzzer,
-later the messages) is told about every event; if it fails, that is logged as well.
+the messages) is told about every event; if it fails, that is logged as well.
 The live feed (:mod:`reifeos.core.feed`) gets every event with its number, for the
 browsers that watch.
 """
@@ -32,6 +32,10 @@ class EventLog:
         self._listeners = list(listeners)
         self.feed = feed or Feed()
         """The live feed of the cabinet; the core shares it."""
+
+    def add_listener(self, listener: EventListener) -> None:
+        """Tell ``listener`` about every event from now on (the messages, step 3.4)."""
+        self._listeners.append(listener)
 
     async def emit(
         self,

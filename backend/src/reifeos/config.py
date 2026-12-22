@@ -30,6 +30,7 @@ from pydantic_settings import (
 DEFAULT_CONFIG_PATH = Path("/etc/reifeos/reifeos.toml")
 DEFAULT_DATA_DIR = Path("/var/lib/reifeos")
 DATABASE_FILENAME = "reifeos.sqlite3"
+CREDENTIALS_FILENAME = "credentials.json"
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -314,6 +315,11 @@ class Settings(BaseSettings):
     @property
     def database_path(self) -> Path:
         return self.data_dir / DATABASE_FILENAME
+
+    @property
+    def credentials_path(self) -> Path:
+        """Access data of the messages and MQTT, only for the service (step 3.4)."""
+        return self.data_dir / CREDENTIALS_FILENAME
 
     @model_validator(mode="after")
     def _check_real_parts(self) -> Self:

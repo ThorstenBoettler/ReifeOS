@@ -10,6 +10,7 @@ from reifeos.api import (
     calibrations,
     history,
     live,
+    notifications,
     operation,
     programs,
     settings,
@@ -54,7 +55,16 @@ def create_app(context: ApiContext) -> FastAPI:
     app.include_router(auth.public_router)
     app.include_router(live.router)  # checks the login itself: WebSockets have no 401
     protected = APIRouter(dependencies=[Depends(auth.require_login)])
-    for module in (operation, settings, programs, calibrations, history, auth, system):
+    for module in (
+        operation,
+        settings,
+        programs,
+        calibrations,
+        history,
+        notifications,
+        auth,
+        system,
+    ):
         protected.include_router(module.router)
     protected.include_router(live.view_router)
     app.include_router(protected)
