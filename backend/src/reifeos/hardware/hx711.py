@@ -68,6 +68,10 @@ class ScaleLines(Protocol):
     def release(self) -> None: ...
 
 
+class ScaleCalibrationError(Exception):
+    """A calibration measured nothing usable; nothing is changed."""
+
+
 class Hx711Error(Exception):
     """No valid reading; the message says why (German, for the user)."""
 
@@ -292,6 +296,41 @@ class Hx711Scale:
     def reading_for_calibration(self) -> float:
         """A filtered reading from fresh readings, for a calibration step."""
         return self._locked(self._filtered_fresh)
+
+    # --- through the API (step 3.2), not in Pi-Ager --------------------------------------
+
+    def recalibrate(self, calibration: ScaleCalibration) -> None:
+        """Use another calibration from now on; the filter forgets the old readings."""
+
+        def change() -> None:
+            self.calibrate(calibration)
+            self.history = []
+
+        self._locked(change)
+
+    def calibrate_with_weight(self, weight: float) -> ScaleCalibration:
+        """The second step of a calibration through the API; the first was the tare.
+
+        The scale was tared empty, now ``weight`` grams lie on it. Like Pi-Ager's wizard
+        (:func:`reference_unit` with 0 for the empty scale, as it is tared), only the
+        zero point is converted to the new reference unit instead of taring once more
+        without the weight: that gives the same zero point.
+        """
+
+        def calibrate() -> ScaleCalibration:
+            after = self._filtered_fresh()
+            new = reference_unit(0.0, after, weight, self.reference_unit)
+            if new == 0:
+                raise ScaleCalibrationError(
+                    "Mit und ohne Gewicht kam dasselbe heraus. Lag das Gewicht auf? "
+                    "Nichts geändert."
+                )
+            self.offset = self.offset * self.reference_unit / new
+            self.reference_unit = new
+            self._filtered_fresh()
+            return self.calibration
+
+        return self._locked(calibrate)
 
     def close(self) -> None:
         self.hx.lines.release()

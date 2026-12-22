@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """``reifeos program``: list, show, start, stop and follow aging programs.
 
-Until the API (step 3.2) and the user interface (phase 4) exist, this is the way to run
-a program. Starting and stopping only writes to the database; the service picks it up
+The way to run a program on the Pi itself; the API (step 3.2) uses :func:`start_checked`
+as well. Starting and stopping only writes to the database; the service picks it up
 within ``PROGRAM_INTERVAL_S`` seconds (:mod:`reifeos.control.program_runner`), so no
 restart is needed.
 """
@@ -104,24 +104,58 @@ def show_lines(conn: sqlite3.Connection, name: str) -> list[str]:
     return lines
 
 
-def start(
-    conn: sqlite3.Connection, name: str, phase: int = 1, hour: int = 1, ts: int | None = None
-) -> list[str]:
-    """Start the program named ``name``; checks it first against the current settings."""
-    program = _find(conn, name)
+def start_checked(
+    conn: sqlite3.Connection,
+    program: Program,
+    phase: int = 1,
+    hour: int = 1,
+    ts: int | None = None,
+    *,
+    stop_hint: str = "",
+) -> int:
+    """Start ``program`` at ``phase`` and ``hour`` after checking it against the current
+    settings; returns the run's id. :class:`ProgramCommandError` says why not."""
     if not program.phases:
         raise ProgramCommandError(f"„{program.name}“ hat keine Phasen.")
     running = program_runs.running(conn)
     if running is not None:
         raise ProgramCommandError(
-            f"Es läuft schon „{running.program_name}“ ({_position(running)}). "
-            "Erst anhalten: reifeos program stop"
+            f"Es läuft schon „{running.program_name}“ ({_position(running)}).{stop_hint}"
         )
     setup = load(conn)
     if setup.climate is None:
         raise ProgramCommandError(
             f"Ohne Regelungseinstellungen läuft kein Programm: {setup.problem}"
         )
+    if not 1 <= phase <= len(program.phases):
+        raise ProgramCommandError(
+            f"Phase {phase} gibt es nicht, „{program.name}“ hat {_phases(len(program.phases))}."
+        )
+    hours = program.phases[phase - 1].duration_hours or 1
+    if not 1 <= hour <= hours:
+        raise ProgramCommandError(f"Stunde {hour} gibt es nicht, Phase {phase} hat {hours}.")
+    try:
+        check_phases(program.phases, phase - 1, setup.climate, setup.timers)
+    except SettingsError as exc:
+        raise ProgramCommandError(
+            f"„{program.name}“ passt nicht zu den Einstellungen: {exc}"
+        ) from None
+    try:
+        return program_runs.start(conn, program, phase, hour, ts)
+    except RunActiveError:
+        raise ProgramCommandError("Es läuft schon ein Reifeprogramm.") from None
+
+
+def start(
+    conn: sqlite3.Connection, name: str, phase: int = 1, hour: int = 1, ts: int | None = None
+) -> list[str]:
+    """Start the program named ``name``; checks it first against the current settings.
+
+    A phase or hour after the last one starts the last one, with a note.
+    """
+    program = _find(conn, name)
+    if not program.phases:
+        raise ProgramCommandError(f"„{program.name}“ hat keine Phasen.")
     index = min(phase, len(program.phases)) - 1
     hours = program.phases[index].duration_hours or 1
     notes = []
@@ -130,16 +164,9 @@ def start(
     if hour > hours:
         notes.append(f"Phase {index + 1} hat {hours} Stunden, es beginnt mit der letzten.")
         hour = hours
-    try:
-        check_phases(program.phases, index, setup.climate, setup.timers)
-    except SettingsError as exc:
-        raise ProgramCommandError(
-            f"„{program.name}“ passt nicht zu den Einstellungen: {exc}"
-        ) from None
-    try:
-        program_runs.start(conn, program, index + 1, hour, ts)
-    except RunActiveError:
-        raise ProgramCommandError("Es läuft schon ein Reifeprogramm.") from None
+    start_checked(
+        conn, program, index + 1, hour, ts, stop_hint=" Erst anhalten: reifeos program stop"
+    )
     rest = _hours(program.phases[index:]) - (hour - 1)
     return [
         *notes,

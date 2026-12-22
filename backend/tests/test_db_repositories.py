@@ -120,3 +120,61 @@ async def test_events_newest_first_and_acknowledge(db: Database) -> None:
 async def test_invalid_severity_is_rejected(db: Database) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         await db.write(lambda c: history.add_event(c, "x", "panic"))  # type: ignore[arg-type]
+
+
+async def test_measurement_means_for_charts(db: Database) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        for i in range(30):
+            if 10 <= i < 20:
+                continue  # a gap of ten minutes
+            history.add_measurement(
+                conn, Measurement(1000 + 60 * i, temperature=float(i), humidity=None, meat_1=0.1)
+            )
+
+    await db.write(write)
+    means = await db.read(lambda c: history.measurement_means(c, 1000, 1000 + 1800, 300))
+    assert [m.ts for m in means] == [1120, 1420, 2320, 2620]  # mean time, the gap stays
+    assert [m.temperature for m in means] == [2.0, 7.0, 22.0, 27.0]
+    assert {m.humidity for m in means} == {None}
+    assert {m.meat_1 for m in means} == {0.1}
+    assert await db.read(lambda c: history.measurement_means(c, 0, 1000, 300)) == []
+    with pytest.raises(ValueError, match="bucket_s"):
+        await db.read(lambda c: history.measurement_means(c, 0, 10, 0))
+
+
+async def test_relay_duty_for_charts(db: Database) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        history.add_relay_change(conn, "cooling", True, ts=950)  # on before the chart starts
+        history.add_relay_change(conn, "cooling", False, ts=1150)
+        history.add_relay_change(conn, "cooling", True, ts=1420)
+        history.add_relay_change(conn, "heating", True, ts=1310)
+        history.add_relay_change(conn, "heating", False, ts=1330)
+        history.add_relay_change(conn, "uv", False, ts=900)
+
+    await db.write(write)
+    relays = ["cooling", "heating", "uv", "light"]
+    duty = await db.read(lambda c: history.relay_duty(c, relays, 1000, 1950, 100))
+    assert duty["cooling"] == [1.0, 0.5, 0.0, 0.0, 0.8, 1.0, 1.0, 1.0, 1.0, 1.0]
+    assert duty["heating"] == [0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    assert duty["uv"] == duty["light"] == [0.0] * 10
+    assert await db.read(lambda c: history.relay_state_before(c, "cooling", 1150)) is True
+    assert await db.read(lambda c: history.relay_state_before(c, "cooling", 1151)) is False
+    with pytest.raises(ValueError, match="bucket_s"):
+        await db.read(lambda c: history.relay_duty(c, relays, 0, 10, 0))
+
+
+async def test_event_pages_and_acknowledge_all(db: Database) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        for i in range(5):
+            history.add_event(conn, "x", "info", str(i), ts=100 - i)  # times out of order
+
+    await db.write(write)
+    page = await db.read(lambda c: history.event_page(c, limit=2))
+    assert [e.message for e in page] == ["4", "3"]  # as stored, not by time
+    after = await db.read(lambda c: history.event_page(c, limit=10, before_id=page[-1].id))
+    assert [e.message for e in after] == ["2", "1", "0"]
+    assert await db.write(lambda c: history.acknowledge_event(c, page[0].id, ts=200))
+    unseen = await db.read(lambda c: history.event_page(c, unacknowledged_only=True))
+    assert [e.message for e in unseen] == ["3", "2", "1", "0"]
+    assert await db.write(lambda c: history.acknowledge_all(c, ts=300)) == 4
+    assert await db.read(lambda c: history.event_page(c, unacknowledged_only=True)) == []

@@ -164,10 +164,11 @@ Und der Schutz des Kompressors, auch wie bei Pi-Ager (seit Schritt 2.5):
   Schritt 2.8, im Simulator gibt es ihn schon. `compressor_fault = "no_start"` oder
   `"no_stop"` unter `[simulator]` lässt den simulierten Kompressor ausfallen.
 
-Die Einstellungen kommen aus dem Pi-Ager-Import (ab Schritt 3.2 auch aus der Oberfläche)
-und werden beim Start des Dienstes gelesen. Ohne Einstellungen bleiben alle Relais aus,
-und das Log meldet `control_inactive`. Was der Dienst damit macht und wie man einzelne
-Werte ändert, bis es die Oberfläche gibt:
+Die Einstellungen kommen aus dem Pi-Ager-Import oder über die API (`PATCH /api/settings`,
+siehe [API und Login](#api-und-login)); was über die API kommt, gilt sofort. Ohne
+Einstellungen bleiben alle Relais aus, und das Log meldet `control_inactive`. Was der
+Dienst damit macht und wie man auf dem Pi einzelne Werte ändert (das liest der Dienst
+erst beim nächsten Start):
 
 ```sh
 sudo -u reifeos reifeos climate          # Betriebsart, Sollwerte, Schaltpunkte, Timer, Abtauen
@@ -243,7 +244,7 @@ sudo -u reifeos reifeos program stop                       # die Werte der Phase
 ```
 
 Start und Stopp stehen nur in der Datenbank (Tabelle `program_runs`); der Dienst sieht
-alle 10 s nach und braucht keinen Neustart. Jeder Start, Phasenwechsel, Stopp und das Ende
+alle 10 s nach und braucht keinen Neustart, nach einem Start über die API sofort. Jeder Start, Phasenwechsel, Stopp und das Ende
 stehen als Ereignis im Log (`program_started`, `program_phase`, `program_stopped`,
 `program_finished`, nach einem Neustart `program_resumed`), mit den Werten vorher und
 nachher. So ist jeder Sollwert, den eine Phase überschrieben hat, nachvollziehbar. Ändert
@@ -337,7 +338,8 @@ höchstens eine Standardabweichung vom Mittel liegen. Der Dienst nimmt bei jeder
 (alle 10 s) eine neue Lesung dazu. Referenzwert und Nullpunkt stehen als Kalibrierung
 `scale_1` und `scale_2` in der Datenbank; der Import übernimmt sie aus Pi-Agers Tabellen
 `scale1_settings` und `scale2_settings`, sonst setzt sie `scale calibrate`. Der Dienst
-liest sie beim Start.
+liest sie beim Start. Im laufenden Betrieb tariert und kalibriert man über die API
+(`/api/calibrations/scales/N/...`), das gilt sofort.
 
 `scale calibrate` geht vor wie Pi-Agers Assistent: eine Messung mit der leeren Waage,
 eine mit dem bekannten Gewicht, daraus der Referenzwert, dann die Tara mit der wieder
@@ -543,6 +545,59 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
 - Ereignisse: `password_set` (gesetzt oder geändert), `login_blocked`, `api_unavailable`
   (der Port ist belegt; der Dienst versucht es alle 30 Sekunden wieder und regelt weiter).
 
+### Betrieb und Einstellungen (Schritt 3.2)
+
+| Endpunkt | Aufgabe |
+| --- | --- |
+| `GET /api/status` | Messwerte (aktuell und die Mittel wie am Display), Sollwerte, Relais, Störungen, Eingänge, laufendes Programm |
+| `PUT /api/control` | Regelung starten oder anhalten (`{"running": false}`), wie am Display |
+| `PUT /api/control/light` | Licht von Hand ein oder der Zeitsteuerung zurückgeben |
+| `GET /api/settings` | alle Einstellungen, wie sie gelten, mit Herkunft und Problemen |
+| `PATCH /api/settings` | Einstellungen ändern, mehrere auf einmal |
+| `GET`, `POST /api/programs` | Reifeprogramme auflisten, anlegen |
+| `GET`, `PUT`, `DELETE /api/programs/{id}` | ein Programm lesen, ändern, löschen |
+| `GET`, `POST`, `DELETE /api/program-run` | laufendes (oder letztes) Programm mit Phase und Restzeit, starten, anhalten |
+| `GET /api/calibrations` | Feuchte-Korrekturen, Fühlertypen, Waagen |
+| `GET /api/calibrations/probe-types` | die Fühlertypen wie Pi-Ager |
+| `PUT /api/calibrations/humidity/{sensor}` | Feuchte von `climate` oder `climate_external` korrigieren |
+| `PUT /api/calibrations/probes/{kanal}` | Fühlertyp eines Kanals |
+| `PUT /api/calibrations/scales/{n}` | Referenzwert und Nullpunkt einer Waage eintragen |
+| `POST /api/calibrations/scales/{n}/tare` | Waage tarieren |
+| `POST /api/calibrations/scales/{n}/calibrate` | Waage mit bekanntem Gewicht kalibrieren (nach der Tara mit leerer Waage) |
+| `GET /api/history/measurements` | Messwerte für Diagramme, höchstens `points` Werte je Reihe |
+| `GET /api/history/relays` | je Relais der Anteil eingeschaltet, ebenso ausgedünnt |
+| `GET /api/events` | Ereignisse, die neuesten zuerst, seitenweise (`before`), `open=true` nur ungesehene |
+| `POST /api/events/{id}/acknowledge`, `POST /api/events/acknowledge` | eins oder alle als gesehen markieren |
+
+- **Einstellungen ändern:** `PATCH /api/settings` nimmt je Einstellung ein Objekt, das in
+  die gespeicherte gemischt wird (JSON Merge Patch): `{"climate": {"setpoint_temperature":
+  14}}` ändert nur den Sollwert, `null` entfernt einen Wert (dann gilt sein Standard),
+  Listen wie die Offset-Tabellen werden ganz ersetzt. Alles wird geprüft und in **einer**
+  Transaktion gespeichert, sonst nichts: Ein ungültiger Wert gibt 422 mit dem Grund
+  (`timers.light.mode: ...`), ein Fehler der Datenbank 500, und in beiden Fällen ist nichts
+  geändert, auch nicht im laufenden Dienst. Erst nach dem Speichern übernehmen Regelung,
+  Überwachung, Schalter und Summer die Werte, ohne Neustart. Das Ereignis
+  `settings_changed` nennt alte und neue Werte. Läuft ein Reifeprogramm, sagt die Antwort,
+  dass sein nächster Phasenwechsel Betriebsart, Sollwerte und Lüfterzeiten wieder setzt.
+- **Gleichzeitig:** Eine Änderung über die API und ein Phasenwechsel lesen, speichern und
+  übergeben die Einstellungen nacheinander (eine Sperre), so überschreibt keiner den
+  anderen. Geschrieben wird ohnehin nur über die eine schreibende Verbindung der
+  Datenbank; ein Lasttest ([`tests/test_api_load.py`](tests/test_api_load.py)) lässt den
+  ganzen Dienst alle 50 ms messen und speichern, während fünf Browser drei Sekunden lang
+  Einstellungen und Programme speichern: Jeder Messwert und jede Änderung kommt an.
+- **Kalibrierungen** gelten sofort: Feuchte-Korrekturen, Fühlertypen (am Pi, im Simulator
+  nur gespeichert) und Waagen. Kalibrieren geht in zwei Schritten wie Pi-Agers Assistent:
+  leere Waage tarieren, dann innerhalb von 15 Minuten das Gewicht auflegen und
+  `calibrate` mit seinem Gewicht schicken. Der Nullpunkt wird dabei auf den neuen
+  Referenzwert umgerechnet, das spart die zweite Tara ohne Gewicht. Ereignis:
+  `calibration_changed`.
+- **Verlauf:** Die Diagramm-Endpunkte geben Spalten (`ts`, `temperature`, ...), wie sie
+  Diagramm-Bibliotheken nehmen. Ohne Angaben die letzten 24 Stunden in 500 Werten. Der Pi
+  mittelt in der Datenbank je gleich langem Abschnitt (`bucket_s`); Abschnitte ohne
+  Messung fehlen, damit eine Lücke sichtbar bleibt. Für die Relais zählt er, wie viel jedes
+  Abschnitts sie an waren (0 bis 1), und liest die Schaltvorgänge dabei einzeln.
+- Start und Stopp über die API stehen im Ereignis als „im Browser“.
+
 Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
 (Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
@@ -555,13 +610,13 @@ zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall |
-| `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), `reifeos climate`, `reifeos settings` und `reifeos program` |
+| `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
-| `cabinet.py` | was das Display vom Dienst sieht und ändern darf: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte |
+| `cabinet.py` | was Display und API vom Dienst sehen und ändern dürfen: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte, Einstellungen und Kalibrierungen im laufenden Betrieb |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
 | `piager_import.py` | `reifeos import-piager`: Übernahme aus einer Kopie der Pi-Ager-Datenbank |
 | `piager_compare.py` | `reifeos compare-piager`: Vergleich der Regelung mit Pi-Agers Aufzeichnung (Freigabe 1) |

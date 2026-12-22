@@ -783,7 +783,7 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
     return replace(
         setup,
         problem="Es gibt noch keine Regelungseinstellungen. Pi-Ager-Datenbank importieren "
-        "(reifeos import-piager), ab Schritt 3.2 auch über die Oberfläche.",
+        "(reifeos import-piager) oder über die API einstellen (PATCH /api/settings).",
     )
 
 

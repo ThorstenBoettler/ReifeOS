@@ -67,7 +67,12 @@ CLIMATE_EXTERNAL = "climate_external"
 CLIMATE_SENSOR_FAILED = "climate_sensor_failed"
 MEASUREMENTS_STALE = "measurements_stale"
 
-SOURCES = {"display": "am Display", "command": "mit reifeos control", "start": "beim Start"}
+SOURCES = {
+    "display": "am Display",
+    "command": "mit reifeos control",
+    "start": "beim Start",
+    "api": "im Browser",
+}
 """Who started or stopped the control, for the event text."""
 
 

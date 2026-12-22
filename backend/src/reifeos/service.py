@@ -117,6 +117,8 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
                 db,
                 external_sensor=settings.hardware.external_sensor,
                 watch_interval_s=min(settings.core.measure_interval_s, WATCH_INTERVAL_S),
+                program=program,
+                alarms=alarms,
             )
             core.add_task(TaskSpec("control_state", cabinet.watch))
             display = hardware.display
@@ -125,7 +127,7 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
             for name, job in hardware.jobs.items():
                 core.add_task(TaskSpec(name, job))
             if settings.api.enabled:
-                await _add_api(core, db, events, settings)
+                await _add_api(cabinet, db, events, settings)
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
             for problem in (setup.monitoring_problem, setup.switch_problem, setup.buzzer_problem):
@@ -165,7 +167,7 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
     logger.info("ReifeOS stopped")
 
 
-async def _add_api(core: Core, db: Database, events: EventLog, settings: Settings) -> None:
+async def _add_api(cabinet: Cabinet, db: Database, events: EventLog, settings: Settings) -> None:
     context = ApiContext(
         db=db,
         settings=settings.api,
@@ -173,9 +175,10 @@ async def _add_api(core: Core, db: Database, events: EventLog, settings: Setting
         version=__version__,
         hardware=settings.hardware.backend.value,
         started_at=int(time.time()),
+        cabinet=cabinet,
     )
     server = ApiServer(create_app(context), settings.api, events)
-    core.add_task(TaskSpec("api", server.run))
+    cabinet.core.add_task(TaskSpec("api", server.run))
     if await db.read(auth.password_hash) is None:
         logger.warning(
             "No password is set yet, the API only allows setting it: POST /api/auth/setup "
