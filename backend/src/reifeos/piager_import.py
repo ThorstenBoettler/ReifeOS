@@ -186,8 +186,8 @@ def import_piager(
         skipped = [t for t in CREDENTIAL_TABLES if t in tables]
         if skipped:
             report.warnings.append(
-                "Zugangsdaten nicht übernommen (" + ", ".join(skipped) + "): bitte über "
-                "die API neu eintragen (PUT /api/notifications/…), sie liegen in ReifeOS "
+                "Zugangsdaten nicht übernommen (" + ", ".join(skipped) + "): bitte im "
+                "Browser unter „Benachrichtigungen“ neu eintragen, sie liegen in ReifeOS "
                 "in einer eigenen Datei, nicht in der Datenbank"
             )
     finally:

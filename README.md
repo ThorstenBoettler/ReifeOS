@@ -4,8 +4,9 @@ Steuerung für selbstgebaute Reifeschränke auf dem Raspberry Pi: Kühlung, Heiz
 Be- und Entfeuchtung, Umluft, Abluft, Licht und UV, dazu Waagen, Kernfühler,
 Display und Webcam.
 
-> **Stand:** ReifeOS ist in einem frühen Entwicklungsstadium und steuert noch
-> keinen echten Schrank. Bis zur ersten Freigabe bitte weiter Pi-Ager benutzen.
+> **Stand:** ReifeOS ist noch in Entwicklung. Als Nächstes steht der erste Testlauf an
+> einem echten Schrank an ([Anleitung](docs/testlauf-schrank.md)). Bis er bestanden ist,
+> bitte weiter Pi-Ager benutzen.
 
 ## Grundlage: Pi-Ager
 
@@ -47,6 +48,7 @@ kommerziell ein.
 - [Arbeitsweise und Regeln](docs/entwicklung.md)
 - [Prüfen am Test-Pi](docs/test-am-pi.md)
 - [Vergleichstest mit Pi-Ager (Freigabe 1)](docs/vergleichstest.md)
+- [Testlauf am Schrank (Freigabe 2)](docs/testlauf-schrank.md)
 
 Kurzfassung:
 
