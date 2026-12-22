@@ -181,7 +181,8 @@ async def test_routing_changes_take_effect_at_once(setup: Setup) -> None:
     assert setup.senders[MessageChannel.EMAIL].calls == 0
 
 
-async def test_test_message(setup: Setup) -> None:
+async def test_test_message(setup: Setup, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="reifeos.notify.notifier")
     email = setup.senders[MessageChannel.EMAIL]
     await setup.notifier.test(Channel.EMAIL)
     [(config, message)] = email.sent
@@ -193,6 +194,8 @@ async def test_test_message(setup: Setup) -> None:
     with pytest.raises(SendError, match="Server weg"):
         await setup.notifier.test(Channel.PUSHOVER)
     assert setup.senders[MessageChannel.PUSHOVER].calls == 1  # no retry
+    assert "Test message sent on email" in caplog.text
+    assert "Test message not sent on pushover: Server weg" in caplog.text  # in the journal
     with pytest.raises(NotConfiguredError, match="MQTT"):
         await setup.notifier.test(Channel.MQTT)
     mqtt = MqttChannel(host="broker.local")

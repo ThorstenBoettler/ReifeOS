@@ -190,10 +190,14 @@ class Notifier:
         if config is None:
             raise NotConfiguredError(f"{CHANNEL_NAMES[channel]} ist nicht eingerichtet.")
         message = probe_message(self.host, self._clock())
-        if isinstance(config, MqttChannel):
-            await asyncio.to_thread(self._probe_mqtt, config, self.host, message)
-        else:
-            await self._senders[MessageChannel(channel)](config, message)
+        try:
+            if isinstance(config, MqttChannel):
+                await asyncio.to_thread(self._probe_mqtt, config, self.host, message)
+            else:
+                await self._senders[MessageChannel(channel)](config, message)
+        except SendError as exc:
+            logger.warning("Test message not sent on %s: %s", channel, exc)
+            raise
         logger.info("Test message sent on %s", channel)
 
     async def configure(

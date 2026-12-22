@@ -1396,6 +1396,15 @@ Alle Endpunkte stehen unter „Benachrichtigungen“.
 
 Jeweils mit „Try it out“ erst `PUT`, dann `POST …/test`. Kommt 204, hat der Server die
 Nachricht angenommen; sie sollte gleich ankommen. Bei 502 steht in `detail`, warum nicht.
+Beides steht auch im Journal, ohne Zugangsdaten:
+
+```sh
+ssh pi@reifeos-test.local 'journalctl -u reifeos --since "-1h" --no-pager | grep "Test message"'
+```
+
+Kommt eine E-Mail trotz 204 nicht an, hat der Mailserver sie angenommen: dann im Spam
+nachsehen und bei Mails an dich selbst unter „Gesendet“. Viele Anbieter wollen für SMTP ein
+App-Passwort oder eine Freischaltung in ihren Einstellungen.
 
 - **E-Mail** `PUT /api/notifications/email`:
 
