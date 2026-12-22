@@ -30,6 +30,20 @@ uv run mypy                 # Typprüfung (strict)
 uv run pytest               # Tests
 ```
 
+Im Ordner `frontend/` (Oberfläche, ab Schritt 4.1):
+
+```sh
+npm run format              # formatieren (Prettier, ESLint)
+npm run lint                # Lint und Formatierung prüfen
+npm test                    # Vitest
+npm run build               # Typprüfung (vue-tsc) und Bau nach backend/src/reifeos/web
+npm run e2e                 # Playwright gegen den echten Dienst mit Simulator (nach build)
+```
+
+Ändert sich die API, danach `npm run api` im Ordner `frontend/`: Das schreibt die
+OpenAPI-Beschreibung nach `frontend/openapi.json` und erzeugt daraus die TypeScript-Typen
+(`src/api/schema.d.ts`). Ein Test des Backends meldet, wenn `openapi.json` veraltet ist.
+
 Wer die Skripte in `backend/deploy/` ändert, prüft sie zusätzlich mit
 `shellcheck backend/deploy/*.sh` (am Mac: `brew install shellcheck`).
 

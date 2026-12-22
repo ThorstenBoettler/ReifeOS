@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Colours of the ReifeOS mockups; the full theme with fonts and the switch follows in 4.2. */
+:root {
+  color-scheme: light dark;
+  --bg: #e7ece6;
+  --surface: #f8faf6;
+  --text: #1d2a28;
+  --muted: #5b6a67;
+  --line: #d3dbd2;
+  --accent: #8a2e3b;
+  --on-accent: #f8faf6;
+  --danger: #a1262f;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131a19;
+    --surface: #1c2523;
+    --text: #e6ece9;
+    --muted: #9fb0ab;
+    --line: #2e3a37;
+    --accent: #d9707f;
+    --on-accent: #131a19;
+    --danger: #f08a8f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+a {
+  color: var(--accent);
+}
+
+input {
+  font: inherit;
+  color: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--bg);
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

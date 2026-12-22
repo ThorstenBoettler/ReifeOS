@@ -13,7 +13,7 @@ htmlcov/
 
 # Node / Frontend
 node_modules/
-frontend/dist/
+frontend/test-results/
 
 # Lokale Daten (Datenbank-Kopien, Konfiguration)
 *.sqlite3
@@ -28,3 +28,6 @@ frontend/dist/
 .vscode/
 *.swp
 .DS_Store
+
+# Gebaute Oberfläche (npm run build in frontend/), kommt nur ins Paket
+backend/src/reifeos/web/

@@ -1670,3 +1670,39 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 Nach 3.5 waren es 62 MB. Die Webcam kostet den Dienst fast nichts: Sie läuft nur, während
 ein Bild aufgenommen wird, und das Bild wird nicht umgerechnet. Die Zahl bitte mitschicken.
+
+## 4.1 Anmeldung in der Oberfläche
+
+Fertig ist der Schritt, wenn der Login gegen den Test-Pi funktioniert und die CI das
+Frontend baut und testet. Ab jetzt baut `deploy.sh` die Oberfläche mit; dafür braucht der
+Mac einmal `npm ci` im Ordner `frontend` (siehe [Einrichtung, 0.1](einrichtung.md)).
+
+### Aufspielen
+
+```sh
+git pull
+cd frontend && npm ci && cd ..
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+### Anmelden
+
+1. `http://reifeos-test.local:8080/` im Browser öffnen. Erwartet: die Seite „Anmelden“
+   (das Passwort ist seit 3.1 gesetzt). Ein schon angemeldeter Browser kommt direkt zur
+   Übersicht; dann erst „Abmelden“.
+2. Ein falsches Passwort: „Das Passwort ist falsch.“ unter dem Feld.
+3. Das richtige Passwort: die Übersicht mit Version, Hardware „Simulator“ und der
+   Startzeit des Dienstes.
+4. Seite neu laden: Du bleibst angemeldet. „Abmelden“ führt zurück zur Anmeldung, und
+   `http://reifeos-test.local:8080/` zeigt dann wieder die Anmeldung.
+5. Am Handy im selben WLAN dieselbe Adresse: Die Seite passt aufs Display, mit dunklem
+   Design, wenn das Handy dunkel eingestellt ist.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Nach 3.6 waren es 64 MB. Die Oberfläche liegt nur als Dateien im Paket und wird beim
+Abruf von der Karte gelesen; der Dienst sollte kaum wachsen. Die Zahl bitte mitschicken.

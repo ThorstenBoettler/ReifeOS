@@ -22,6 +22,7 @@ from reifeos.api import (
 )
 from reifeos.api.common import database_failed
 from reifeos.api.context import ApiContext
+from reifeos.api.web import METHODS, PACKAGE_DIR, WebInterface
 
 DOCS_URL = "/api/docs"
 OPENAPI_URL = "/api/openapi.json"
@@ -44,7 +45,8 @@ sofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.
 """
 
 
-def create_app(context: ApiContext) -> FastAPI:
+def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
+    """The API; with ``web`` also the web interface on every other path."""
     app = FastAPI(
         title="ReifeOS",
         version=context.version,
@@ -76,4 +78,9 @@ def create_app(context: ApiContext) -> FastAPI:
         protected.include_router(module.router)
     protected.include_router(live.view_router)
     app.include_router(protected)
+    if web:  # last: everything the API does not have is the web interface
+        interface = WebInterface(context.settings.web_dir or PACKAGE_DIR)
+        app.router.add_route(
+            "/{path:path}", interface.respond, methods=METHODS, include_in_schema=False
+        )
     return app

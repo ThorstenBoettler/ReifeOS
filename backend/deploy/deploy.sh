@@ -7,15 +7,28 @@
 #
 #   backend/deploy/deploy.sh [benutzer@]host      (Standard: reifeos-test.local)
 #
-# Voraussetzungen: uv am PC, SSH-Zugang zum Pi mit sudo-Recht (siehe docs/einrichtung.md).
+# Voraussetzungen: uv und Node.js am PC, SSH-Zugang zum Pi mit sudo-Recht (siehe docs/einrichtung.md).
 
 set -euo pipefail
 
 host="${1:-reifeos-test.local}"
 backend="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+frontend="$(cd "$backend/../frontend" && pwd)"
 dist="$(mktemp -d)"
 trap 'rm -rf "$dist"' EXIT
 remote_dir=/tmp/reifeos-deploy
+
+echo "==> Baue die Oberfläche"
+if ! command -v npm > /dev/null; then
+    echo "Fehler: npm fehlt. Am Mac: brew install node (siehe docs/einrichtung.md)." >&2
+    exit 1
+fi
+# npm ci only when package-lock.json changed since the last install
+if [[ ! -f "$frontend/node_modules/.package-lock.json" \
+    || "$frontend/package-lock.json" -nt "$frontend/node_modules/.package-lock.json" ]]; then
+    npm --prefix "$frontend" ci --no-audit --no-fund --loglevel=error
+fi
+npm --prefix "$frontend" run --silent build
 
 echo "==> Baue das Paket"
 uv build --quiet --wheel --out-dir "$dist" "$backend"

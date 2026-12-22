@@ -1,0 +1,6027 @@
+{
+  "components": {
+    "schemas": {
+      "Acknowledged": {
+        "properties": {
+          "acknowledged": {
+            "title": "Acknowledged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "Acknowledged",
+        "type": "object"
+      },
+      "AuthState": {
+        "properties": {
+          "logged_in": {
+            "title": "Logged In",
+            "type": "boolean"
+          },
+          "password_set": {
+            "title": "Password Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "password_set",
+          "logged_in"
+        ],
+        "title": "AuthState",
+        "type": "object"
+      },
+      "BackupOut": {
+        "properties": {
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastBackup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/BackupSettings"
+          }
+        },
+        "required": [
+          "settings",
+          "file_name",
+          "running",
+          "last"
+        ],
+        "title": "BackupOut",
+        "type": "object"
+      },
+      "BackupSettings": {
+        "additionalProperties": false,
+        "description": "Where the backup goes (as Pi-Ager's table ``config_nfs_backup``).",
+        "properties": {
+          "keep": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Keep",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "options": {
+            "default": "soft",
+            "title": "Options",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "title": "BackupSettings",
+        "type": "object"
+      },
+      "BeepPatternSettings": {
+        "additionalProperties": false,
+        "description": "A beep sequence, as Pi-Ager's ``config_alarm``.",
+        "properties": {
+          "off_s": {
+            "default": 0.5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Off S",
+            "type": "number"
+          },
+          "on_s": {
+            "default": 0.5,
+            "maximum": 10.0,
+            "minimum": 0.05,
+            "title": "On S",
+            "type": "number"
+          },
+          "pause_s": {
+            "default": 0.5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Pause S",
+            "type": "number"
+          },
+          "repeat": {
+            "default": 3,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Repeat",
+            "type": "integer"
+          }
+        },
+        "title": "BeepPatternSettings",
+        "type": "object"
+      },
+      "BuzzerSettings": {
+        "additionalProperties": false,
+        "description": "Beep sequences and which events sound them (none in a new Pi-Ager).",
+        "properties": {
+          "events": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/EventKind"
+            },
+            "title": "Events",
+            "type": "object"
+          },
+          "patterns": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BeepPatternSettings"
+            },
+            "title": "Patterns",
+            "type": "object"
+          }
+        },
+        "title": "BuzzerSettings",
+        "type": "object"
+      },
+      "CalibrationsOut": {
+        "properties": {
+          "humidity_offsets": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Humidity Offsets",
+            "type": "object"
+          },
+          "meat_probes": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeOut"
+            },
+            "title": "Meat Probes",
+            "type": "array"
+          },
+          "scales": {
+            "items": {
+              "$ref": "#/components/schemas/ScaleOut"
+            },
+            "title": "Scales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "humidity_offsets",
+          "meat_probes",
+          "scales"
+        ],
+        "title": "CalibrationsOut",
+        "type": "object"
+      },
+      "Channel": {
+        "enum": [
+          "email",
+          "pushover",
+          "telegram",
+          "openwa",
+          "mqtt"
+        ],
+        "title": "Channel",
+        "type": "string"
+      },
+      "Climate": {
+        "properties": {
+          "battery_v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery V"
+          },
+          "humidity": {
+            "title": "Humidity",
+            "type": "number"
+          },
+          "humidity_abs": {
+            "title": "Humidity Abs",
+            "type": "number"
+          },
+          "temperature": {
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperature",
+          "humidity",
+          "humidity_abs"
+        ],
+        "title": "Climate",
+        "type": "object"
+      },
+      "ClimateSettings": {
+        "additionalProperties": false,
+        "description": "What the user sets for the climate control. Defaults as in a new Pi-Ager 4.1.3.",
+        "properties": {
+          "compressor_delay_s": {
+            "default": 60,
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "Compressor Delay S",
+            "type": "integer"
+          },
+          "cooling_hysteresis": {
+            "default": 1.6,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Cooling Hysteresis",
+            "type": "number"
+          },
+          "dehumidification": {
+            "$ref": "#/components/schemas/Dehumidification",
+            "default": 2
+          },
+          "dehumidifier_hysteresis": {
+            "default": 2.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Dehumidifier Hysteresis",
+            "type": "number"
+          },
+          "dehumidifier_offsets": {
+            "default": [
+              {
+                "delay_min": 0.0,
+                "offset": 0.0,
+                "setpoint_temperature": 2.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 0.0,
+                "setpoint_temperature": 6.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 0.0,
+                "setpoint_temperature": 10.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 0.0,
+                "setpoint_temperature": 14.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 0.0,
+                "setpoint_temperature": 18.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 0.0,
+                "setpoint_temperature": 22.0
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HumidityOffsets"
+            },
+            "title": "Dehumidifier Offsets",
+            "type": "array"
+          },
+          "heating_hysteresis": {
+            "default": 5.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Heating Hysteresis",
+            "type": "number"
+          },
+          "humidifier_hysteresis": {
+            "default": 3.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Humidifier Hysteresis",
+            "type": "number"
+          },
+          "humidifier_offsets": {
+            "default": [
+              {
+                "delay_min": 0.0,
+                "offset": 9.0,
+                "setpoint_temperature": 2.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 6.0,
+                "setpoint_temperature": 6.0
+              },
+              {
+                "delay_min": 0.0,
+                "offset": 2.0,
+                "setpoint_temperature": 10.0
+              },
+              {
+                "delay_min": 3.0,
+                "offset": -2.0,
+                "setpoint_temperature": 14.0
+              },
+              {
+                "delay_min": 4.0,
+                "offset": -2.0,
+                "setpoint_temperature": 18.0
+              },
+              {
+                "delay_min": 5.0,
+                "offset": -2.0,
+                "setpoint_temperature": 22.0
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HumidityOffsets"
+            },
+            "title": "Humidifier Offsets",
+            "type": "array"
+          },
+          "humidity_check": {
+            "default": true,
+            "title": "Humidity Check",
+            "type": "boolean"
+          },
+          "humidity_check_hysteresis": {
+            "default": 0.2,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Humidity Check Hysteresis",
+            "type": "number"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode",
+            "default": 4
+          },
+          "saturation_point": {
+            "default": 93.0,
+            "maximum": 100.0,
+            "minimum": 80.0,
+            "title": "Saturation Point",
+            "type": "number"
+          },
+          "setpoint_humidity": {
+            "default": 80.0,
+            "maximum": 95.0,
+            "minimum": 0.0,
+            "title": "Setpoint Humidity",
+            "type": "number"
+          },
+          "setpoint_temperature": {
+            "default": 20.0,
+            "maximum": 70.0,
+            "minimum": -11.0,
+            "title": "Setpoint Temperature",
+            "type": "number"
+          },
+          "temperature_offsets": {
+            "default": [
+              {
+                "cooling_offset": 0.5,
+                "heating_offset": -0.5,
+                "setpoint_temperature": 2.0
+              },
+              {
+                "cooling_offset": 0.5,
+                "heating_offset": -0.5,
+                "setpoint_temperature": 6.0
+              },
+              {
+                "cooling_offset": 0.5,
+                "heating_offset": -0.5,
+                "setpoint_temperature": 10.0
+              },
+              {
+                "cooling_offset": 0.5,
+                "heating_offset": -0.5,
+                "setpoint_temperature": 14.0
+              },
+              {
+                "cooling_offset": 0.5,
+                "heating_offset": -0.5,
+                "setpoint_temperature": 18.0
+              },
+              {
+                "cooling_offset": 0.5,
+                "heating_offset": -0.5,
+                "setpoint_temperature": 22.0
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TemperatureOffsets"
+            },
+            "title": "Temperature Offsets",
+            "type": "array"
+          }
+        },
+        "title": "ClimateSettings",
+        "type": "object"
+      },
+      "CompressorCheckSettings": {
+        "additionalProperties": false,
+        "description": "Checking the compressor with the current sensor. Defaults as in a new Pi-Ager 4.1.3.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "repeat_min": {
+            "default": 15,
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Repeat Min",
+            "type": "integer"
+          },
+          "threshold_a": {
+            "default": 1.0,
+            "maximum": 25.0,
+            "minimum": 0.1,
+            "title": "Threshold A",
+            "type": "number"
+          }
+        },
+        "title": "CompressorCheckSettings",
+        "type": "object"
+      },
+      "DefrostSettings": {
+        "additionalProperties": false,
+        "description": "Defrosting the evaporator. Defaults as in a new Pi-Ager 4.1.3.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "circulation": {
+            "default": true,
+            "title": "Circulation",
+            "type": "boolean"
+          },
+          "cycle_hours": {
+            "default": 6,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Cycle Hours",
+            "type": "integer"
+          },
+          "temperature_limit": {
+            "default": 8.0,
+            "maximum": 70.0,
+            "minimum": -11.0,
+            "title": "Temperature Limit",
+            "type": "number"
+          },
+          "temperature_offset": {
+            "default": 4.0,
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Temperature Offset",
+            "type": "number"
+          }
+        },
+        "title": "DefrostSettings",
+        "type": "object"
+      },
+      "Dehumidification": {
+        "description": "How mode 4 lowers the humidity (Pi-Ager ``dehumidifier_modus``).",
+        "enum": [
+          1,
+          2,
+          3
+        ],
+        "title": "Dehumidification",
+        "type": "integer"
+      },
+      "EmailChannel": {
+        "additionalProperties": false,
+        "description": "An SMTP server and who gets the mail (Pi-Ager: one mail per recipient).",
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "password": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Password",
+            "type": "string"
+          },
+          "port": {
+            "default": 587,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "recipients": {
+            "items": {
+              "maxLength": 254,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Recipients",
+            "type": "array"
+          },
+          "security": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ssl",
+                  "starttls",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security"
+          },
+          "sender": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Sender",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "recipients"
+        ],
+        "title": "EmailChannel",
+        "type": "object"
+      },
+      "EthernetState": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "state",
+          "addresses"
+        ],
+        "title": "EthernetState",
+        "type": "object"
+      },
+      "EventKind": {
+        "description": "The events the buzzer can sound for and the messages can report (step 3.4).",
+        "enum": [
+          "temperature_low",
+          "temperature_high",
+          "humidifier_failure",
+          "ups_battery_low",
+          "ups_battery_ok",
+          "power_failed",
+          "power_restored",
+          "switch_closed",
+          "switch_opened",
+          "defrost_started",
+          "defrost_stopped",
+          "compressor_not_running",
+          "compressor_not_stopping",
+          "sensor_failed",
+          "safe_state_entered",
+          "program_phase",
+          "program_finished",
+          "sensor_recovered",
+          "safe_state_left",
+          "program_started",
+          "program_stopped",
+          "program_failed",
+          "control_started",
+          "control_stopped",
+          "task_crashed",
+          "backup_finished",
+          "backup_failed"
+        ],
+        "title": "EventKind",
+        "type": "string"
+      },
+      "EventOut": {
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "kind",
+          "severity",
+          "message",
+          "data",
+          "acknowledged_at"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "FanTimerSettings": {
+        "additionalProperties": false,
+        "description": "Circulation or exhaust fan: ``on_s`` on, then ``off_s`` pause.",
+        "properties": {
+          "off_s": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Off S",
+            "type": "integer"
+          },
+          "on_s": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "On S",
+            "type": "integer"
+          }
+        },
+        "title": "FanTimerSettings",
+        "type": "object"
+      },
+      "FirmwareOut": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "firmware": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastUpload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "model",
+          "firmware",
+          "running",
+          "sent",
+          "total",
+          "last"
+        ],
+        "title": "FirmwareOut",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HotspotIn": {
+        "properties": {
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "ssid": {
+            "title": "Ssid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ssid",
+          "password"
+        ],
+        "title": "HotspotIn",
+        "type": "object"
+      },
+      "HotspotOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "ssid": {
+            "title": "Ssid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ssid",
+          "active"
+        ],
+        "title": "HotspotOut",
+        "type": "object"
+      },
+      "HotspotState": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "ssid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssid"
+          }
+        },
+        "required": [
+          "configured",
+          "active",
+          "ssid",
+          "address"
+        ],
+        "title": "HotspotState",
+        "type": "object"
+      },
+      "HumidityOffset": {
+        "additionalProperties": false,
+        "properties": {
+          "humidity_offset": {
+            "maximum": 30.0,
+            "minimum": -30.0,
+            "title": "Humidity Offset",
+            "type": "number"
+          }
+        },
+        "required": [
+          "humidity_offset"
+        ],
+        "title": "HumidityOffset",
+        "type": "object"
+      },
+      "HumidityOffsets": {
+        "additionalProperties": false,
+        "description": "A row of Pi-Ager's ``humidifier_params`` or ``dehumidifier_params``.",
+        "properties": {
+          "delay_min": {
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Delay Min",
+            "type": "number"
+          },
+          "offset": {
+            "maximum": 30.0,
+            "minimum": -30.0,
+            "title": "Offset",
+            "type": "number"
+          },
+          "setpoint_temperature": {
+            "title": "Setpoint Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "setpoint_temperature",
+          "delay_min",
+          "offset"
+        ],
+        "title": "HumidityOffsets",
+        "type": "object"
+      },
+      "Inputs": {
+        "properties": {
+          "battery_low": {
+            "title": "Battery Low",
+            "type": "boolean"
+          },
+          "power_failed": {
+            "title": "Power Failed",
+            "type": "boolean"
+          },
+          "switch_closed": {
+            "title": "Switch Closed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "switch_closed",
+          "battery_low",
+          "power_failed"
+        ],
+        "title": "Inputs",
+        "type": "object"
+      },
+      "LastBackup": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "ok",
+          "message",
+          "file",
+          "bytes",
+          "removed",
+          "seconds"
+        ],
+        "title": "LastBackup",
+        "type": "object"
+      },
+      "LastUpload": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "ok",
+          "message",
+          "bytes",
+          "seconds"
+        ],
+        "title": "LastUpload",
+        "type": "object"
+      },
+      "Light": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "Light",
+        "type": "object"
+      },
+      "LightMode": {
+        "description": "Mode of the UV light or light timer (Pi-Ager ``uv_modus``, ``light_modus``).",
+        "enum": [
+          0,
+          1,
+          2
+        ],
+        "title": "LightMode",
+        "type": "integer"
+      },
+      "LightTimerSettings": {
+        "additionalProperties": false,
+        "description": "UV light or light: off, intervals or daily at a time (see :class:`LightMode`).",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/LightMode",
+            "default": 0
+          },
+          "off_s": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Off S",
+            "type": "integer"
+          },
+          "on_s": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "On S",
+            "type": "integer"
+          },
+          "switch_on_hour": {
+            "default": 0,
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Switch On Hour",
+            "type": "integer"
+          },
+          "switch_on_minute": {
+            "default": 0,
+            "maximum": 59.0,
+            "minimum": 0.0,
+            "title": "Switch On Minute",
+            "type": "integer"
+          }
+        },
+        "title": "LightTimerSettings",
+        "type": "object"
+      },
+      "MeasurementSeries": {
+        "properties": {
+          "bucket_s": {
+            "title": "Bucket S",
+            "type": "integer"
+          },
+          "compressor_current": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Compressor Current",
+            "type": "array"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "humidity": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Humidity",
+            "type": "array"
+          },
+          "humidity_ext": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Humidity Ext",
+            "type": "array"
+          },
+          "meat_1": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Meat 1",
+            "type": "array"
+          },
+          "meat_2": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Meat 2",
+            "type": "array"
+          },
+          "meat_3": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Meat 3",
+            "type": "array"
+          },
+          "meat_4": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Meat 4",
+            "type": "array"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "temperature": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temperature",
+            "type": "array"
+          },
+          "temperature_ext": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temperature Ext",
+            "type": "array"
+          },
+          "ts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ts",
+            "type": "array"
+          },
+          "weight_1": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Weight 1",
+            "type": "array"
+          },
+          "weight_2": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Weight 2",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "bucket_s",
+          "ts",
+          "temperature",
+          "humidity",
+          "temperature_ext",
+          "humidity_ext",
+          "meat_1",
+          "meat_2",
+          "meat_3",
+          "meat_4",
+          "weight_1",
+          "weight_2",
+          "compressor_current"
+        ],
+        "title": "MeasurementSeries",
+        "type": "object"
+      },
+      "MessageChannel": {
+        "description": "The channels that carry messages for people; MQTT carries every event anyway.",
+        "enum": [
+          "email",
+          "pushover",
+          "telegram",
+          "openwa"
+        ],
+        "title": "MessageChannel",
+        "type": "string"
+      },
+      "Mode": {
+        "description": "Operating mode (Pi-Ager ``modus``).",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "title": "Mode",
+        "type": "integer"
+      },
+      "MonitoringSettings": {
+        "additionalProperties": false,
+        "description": "Limits of the cabinet temperature, the humidifier check and the UPS.",
+        "properties": {
+          "humidifier_check": {
+            "default": false,
+            "title": "Humidifier Check",
+            "type": "boolean"
+          },
+          "humidifier_check_delay_min": {
+            "default": 10,
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Humidifier Check Delay Min",
+            "type": "integer"
+          },
+          "humidifier_check_tolerance": {
+            "default": 10.0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Humidifier Check Tolerance",
+            "type": "number"
+          },
+          "humidity_average_min": {
+            "default": 40,
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Humidity Average Min",
+            "type": "integer"
+          },
+          "shutdown_on_battery_low": {
+            "default": false,
+            "title": "Shutdown On Battery Low",
+            "type": "boolean"
+          },
+          "temperature_average_min": {
+            "default": 40,
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Temperature Average Min",
+            "type": "integer"
+          },
+          "temperature_high": {
+            "default": 35.0,
+            "maximum": 60.0,
+            "minimum": -30.0,
+            "title": "Temperature High",
+            "type": "number"
+          },
+          "temperature_hysteresis": {
+            "default": 3.0,
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Temperature Hysteresis",
+            "type": "number"
+          },
+          "temperature_low": {
+            "default": 0.0,
+            "maximum": 60.0,
+            "minimum": -30.0,
+            "title": "Temperature Low",
+            "type": "number"
+          }
+        },
+        "title": "MonitoringSettings",
+        "type": "object"
+      },
+      "MqttChannel": {
+        "additionalProperties": false,
+        "description": "A broker that gets the values and the events (Pi-Ager: ``pi_ager_cl_mqtt.py``).",
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "interval_s": {
+            "default": 10.0,
+            "maximum": 3600.0,
+            "minimum": 1.0,
+            "title": "Interval S",
+            "type": "number"
+          },
+          "password": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Password",
+            "type": "string"
+          },
+          "port": {
+            "default": 1883,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "tls": {
+            "default": false,
+            "title": "Tls",
+            "type": "boolean"
+          },
+          "topic": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Topic",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "title": "MqttChannel",
+        "type": "object"
+      },
+      "NetworkChange": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "target",
+          "ok",
+          "message",
+          "at"
+        ],
+        "title": "NetworkChange",
+        "type": "object"
+      },
+      "NetworkStatus": {
+        "properties": {
+          "ethernet": {
+            "items": {
+              "$ref": "#/components/schemas/EthernetState"
+            },
+            "title": "Ethernet",
+            "type": "array"
+          },
+          "hotspot": {
+            "$ref": "#/components/schemas/HotspotState"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedWifi"
+            },
+            "title": "Saved",
+            "type": "array"
+          },
+          "wifi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WifiState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "wifi",
+          "hotspot",
+          "ethernet",
+          "saved",
+          "last_change"
+        ],
+        "title": "NetworkStatus",
+        "type": "object"
+      },
+      "NotificationSettings": {
+        "additionalProperties": false,
+        "description": "Which events go to which channels (none in a new Pi-Ager); MQTT gets them all.",
+        "properties": {
+          "events": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MessageChannel"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/EventKind"
+            },
+            "title": "Events",
+            "type": "object"
+          }
+        },
+        "title": "NotificationSettings",
+        "type": "object"
+      },
+      "NotificationsOut": {
+        "properties": {
+          "channels": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "title": "Channels",
+            "type": "object"
+          },
+          "events": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "object"
+          },
+          "mqtt_connected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mqtt Connected"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "title": "Names",
+            "type": "object"
+          }
+        },
+        "required": [
+          "channels",
+          "names",
+          "events",
+          "mqtt_connected"
+        ],
+        "title": "NotificationsOut",
+        "type": "object"
+      },
+      "OpenWaChannel": {
+        "additionalProperties": false,
+        "description": "WhatsApp through a self-hosted OpenWA gateway (github.com/rmyndharis/OpenWA).\n\nThe same three values as in the ioBroker adapter for OpenWA: the address of the\ngateway, its API key and the session; the recipient is written like there too.",
+        "properties": {
+          "api_key": {
+            "maxLength": 500,
+            "title": "Api Key",
+            "type": "string"
+          },
+          "chat_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Chat Id",
+            "type": "string"
+          },
+          "group": {
+            "default": false,
+            "title": "Group",
+            "type": "boolean"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Session",
+            "type": "string"
+          },
+          "url": {
+            "pattern": "^https?://[^\\s/]+(/\\S*)?$",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "api_key",
+          "session",
+          "chat_id"
+        ],
+        "title": "OpenWaChannel",
+        "type": "object"
+      },
+      "PasswordBody": {
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "PasswordBody",
+        "type": "object"
+      },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "maxLength": 1024,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange",
+        "type": "object"
+      },
+      "PhaseModel": {
+        "additionalProperties": false,
+        "description": "One phase. ``null`` keeps the value of the phase before (or what is set).",
+        "properties": {
+          "circulation_duration_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circulation Duration S"
+          },
+          "circulation_period_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circulation Period S"
+          },
+          "comment": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Comment",
+            "type": "string"
+          },
+          "duration_hours": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Duration Hours",
+            "type": "integer"
+          },
+          "exhaust_duration_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhaust Duration S"
+          },
+          "exhaust_period_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhaust Period S"
+          },
+          "humidity": {
+            "anyOf": [
+              {
+                "maximum": 95.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": -11.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          }
+        },
+        "required": [
+          "duration_hours"
+        ],
+        "title": "PhaseModel",
+        "type": "object"
+      },
+      "PowerOut": {
+        "properties": {
+          "in_s": {
+            "title": "In S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "in_s"
+        ],
+        "title": "PowerOut",
+        "type": "object"
+      },
+      "ProbeOut": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "channel",
+          "type",
+          "name"
+        ],
+        "title": "ProbeOut",
+        "type": "object"
+      },
+      "ProbeType": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "ntc",
+              "current"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "kind"
+        ],
+        "title": "ProbeType",
+        "type": "object"
+      },
+      "ProbeTypeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ProbeTypeIn",
+        "type": "object"
+      },
+      "ProgramIn": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseModel"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Phases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "phases"
+        ],
+        "title": "ProgramIn",
+        "type": "object"
+      },
+      "ProgramOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseModel"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "phases",
+          "hours",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProgramOut",
+        "type": "object"
+      },
+      "PushoverChannel": {
+        "additionalProperties": false,
+        "properties": {
+          "api_token": {
+            "maxLength": 500,
+            "title": "Api Token",
+            "type": "string"
+          },
+          "user_key": {
+            "pattern": "^[A-Za-z0-9]{30}$",
+            "title": "User Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_key",
+          "api_token"
+        ],
+        "title": "PushoverChannel",
+        "type": "object"
+      },
+      "RelaySeries": {
+        "properties": {
+          "bucket_s": {
+            "title": "Bucket S",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "relays": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Relays",
+            "type": "object"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "ts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "bucket_s",
+          "ts",
+          "relays"
+        ],
+        "title": "RelaySeries",
+        "type": "object"
+      },
+      "RunOut": {
+        "description": "A run of a program: the one going, or the one that ended last.",
+        "properties": {
+          "end_reason": {
+            "title": "End Reason",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hour"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "phase_elapsed_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Elapsed S"
+          },
+          "phase_remaining_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Remaining S"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseModel"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "picked_up": {
+            "title": "Picked Up",
+            "type": "boolean"
+          },
+          "program_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program Id"
+          },
+          "program_name": {
+            "title": "Program Name",
+            "type": "string"
+          },
+          "remaining_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining S"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "start_hour": {
+            "title": "Start Hour",
+            "type": "integer"
+          },
+          "start_phase": {
+            "title": "Start Phase",
+            "type": "integer"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "program_id",
+          "program_name",
+          "phases",
+          "start_phase",
+          "start_hour",
+          "started_at",
+          "running",
+          "ended_at",
+          "end_reason",
+          "picked_up",
+          "phase",
+          "hour",
+          "phase_elapsed_s",
+          "phase_remaining_s",
+          "remaining_s"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
+      "Running": {
+        "additionalProperties": false,
+        "properties": {
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "running"
+        ],
+        "title": "Running",
+        "type": "object"
+      },
+      "SavedWifi": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "autoconnect": {
+            "title": "Autoconnect",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "reifeos": {
+            "title": "Reifeos",
+            "type": "boolean"
+          },
+          "ssid": {
+            "title": "Ssid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ssid",
+          "autoconnect",
+          "priority",
+          "active",
+          "reifeos"
+        ],
+        "title": "SavedWifi",
+        "type": "object"
+      },
+      "ScaleIn": {
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "title": "Offset",
+            "type": "number"
+          },
+          "reference_unit": {
+            "title": "Reference Unit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reference_unit",
+          "offset"
+        ],
+        "title": "ScaleIn",
+        "type": "object"
+      },
+      "ScaleOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          },
+          "reference_unit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Unit"
+          }
+        },
+        "required": [
+          "number",
+          "reference_unit",
+          "offset",
+          "present"
+        ],
+        "title": "ScaleOut",
+        "type": "object"
+      },
+      "Setpoints": {
+        "properties": {
+          "humidity": {
+            "title": "Humidity",
+            "type": "number"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "integer"
+          },
+          "mode_name": {
+            "title": "Mode Name",
+            "type": "string"
+          },
+          "temperature": {
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mode",
+          "mode_name",
+          "temperature",
+          "humidity"
+        ],
+        "title": "Setpoints",
+        "type": "object"
+      },
+      "SettingsChange": {
+        "additionalProperties": false,
+        "description": "Each object is merged into the stored settings of its name.",
+        "properties": {
+          "buzzer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buzzer"
+          },
+          "climate": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              {
+                "setpoint_humidity": 80,
+                "setpoint_temperature": 14
+              }
+            ],
+            "title": "Climate"
+          },
+          "compressor_check": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compressor Check"
+          },
+          "defrost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defrost"
+          },
+          "monitoring": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitoring"
+          },
+          "notifications": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              {
+                "events": {
+                  "power_failed": [
+                    "email",
+                    "pushover"
+                  ]
+                }
+              }
+            ],
+            "title": "Notifications"
+          },
+          "switch": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Switch"
+          },
+          "timers": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              {
+                "exhaust": {
+                  "off_s": 2700,
+                  "on_s": 900
+                }
+              }
+            ],
+            "title": "Timers"
+          }
+        },
+        "title": "SettingsChange",
+        "type": "object"
+      },
+      "SettingsChanged": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "values": {
+            "$ref": "#/components/schemas/SettingsValues"
+          }
+        },
+        "required": [
+          "values",
+          "source",
+          "problems",
+          "program",
+          "changed"
+        ],
+        "title": "SettingsChanged",
+        "type": "object"
+      },
+      "SettingsOut": {
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "values": {
+            "$ref": "#/components/schemas/SettingsValues"
+          }
+        },
+        "required": [
+          "values",
+          "source",
+          "problems",
+          "program"
+        ],
+        "title": "SettingsOut",
+        "type": "object"
+      },
+      "SettingsValues": {
+        "properties": {
+          "buzzer": {
+            "$ref": "#/components/schemas/BuzzerSettings"
+          },
+          "climate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClimateSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compressor_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompressorCheckSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defrost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefrostSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monitoring": {
+            "$ref": "#/components/schemas/MonitoringSettings"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/NotificationSettings"
+          },
+          "switch": {
+            "$ref": "#/components/schemas/SwitchSettings"
+          },
+          "timers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimerSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "climate",
+          "timers",
+          "defrost",
+          "compressor_check",
+          "monitoring",
+          "switch",
+          "buzzer",
+          "notifications"
+        ],
+        "title": "SettingsValues",
+        "type": "object"
+      },
+      "StartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "hour": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Hour",
+            "type": "integer"
+          },
+          "phase": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Phase",
+            "type": "integer"
+          },
+          "program_id": {
+            "minimum": 1.0,
+            "title": "Program Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "program_id"
+        ],
+        "title": "StartIn",
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "climate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Climate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "climate_external": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Climate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "climate_mean": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Climate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compressor_current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compressor Current"
+          },
+          "defrosting": {
+            "title": "Defrosting",
+            "type": "boolean"
+          },
+          "failed_sensors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Sensors",
+            "type": "array"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Inputs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manual_light": {
+            "title": "Manual Light",
+            "type": "boolean"
+          },
+          "measured_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "meat": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Meat",
+            "type": "array"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relays": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Relays",
+            "type": "object"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "safe_state": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Safe State",
+            "type": "array"
+          },
+          "setpoints": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Setpoints"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time": {
+            "title": "Time",
+            "type": "number"
+          },
+          "weights": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Weights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "time",
+          "running",
+          "safe_state",
+          "manual_light",
+          "measured_at",
+          "climate",
+          "climate_mean",
+          "climate_external",
+          "setpoints",
+          "defrosting",
+          "meat",
+          "weights",
+          "compressor_current",
+          "relays",
+          "failed_sensors",
+          "inputs",
+          "program"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
+      "SwitchAction": {
+        "description": "When the switch acts on a light (Pi-Ager 0, 1, 2).",
+        "enum": [
+          "none",
+          "open",
+          "closed"
+        ],
+        "title": "SwitchAction",
+        "type": "string"
+      },
+      "SwitchSettings": {
+        "additionalProperties": false,
+        "description": "What the manual switch (usually a door contact) does with light and UV light.",
+        "properties": {
+          "light": {
+            "$ref": "#/components/schemas/SwitchAction",
+            "default": "none"
+          },
+          "uv": {
+            "$ref": "#/components/schemas/SwitchAction",
+            "default": "none"
+          }
+        },
+        "title": "SwitchSettings",
+        "type": "object"
+      },
+      "Switching": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "switching": {
+            "title": "Switching",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "switching"
+        ],
+        "title": "Switching",
+        "type": "object"
+      },
+      "SystemInfo": {
+        "properties": {
+          "hardware": {
+            "title": "Hardware",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "hardware",
+          "started_at"
+        ],
+        "title": "SystemInfo",
+        "type": "object"
+      },
+      "TelegramChannel": {
+        "additionalProperties": false,
+        "properties": {
+          "bot_token": {
+            "maxLength": 500,
+            "title": "Bot Token",
+            "type": "string"
+          },
+          "chat_id": {
+            "pattern": "^-?\\d{1,20}$|^@\\w{4,}$",
+            "title": "Chat Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bot_token",
+          "chat_id"
+        ],
+        "title": "TelegramChannel",
+        "type": "object"
+      },
+      "TemperatureOffsets": {
+        "additionalProperties": false,
+        "description": "A row of Pi-Ager's ``temperature_control_params``.",
+        "properties": {
+          "cooling_offset": {
+            "maximum": 30.0,
+            "minimum": -30.0,
+            "title": "Cooling Offset",
+            "type": "number"
+          },
+          "heating_offset": {
+            "maximum": 30.0,
+            "minimum": -30.0,
+            "title": "Heating Offset",
+            "type": "number"
+          },
+          "setpoint_temperature": {
+            "title": "Setpoint Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "setpoint_temperature",
+          "cooling_offset",
+          "heating_offset"
+        ],
+        "title": "TemperatureOffsets",
+        "type": "object"
+      },
+      "TimeIn": {
+        "properties": {
+          "time": {
+            "title": "Time",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "time"
+        ],
+        "title": "TimeIn",
+        "type": "object"
+      },
+      "TimeStatus": {
+        "properties": {
+          "ntp": {
+            "title": "Ntp",
+            "type": "boolean"
+          },
+          "synchronized": {
+            "title": "Synchronized",
+            "type": "boolean"
+          },
+          "time": {
+            "title": "Time",
+            "type": "integer"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "timezone",
+          "ntp",
+          "synchronized"
+        ],
+        "title": "TimeStatus",
+        "type": "object"
+      },
+      "TimerSettings": {
+        "additionalProperties": false,
+        "description": "What the user sets for the timers. Defaults as in a new Pi-Ager 4.1.3.",
+        "properties": {
+          "circulation": {
+            "$ref": "#/components/schemas/FanTimerSettings",
+            "default": {
+              "off_s": 0,
+              "on_s": 86400
+            }
+          },
+          "exhaust": {
+            "$ref": "#/components/schemas/FanTimerSettings",
+            "default": {
+              "off_s": 86400,
+              "on_s": 0
+            }
+          },
+          "light": {
+            "$ref": "#/components/schemas/LightTimerSettings",
+            "default": {
+              "mode": 0,
+              "off_s": 86400,
+              "on_s": 0,
+              "switch_on_hour": 12,
+              "switch_on_minute": 30
+            }
+          },
+          "uv": {
+            "$ref": "#/components/schemas/LightTimerSettings",
+            "default": {
+              "mode": 1,
+              "off_s": 0,
+              "on_s": 86400,
+              "switch_on_hour": 11,
+              "switch_on_minute": 30
+            }
+          },
+          "uv_circulation": {
+            "default": false,
+            "title": "Uv Circulation",
+            "type": "boolean"
+          },
+          "uv_enabled": {
+            "default": true,
+            "title": "Uv Enabled",
+            "type": "boolean"
+          }
+        },
+        "title": "TimerSettings",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Weight": {
+        "additionalProperties": false,
+        "properties": {
+          "weight_g": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Weight G",
+            "type": "number"
+          }
+        },
+        "required": [
+          "weight_g"
+        ],
+        "title": "Weight",
+        "type": "object"
+      },
+      "WifiIn": {
+        "properties": {
+          "country": {
+            "default": "DE",
+            "title": "Country",
+            "type": "string"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "ssid": {
+            "title": "Ssid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ssid",
+          "password"
+        ],
+        "title": "WifiIn",
+        "type": "object"
+      },
+      "WifiNetwork": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "security": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security"
+          },
+          "signal": {
+            "title": "Signal",
+            "type": "integer"
+          },
+          "ssid": {
+            "title": "Ssid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ssid",
+          "signal",
+          "channel",
+          "security",
+          "in_use"
+        ],
+        "title": "WifiNetwork",
+        "type": "object"
+      },
+      "WifiState": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          },
+          "ssid": {
+            "title": "Ssid",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "state",
+          "connection",
+          "ssid",
+          "signal",
+          "addresses",
+          "country"
+        ],
+        "title": "WifiState",
+        "type": "object"
+      },
+      "ZoneIn": {
+        "properties": {
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone"
+        ],
+        "title": "ZoneIn",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyCookie": {
+        "description": "Sitzung: Das Cookie setzt `POST /api/auth/login` (oder `/setup`).",
+        "in": "cookie",
+        "name": "reifeos_session",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
+    "title": "ReifeOS",
+    "version": "0.1.0.dev0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/auth": {
+      "get": {
+        "description": "Ohne Anmeldung erreichbar, damit die Oberfläche weiß, ob sie das Einrichten oder\nden Login zeigen soll.",
+        "operationId": "get_state_api_auth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ist ein Passwort gesetzt, ist dieser Browser angemeldet?",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "description": "Setzt das Sitzungs-Cookie. Nach fünf falschen Passwörtern in Folge muss die Adresse\neine Minute warten, nach jedem weiteren doppelt so lange (höchstens 15 min).",
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Das Passwort ist falsch"
+          },
+          "409": {
+            "description": "Es ist noch kein Passwort gesetzt"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Zu viele falsche Passwörter, eine Weile warten"
+          }
+        },
+        "summary": "Anmelden",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Abmelden",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/api/auth/password": {
+      "put": {
+        "description": "Alle anderen Browser werden dabei abgemeldet, dieser bleibt angemeldet.",
+        "operationId": "change_password_api_auth_password_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Das bisherige Passwort ist falsch"
+          },
+          "422": {
+            "description": "Das neue Passwort erfüllt die Regeln nicht"
+          },
+          "429": {
+            "description": "Zu viele falsche Passwörter, eine Weile warten"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Passwort ändern",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/api/auth/setup": {
+      "post": {
+        "description": "Geht nur, solange noch kein Passwort gesetzt ist. Danach ändert es\n`PUT /api/auth/password` (angemeldet) oder `reifeos password` auf dem Pi.",
+        "operationId": "setup_api_auth_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Das Passwort ist schon gesetzt"
+          },
+          "422": {
+            "description": "Das Passwort erfüllt die Regeln nicht"
+          }
+        },
+        "summary": "Passwort beim ersten Start setzen und anmelden",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/api/calibrations": {
+      "get": {
+        "operationId": "get_calibrations_api_calibrations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Kalibrierungen",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/calibrations/humidity/{sensor}": {
+      "put": {
+        "operationId": "set_humidity_offset_api_calibrations_humidity__sensor__put",
+        "parameters": [
+          {
+            "description": "`climate` (Schrank) oder `climate_external` (außen)",
+            "in": "path",
+            "name": "sensor",
+            "required": true,
+            "schema": {
+              "description": "`climate` (Schrank) oder `climate_external` (außen)",
+              "enum": [
+                "climate",
+                "climate_external"
+              ],
+              "title": "Sensor",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HumidityOffset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Feuchte eines Klimasensors korrigieren",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/calibrations/probe-types": {
+      "get": {
+        "operationId": "get_probe_types_api_calibrations_probe_types_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProbeType"
+                  },
+                  "title": "Response Get Probe Types Api Calibrations Probe Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Die Fühlertypen (wie Pi-Ager)",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/calibrations/probes/{channel}": {
+      "put": {
+        "description": "Einen Stromsensor gibt es nur an Kanal 4.",
+        "operationId": "set_probe_type_api_calibrations_probes__channel__put",
+        "parameters": [
+          {
+            "description": "Kanal des Fühlers, 1 bis 4",
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "description": "Kanal des Fühlers, 1 bis 4",
+              "maximum": 4,
+              "minimum": 1,
+              "title": "Channel",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeTypeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Den Typ gibt es nicht, oder nicht an diesem Kanal."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Fühlertyp eines Kanals einstellen",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/calibrations/scales/{number}": {
+      "put": {
+        "operationId": "set_scale_api_calibrations_scales__number__put",
+        "parameters": [
+          {
+            "description": "Waage 1 oder 2",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Waage 1 oder 2",
+              "maximum": 2,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScaleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Die Waage gibt es nicht, oder sie ist nicht tariert."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "503": {
+            "description": "Die Waage antwortet nicht."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Referenzwert und Nullpunkt einer Waage eintragen",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/calibrations/scales/{number}/calibrate": {
+      "post": {
+        "description": "Vorher die leere Waage tarieren (höchstens 15 Minuten vorher), dann das Gewicht auflegen und es hier angeben.",
+        "operationId": "calibrate_scale_api_calibrations_scales__number__calibrate_post",
+        "parameters": [
+          {
+            "description": "Waage 1 oder 2",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Waage 1 oder 2",
+              "maximum": 2,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Weight"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Die Waage gibt es nicht, oder sie ist nicht tariert."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "503": {
+            "description": "Die Waage antwortet nicht."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Waage kalibrieren, zweiter Schritt: mit bekanntem Gewicht",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/calibrations/scales/{number}/tare": {
+      "post": {
+        "description": "Auch der erste Schritt einer Kalibrierung, dann mit leerer Waage.",
+        "operationId": "tare_scale_api_calibrations_scales__number__tare_post",
+        "parameters": [
+          {
+            "description": "Waage 1 oder 2",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Waage 1 oder 2",
+              "maximum": 2,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Die Waage gibt es nicht, oder sie ist nicht tariert."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "503": {
+            "description": "Die Waage antwortet nicht."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Waage tarieren: was jetzt draufliegt, gilt als 0 g",
+        "tags": [
+          "Kalibrierung"
+        ]
+      }
+    },
+    "/api/camera": {
+      "get": {
+        "description": "Nimmt jetzt ein Bild auf (JPEG, Größe aus `[hardware] camera_width` und `camera_height`, wie bei Pi-Ager 640 x 480) und schickt es direkt, ohne es zu speichern. Das dauert etwa eine Sekunde, weil die Webcam erst 20 Bilder lang Licht und Farbe einstellt. Fragen mehrere Browser gleichzeitig, bekommen alle dasselbe Bild.",
+        "operationId": "get_picture_api_camera_get",
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Das Bild"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "502": {
+            "description": "Die Webcam liefert kein Bild, mit dem Grund"
+          },
+          "503": {
+            "description": "Es ist keine Webcam eingerichtet."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ein aktuelles Bild der Webcam",
+        "tags": [
+          "Webcam"
+        ]
+      }
+    },
+    "/api/control": {
+      "put": {
+        "description": "Angehalten sind alle Relais aus, ein Reifeprogramm wird mit angehalten. Licht von Hand und Schalter wirken weiter.",
+        "operationId": "set_running_api_control_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Running"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Running"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Regelung starten oder anhalten",
+        "tags": [
+          "Betrieb"
+        ]
+      }
+    },
+    "/api/control/light": {
+      "put": {
+        "description": "Wie die Licht-Taste am Display; wirkt auch bei angehaltener Regelung.",
+        "operationId": "set_light_api_control_light_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Light"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Light"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Licht von Hand einschalten oder der Zeitsteuerung zurückgeben",
+        "tags": [
+          "Betrieb"
+        ]
+      }
+    },
+    "/api/display/firmware": {
+      "get": {
+        "operationId": "get_display_firmware_api_display_firmware_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Display und Stand des Firmware-Uploads",
+        "tags": [
+          "Display"
+        ]
+      },
+      "put": {
+        "description": "Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine `.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, wie die `pi-ager.zip` von Pi-Ager, höchstens 16 MB. Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis (`display_firmware_finished` oder `display_firmware_failed`).\n\nMit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`",
+        "operationId": "put_display_firmware_api_display_firmware_put",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Kein Display verbunden oder es läuft schon ein Upload."
+          },
+          "413": {
+            "description": "Die Datei ist zu groß."
+          },
+          "422": {
+            "description": "Keine brauchbare Datei (leer, ZIP ohne genau eine .tft)."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Neue Firmware aufs Display spielen",
+        "tags": [
+          "Display"
+        ]
+      }
+    },
+    "/api/events": {
+      "get": {
+        "operationId": "get_events_api_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Nächste Seite: die Ereignisse vor dieser Nummer",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nächste Seite: die Ereignisse vor dieser Nummer",
+              "title": "Before"
+            }
+          },
+          {
+            "description": "Nur die noch nicht gesehenen",
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Nur die noch nicht gesehenen",
+              "title": "Open",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventOut"
+                  },
+                  "title": "Response Get Events Api Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ereignisse, die neuesten zuerst",
+        "tags": [
+          "Verlauf"
+        ]
+      }
+    },
+    "/api/events/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_all_api_events_acknowledge_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Acknowledged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Ereignisse als gesehen markieren",
+        "tags": [
+          "Verlauf"
+        ]
+      }
+    },
+    "/api/events/{event_id}/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_event_api_events__event_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Event Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Ein Ereignis {id} gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ereignis als gesehen markieren",
+        "tags": [
+          "Verlauf"
+        ]
+      }
+    },
+    "/api/history/measurements": {
+      "get": {
+        "operationId": "get_measurements_api_history_measurements_get",
+        "parameters": [
+          {
+            "description": "Unix-Sekunden; ohne: 24 Stunden vor dem Ende",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix-Sekunden; ohne: 24 Stunden vor dem Ende",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Unix-Sekunden, ausschließlich; ohne: jetzt",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix-Sekunden, ausschließlich; ohne: jetzt",
+              "title": "End"
+            }
+          },
+          {
+            "description": "Höchstens so viele Werte je Reihe",
+            "in": "query",
+            "name": "points",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Höchstens so viele Werte je Reihe",
+              "maximum": 2000,
+              "minimum": 10,
+              "title": "Points",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementSeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Messwerte für Diagramme, ausgedünnt",
+        "tags": [
+          "Verlauf"
+        ]
+      }
+    },
+    "/api/history/relays": {
+      "get": {
+        "operationId": "get_relays_api_history_relays_get",
+        "parameters": [
+          {
+            "description": "Unix-Sekunden; ohne: 24 Stunden vor dem Ende",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix-Sekunden; ohne: 24 Stunden vor dem Ende",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Unix-Sekunden, ausschließlich; ohne: jetzt",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix-Sekunden, ausschließlich; ohne: jetzt",
+              "title": "End"
+            }
+          },
+          {
+            "description": "Höchstens so viele Werte je Reihe",
+            "in": "query",
+            "name": "points",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Höchstens so viele Werte je Reihe",
+              "maximum": 2000,
+              "minimum": 10,
+              "title": "Points",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelaySeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Relais für Diagramme: Anteil eingeschaltet",
+        "tags": [
+          "Verlauf"
+        ]
+      }
+    },
+    "/api/live/view": {
+      "get": {
+        "description": "Zeigt Status und Nachrichten von `/api/live`, bis die Oberfläche kommt.",
+        "operationId": "view_api_live_view_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Seite zum Ausprobieren der Live-Daten",
+        "tags": [
+          "Betrieb"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "get_notifications_api_notifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Eingerichtete Kanäle, ohne Passwörter",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/email": {
+      "put": {
+        "description": "Ersetzt die Zugangsdaten des Kanals; „***“ behält ein gespeichertes Geheimnis. Der Dienst nimmt sie sofort.",
+        "operationId": "put_email_api_notifications_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Email Api Notifications Email Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "E-Mail einrichten oder ändern",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/mqtt": {
+      "put": {
+        "description": "Ersetzt die Zugangsdaten des Kanals; „***“ behält ein gespeichertes Geheimnis. Der Dienst nimmt sie sofort.",
+        "operationId": "put_mqtt_api_notifications_mqtt_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MqttChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Mqtt Api Notifications Mqtt Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "MQTT einrichten oder ändern",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/openwa": {
+      "put": {
+        "description": "Ersetzt die Zugangsdaten des Kanals; „***“ behält ein gespeichertes Geheimnis. Der Dienst nimmt sie sofort.",
+        "operationId": "put_openwa_api_notifications_openwa_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWaChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Openwa Api Notifications Openwa Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "WhatsApp (OpenWA) einrichten oder ändern",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/pushover": {
+      "put": {
+        "description": "Ersetzt die Zugangsdaten des Kanals; „***“ behält ein gespeichertes Geheimnis. Der Dienst nimmt sie sofort.",
+        "operationId": "put_pushover_api_notifications_pushover_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushoverChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Pushover Api Notifications Pushover Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Pushover einrichten oder ändern",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/telegram": {
+      "put": {
+        "description": "Ersetzt die Zugangsdaten des Kanals; „***“ behält ein gespeichertes Geheimnis. Der Dienst nimmt sie sofort.",
+        "operationId": "put_telegram_api_notifications_telegram_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Telegram Api Notifications Telegram Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Telegram einrichten oder ändern",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/{channel}": {
+      "delete": {
+        "operationId": "delete_channel_api_notifications__channel__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Channel"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Kanal entfernen",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/{channel}/test": {
+      "post": {
+        "description": "Schickt sofort eine Testnachricht über den Kanal, ohne Wiederholung, und wartet, bis der Server sie angenommen hat (bei MQTT: bestätigt, unter `<prefix>/test`).",
+        "operationId": "test_channel_api_notifications__channel__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Channel"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Der Kanal ist nicht eingerichtet."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Der Server hat die Nachricht nicht angenommen; detail sagt warum."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Testnachricht schicken",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/program-run": {
+      "delete": {
+        "description": "Die Werte seiner Phase bleiben eingestellt.",
+        "operationId": "stop_run_api_program_run_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Es läuft kein Reifeprogramm."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Laufendes Reifeprogramm anhalten",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      },
+      "get": {
+        "description": "`null`, wenn noch nie eins lief.",
+        "operationId": "get_run_api_program_run_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Run Api Program Run Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Das laufende Reifeprogramm, sonst das zuletzt beendete",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      },
+      "post": {
+        "description": "Prüft die Phasen gegen die aktuellen Einstellungen. Der Dienst stellt die Werte der Phase sofort ein, auch wenn die Regelung angehalten ist.",
+        "operationId": "start_run_api_program_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
+          },
+          "409": {
+            "description": "Es läuft schon ein Reifeprogramm."
+          },
+          "422": {
+            "description": "Phase oder Stunde gibt es nicht, oder sie passt nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Reifeprogramm starten",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      }
+    },
+    "/api/programs": {
+      "get": {
+        "operationId": "list_programs_api_programs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProgramOut"
+                  },
+                  "title": "Response List Programs Api Programs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Reifeprogramme",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      },
+      "post": {
+        "operationId": "create_program_api_programs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Es gibt schon ein Reifeprogramm „{name}“."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Reifeprogramm anlegen",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      }
+    },
+    "/api/programs/{program_id}": {
+      "delete": {
+        "description": "Ein laufendes Programm läuft mit seiner Kopie der Phasen weiter.",
+        "operationId": "delete_program_api_programs__program_id__delete",
+        "parameters": [
+          {
+            "description": "Nummer des Reifeprogramms",
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer des Reifeprogramms",
+              "minimum": 1,
+              "title": "Program Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Reifeprogramm löschen",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      },
+      "get": {
+        "operationId": "get_program_api_programs__program_id__get",
+        "parameters": [
+          {
+            "description": "Nummer des Reifeprogramms",
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer des Reifeprogramms",
+              "minimum": 1,
+              "title": "Program Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ein Reifeprogramm",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      },
+      "put": {
+        "description": "Ein laufendes Programm läuft mit seinen bisherigen Phasen weiter.",
+        "operationId": "update_program_api_programs__program_id__put",
+        "parameters": [
+          {
+            "description": "Nummer des Reifeprogramms",
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer des Reifeprogramms",
+              "minimum": 1,
+              "title": "Program Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
+          },
+          "409": {
+            "description": "Es gibt schon ein Reifeprogramm „{name}“."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Reifeprogramm ändern (Name, Beschreibung, alle Phasen)",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "operationId": "get_settings_api_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Einstellungen der Regelung, wie sie gelten",
+        "tags": [
+          "Einstellungen"
+        ]
+      },
+      "patch": {
+        "description": "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort.",
+        "operationId": "change_settings_api_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig; nichts wurde gespeichert."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Einstellungen ändern",
+        "tags": [
+          "Einstellungen"
+        ]
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "get_status_api_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Messwerte, Relais, Störungen und laufendes Programm",
+        "tags": [
+          "Betrieb"
+        ]
+      }
+    },
+    "/api/system": {
+      "get": {
+        "operationId": "get_system_api_system_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Version, Hardware und Start des Dienstes",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/backup": {
+      "get": {
+        "operationId": "get_backup_state_api_system_backup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Einstellungen und letztes Backup",
+        "tags": [
+          "System"
+        ]
+      },
+      "post": {
+        "description": "Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die NFS-Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).",
+        "operationId": "start_backup_api_system_backup_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Läuft schon oder ist nicht eingerichtet."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Backup jetzt machen",
+        "tags": [
+          "System"
+        ]
+      },
+      "put": {
+        "description": "Wohin: `share` als Adresse:/Pfad der NFS-Freigabe (`null`: kein Backup), `options` aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, ohne `nfsvers` Version 3), `name` als Anfang des Dateinamens, `keep` wie viele Backups bleiben.",
+        "operationId": "put_backup_api_system_backup_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Backup einrichten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network": {
+      "get": {
+        "operationId": "get_network_api_system_network_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "WLAN, Hotspot und Netzwerk",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network/hotspot": {
+      "put": {
+        "description": "Name und Passwort des eigenen WLANs des Pi. Läuft der Hotspot, gilt beides sofort. Eingeschaltet wird er mit `POST .../hotspot/start`.",
+        "operationId": "put_hotspot_api_system_network_hotspot_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HotspotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotspotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Hotspot einrichten oder ändern",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network/hotspot/start": {
+      "post": {
+        "description": "Der Pi verlässt dafür sein WLAN und ist unter 10.42.0.1 im Hotspot zu erreichen. Nach einem Neustart ist wieder das normale WLAN da. Antwortet sofort mit 202, umgeschaltet wird eine Sekunde später. Kommt das neue Netz nicht binnen 45 s, kommt das vorige zurück; das Ergebnis steht dann unter `last_change` in `GET /api/system/network`.",
+        "operationId": "start_hotspot_api_system_network_hotspot_start_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Switching"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Hotspot einschalten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network/hotspot/stop": {
+      "post": {
+        "description": "Der Pi geht zurück in sein WLAN.",
+        "operationId": "stop_hotspot_api_system_network_hotspot_stop_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Switching"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Hotspot ausschalten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network/scan": {
+      "post": {
+        "description": "Dauert einige Sekunden. Geht nicht, während der Hotspot läuft (409).",
+        "operationId": "scan_api_system_network_scan_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WifiNetwork"
+                  },
+                  "title": "Response Scan Api System Network Scan Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Nach WLANs suchen",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network/wifi": {
+      "put": {
+        "description": "Das Passwort wird nie wieder angezeigt. Antwortet sofort mit 202, umgeschaltet wird eine Sekunde später. Kommt das neue Netz nicht binnen 45 s, kommt das vorige zurück; das Ergebnis steht dann unter `last_change` in `GET /api/system/network`.",
+        "operationId": "put_wifi_api_system_network_wifi_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WifiIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Switching"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Mit einem WLAN verbinden",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/network/wifi/{name}": {
+      "delete": {
+        "description": "Nicht das, über das der Pi gerade verbunden ist (409).",
+        "operationId": "delete_wifi_api_system_network_wifi__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ein gespeichertes WLAN vergessen",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/poweroff": {
+      "post": {
+        "description": "Antwortet sofort; zwei Sekunden später fährt der Pi herunter. Danach regelt nichts mehr, bis jemand den Strom aus- und wieder einschaltet.",
+        "operationId": "poweroff_api_system_poweroff_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Pi herunterfahren",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/reboot": {
+      "post": {
+        "description": "Antwortet sofort; zwei Sekunden später startet der Pi neu.",
+        "operationId": "reboot_api_system_reboot_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Pi neu starten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/time": {
+      "get": {
+        "operationId": "get_time_api_system_time_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Uhrzeit und Zeitzone des Pi",
+        "tags": [
+          "System"
+        ]
+      },
+      "put": {
+        "description": "Für den Pi ohne Internet (im Hotspot): Er hat keine Uhr mit Batterie. Solange die Uhr über das Internet gestellt wird, geht es nicht (409).",
+        "operationId": "put_time_api_system_time_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Uhr stellen",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/time/zone": {
+      "put": {
+        "operationId": "put_zone_api_system_time_zone_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Zeitzone einstellen",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/time/zones": {
+      "get": {
+        "operationId": "get_zones_api_system_time_zones_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Zones Api System Time Zones Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Die Zeitzonen, die der Pi kennt",
+        "tags": [
+          "System"
+        ]
+      }
+    }
+  }
+}

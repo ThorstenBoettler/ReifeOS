@@ -26,6 +26,18 @@ uv sync                     # legt backend/.venv an
 uv run pytest               # muss grün durchlaufen
 ```
 
+Ab Schritt 4.1 gehört die Oberfläche dazu. Einmal im Ordner `frontend`:
+
+```sh
+cd ../frontend
+npm ci                      # legt frontend/node_modules an
+npm test                    # muss grün durchlaufen
+npx playwright install chromium   # Browser für die Browsertests (npm run e2e)
+```
+
+`backend/deploy/deploy.sh` baut die Oberfläche dann jedes Mal mit; der Pi braucht kein
+Node.js.
+
 **Editor:** PyCharm oder VS Code.
 
 - PyCharm: Ordner `ReifeOS` öffnen und als Interpreter `backend/.venv` wählen.

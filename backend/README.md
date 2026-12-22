@@ -849,13 +849,34 @@ Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 das entscheidet sich mit der Oberfläche. Speicher: FastAPI, uvicorn und Argon2 brauchen
 zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 
+## Oberfläche
+
+Seit Schritt 4.1 liefert der Dienst auch die Weboberfläche aus `frontend/` aus, unter
+derselben Adresse wie die API: `http://reifeos-test.local:8080/`. Sie steckt fertig gebaut
+im Python-Paket (`reifeos/web`, von `npm run build`), der Pi braucht dafür kein Node.js.
+`deploy/deploy.sh` baut sie vor jedem Aufspielen. Fehlt sie im Paket, läuft die API
+trotzdem, und `/` sagt, wie man sie baut.
+
+- Jeder Pfad außerhalb von `/api`, der keine Datei ist (`/login`, später `/settings`),
+  bekommt die Seite der App; ein unbekannter Pfad unter `/api` bleibt ein 404.
+- Dateien unter `/assets/` tragen eine Prüfsumme im Namen und bleiben ein Jahr im Browser;
+  die Seite selbst prüft der Browser jedes Mal, so ist nach einem Update sofort alles neu.
+- Größere Dateien liegen gzip-gepackt daneben und gehen so an den Browser; der Pi packt
+  nichts selbst.
+- Die Seite kommt mit einer Content-Security-Policy: Skripte, Styles und Verbindungen nur
+  vom Pi selbst.
+
+`[api] web_dir` nimmt eine andere gebaute Oberfläche, etwa zum Ausprobieren. Die Typen der
+API für die Oberfläche kommen aus ihrer OpenAPI-Beschreibung:
+`uv run python -m reifeos.api.openapi` (oder `npm run api` im Ordner `frontend`).
+
 ## Aufbau
 
 | Modul | Aufgabe |
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
