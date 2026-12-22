@@ -1968,3 +1968,59 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 Die Seiten rechnen im Browser; der Dienst sollte bei etwa 64 bis 67 MB bleiben.
 
+## 4.6 Verwaltung
+
+Fertig, wenn: Alles aus den heutigen Seiten Admin und Benachrichtigungen ist erreichbar.
+
+Den Branch wie gewohnt auf den Test-Pi bringen: `backend/deploy/deploy.sh pi@reifeos-test.local`.
+Am Rechner stehen die Seiten links unter „Einstellungen“, am Handy unter „Mehr“.
+
+### Benachrichtigungen
+
+1. „Benachrichtigungen“ öffnen. Erwartet: die Kanäle, die du in 3.4 eingerichtet hast,
+   als „eingerichtet“, MQTT mit „verbunden“.
+2. Bei E-Mail „Ändern“. Erwartet: Server, Port und Empfänger stehen drin, das Passwort
+   ist leer mit „Gespeichert. Leer lassen, um es zu behalten.“ Nichts ändern,
+   „Speichern“, dann „Test senden“. Erwartet: „Testnachricht über E-Mail verschickt.“
+   und die Mail kommt an (das Passwort blieb also erhalten).
+3. „Test senden“ auch bei Pushover, OpenWA und MQTT. Ein Fehler steht in Rot direkt beim
+   Kanal.
+4. In „Welche Ereignisse wohin“ bei „Strom wieder da“ Pushover ankreuzen und als Summer
+   „kurz“ wählen. Erwartet: unten „Nicht gespeichert: Strom wieder da: Pushover, Summer
+   kurz“. „Speichern“, Seite neu laden: der Haken ist noch da. Danach wieder entfernen.
+5. Mit Pi-Agers Seite „Benachrichtigungen“ vergleichen: fehlt etwas?
+
+### System
+
+1. „System“ öffnen. Erwartet: WLAN mit Name, Signal und Adresse, die gespeicherten WLANs,
+   Hotspot, Uhrzeit (aus dem Internet gestellt), Backup, Passwort, Neustart.
+2. „Nach WLANs suchen“. Erwartet: die WLANs in der Nähe, das stärkste oben. Verbinden
+   bitte nur, wenn du den Pi danach auch anders erreichst (Kabel oder Hotspot).
+3. Backup: die NFS-Freigabe aus 3.5 steht drin. „Backup jetzt“. Erwartet: „Backup läuft …“,
+   danach das Ergebnis mit Uhrzeit.
+4. Passwort: ein neues setzen und dich am Handy neu anmelden müssen; danach wieder das
+   alte.
+5. „Neu starten“ (mit Rückfrage). Erwartet: „Der Pi startet in 2 s neu“, nach etwa einer
+   Minute ist die Seite wieder da.
+
+### Waagen und Hardware
+
+Am Test-Pi gibt es keine Wägezellen; die Waagen-Seite sagt dann „Es ist keine Waage
+angeschlossen“. Den Assistenten probieren wir am Schrank in 4.8.
+
+1. „Hardware“ öffnen. Erwartet oben „Teile im Schrank“ mit „Raspberry Pi mit echter
+   Hardware“ und dem, was in `/etc/reifeos/reifeos.toml` steht. Ändern geht dort auf dem
+   Pi, danach `sudo systemctl restart reifeos`.
+2. Feuchte-Korrektur des Klimasensors auf 1,5 % stellen, speichern. Erwartet: Die Feuchte
+   in der Übersicht steigt um 1,5. Danach zurück auf 0.
+3. „Schalter“: Licht auf „nichts“, speichern, Tür bzw. Schalter öffnen. Erwartet: das
+   Licht bleibt aus. Danach wieder „an, solange der Schalter offen ist“.
+4. „Display“: Erwartet „Kein Display eingerichtet“ (am Test-Pi ohne Display).
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Erwartet: wie in 4.5 etwa 61 bis 67 MB.

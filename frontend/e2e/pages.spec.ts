@@ -18,7 +18,16 @@ const PAGES = [
 ] as const
 
 /** Pages that are done; the others say in which step they come. */
-const READY: string[] = ['/', '/history', '/programs', '/settings/control']
+const READY: string[] = [
+  '/',
+  '/history',
+  '/programs',
+  '/scales',
+  '/settings/control',
+  '/settings/hardware',
+  '/settings/notifications',
+  '/settings/system',
+]
 
 const DARK_BACKGROUND = 'rgb(20, 28, 29)'
 const LIGHT_BACKGROUND = 'rgb(231, 236, 230)'
@@ -108,7 +117,16 @@ test.describe('on the phone', () => {
     await expect(tabs.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page')
 
     // nothing sticks out to the side
-    for (const path of ['/', '/more', '/programs', '/settings/control', '/settings/system']) {
+    for (const path of [
+      '/',
+      '/more',
+      '/programs',
+      '/scales',
+      '/settings/control',
+      '/settings/hardware',
+      '/settings/notifications',
+      '/settings/system',
+    ]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

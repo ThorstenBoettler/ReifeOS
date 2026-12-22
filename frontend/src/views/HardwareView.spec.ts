@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory } from 'vue-router'
+
+import App from '@/App.vue'
+import { makeI18n } from '@/i18n'
+import { makeRouter } from '@/router'
+import { fakeApi, type Call } from '@/testing/fakeApi'
+import { fakeSocket } from '@/testing/fakeSocket'
+import { makeSettings } from '@/testing/settings'
+
+let calls: Call[]
+let app: VueWrapper
+
+const CALIBRATIONS = {
+  humidity_offsets: { climate: 0, climate_external: 0 },
+  meat_probes: [
+    { channel: 1, type: 1, name: 'Fantast' },
+    { channel: 2, type: null, name: null },
+    { channel: 3, type: null, name: null },
+    { channel: 4, type: null, name: null },
+  ],
+  scales: [],
+}
+const TYPES = [
+  { number: 1, name: 'Fantast', kind: 'ntc' },
+  { number: 2, name: 'MAVERICK', kind: 'ntc' },
+  { number: 16, name: 'LEM_HO_6-P', kind: 'current' },
+]
+
+function hardware(changes: Record<string, unknown> = {}) {
+  return {
+    settings: {
+      backend: 'raspberry_pi',
+      relays_active_low: true,
+      sensor_type: 'sht3x',
+      sensor_address: null,
+      external_sensor: true,
+      external_sensor_type: 'mithermometer',
+      external_sensor_address: null,
+      mithermometer: 'ATC_800BF3',
+      meat_probes: 2,
+      current_sensor: false,
+      scales: 1,
+      display: false,
+      display_port: '/dev/serial0',
+      camera: true,
+      camera_width: 640,
+      camera_height: 480,
+      ...changes,
+    },
+    config_file: '/etc/reifeos/reifeos.toml',
+    sensor_types: [{ value: 'sht3x', label: 'SHT3x', addresses: [0x44, 0x45] }],
+  }
+}
+
+function serve(parts = hardware()) {
+  const settings = makeSettings()
+  ;(settings.values as Record<string, unknown>).switch = { light: 'open', uv: 'open' }
+  ;({ calls } = fakeApi({
+    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/calibrations': [200, CALIBRATIONS],
+    'GET /api/calibrations/probe-types': [200, TYPES],
+    'GET /api/settings': [200, settings],
+    'GET /api/system/hardware': [200, parts],
+    'GET /api/display/firmware': [503, { detail: 'Kein Display eingerichtet.' }],
+    'PUT /api/calibrations/humidity/climate': [200, CALIBRATIONS],
+    'PUT /api/calibrations/probes/2': [200, CALIBRATIONS],
+    'PATCH /api/settings': [200, { ...settings, changed: 'x' }],
+  }))
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }))
+  fakeSocket()
+})
+
+afterEach(() => {
+  app.unmount()
+  document.body.innerHTML = ''
+})
+
+async function open() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const router = makeRouter(createMemoryHistory())
+  await router.push('/settings/hardware')
+  app = mount(App, {
+    attachTo: document.body,
+    global: { plugins: [pinia, router, makeI18n('de')] },
+  })
+  await flushPromises()
+}
+
+const plain = (text: string) => text.replace(/\s+/g, ' ')
+const options = (channel: number) =>
+  app
+    .get(`[data-test=probe-${channel}] select`)
+    .findAll('option')
+    .map((o) => o.text())
+
+describe('the page "Hardware"', () => {
+  it('shows the parts of the configuration', async () => {
+    serve()
+    await open()
+    const parts = app
+      .get('[data-test=parts]')
+      .findAll('dt, dd')
+      .map((cell) => cell.text())
+    expect(parts.slice(0, 6)).toEqual([
+      'Betrieb',
+      'Raspberry Pi mit echter Hardware',
+      'Klimasensor',
+      'SHT3x (0x44)',
+      'Außensensor',
+      'MiThermometer ATC_800BF3',
+    ])
+    expect(parts).toContain('ja, 640 × 480')
+    expect(plain(app.text())).toContain('Geändert wird das in /etc/reifeos/reifeos.toml')
+  })
+
+  it('offers the probe types only on the inputs the service reads', async () => {
+    serve()
+    await open()
+    expect(app.find('[data-test=probe-3]').exists()).toBe(false)
+    expect(options(2)).toEqual(['kein Fühler', 'Fantast', 'MAVERICK'])
+
+    serve(hardware({ meat_probes: 1, current_sensor: true }))
+    app.unmount()
+    await open()
+    expect(app.find('[data-test=probe-2]').exists()).toBe(false)
+    expect(app.get('[data-test=probe-4] label').text()).toBe('Eingang 4 (Stromsensor)')
+    expect(options(4)).toEqual(['LEM_HO_6-P'])
+
+    serve(hardware({ meat_probes: 0 }))
+    app.unmount()
+    await open()
+    expect(app.get('[data-test=no-probes]').text()).toContain('keine Fleischfühler')
+  })
+
+  it('saves the correction, a probe type and the switch one after the other', async () => {
+    serve()
+    await open()
+    const offset = app.get('[data-test=offset-climate] input')
+    await offset.setValue('-2,5')
+    await offset.trigger('blur')
+    await app.get('[data-test=probe-2] select').setValue('2')
+    await app.get('[data-test=switch-light] [role=radio][value=none]').trigger('click')
+    await flushPromises()
+    const bar = app.get('[data-test=unsaved]')
+    expect(plain(bar.text())).toContain(
+      'Nicht gespeichert: Klimasensor von 0 % auf -2,5 %, Eingang 2: MAVERICK und Licht: nichts',
+    )
+    await bar.get('button.primary').trigger('click')
+    await flushPromises()
+    const writes = calls.filter((call) => call.method !== 'GET')
+    expect(writes.map((call) => [call.method, call.path, call.body])).toEqual([
+      ['PUT', '/api/calibrations/humidity/climate', { humidity_offset: -2.5 }],
+      ['PUT', '/api/calibrations/probes/2', { type: 2 }],
+      ['PATCH', '/api/settings', { switch: { light: 'none', uv: 'open' }, program_phase: false }],
+    ])
+  })
+})

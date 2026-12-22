@@ -173,30 +173,65 @@ den gespeicherten Stand und den Entwurf und baut daraus den JSON-Merge-Patch.
 
 Bewusst weggelassen: das Diagramm der Programm-Sollwerte aus Mockup 2.
 
+## Verwaltung
+
+Seit Schritt 4.6: alles aus Pi-Agers Seiten „Admin“ und „Benachrichtigungen“, verteilt
+auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formular) und
+`ConfirmDialog.vue` (Rückfrage vor Neustart, Tara, Entfernen) auf; `useAction.ts` hält
+„läuft gerade“ und das Ergebnis eines Knopfs, `OutcomeLine.vue` zeigt es an.
+
+- **Benachrichtigungen** (`NotificationsView.vue`, Teile in
+  `src/components/notifications/`): die fünf Kanäle mit Einrichten, Ändern, Test senden
+  und Entfernen. Welche Felder ein Kanal hat, steht in `channels.ts`. Gespeicherte
+  Passwörter und Schlüssel schickt der Dienst nur als `***`; das Feld bleibt leer, und
+  leer gelassen schickt die Seite `***` zurück, dann behält der Dienst den alten Wert.
+  Darunter die Tabelle „Welche Ereignisse wohin“ (`events.ts`, am Handy mit Symbolen
+  statt Spalten) und die Tonfolgen des Summers. Diese beiden warten in der Leiste für
+  ungespeicherte Änderungen, die Kanäle speichern sofort im Dialog.
+- **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
+  verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Backup auf NFS, Passwort,
+  Neustart und Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die
+  Teile das, Passwort und Neustart bleiben bedienbar.
+- **Waagen** (`ScalesView.vue`, `src/components/scales/`): je Waage das Gewicht, der
+  Verlust seit Programmstart (erster Wert der ersten Stunde aus dem Verlauf), Tara mit
+  Rückfrage, Pi-Agers Assistent in drei Schritten und „Werte eintragen“ für Referenzwert
+  und Nullpunkt aus Pi-Ager.
+- **Hardware** (`HardwareView.vue`, `src/components/hardware/`): welche Teile der Dienst
+  nutzt (Abschnitt `[hardware]` der Konfiguration, nur zum Ansehen), Feuchte-Korrektur
+  je Sensor, Fühlertyp je Eingang (nur die Eingänge, die der Dienst liest), was der
+  Schalter mit Licht und UV macht, und neue Firmware fürs Nextion-Display.
+
 ## Aufbau
 
-| Datei                         | Inhalt                                                               |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `src/main.ts`                 | startet die App, schickt bei abgelaufener Sitzung zur Anmeldung      |
-| `src/navigation.ts`           | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy, füllender Schritt    |
-| `src/router.ts`               | Seiten; alles außer der Anmeldung braucht einen angemeldeten Browser |
-| `src/api/client.ts`           | Aufrufe der API, Fehler mit dem Grund des Dienstes                   |
-| `src/stores/`                 | Anmeldung, Hell/Dunkel, Version und Hardware, Live-Verbindung        |
-| `src/i18n.ts`, `src/locales/` | Sprachen und Texte                                                   |
-| `src/components/`             | Rahmen mit Navigation, Logo, Hell/Dunkel-Schalter, Platzhalter       |
-| `src/components/overview/`    | Übersicht: Schrankgrafik, Statuszeile, Programm, Kacheln, Hinweise   |
-| `src/components/history/`     | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
-| `src/views/`                  | Seiten: Anmeldung, Übersicht, System, „Mehr“, Platzhalter            |
-| `src/styles/base.css`         | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
-| `public/theme.js`             | Hell oder Dunkel vor dem ersten Zeichnen                             |
-| `scripts/compress.mjs`        | gzip-Kopien nach dem Bau                                             |
-| `src/testing/`                | Ersatz für API, WebSocket und uPlot in den Vitest-Tests              |
-| `e2e/`                        | Playwright-Tests, der Start des Dienstes und 30 Tage Testverlauf     |
+| Datei                           | Inhalt                                                               |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `src/main.ts`                   | startet die App, schickt bei abgelaufener Sitzung zur Anmeldung      |
+| `src/navigation.ts`             | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy, füllender Schritt    |
+| `src/router.ts`                 | Seiten; alles außer der Anmeldung braucht einen angemeldeten Browser |
+| `src/api/client.ts`             | Aufrufe der API, Fehler mit dem Grund des Dienstes                   |
+| `src/stores/`                   | Anmeldung, Hell/Dunkel, Version und Hardware, Live-Verbindung        |
+| `src/i18n.ts`, `src/locales/`   | Sprachen und Texte                                                   |
+| `src/components/`               | Rahmen mit Navigation, Logo, Hell/Dunkel-Schalter, Platzhalter       |
+| `src/components/overview/`      | Übersicht: Schrankgrafik, Statuszeile, Programm, Kacheln, Hinweise   |
+| `src/components/history/`       | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
+| `src/components/form/`          | Felder, Dialoge, Leiste für ungespeicherte Änderungen                |
+| `src/components/notifications/` | Kanäle, Ereignisse je Kanal, Tonfolgen                               |
+| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Passwort, Neustart                   |
+| `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
+| `src/components/hardware/`      | Teile im Schrank, Display-Firmware, Entwurf der Hardware-Seite       |
+| `src/views/`                    | Seiten: Anmeldung, Übersicht, System, „Mehr“, Platzhalter            |
+| `src/styles/base.css`           | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
+| `public/theme.js`               | Hell oder Dunkel vor dem ersten Zeichnen                             |
+| `scripts/compress.mjs`          | gzip-Kopien nach dem Bau                                             |
+| `src/testing/`                  | Ersatz für API, WebSocket und uPlot in den Vitest-Tests              |
+| `e2e/`                          | Playwright-Tests, der Start des Dienstes und 30 Tage Testverlauf     |
 
 Der Dienst schickt die Seiten mit einer Content-Security-Policy: Skripte, Styles und
 Verbindungen nur vom Pi selbst. Was davon abweicht, meldet der Browser in den
 Playwright-Tests als Fehler. Die Playwright-Tests laufen in zwei Gruppen: erst die
 Anmeldung (sie legt das Passwort fest, `login.spec.ts`), dann die Seiten (`pages.spec.ts`,
-`overview.spec.ts`, `history.spec.ts`). Vor dem Start legt `e2e/seed-history.py` 30 Tage
+`overview.spec.ts`, `history.spec.ts`, `settings.spec.ts`, `programs.spec.ts`,
+`admin.spec.ts`). Den Systemhelfer gibt es dort nicht; `admin.spec.ts` ersetzt seine
+Antworten mit `page.route`. Vor dem Start legt `e2e/seed-history.py` 30 Tage
 erfundenen Verlauf an (ein Wert je Minute, Abtauen alle acht Stunden, eine Pause von zwei
 Stunden), damit die Diagramme etwas zum Zeigen und Zoomen haben.

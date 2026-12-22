@@ -1,0 +1,222 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The Nextion display (Pi-Ager's "Nextion Display Firmware"): which one answers, and new
+  firmware onto it, a .tft or Pi-Ager's .zip. The control keeps running meanwhile; only
+  the display is dark for a few minutes.
+-->
+<script setup lang="ts">
+import { MonitorUp, Upload } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { api, ApiError, errorMessage, unwrap } from '@/api/client'
+import type { components } from '@/api/schema'
+import ConfirmDialog from '@/components/form/ConfirmDialog.vue'
+import OutcomeLine from '@/components/form/OutcomeLine.vue'
+import { useAction } from '@/components/form/useAction'
+import { useErrorText } from '@/composables/useErrorText'
+import { useFormat } from '@/composables/useFormat'
+
+type FirmwareOut = components['schemas']['FirmwareOut']
+
+const { t } = useI18n()
+const format = useFormat()
+const describeError = useErrorText()
+
+const state = ref<FirmwareOut | null>(null)
+/** No display in this service (503), or another reason it can't be asked. */
+const absent = ref(false)
+const problem = ref<string | null>(null)
+const file = ref<File | null>(null)
+const asking = ref(false)
+const upload = useAction()
+let poll: ReturnType<typeof setTimeout> | undefined
+
+function take(next: FirmwareOut): void {
+  state.value = next
+  clearTimeout(poll)
+  if (next.running) poll = setTimeout(() => void load(), 1000)
+}
+
+async function load(): Promise<void> {
+  const result = await api.GET('/api/display/firmware')
+  if (result.response.status === 503) {
+    absent.value = true
+    return
+  }
+  try {
+    take(unwrap(result))
+    problem.value = null
+  } catch (error) {
+    problem.value = describeError(error)
+  }
+}
+onMounted(() => void load().catch((error: unknown) => (problem.value = describeError(error))))
+onBeforeUnmount(() => clearTimeout(poll))
+
+function pick(event: Event): void {
+  file.value = (event.target as HTMLInputElement).files?.[0] ?? null
+  upload.outcome.value = null
+}
+
+async function send(): Promise<void> {
+  const chosen = file.value
+  if (!chosen) return
+  const done = await upload.run(async () => {
+    // the file is the body itself; openapi-fetch would make JSON of it
+    const response = await fetch('/api/display/firmware', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: chosen,
+    })
+    const body: unknown = await response.json().catch(() => undefined)
+    if (!response.ok) throw new ApiError(response.status, errorMessage(body, response.status))
+    take(body as FirmwareOut)
+  })
+  if (done) {
+    asking.value = false
+    file.value = null
+  }
+}
+
+const percent = computed(() =>
+  state.value && state.value.total > 0
+    ? Math.floor((state.value.sent / state.value.total) * 100)
+    : 0,
+)
+const last = computed(() => {
+  const done = state.value?.last
+  if (!done || state.value?.running) return null
+  return {
+    ok: done.ok,
+    text: t(done.ok ? 'hardware.display.done' : 'hardware.display.failed', {
+      when: format.dayTime(done.at),
+      message: done.message,
+    }),
+  }
+})
+</script>
+
+<template>
+  <section class="panel" aria-labelledby="display-title">
+    <div class="panel-h">
+      <h2 id="display-title">{{ t('hardware.display.title') }}</h2>
+    </div>
+    <div class="body">
+      <p v-if="absent" class="hint" data-test="no-display">{{ t('hardware.display.none') }}</p>
+      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+      <template v-if="state">
+        <dl class="facts">
+          <dt>{{ t('hardware.display.state') }}</dt>
+          <dd>
+            {{
+              state.connected ? t('hardware.display.connected') : t('hardware.display.notConnected')
+            }}
+          </dd>
+          <template v-if="state.model">
+            <dt>{{ t('hardware.display.model') }}</dt>
+            <dd>{{ state.model }}</dd>
+          </template>
+          <template v-if="state.firmware">
+            <dt>{{ t('hardware.display.firmware') }}</dt>
+            <dd>{{ state.firmware }}</dd>
+          </template>
+        </dl>
+        <div v-if="state.running" class="progress" role="status">
+          <progress :value="state.sent" :max="state.total" />
+          <span>{{ t('hardware.display.sending', { percent }) }}</span>
+        </div>
+        <template v-else>
+          <label class="label" for="display-file">{{ t('hardware.display.file') }}</label>
+          <div class="row">
+            <input
+              id="display-file"
+              type="file"
+              accept=".tft,.zip"
+              class="file"
+              :disabled="!state.connected"
+              data-test="display-file"
+              @change="pick"
+            />
+            <button
+              type="button"
+              class="btn"
+              :disabled="!file || !state.connected"
+              data-test="display-upload"
+              @click="asking = true"
+            >
+              <Upload aria-hidden="true" />
+              {{ t('hardware.display.upload') }}
+            </button>
+          </div>
+          <p class="hint">{{ t('hardware.display.fileHint') }}</p>
+        </template>
+        <OutcomeLine :outcome="upload.outcome.value" />
+        <OutcomeLine :outcome="last" />
+      </template>
+    </div>
+    <ConfirmDialog
+      v-model:open="asking"
+      :title="t('hardware.display.confirmTitle')"
+      :text="t('hardware.display.confirmText', { file: file?.name ?? '' })"
+      :confirm="t('hardware.display.upload')"
+      :icon="MonitorUp"
+      :busy="upload.busy.value"
+      :problem="upload.outcome.value?.ok === false ? upload.outcome.value.text : null"
+      test-id="display-confirm"
+      @confirm="send"
+    />
+  </section>
+</template>
+
+<style scoped>
+.body {
+  display: grid;
+  gap: 10px;
+  padding: 12px 20px 20px;
+}
+
+.hint {
+  margin: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 20px;
+  margin: 0 0 6px;
+}
+
+dt {
+  color: var(--ink-2);
+}
+
+dd {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.file {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+}
+
+.progress {
+  display: grid;
+  gap: 6px;
+}
+
+progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+</style>

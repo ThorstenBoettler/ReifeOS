@@ -201,6 +201,11 @@ a:hover {
   font-size: 16px;
 }
 
+.input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
 .input:focus-visible {
   outline-offset: 0;
   border-color: var(--accent);

@@ -800,6 +800,40 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HardwareOut": {
+        "properties": {
+          "config_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config File"
+          },
+          "sensor_types": {
+            "items": {
+              "$ref": "#/components/schemas/SensorType"
+            },
+            "title": "Sensor Types",
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings",
+          "config_file",
+          "sensor_types"
+        ],
+        "title": "HardwareOut",
+        "type": "object"
+      },
       "HotspotIn": {
         "properties": {
           "password": {
@@ -2324,6 +2358,32 @@
           "present"
         ],
         "title": "ScaleOut",
+        "type": "object"
+      },
+      "SensorType": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "addresses"
+        ],
+        "title": "SensorType",
         "type": "object"
       },
       "Setpoints": {
@@ -5470,6 +5530,35 @@
           }
         ],
         "summary": "Backup einrichten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/hardware": {
+      "get": {
+        "operationId": "get_hardware_api_system_hardware_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Welche Hardware der Dienst nutzt (Abschnitt [hardware] der Konfiguration)",
         "tags": [
           "System"
         ]

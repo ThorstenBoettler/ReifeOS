@@ -66,10 +66,13 @@ export function errorMessage(error: unknown, status: number): string {
   const detail = (error as { detail?: unknown } | undefined)?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
-    return (detail as ValidationProblem[])
-      .map((problem) => problem.msg)
-      .filter(Boolean)
-      .join(' ')
+    return (
+      (detail as ValidationProblem[])
+        // pydantic puts "Value error, " before the service's own (German) texts
+        .map((problem) => problem.msg?.replace(/^Value error, /, ''))
+        .filter(Boolean)
+        .join(' ')
+    )
   }
   return `HTTP ${status}`
 }

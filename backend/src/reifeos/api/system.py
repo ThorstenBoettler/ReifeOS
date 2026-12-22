@@ -4,12 +4,14 @@
 import asyncio
 import time
 import zoneinfo
+from typing import Any
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
 from reifeos.api.common import HELPER_RESPONSES, HelperDep, ask, checked
+from reifeos.config import SENSOR_ADDRESSES
 from reifeos.helper import checks
 
 router = APIRouter(prefix="/api/system", tags=["System"])
@@ -30,6 +32,40 @@ class SystemInfo(BaseModel):
 )
 async def get_system(ctx: Context) -> SystemInfo:
     return SystemInfo(version=ctx.version, hardware=ctx.hardware, started_at=ctx.started_at)
+
+
+class SensorType(BaseModel):
+    value: str
+    label: str
+    """As printed on the sensor, e.g. ``SHT3x``."""
+    addresses: list[int]
+    """The I2C addresses it can have, the usual one first."""
+
+
+class HardwareOut(BaseModel):
+    settings: dict[str, Any]
+    """The ``[hardware]`` part of the configuration the service runs with: every key, with
+    its default where the file has none."""
+    config_file: str | None
+    """Where it comes from, e.g. ``/etc/reifeos/reifeos.toml``."""
+    sensor_types: list[SensorType]
+    """The I2C climate sensors (the external one can also be ``mithermometer``)."""
+
+
+@router.get(
+    "/hardware",
+    summary="Welche Hardware der Dienst nutzt (Abschnitt [hardware] der Konfiguration)",
+    responses={401: {"description": NOT_LOGGED_IN}},
+)
+async def get_hardware(ctx: Context) -> HardwareOut:
+    return HardwareOut(
+        settings=ctx.hardware_settings.model_dump(mode="json"),
+        config_file=None if ctx.config_file is None else str(ctx.config_file),
+        sensor_types=[
+            SensorType(value=kind.value, label=kind.label, addresses=list(addresses))
+            for kind, addresses in SENSOR_ADDRESSES.items()
+        ],
+    )
 
 
 class TimeStatus(BaseModel):

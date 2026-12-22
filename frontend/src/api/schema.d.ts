@@ -725,6 +725,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/hardware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Welche Hardware der Dienst nutzt (Abschnitt [hardware] der Konfiguration) */
+        get: operations["get_hardware_api_system_hardware_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/network": {
         parameters: {
             query?: never;
@@ -1398,6 +1415,17 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HardwareOut */
+        HardwareOut: {
+            /** Config File */
+            config_file: string | null;
+            /** Sensor Types */
+            sensor_types: components["schemas"]["SensorType"][];
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+        };
         /** HotspotIn */
         HotspotIn: {
             /** Password */
@@ -1928,6 +1956,15 @@ export interface components {
             present: boolean;
             /** Reference Unit */
             reference_unit: number | null;
+        };
+        /** SensorType */
+        SensorType: {
+            /** Addresses */
+            addresses: number[];
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
         };
         /** Setpoints */
         Setpoints: {
@@ -4328,6 +4365,33 @@ export interface operations {
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_hardware_api_system_hardware_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
