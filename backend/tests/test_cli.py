@@ -203,7 +203,7 @@ def test_settings_command_shows_and_changes(
     assert timers["circulation"] == {"on_s": 86400, "off_s": 0}  # the default stays
 
     assert main([*base, "set", "timers", '{"light": {"mode": 9}}']) == EXIT_FAILURE
-    assert "timers nicht geändert: light.mode" in capsys.readouterr().err
+    assert "nicht geändert: timers.light.mode" in capsys.readouterr().err
     assert main([*base, "set", "climate", "{setpoint: 3}"]) == EXIT_FAILURE
     assert "Kein gültiges JSON" in capsys.readouterr().err
     assert main([*base, "set", "climate", "[1]"]) == EXIT_FAILURE

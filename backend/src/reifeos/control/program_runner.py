@@ -17,9 +17,15 @@ looks at ``status_agingtable`` every second. It then
   continues there; the time the service was off does not count, as in Pi-Ager.
 
 The values of the last phase stay after the end of the program and after a stop.
+
+The API (step 3.2) changes the settings while the service runs. Applying a phase reads
+the control's settings, stores them and hands them back to the control; ``lock`` keeps a
+change by the API out of that, so neither overwrites the other. After a start or stop
+through the API, :meth:`ProgramRunner.wake` makes the runner look right away.
 """
 
 import asyncio
+import contextlib
 import logging
 import sqlite3
 import time
@@ -54,10 +60,14 @@ class ProgramRunner:
         interval_s: float = 10.0,
         hour_s: float = HOUR_S,
         events: EventLog | None = None,
+        lock: asyncio.Lock | None = None,
     ) -> None:
         self.db = db
         self.strategy = strategy
         self.events = events or EventLog(db)
+        self.lock = lock or asyncio.Lock()
+        """Held while the settings of the control are read, stored and applied."""
+        self._wake = asyncio.Event()
         self.interval_s = interval_s
         self.hour_s = hour_s
         self._clock = clock
@@ -70,7 +80,25 @@ class ProgramRunner:
         """Check for the program every ``interval_s``, forever (a task of the core)."""
         while True:
             await self.step()
-            await asyncio.sleep(self.interval_s)
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(self.interval_s):
+                    await self._wake.wait()
+            self._wake.clear()
+
+    def position(self) -> tuple[int, int, float] | None:
+        """Run id, phase (from 1) and seconds in it, as the runner counts now.
+
+        ``None`` while it has picked up no run. Unlike the stored progress (saved every
+        hour) this is exact, and in the cabinet's time (time-lapse with the simulator).
+        """
+        run, timer = self.current, self.timer
+        if run is None or timer is None:
+            return None
+        return run.id, timer.phase + 1, timer.elapsed_s(self._clock())
+
+    def wake(self) -> None:
+        """Look for a started or stopped program now, not only after ``interval_s``."""
+        self._wake.set()
 
     async def step(self) -> None:
         """Pick up a started or stopped program and apply the phase that is due."""
@@ -184,6 +212,12 @@ class ProgramRunner:
 
         ``None`` if the run was stopped in the meantime: then nothing is applied.
         """
+        async with self.lock:
+            return await self._apply_phase_locked(run, index, elapsed_s)
+
+    async def _apply_phase_locked(
+        self, run: ProgramRun, index: int, elapsed_s: float
+    ) -> tuple[str, dict[str, JsonValue]] | None:
         phase = run.phases[index]
         climate, timers = self.strategy.settings, self.strategy.timers
         assert climate is not None

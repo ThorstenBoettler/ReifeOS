@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The service side of aging programs: picking up, applying, storing, reporting."""
 
+import contextlib
 import itertools
 import shutil
 import sqlite3
@@ -375,3 +376,35 @@ async def test_a_phase_without_duration_cannot_run(db: Database) -> None:
     await runner.step()
     last = (await events(db))[-1]
     assert last.kind == "program_failed" and "die Phasen sind ungültig" in last.message
+
+
+async def test_wake_picks_a_program_up_at_once(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a start through the API the runner does not wait for its interval."""
+    import asyncio
+
+    runner, _, program_id = await setup(db)
+    runner.interval_s = 3600.0
+    looked, picked = asyncio.Event(), asyncio.Event()
+    step = runner.step
+
+    async def watched() -> None:
+        await step()
+        looked.set()
+        if runner.current is not None:
+            picked.set()
+
+    monkeypatch.setattr(runner, "step", watched)
+    task = asyncio.create_task(runner.run())
+    try:
+        await asyncio.wait_for(looked.wait(), 2)  # found nothing, now it waits an hour
+        await start(db, program_id)
+        runner.wake()
+        await asyncio.wait_for(picked.wait(), 2)
+        assert runner.current is not None
+        assert runner.position() == (runner.current.id, 1, 0.0)
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task

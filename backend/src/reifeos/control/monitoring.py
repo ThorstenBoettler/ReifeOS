@@ -72,6 +72,11 @@ class MovingAverage:
             return None
         return sum(self._values) / len(self._values)
 
+    def resize(self, length: int) -> None:
+        """Average over ``length`` values from now on, keeping the newest ones."""
+        if length != self._values.maxlen:
+            self._values = deque(self._values, maxlen=length)
+
 
 # --- temperature limits ------------------------------------------------------------------
 
@@ -231,6 +236,13 @@ class Monitor:
         self.power_failed = False
         self.switch_closed = False
         self._next_sample: float | None = None
+
+    def reconfigure(self, parameters: MonitoringParameters) -> None:
+        """Use changed settings from the next check on (step 3.2); the means keep their
+        values, limits and checks that are already reported stay reported."""
+        self.parameters = parameters
+        self.temperature.resize(parameters.temperature_average_min)
+        self.humidity.resize(parameters.humidity_average_min)
 
     def check(self, status: CabinetStatus) -> list[ControlEvent]:
         now = self._clock()

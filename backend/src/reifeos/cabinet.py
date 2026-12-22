@@ -2,7 +2,7 @@
 """The running service as the display sees it, and what it may do (step 2.10).
 
 :class:`Cabinet` puts the core, the climate control, the monitor and the database
-together for the display (later also for the API of step 3.2):
+together for the display and the API:
 
 * the values to show: the means of temperature and humidity (from the monitor, rounded
   like Pi-Ager's ``temperature_avg``), setpoints and mode, the external sensor, meat
@@ -14,31 +14,75 @@ together for the display (later also for the API of step 3.2):
 * new setpoints and mode: checked like every other setting, stored and used by the
   control from its next pass, with an event that names the old and new values. Not
   while an aging program runs, as in Pi-Ager.
+
+For the API (step 3.2) it also
+
+* changes any settings (:meth:`Cabinet.change_settings`): all keys of a change are
+  checked and stored in one transaction, and only once they are stored do the control,
+  the monitor, the switch and the buzzer use them. ``settings_lock`` (shared with the
+  aging program, which writes its phases into the settings) keeps two changes from
+  overwriting each other;
+* changes calibrations: humidity offsets of the climate sensors, probe types and the
+  scales, with tare and calibration on the running scale. They apply at once as well;
+* wakes the aging program after a start or stop, so it is picked up right away.
 """
 
 import asyncio
 import logging
 import sqlite3
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from reifeos.control import describe
+from reifeos import probetest
+from reifeos.control import describe, edit
 from reifeos.control import settings as control_settings
+from reifeos.control.alarms import Alarms
 from reifeos.control.climate import absolute_humidity, absolute_humidity_exact
 from reifeos.control.monitoring import Monitor
+from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
 from reifeos.control.operation import is_running, start, stop
 from reifeos.control.program import changed_values, phase_values
-from reifeos.control.settings import ClimateSettings
+from reifeos.control.program_runner import ProgramRunner
+from reifeos.control.settings import (
+    CLIMATE_SENSORS,
+    ClimateSettings,
+    CompressorCheckSettings,
+    DefrostSettings,
+    TimerSettings,
+)
 from reifeos.control.strategy import ClimateStrategy
 from reifeos.core import Core
-from reifeos.db import Database, program_runs
+from reifeos.db import Database, calibrations, program_runs
 from reifeos.db._common import JsonValue
-from reifeos.hardware import DisplayValues
+from reifeos.hardware import DisplayValues, Scale
+from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibrationError
+from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
 
 logger = logging.getLogger(__name__)
 
 WATCH_INTERVAL_S = 10.0
 """How often the service looks for a start or stop by ``reifeos control``."""
+TARE_VALID_S = 900.0
+"""A scale is calibrated through the API only within this time after it was tared."""
+SENSOR_NAMES = {"climate": "Klimasensor", "climate_external": "Außensensor"}
+
+
+class CalibrationError(ValueError):
+    """A calibration cannot be done; the message says why, in German."""
+
+
+class NotPossibleError(CalibrationError):
+    """Not with this hardware or not now (a scale that is not there, not tared)."""
+
+
+@dataclass(frozen=True, slots=True)
+class SettingsChange:
+    changes: list[edit.Change]
+    text: str
+    """What changed, in words (empty if the values stay the same)."""
 
 
 def rounded(value: float) -> float:
@@ -56,6 +100,9 @@ class Cabinet:
         *,
         external_sensor: bool = False,
         watch_interval_s: float = WATCH_INTERVAL_S,
+        program: ProgramRunner | None = None,
+        alarms: Alarms | None = None,
+        wall_clock: Callable[[], float] = time.time,
     ) -> None:
         self.core = core
         self.strategy = strategy
@@ -63,8 +110,15 @@ class Cabinet:
         self.db = db
         self.external_sensor = external_sensor
         self.watch_interval_s = watch_interval_s
+        self.program = program
+        self.alarms = alarms
+        self.settings_lock = program.lock if program is not None else asyncio.Lock()
+        """Held while settings are read, stored and handed to the control."""
+        self.wall_clock = wall_clock
         self._stored_running = core.status.running
         """What the database said last; only a change there counts."""
+        self._tared: dict[int, float] = {}
+        """When each scale was tared through the API (wall clock)."""
 
     # --- values -------------------------------------------------------------------------
 
@@ -113,6 +167,8 @@ class Cabinet:
             )
         self._stored_running = running
         await self.core.set_running(running, source)
+        if not running:
+            self.wake_program()  # stopping stopped the program as well
 
     async def watch(self) -> None:
         """Pick up a start or stop by ``reifeos control`` (a task of the core)."""
@@ -133,6 +189,10 @@ class Cabinet:
 
     async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
         """Store and use new setpoints and mode; ``False`` if nothing was saved."""
+        async with self.settings_lock:
+            return await self._save_setpoints(temperature, humidity, mode)
+
+    async def _save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
         climate = self.strategy.settings
         if climate is None:
             logger.warning("No climate settings, the display cannot change the setpoints")
@@ -171,6 +231,216 @@ class Cabinet:
             "Setpoints from the display: %.0f °C, %.0f %%, mode %d", temperature, humidity, mode
         )
         return True
+
+    # --- settings (API) -----------------------------------------------------------------
+
+    async def change_settings(
+        self, changes: Mapping[str, JsonValue], source: str = "api"
+    ) -> SettingsChange:
+        """Check, store and use changed settings: ``{key: object to merge in}``.
+
+        Every key is stored in one transaction, or none: :class:`~reifeos.control.edit.
+        EditError` says why not, an error of the database reaches the caller unchanged.
+        The running service uses the settings only once they are stored.
+        """
+
+        def store(
+            conn: sqlite3.Connection,
+        ) -> tuple[dict[str, BaseModel | None], list[edit.Change]]:
+            before = edit.effective(control_settings.load(conn))
+            return before, edit.update_many(conn, changes)
+
+        async with self.settings_lock:
+            before, changed = await self.db.write(store)
+            self._use(changed)
+        after = {**before, **{change.key: change.after for change in changed}}
+        text = edit.changes_text(before, after)
+        where = "Im Browser" if source == "api" else "Mit reifeos settings"
+        message = f"{where} geändert: {text}" if text else f"{where} gespeichert, ohne Änderung."
+        data: dict[str, JsonValue] = {
+            "source": source,
+            "keys": [change.key for change in changed],
+            "changes": edit.changed_paths(before, after),
+        }
+        await self.core.events.emit("settings_changed", "info", message, data)
+        logger.info("Settings changed (%s): %s", source, text or "no change")
+        return SettingsChange(changed, text)
+
+    def _use(self, changed: list[edit.Change]) -> None:
+        """Hand stored settings to the parts of the service that work with them."""
+        new = {change.key: change.after for change in changed}
+        strategy = self.strategy
+        if new.keys() & {
+            control_settings.CLIMATE_KEY,
+            control_settings.TIMERS_KEY,
+            control_settings.DEFROST_KEY,
+            control_settings.COMPRESSOR_CHECK_KEY,
+        }:
+            climate = new.get(control_settings.CLIMATE_KEY, strategy.settings)
+            timers = new.get(control_settings.TIMERS_KEY, strategy.timers)
+            defrost = new.get(control_settings.DEFROST_KEY, strategy.defrost)
+            check = new.get(control_settings.COMPRESSOR_CHECK_KEY, strategy.compressor_check)
+            assert climate is None or isinstance(climate, ClimateSettings)
+            assert timers is None or isinstance(timers, TimerSettings)
+            assert defrost is None or isinstance(defrost, DefrostSettings)
+            assert check is None or isinstance(check, CompressorCheckSettings)
+            strategy.apply(climate, timers, defrost, check)
+        monitoring = new.get(control_settings.MONITORING_KEY)
+        if isinstance(monitoring, MonitoringSettings):
+            self.monitor.reconfigure(monitoring.parameters())
+        switch = new.get(control_settings.SWITCH_KEY)
+        if isinstance(switch, SwitchSettings):
+            self.core.outputs = switch.rule()
+        buzzer = new.get(control_settings.BUZZER_KEY)
+        if isinstance(buzzer, BuzzerSettings) and self.alarms is not None:
+            self.alarms.patterns = buzzer.beep_patterns()
+
+    # --- aging program (API) ------------------------------------------------------------
+
+    def wake_program(self) -> None:
+        """A program was started or stopped: let the runner look right away."""
+        if self.program is not None:
+            self.program.wake()
+
+    # --- calibrations (API) -------------------------------------------------------------
+
+    async def set_humidity_offset(self, sensor: str, offset: float) -> None:
+        """Percent RH added to the readings of ``climate`` or ``climate_external``."""
+        if sensor not in CLIMATE_SENSORS:
+            raise NotPossibleError(f"Einen Klimasensor „{sensor}“ gibt es nicht.")
+
+        def store(conn: sqlite3.Connection) -> tuple[float, dict[str, float]]:
+            previous = control_settings.load(conn).humidity_offsets.get(sensor, 0.0)
+            stored = calibrations.get(conn, sensor) or {}
+            calibrations.save(conn, sensor, {**stored, "humidity_offset": offset})
+            return previous, control_settings.load(conn).humidity_offsets
+
+        previous, offsets = await self.db.write(store)
+        self.core.humidity_offsets = dict(offsets)
+        name = SENSOR_NAMES[sensor]
+        await self._calibrated(
+            sensor,
+            f"Feuchte des {name}s korrigiert um {_signed(offset)} % (vorher {_signed(previous)} %)",
+            {"humidity_offset": offset, "previous": previous},
+        )
+
+    async def set_probe_type(self, channel: int, type_number: int | None) -> tuple[str, ...]:
+        """Store the probe type of a channel (``None``: none) and read it from now on.
+
+        Returns the problems the probes still have (a channel without type, ...).
+        """
+        try:
+            value = probetest.calibration_for(
+                channel, "0" if type_number is None else str(type_number)
+            )
+        except probetest.ProbeTypeError as exc:
+            raise CalibrationError(str(exc)) from None
+        device = f"meat_probe_{channel}"
+
+        def store(conn: sqlite3.Connection) -> dict[str, dict[str, JsonValue]]:
+            if value is None:
+                calibrations.delete(conn, device)
+            else:
+                calibrations.save(conn, device, value)
+            return calibrations.get_all(conn)
+
+        stored = await self.db.write(store)
+        hw = self.core.hardware
+        meat = hw.meat_probes if isinstance(hw.meat_probes, Mcp3204MeatProbes) else None
+        current = hw.current_sensor if isinstance(hw.current_sensor, Mcp3204CurrentSensor) else None
+        setup = probe_setup(meat.channels if meat else 0, current is not None, stored)
+        if meat is not None:
+            meat.types = setup.meat
+        if current is not None and setup.current is not None:
+            current.probe = setup.current
+        name = "kein Fühler" if value is None else str(value["name"])
+        await self._calibrated(
+            device, f"Fühler {channel}: {name}", {"type": type_number, "name": name}
+        )
+        return setup.problems
+
+    def _scale(self, number: int) -> Scale:
+        scales = self.core.hardware.scales
+        if not 1 <= number <= len(scales):
+            raise NotPossibleError(
+                f"Waage {number} gibt es nicht"
+                + (f", nur 1 bis {len(scales)}." if scales else ", es ist keine eingerichtet.")
+            )
+        return scales[number - 1]
+
+    async def set_scale_calibration(self, number: int, calibration: ScaleCalibration) -> None:
+        """Store reference value and zero point of a scale and use them at once."""
+        if calibration.reference_unit == 0:
+            raise CalibrationError("Der Referenzwert darf nicht 0 sein.")
+        scale = self._scale(number)
+        await self._store_scale(number, calibration)
+        if isinstance(scale, Hx711Scale):
+            await asyncio.to_thread(scale.recalibrate, calibration)
+        await self._calibrated(
+            f"scale_{number}",
+            f"Waage {number} eingestellt: Referenzwert {_comma(calibration.reference_unit, 3)}, "
+            f"Nullpunkt {_comma(calibration.offset, 3)} g",
+            {"reference_unit": calibration.reference_unit, "offset": calibration.offset},
+        )
+
+    async def tare_scale(self, number: int) -> None:
+        """Take what lies on the scale now as zero, and store it."""
+        scale = self._scale(number)
+        await scale.tare()
+        self._tared[number] = self.wall_clock()
+        data: dict[str, JsonValue] = {}
+        if isinstance(scale, Hx711Scale):
+            await self._store_scale(number, scale.calibration)
+            data = {"offset": scale.offset}
+        await self._calibrated(f"scale_{number}", f"Waage {number} tariert", data)
+
+    async def calibrate_scale(self, number: int, weight: float) -> ScaleCalibration:
+        """Step 2 of calibrating a scale: it was tared empty, now ``weight`` grams lie on it."""
+        scale = self._scale(number)
+        if not isinstance(scale, Hx711Scale):
+            raise NotPossibleError(f"Waage {number} lässt sich hier nicht kalibrieren (Simulator).")
+        tared = self._tared.get(number)
+        if tared is None or self.wall_clock() - tared > TARE_VALID_S:
+            raise NotPossibleError(
+                f"Erst die leere Waage {number} tarieren, dann das Gewicht auflegen und "
+                f"innerhalb von {TARE_VALID_S / 60:.0f} Minuten kalibrieren."
+            )
+        if weight <= 0:
+            raise CalibrationError("Das Gewicht muss größer als 0 g sein.")
+        try:
+            new = await asyncio.to_thread(scale.calibrate_with_weight, weight)
+        except ScaleCalibrationError as exc:
+            raise CalibrationError(str(exc)) from None
+        self._tared.pop(number, None)
+        await self._store_scale(number, new)
+        await self._calibrated(
+            f"scale_{number}",
+            f"Waage {number} mit {_comma(weight, 0)} g kalibriert: Referenzwert "
+            f"{_comma(new.reference_unit, 3)}",
+            {"weight": weight, "reference_unit": new.reference_unit, "offset": new.offset},
+        )
+        return new
+
+    async def _store_scale(self, number: int, calibration: ScaleCalibration) -> None:
+        device = f"scale_{number}"
+
+        def store(conn: sqlite3.Connection) -> None:
+            calibrations.save(conn, device, calibration.stored(calibrations.get(conn, device)))
+
+        await self.db.write(store)
+
+    async def _calibrated(self, device: str, message: str, data: dict[str, JsonValue]) -> None:
+        await self.core.events.emit(
+            "calibration_changed", "info", message, {"device": device, **data}
+        )
+
+
+def _comma(value: float, digits: int) -> str:
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+def _signed(value: float) -> str:
+    return f"{value:+.1f}".replace(".", ",")
 
 
 def _changed(climate: ClimateSettings, change: dict[str, JsonValue]) -> ClimateSettings:

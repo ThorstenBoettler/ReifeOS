@@ -1246,3 +1246,67 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 zeigt den Speicher des Dienstes in KB. Mit der API sind es etwa 15 MB mehr als vorher;
 die Zahl bitte mitschicken, dann steht sie für den Zero 2 W im Plan.
+
+## 3.2 Betrieb und Einstellungen über die API
+
+Dass jeder Endpunkt tut, was er soll, und dass beim Speichern während laufender Regelung
+nichts verloren geht, prüfen die automatischen Tests, auch mit einem Lasttest am ganzen
+Dienst. Am Test-Pi geht es darum, dass Einstellungen im laufenden Dienst ankommen, ohne
+Neustart. Hardware braucht es dafür keine, mit Relais sieht man es aber am Klicken.
+
+### Aufspielen und anmelden
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+Dann `http://reifeos-test.local:8080/api/docs` öffnen und mit `POST /api/auth/login`
+anmelden. Die neuen Endpunkte stehen unter „Betrieb“, „Einstellungen“,
+„Reifeprogramme“, „Kalibrierung“ und „Verlauf“.
+
+### Status, Start und Stopp
+
+- `GET /api/status`: Messwerte, Sollwerte, Relais. `climate_mean` sind die Werte, die
+  auch das Display zeigt.
+- `PUT /api/control` mit `{"running": false}`: Die Relais gehen aus. Auf dem Pi zeigt
+  `sudo -u reifeos reifeos control` „angehalten“, `sudo -u reifeos reifeos events`
+  „Regelung angehalten (im Browser)“. Mit `{"running": true}` wieder starten.
+
+### Eine Einstellung ohne Neustart
+
+1. `GET /api/settings` und unter `values.timers.exhaust` die Abluft-Zeiten notieren.
+2. `PATCH /api/settings` mit `{"timers": {"exhaust": {"on_s": 60, "off_s": 60}}}`. Die
+   Antwort nennt unter `changed` alte und neue Zeiten. Innerhalb von zwei Minuten schaltet
+   die Abluft im Minutentakt (`GET /api/status`, `relays.exhaust_fan`), ohne Neustart.
+3. Mit den notierten Zeiten zurückstellen. `sudo -u reifeos reifeos events` zeigt beide
+   Änderungen als `settings_changed`.
+4. Ein ungültiger Wert, etwa `{"climate": {"setpoint_humidity": 120}}`: Antwort 422 mit
+   dem Grund, und `GET /api/settings` zeigt, dass sich nichts geändert hat.
+
+### Speichern unter Last
+
+Am Mac 200-mal hintereinander speichern (ein leeres Objekt ändert nichts, geht aber den
+ganzen Weg bis in die Datenbank und erzeugt je ein Ereignis):
+
+```sh
+PI=http://reifeos-test.local:8080
+curl -s -c /tmp/reifeos.cookie -H 'content-type: application/json' \
+  -d '{"password": "DEIN-PASSWORT"}' $PI/api/auth/login
+for i in $(seq 200); do
+  curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/reifeos.cookie -X PATCH \
+    -H 'content-type: application/json' -d '{"monitoring": {}}' $PI/api/settings
+done | sort | uniq -c
+```
+
+Erwartet ist nur `200 200`. Danach auf der Doku-Seite `GET /api/history/measurements` mit
+`points` 100 und `start` = jetzt minus 600 Sekunden (`date +%s` zeigt jetzt): Unter `ts`
+steht etwa jede Minute ein Wert, auch während der Schleife lief.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Nach 3.1 waren es 75 MB. Die Zahl nach der Schleife bitte mitschicken.

@@ -3,6 +3,7 @@
 
 import asyncio
 import sqlite3
+from typing import Any
 
 import pytest
 
@@ -270,3 +271,51 @@ async def test_operation_in_the_database(db: Database) -> None:
         assert operation.is_running(conn)
 
     await db.write(check)
+
+
+# --- settings through the API (step 3.2) ---------------------------------------------------
+
+
+async def test_changes_and_phases_at_the_same_time_keep_each_other(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A phase reads the control's settings, stores them and hands them back; the lock
+    keeps a change through the API from getting lost in between (and the other way
+    round). The change is slow to store here, so the phase comes in while it is stored."""
+    import time
+
+    from reifeos.control import edit
+    from reifeos.control.program_runner import ProgramRunner
+
+    update_many = edit.update_many
+
+    def slow(*args: Any, **kwargs: Any) -> list[edit.Change]:
+        time.sleep(0.05)  # in the database's thread
+        return update_many(*args, **kwargs)
+
+    monkeypatch.setattr(edit, "update_many", slow)
+    await db.write(lambda conn: control_settings.save_climate(conn, CLIMATE))
+    first = make_cabinet(db)
+    runner = ProgramRunner(db, first.strategy, clock=Clock())
+    cabinet = Cabinet(first.core, first.strategy, first.monitor, db, program=runner)
+    assert cabinet.settings_lock is runner.lock
+
+    def start(conn: sqlite3.Connection, temperature: float) -> None:
+        program_runs.stop(conn)
+        program_id = programs.create(conn, f"P{temperature}", [Phase(1, None, temperature)])
+        program = programs.get(conn, program_id)
+        assert program is not None
+        program_runs.start(conn, program)
+
+    for round_ in range(3):
+        temperature, humidity = 5.0 + round_, 60.0 + round_
+        await db.write(lambda conn: start(conn, temperature))  # noqa: B023
+        runner.current = runner.timer = None  # take the new run without a stop event
+        await asyncio.gather(
+            cabinet.change_settings({"climate": {"setpoint_humidity": humidity}}),
+            runner.step(),
+        )
+        stored = (await db.read(control_settings.load)).climate
+        assert stored is not None
+        assert (stored.setpoint_temperature, stored.setpoint_humidity) == (temperature, humidity)
+        assert cabinet.strategy.settings == stored

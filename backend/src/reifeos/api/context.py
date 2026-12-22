@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from reifeos.cabinet import Cabinet
 from reifeos.config import ApiSettings
 from reifeos.core.events import EventLog
 from reifeos.db import Database
@@ -95,6 +96,8 @@ class ApiContext:
     throttle: LoginThrottle = field(default_factory=LoginThrottle)
     hashing: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(1))
     """One password hash at a time (each takes 19 MiB for a moment)."""
+    cabinet: Cabinet | None = None
+    """The running cabinet (step 3.2); ``None`` only in tests of the login."""
 
     @property
     def session_s(self) -> int:

@@ -133,6 +133,11 @@ def start(
     return run_id
 
 
+def get(conn: sqlite3.Connection, run_id: int) -> ProgramRun | None:
+    row = conn.execute("SELECT * FROM program_runs WHERE id = ?", (run_id,)).fetchone()
+    return None if row is None else _run(row)
+
+
 def running(conn: sqlite3.Connection) -> ProgramRun | None:
     """The run that is going, if any."""
     row = conn.execute("SELECT * FROM program_runs WHERE ended_at IS NULL").fetchone()

@@ -375,3 +375,24 @@ def test_while_stopped_only_the_means_and_the_inputs_go_on() -> None:
     assert check(True) == []  # the humidifier's ten minutes begin with the start
     now += 301
     assert check(True) == [MonitorEvent.HUMIDIFIER_FAILURE]
+
+
+def test_changed_settings_keep_the_means() -> None:
+    """Step 3.2: the API changes the monitoring while the service runs."""
+    average = MovingAverage(4)
+    for value in (1.0, 2.0, 3.0, 4.0):
+        average.add(value)
+    average.resize(2)
+    assert average.value() == 3.5  # the newest two
+    average.resize(5)
+    average.add(6.0)
+    assert average.value() == 13 / 3
+
+    monitor = Monitor(MonitoringParameters(), Setpoint(), clock=lambda: 0.0)
+    monitor.temperature.add(12.0)
+    monitor.reconfigure(
+        MonitoringParameters(limits=LimitParameters(high=20.0), temperature_average_min=3)
+    )
+    assert monitor.parameters.limits.high == 20.0
+    assert monitor.temperature._values.maxlen == 3
+    assert monitor.temperature.value() == 12.0

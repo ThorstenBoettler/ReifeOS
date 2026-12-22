@@ -724,7 +724,7 @@ def _settings(settings: Settings, args: argparse.Namespace) -> int:
         new = edit.update(conn, args.key, args.change)
         note = program_commands.running_note(conn) if args.key in {"climate", "timers"} else None
     except edit.EditError as exc:
-        print(f"reifeos: {args.key} nicht geändert: {exc}", file=sys.stderr)
+        print(f"reifeos: nicht geändert: {exc}", file=sys.stderr)
         return EXIT_FAILURE
     except sqlite3.Error as exc:
         print(f"reifeos: {settings.database_path}: {exc}", file=sys.stderr)

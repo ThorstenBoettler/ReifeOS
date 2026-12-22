@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""History for charts, and the events (step 3.2).
+
+Charts get at most ``points`` values per series: the Pi averages the measurements over
+equal stretches of time and says per relay how much of each stretch it was on. A phone
+can then show 30 days without loading 40,000 measurements. The series are columns
+(``ts``, ``temperature``, ...), as chart libraries take them.
+"""
+
+import math
+import sqlite3
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Path, Query, Response, status
+from pydantic import BaseModel
+
+from reifeos.api.common import RESPONSES, CabinetDep, problem
+from reifeos.cabinet import Cabinet
+from reifeos.db import history
+from reifeos.db.history import Measurement
+from reifeos.hardware import Relay
+
+router = APIRouter(prefix="/api", tags=["Verlauf"], responses=RESPONSES)
+
+DEFAULT_SPAN_S = 86_400
+DEFAULT_POINTS = 500
+MAX_POINTS = 2000
+
+
+class MeasurementSeries(BaseModel):
+    start: int
+    end: int
+    bucket_s: int
+    """Each value is the mean over this many seconds."""
+    ts: list[int]
+    """Mean time of the measurements in each value; a stretch without any is left out."""
+    temperature: list[float | None]
+    humidity: list[float | None]
+    temperature_ext: list[float | None]
+    humidity_ext: list[float | None]
+    meat_1: list[float | None]
+    meat_2: list[float | None]
+    meat_3: list[float | None]
+    meat_4: list[float | None]
+    weight_1: list[float | None]
+    weight_2: list[float | None]
+    compressor_current: list[float | None]
+
+
+class RelaySeries(BaseModel):
+    start: int
+    end: int
+    """Up to now at most."""
+    bucket_s: int
+    ts: list[int]
+    """Start of each stretch."""
+    relays: dict[str, list[float]]
+    """Per relay the share of each stretch it was on, 0 to 1."""
+
+
+Start = Annotated[
+    int | None, Query(ge=0, description="Unix-Sekunden; ohne: 24 Stunden vor dem Ende")
+]
+End = Annotated[int | None, Query(ge=1, description="Unix-Sekunden, ausschließlich; ohne: jetzt")]
+Points = Annotated[
+    int, Query(ge=10, le=MAX_POINTS, description="Höchstens so viele Werte je Reihe")
+]
+
+
+def _span(cabinet: Cabinet, start: int | None, end: int | None) -> tuple[int, int]:
+    end = end if end is not None else math.ceil(cabinet.wall_clock())
+    start = start if start is not None else end - DEFAULT_SPAN_S
+    if start >= end:
+        raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, "Der Anfang muss vor dem Ende liegen.")
+    return start, end
+
+
+def _bucket_s(start: int, end: int, points: int) -> int:
+    return max(math.ceil((end - start) / points), 1)
+
+
+@router.get("/history/measurements", summary="Messwerte für Diagramme, ausgedünnt")
+async def get_measurements(
+    cabinet: CabinetDep, start: Start = None, end: End = None, points: Points = DEFAULT_POINTS
+) -> MeasurementSeries:
+    start, end = _span(cabinet, start, end)
+    bucket_s = _bucket_s(start, end, points)
+    rows = await cabinet.db.read(lambda c: history.measurement_means(c, start, end, bucket_s))
+    columns: dict[str, list[Any]] = {name: [] for name in Measurement.__dataclass_fields__}
+    for row in rows:
+        for name, values in columns.items():
+            values.append(getattr(row, name))
+    return MeasurementSeries(start=start, end=end, bucket_s=bucket_s, **columns)
+
+
+@router.get("/history/relays", summary="Relais für Diagramme: Anteil eingeschaltet")
+async def get_relays(
+    cabinet: CabinetDep, start: Start = None, end: End = None, points: Points = DEFAULT_POINTS
+) -> RelaySeries:
+    start, end = _span(cabinet, start, end)
+    end = min(end, max(math.ceil(cabinet.wall_clock()), start + 1))
+    bucket_s = _bucket_s(start, end, points)
+    names = [str(relay) for relay in Relay]
+    duty = await cabinet.db.read(lambda c: history.relay_duty(c, names, start, end, bucket_s))
+    return RelaySeries(
+        start=start,
+        end=end,
+        bucket_s=bucket_s,
+        ts=list(range(start, end, bucket_s)),
+        relays=duty,
+    )
+
+
+# --- events -------------------------------------------------------------------------------
+
+
+class EventOut(BaseModel):
+    id: int
+    ts: int
+    kind: str
+    """What happened, e.g. ``sensor_failed``, ``program_phase``, ``settings_changed``."""
+    severity: str
+    """``info``, ``warning`` or ``alarm``."""
+    message: str
+    data: dict[str, Any]
+    acknowledged_at: int | None
+    """When it was marked as seen; ``null``: not yet."""
+
+
+class Acknowledged(BaseModel):
+    acknowledged: int
+
+
+EVENT_NOT_FOUND = "Ein Ereignis {id} gibt es nicht."
+
+
+@router.get("/events", summary="Ereignisse, die neuesten zuerst")
+async def get_events(
+    cabinet: CabinetDep,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    before: Annotated[
+        int | None, Query(ge=1, description="Nächste Seite: die Ereignisse vor dieser Nummer")
+    ] = None,
+    open_only: Annotated[
+        bool, Query(alias="open", description="Nur die noch nicht gesehenen")
+    ] = False,
+) -> list[EventOut]:
+    events = await cabinet.db.read(
+        lambda c: history.event_page(c, limit, before, unacknowledged_only=open_only)
+    )
+    return [
+        EventOut(
+            id=e.id,
+            ts=e.ts,
+            kind=e.kind,
+            severity=e.severity,
+            message=e.message,
+            data=e.data,
+            acknowledged_at=e.acknowledged_at,
+        )
+        for e in events
+    ]
+
+
+@router.post(
+    "/events/{event_id}/acknowledge",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Ereignis als gesehen markieren",
+    responses={404: {"description": EVENT_NOT_FOUND}},
+)
+async def acknowledge_event(event_id: Annotated[int, Path(ge=1)], cabinet: CabinetDep) -> Response:
+    def acknowledge(conn: sqlite3.Connection) -> bool:
+        if history.acknowledge_event(conn, event_id):
+            return True
+        return conn.execute("SELECT 1 FROM events WHERE id = ?", (event_id,)).fetchone() is not None
+
+    if not await cabinet.db.write(acknowledge):
+        raise problem(status.HTTP_404_NOT_FOUND, EVENT_NOT_FOUND.format(id=event_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/events/acknowledge", summary="Alle Ereignisse als gesehen markieren")
+async def acknowledge_all(cabinet: CabinetDep) -> Acknowledged:
+    return Acknowledged(acknowledged=await cabinet.db.write(history.acknowledge_all))
