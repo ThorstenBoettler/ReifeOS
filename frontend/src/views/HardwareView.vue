@@ -221,7 +221,7 @@ const switchOptions = (light: 'light' | 'uv') =>
       </section>
     </template>
 
-    <DisplayPanel />
+    <DisplayPanel :settings="hardware?.settings" />
 
     <UnsavedBar
       :dirty="dirty"

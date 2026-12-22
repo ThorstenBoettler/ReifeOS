@@ -726,7 +726,9 @@ export default {
     },
     display: {
       title: 'Display',
-      none: "No display set up. A Nextion display is set in the Pi's configuration (hardware.display).",
+      none: 'No display installed. Turn on a Nextion display above under “Components installed in the cabinet” with “Change”.',
+      simulated:
+        'The simulator only imitates the display. State, model and new firmware need a real Nextion display on the Pi.',
       state: 'State',
       connected: 'connected',
       notConnected: 'does not answer',
