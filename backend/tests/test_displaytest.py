@@ -5,7 +5,8 @@ import asyncio
 import errno
 import io
 import os
-from typing import Any
+from collections.abc import Callable
+from typing import Any, BinaryIO
 
 import pytest
 
@@ -53,6 +54,15 @@ class FakeClient:
 
     def shutdown(self) -> None:
         self.closed = True
+
+    async def upload_firmware(
+        self,
+        file: BinaryIO,
+        size: int,
+        upload_baud: int = 115200,
+        progress: Callable[[int], None] | None = None,
+    ) -> None:
+        raise AssertionError("reifeos display sends no firmware")
 
 
 def test_buttons_say_what_they_do() -> None:

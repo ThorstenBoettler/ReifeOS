@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""New firmware for the Nextion display (step 3.5), see :mod:`reifeos.firmware`."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
+from starlette.requests import ClientDisconnect
+
+from reifeos.api.auth import Context
+from reifeos.api.common import RESPONSES, problem
+from reifeos.firmware import (
+    MAX_BYTES,
+    DisplayFirmware,
+    FirmwareError,
+    FirmwareTooLargeError,
+    too_large,
+)
+
+router = APIRouter(prefix="/api/display", tags=["Display"], responses=RESPONSES)
+
+NO_DISPLAY = "Es ist kein Nextion-Display eingerichtet."
+
+
+def get_firmware(ctx: Context) -> DisplayFirmware:
+    if ctx.firmware is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_DISPLAY)
+    return ctx.firmware
+
+
+FirmwareDep = Annotated[DisplayFirmware, Depends(get_firmware)]
+
+
+class LastUpload(BaseModel):
+    at: int
+    ok: bool
+    message: str
+    bytes: int
+    seconds: float
+
+
+class FirmwareOut(BaseModel):
+    connected: bool
+    """The display answers (only then can firmware go over)."""
+    model: str | None
+    """As the display reports it, e.g. ``NX3224T024_011R``."""
+    firmware: str | None
+    """The display's own firmware number from the start of the connection."""
+    running: bool
+    sent: int
+    """Bytes the display confirmed so far."""
+    total: int
+    last: LastUpload | None
+    """The last upload since the service started."""
+
+
+def _out(firmware: DisplayFirmware) -> FirmwareOut:
+    info = firmware.target.info
+    last = firmware.last
+    return FirmwareOut(
+        connected=firmware.target.connected,
+        model=info.model or None if info is not None else None,
+        firmware=info.firmware or None if info is not None else None,
+        running=firmware.running,
+        sent=firmware.sent,
+        total=firmware.total,
+        last=LastUpload.model_validate(last.as_dict()) if last is not None else None,
+    )
+
+
+@router.get("/firmware", summary="Display und Stand des Firmware-Uploads")
+async def get_display_firmware(firmware: FirmwareDep) -> FirmwareOut:
+    return _out(firmware)
+
+
+@router.put(
+    "/firmware",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Neue Firmware aufs Display spielen",
+    description=(
+        "Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine "
+        "`.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, "
+        f"wie die `pi-ager.zip` von Pi-Ager, höchstens {MAX_BYTES // (1024 * 1024)} MB. "
+        "Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. "
+        "Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis "
+        "(`display_firmware_finished` oder `display_firmware_failed`).\n\n"
+        "Mit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`"
+    ),
+    responses={
+        409: {"description": "Kein Display verbunden oder es läuft schon ein Upload."},
+        413: {"description": "Die Datei ist zu groß."},
+        422: {"description": "Keine brauchbare Datei (leer, ZIP ohne genau eine .tft)."},
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            },
+        }
+    },
+)
+async def put_display_firmware(request: Request, firmware: FirmwareDep) -> FirmwareOut:
+    try:
+        firmware.check_ready()
+    except FirmwareError as exc:
+        raise problem(status.HTTP_409_CONFLICT, str(exc)) from None
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > MAX_BYTES:
+        raise problem(status.HTTP_413_CONTENT_TOO_LARGE, too_large())
+    try:
+        size = await firmware.receive(request.stream())
+    except FirmwareTooLargeError as exc:
+        raise problem(status.HTTP_413_CONTENT_TOO_LARGE, str(exc)) from None
+    except ClientDisconnect:
+        raise problem(status.HTTP_400_BAD_REQUEST, "Die Übertragung brach ab.") from None
+    except FirmwareError as exc:
+        raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    try:
+        firmware.start(size)
+    except FirmwareError as exc:  # the display went away meanwhile
+        raise problem(status.HTTP_409_CONFLICT, str(exc)) from None
+    return _out(firmware)

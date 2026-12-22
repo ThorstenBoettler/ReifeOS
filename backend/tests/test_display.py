@@ -10,12 +10,13 @@ same instructions and change the light, the start/stop state and the setpoints a
 
 import asyncio
 import dataclasses
+import io
 import logging
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import pytest
 
@@ -23,6 +24,8 @@ from conftest import VirtualTime
 from reifeos import display as display_module
 from reifeos.display import (
     BUTTONS,
+    FIRMWARE_CONNECT_ATTEMPTS,
+    FIRMWARE_RESTART_S,
     LIGHT_TIMEOUT_S,
     RECONNECT_S,
     NextionDisplay,
@@ -39,6 +42,7 @@ from reifeos.hardware.nextion import (
     EventHandler,
     EventType,
     Touch,
+    UploadFailedError,
     Value,
 )
 from test_hardware_nextion import load_reference
@@ -99,6 +103,18 @@ class Recorder:
 
     def shutdown(self) -> None:
         self.log.append(("shutdown",))
+
+    async def upload_firmware(
+        self,
+        file: BinaryIO,
+        size: int,
+        upload_baud: int = 115200,
+        progress: Callable[[int], None] | None = None,
+    ) -> None:
+        data = file.read()
+        self.log.append(("upload", len(data), size))
+        if progress is not None:
+            progress(len(data))
 
 
 @dataclass
@@ -862,3 +878,82 @@ async def test_hanging_command_counts_as_nothing(monkeypatch: pytest.MonkeyPatch
 
 def test_light_timeout_is_ten_minutes() -> None:
     assert LIGHT_TIMEOUT_S == 600
+
+
+def test_firmware_pauses_the_pages_and_starts_them_again(virtual_time: VirtualTime) -> None:
+    """Step 3.5: no page instruction while the firmware goes over, the main page after it."""
+    world = World()
+    log: list[tuple[Any, ...]] = []
+    client = Recorder(world.answers, log)
+    progress: list[int] = []
+
+    async def run() -> None:
+        display = NextionDisplay(
+            version=VERSION, system=FakeSystem(world), connection_factory=lambda h: client
+        )
+        with pytest.raises(ConnectionFailedError, match="kein Display"):
+            await display.upload_firmware(io.BytesIO(b"x"), 1, progress.append)
+        task = asyncio.create_task(display.run(FakeCabinet(world, [])))
+        await asyncio.sleep(1)
+        assert display.connected
+        assert display.info is not None and display.info.model == MODEL
+        client.connected.clear()
+        await display.upload_firmware(io.BytesIO(b"tft" * 1000), 3000, progress.append)
+        assert client.connected.is_set()  # looked for again
+        await asyncio.sleep(1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert not display.connected
+
+    virtual_time.run(run())
+    assert progress == [3000]
+    upload = log.index(("upload", 3000, 3000))
+    after = log[upload + 1 :]
+    # the start as at the beginning, before the pages go on
+    assert after[:8] == [
+        ("get", "sleep"),
+        ("set", "values.displ_version.txt", MODEL.partition("_")[0]),
+        ("set", "values.sw_version.txt", VERSION),
+        ("set", "values.pi_model.txt", PI_MODEL),
+        ("set", "values.status_light.val", 0),
+        ("set", "sleep", 0),
+        ("command", f"page {Page.MAIN_FRIDGE}"),
+        ("set", "thsp", 60),
+    ]
+
+
+def test_firmware_while_the_display_is_gone(virtual_time: VirtualTime) -> None:
+    world = World()
+    log: list[tuple[Any, ...]] = []
+
+    class Failing(Recorder):
+        async def upload_firmware(
+            self,
+            file: BinaryIO,
+            size: int,
+            upload_baud: int = 115200,
+            progress: Callable[[int], None] | None = None,
+        ) -> None:
+            self.fail_connect = 100
+            raise UploadFailedError("Das Display nimmt die Firmware nicht an (keine Antwort).")
+
+    client = Failing(world.answers, log)
+
+    async def run() -> float:
+        display = NextionDisplay(
+            version=VERSION, system=FakeSystem(world), connection_factory=lambda h: client
+        )
+        task = asyncio.create_task(display.run(FakeCabinet(world, [])))
+        await asyncio.sleep(1)
+        start = asyncio.get_running_loop().time()
+        with pytest.raises(UploadFailedError):
+            await display.upload_firmware(io.BytesIO(b"x"), 1, lambda sent: None)
+        took = asyncio.get_running_loop().time() - start
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return took
+
+    took = virtual_time.run(run())
+    assert took == pytest.approx(FIRMWARE_CONNECT_ATTEMPTS * FIRMWARE_RESTART_S, abs=0.5)

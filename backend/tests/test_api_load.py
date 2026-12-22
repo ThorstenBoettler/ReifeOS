@@ -153,8 +153,9 @@ async def test_saving_while_the_control_runs_loses_no_values(
     finally:
         conn.close()
 
-    # every measurement the core stored is there, and it kept storing all the time
-    assert len(measurements) == stored
+    # every measurement the core stored is there, and it kept storing all the time; one
+    # more if the service stopped after the last write but before it was counted
+    assert stored <= len(measurements) <= stored + 1
     assert stored >= DURATION_S / STORE_INTERVAL_S / 3
     seconds = [m.ts for m in measurements]
     assert max(b - a for a, b in itertools.pairwise(seconds)) <= 1

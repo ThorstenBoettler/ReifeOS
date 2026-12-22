@@ -7,9 +7,11 @@ import logging
 import signal
 import time
 from collections.abc import Iterator
+from pathlib import Path
 
 from reifeos import __version__, systemd
 from reifeos.api import ApiContext, ApiServer, create_app
+from reifeos.backup import Backup
 from reifeos.cabinet import WATCH_INTERVAL_S, Cabinet
 from reifeos.config import HardwareBackend, Settings
 from reifeos.control import ClimateStrategy, operation
@@ -25,7 +27,9 @@ from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
 from reifeos.db import Database, auth, calibrations, history
+from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware import create_hardware
+from reifeos.helper.client import HelperClient
 from reifeos.notify.channels import Channels
 from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import mqtt_values
@@ -60,8 +64,18 @@ async def _watchdog(interval: float) -> None:
         await asyncio.sleep(interval)
 
 
-async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
-    """Run until SIGTERM/SIGINT arrives or ``stop`` is set."""
+async def run(
+    settings: Settings,
+    stop: asyncio.Event | None = None,
+    *,
+    config_file: Path | None = None,
+    helper: HelperClient | None = None,
+) -> None:
+    """Run until SIGTERM/SIGINT arrives or ``stop`` is set.
+
+    ``config_file`` goes into the backup; ``helper`` is the system helper (default: its
+    socket of the installation).
+    """
     stop = stop or asyncio.Event()
     logger.info(
         "ReifeOS %s starting (hardware: %s, data: %s)",
@@ -138,7 +152,21 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
             for name, job in hardware.jobs.items():
                 core.add_task(TaskSpec(name, job))
             if settings.api.enabled:
-                await _add_api(cabinet, db, events, settings)
+                helper = helper or HelperClient()
+                backup = Backup(
+                    db,
+                    settings.database_path,
+                    {"reifeos.toml": config_file, "credentials.json": settings.credentials_path},
+                    helper,
+                    events,
+                    version=__version__,
+                )
+                firmware = (
+                    DisplayFirmware(display, events, settings.database_path.parent)
+                    if isinstance(display, FirmwareTarget)
+                    else None
+                )
+                await _add_api(cabinet, db, events, settings, helper, backup, firmware)
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
             problems = (
@@ -212,7 +240,15 @@ async def _notifier(
     return notifier
 
 
-async def _add_api(cabinet: Cabinet, db: Database, events: EventLog, settings: Settings) -> None:
+async def _add_api(
+    cabinet: Cabinet,
+    db: Database,
+    events: EventLog,
+    settings: Settings,
+    helper: HelperClient,
+    backup: Backup,
+    firmware: DisplayFirmware | None,
+) -> None:
     context = ApiContext(
         db=db,
         settings=settings.api,
@@ -221,6 +257,9 @@ async def _add_api(cabinet: Cabinet, db: Database, events: EventLog, settings: S
         hardware=settings.hardware.backend.value,
         started_at=int(time.time()),
         cabinet=cabinet,
+        helper=helper,
+        backup=backup,
+        firmware=firmware,
     )
     server = ApiServer(create_app(context), settings.api, events)
     cabinet.core.add_task(TaskSpec("api", server.run))

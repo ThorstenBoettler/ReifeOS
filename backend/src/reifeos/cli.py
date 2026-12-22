@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from reifeos import __version__
-from reifeos.config import ConfigError, Settings, load_settings
+from reifeos.config import DEFAULT_CONFIG_PATH, ConfigError, Settings, load_settings
 from reifeos.hardware import HardwareUnavailableError, Relay
 from reifeos.hardware.gpio import GpioRelayBoard
 from reifeos.logsetup import setup_logging
@@ -351,12 +351,14 @@ def _add_io_parsers(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     )
 
 
-def _run(settings: Settings) -> int:
+def _run(settings: Settings, config: Path | None) -> int:
     from reifeos.service import run
 
     setup_logging(settings.log_level)
+    if config is None and DEFAULT_CONFIG_PATH.is_file():
+        config = DEFAULT_CONFIG_PATH
     try:
-        asyncio.run(run(settings))
+        asyncio.run(run(settings, config_file=config))
     except HardwareUnavailableError as exc:
         # e.g. the relay lines are still held by `reifeos relay`: worth a restart, unlike
         # a config error (parts without a driver are refused when the config is loaded)
@@ -957,7 +959,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_CONFIG
 
     if args.command == "run":
-        return _run(settings)
+        return _run(settings, args.config)
     if args.command == "import-piager":
         return _import_piager(settings, args.source, history=not args.no_history)
     if args.command == "compare-piager":

@@ -1,0 +1,355 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Data backup onto an NFS share, while the control keeps running (step 3.5).
+
+Pi-Ager copies the whole SD card with ``dd`` and stops its control for it, for hours over
+WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file
+``<name>_<YYYY-MM-DD-HHMMSS>.tar.gz`` with
+
+* ``reifeos.sqlite3``: a consistent copy of the database, made with SQLite's backup
+  while the service keeps writing, and checked (``PRAGMA quick_check``);
+* ``reifeos.toml``: the configuration file, if there is one;
+* ``credentials.json``: the access data of messages and MQTT, if any, so that nothing has
+  to be typed in again after a restore (the share should therefore not be readable for
+  everyone);
+* ``manifest.json``: ReifeOS version, database version, host and time.
+
+To restore, install ReifeOS freshly and put these files back in place.
+
+The service packs the file beside its database and hands it to the system helper
+(:mod:`reifeos.helper.nfs`), which mounts the share and copies it there; then the local
+copies are deleted again. Where to (``share``, ``options``), under which name and how many to
+keep is stored as setting ``backup``; the result is an event (``backup_finished`` or
+``backup_failed``), which the messages can report.
+"""
+
+import asyncio
+import contextlib
+import io
+import json
+import logging
+import os
+import shutil
+import socket
+import sqlite3
+import tarfile
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Final
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from reifeos.core.events import EventLog
+from reifeos.db import Database, settings
+from reifeos.helper import checks
+from reifeos.helper.client import HelperClient
+from reifeos.helper.protocol import HelperError, InvalidRequestError
+
+logger = logging.getLogger(__name__)
+
+BACKUP_KEY: Final = "backup"
+FORMAT: Final = 1
+SNAPSHOT_NAME: Final = ".backup.sqlite3"
+ARCHIVE_NAME: Final = ".backup.tar.gz"
+STORE_TIMEOUT_S: Final = 3600.0
+"""A slow WLAN and a big database: give it an hour."""
+SPACE_MARGIN: Final = 16 * 1024 * 1024
+FINISHED_KIND: Final = "backup_finished"
+FAILED_KIND: Final = "backup_failed"
+
+
+class BackupSettings(BaseModel):
+    """Where the backup goes (as Pi-Ager's table ``config_nfs_backup``)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    share: str | None = None
+    """``host:/path`` of the NFS share; ``None``: not set up."""
+    options: str = "soft"
+    """NFS mount options, comma separated (``nosuid,nodev,noexec`` always apply)."""
+    name: str | None = None
+    """Start of the file name; ``None``: ``ReifeOS-<host name>``."""
+    keep: int = Field(default=3, ge=1, le=checks.KEEP_MAX)
+    """Backups of this name to keep, the oldest beyond are deleted."""
+
+    @field_validator("share")
+    @classmethod
+    def _share(cls, value: str | None) -> str | None:
+        return None if value is None else _checked(checks.share, value)
+
+    @field_validator("options")
+    @classmethod
+    def _options(cls, value: str) -> str:
+        return ",".join(_checked(checks.mount_options, value))
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str | None) -> str | None:
+        return None if value is None else _checked(checks.backup_name, value)
+
+    def file_name(self, host: str) -> str:
+        if self.name is not None:
+            return self.name
+        # host names have letters, digits and minus only
+        return checks.backup_name(f"ReifeOS-{host}"[:64])
+
+
+def _checked[T](check: Callable[[object], T], value: object) -> T:
+    try:
+        return check(value)
+    except InvalidRequestError as exc:
+        raise ValueError(str(exc)) from None
+
+
+def from_piager(rows: list[dict[str, Any]]) -> tuple[BackupSettings | None, str]:
+    """The active row of Pi-Ager's ``config_nfs_backup``, and a warning if any.
+
+    ``None`` without a share. Mount options that ReifeOS does not allow are dropped.
+    """
+    row = next((r for r in rows if str(r.get("active")) in ("1", "1.0")), None)
+    share = str(row.get("nfsvol") or "").strip() if row is not None else ""
+    if row is None or not share:
+        return None, ""
+    keep = row.get("number_of_backups")
+    values: dict[str, Any] = {
+        "share": share,
+        "name": str(row.get("backup_name") or "").strip() or None,
+        "keep": min(max(int(keep), 1), checks.KEEP_MAX) if isinstance(keep, int | float) else 3,
+    }
+    options = str(row.get("nfsopt") or "").strip()
+    warning = ""
+    if options:
+        try:
+            values["options"] = ",".join(checks.mount_options(options))
+        except InvalidRequestError as exc:
+            warning = f"NFS-Optionen „{options}“ nicht übernommen ({exc}), es gilt „soft“"
+    try:
+        return BackupSettings.model_validate(values), warning
+    except ValidationError as exc:
+        problems = "; ".join(str(error["msg"]) for error in exc.errors())
+        return None, f"Backup-Einstellungen nicht übernommen: {problems}"
+
+
+def load_settings(conn: sqlite3.Connection) -> BackupSettings:
+    value = settings.get(conn, BACKUP_KEY)
+    if value is None:
+        return BackupSettings()
+    try:
+        return BackupSettings.model_validate(value)
+    except ValidationError as exc:
+        logger.warning("Stored backup settings are invalid, using none: %s", exc)
+        return BackupSettings()
+
+
+def save_settings(conn: sqlite3.Connection, value: BackupSettings) -> None:
+    settings.save(conn, {BACKUP_KEY: value.model_dump(mode="json")})
+
+
+class BackupError(Exception):
+    """A backup cannot start or failed; the message says why, in German."""
+
+
+@dataclass(slots=True)
+class BackupResult:
+    at: int
+    """When it ended, unix seconds."""
+    ok: bool
+    message: str
+    file: str | None = None
+    bytes: int | None = None
+    removed: list[str] = field(default_factory=list)
+    seconds: float = 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def megabytes(size: int) -> str:
+    return f"{size / 1_000_000:.1f} MB".replace(".", ",")
+
+
+def make_snapshot(database: Path, target: Path) -> int:
+    """A consistent, checked copy of the database; returns its database version."""
+    target.unlink(missing_ok=True)
+    source = sqlite3.connect(database, timeout=30)
+    try:
+        source.execute("PRAGMA query_only = ON")
+        copy = sqlite3.connect(target)
+        try:
+            source.backup(copy)  # in one step: the copy is of one moment
+            copy.execute("PRAGMA journal_mode = DELETE")  # a single file, without -wal
+            check = copy.execute("PRAGMA quick_check").fetchone()[0]
+            if check != "ok":
+                raise BackupError(f"Die Kopie der Datenbank ist fehlerhaft: {check}")
+            version: int = copy.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            copy.close()
+    finally:
+        source.close()
+    return version
+
+
+def write_archive(target: Path, members: list[tuple[str, Path]], manifest: dict[str, Any]) -> None:
+    """Pack ``members`` (name in the archive, file) and the manifest as tar.gz."""
+    target.unlink(missing_ok=True)
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w|gz") as archive:
+        data = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+        info = tarfile.TarInfo("manifest.json")
+        info.size, info.mtime, info.mode = len(data), int(manifest["created_at"]), 0o600
+        archive.addfile(info, io.BytesIO(data))
+        for name, path in members:
+            info = archive.gettarinfo(str(path), arcname=name)
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            info.mode = 0o600
+            with path.open("rb") as file:
+                archive.addfile(info, file)
+
+
+class Backup:
+    """Makes a backup on request, one at a time."""
+
+    def __init__(
+        self,
+        db: Database,
+        database_path: Path,
+        files: dict[str, Path | None],
+        helper: HelperClient,
+        events: EventLog,
+        *,
+        version: str,
+        host: str | None = None,
+        work_dir: Path | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.db = db
+        self.database_path = database_path
+        self.files = files
+        """Name in the archive -> file; missing files are left out."""
+        self.helper = helper
+        self.events = events
+        self.version = version
+        self.host = host or socket.gethostname()
+        self.work_dir = work_dir or database_path.parent
+        self.clock = clock
+        self.last: BackupResult | None = None
+        self._task: asyncio.Task[BackupResult] | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    async def settings(self) -> BackupSettings:
+        return await self.db.read(load_settings)
+
+    async def configure(self, value: BackupSettings) -> BackupSettings:
+        await self.db.write(lambda conn: save_settings(conn, value))
+        return value
+
+    async def start(self) -> None:
+        """Start a backup in the background; :class:`BackupError` if it cannot start."""
+        if self.running:
+            raise BackupError("Es läuft schon ein Backup.")
+        config = await self.settings()
+        if config.share is None:
+            raise BackupError("Das Backup ist noch nicht eingerichtet (NFS-Freigabe fehlt).")
+        self._task = asyncio.create_task(self.run(config), name="backup")
+
+    async def wait(self) -> BackupResult | None:
+        """The running backup's result (for tests and the end of the service)."""
+        return await self._task if self._task is not None else self.last
+
+    async def run(self, config: BackupSettings) -> BackupResult:
+        started = time.monotonic()
+        try:
+            stored = await self._run(config)
+        except (BackupError, HelperError) as exc:
+            result = BackupResult(int(self.clock()), False, str(exc))
+            await self.events.emit(FAILED_KIND, "warning", f"Backup gescheitert: {exc}")
+        except Exception as exc:
+            logger.exception("Backup failed")
+            result = BackupResult(int(self.clock()), False, f"Interner Fehler: {exc}")
+            await self.events.emit(FAILED_KIND, "warning", f"Backup gescheitert: {exc}")
+        else:
+            removed = stored.get("removed", [])
+            size = int(stored.get("bytes", 0))
+            text = f"Backup {stored.get('file')} gespeichert ({megabytes(size)})"
+            if len(removed) == 1:
+                text += ", 1 altes gelöscht"
+            elif removed:
+                text += f", {len(removed)} alte gelöscht"
+            result = BackupResult(
+                int(self.clock()),
+                True,
+                text + ".",
+                file=str(stored.get("file")),
+                bytes=size,
+                removed=list(removed),
+            )
+            await self.events.emit(
+                FINISHED_KIND, "info", result.message, data={"file": result.file, "bytes": size}
+            )
+        result.seconds = round(time.monotonic() - started, 1)
+        self.last = result
+        return result
+
+    def _check_space(self) -> None:
+        database = SPACE_MARGIN
+        for suffix in ("", "-wal"):
+            with contextlib.suppress(OSError):
+                database += Path(f"{self.database_path}{suffix}").stat().st_size
+        needed = database * 3 // 2  # the copy and the packed file beside it
+        free = shutil.disk_usage(self.work_dir).free
+        if free < needed:
+            raise BackupError(
+                f"Auf der SD-Karte ist zu wenig Platz für das Backup "
+                f"({megabytes(free)} frei, {megabytes(needed)} nötig)."
+            )
+
+    def _pack(self, snapshot: Path, packed: Path) -> int:
+        """Copy the database and pack everything; returns the size of the packed file."""
+        self._check_space()
+        logger.info("Backup: copying the database")
+        schema = make_snapshot(self.database_path, snapshot)
+        members = [("reifeos.sqlite3", snapshot)]
+        members += [(name, path) for name, path in self.files.items() if path and path.is_file()]
+        names = [name for name, _ in members]
+        manifest = {
+            "format": FORMAT,
+            "reifeos": self.version,
+            "schema": schema,
+            "host": self.host,
+            "created_at": int(self.clock()),
+            "files": names,
+        }
+        logger.info("Backup: packing %s", ", ".join(names))
+        write_archive(packed, members, manifest)
+        snapshot.unlink(missing_ok=True)
+        return packed.stat().st_size
+
+    async def _run(self, config: BackupSettings) -> dict[str, Any]:
+        snapshot = self.work_dir / SNAPSHOT_NAME
+        packed = self.work_dir / ARCHIVE_NAME
+        try:
+            size = await asyncio.to_thread(self._pack, snapshot, packed)
+            return await self._store(config, packed, size)
+        finally:
+            for path in (snapshot, packed):
+                await asyncio.to_thread(path.unlink, missing_ok=True)
+
+    async def _store(self, config: BackupSettings, packed: Path, size: int) -> dict[str, Any]:
+        args = {
+            "share": config.share,
+            "options": config.options,
+            "name": config.file_name(self.host),
+            "keep": config.keep,
+            "size": size,
+        }
+        logger.info("Backup: storing %d bytes on %s", size, config.share)
+        fd = os.open(packed, os.O_RDONLY)  # the client closes it once sent
+        result = await self.helper.call("backup.store", args, fds=[fd], timeout_s=STORE_TIMEOUT_S)
+        if not isinstance(result, dict):
+            raise BackupError("Der Systemhelfer hat keine Datei genannt.")
+        return result

@@ -3,6 +3,7 @@
 
 import logging
 import sqlite3
+from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, Request, status
@@ -10,6 +11,8 @@ from fastapi.responses import JSONResponse
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
 from reifeos.cabinet import Cabinet
+from reifeos.helper.client import HelperClient, HelperUnavailableError
+from reifeos.helper.protocol import HelperError, InvalidRequestError, Kind
 
 logger = logging.getLogger(__name__)
 
@@ -44,3 +47,45 @@ async def database_failed(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         {"detail": f"{DATABASE_FAILED}: {exc}"}, status.HTTP_500_INTERNAL_SERVER_ERROR
     )
+
+
+NO_HELPER = "Der Systemhelfer ist in diesem Dienst nicht eingerichtet."
+HELPER_STATUS: dict[Kind, int] = {
+    Kind.INVALID: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    Kind.CONFLICT: status.HTTP_409_CONFLICT,
+    Kind.FAILED: status.HTTP_502_BAD_GATEWAY,
+    Kind.UNKNOWN: status.HTTP_501_NOT_IMPLEMENTED,
+}
+HELPER_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **RESPONSES,
+    502: {"description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."},
+    503: {"description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."},
+}
+"""Answers of the endpoints that use the system helper (step 3.5)."""
+
+
+def get_helper(ctx: Context) -> HelperClient:
+    if ctx.helper is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_HELPER)
+    return ctx.helper
+
+
+HelperDep = Annotated[HelperClient, Depends(get_helper)]
+
+
+async def ask(helper: HelperClient, action: str, args: dict[str, Any] | None = None) -> Any:
+    """The result of ``action`` in the system helper, or the right error answer."""
+    try:
+        return await helper.call(action, args)
+    except HelperUnavailableError as exc:
+        raise problem(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from None
+    except HelperError as exc:
+        raise problem(HELPER_STATUS.get(exc.kind, status.HTTP_502_BAD_GATEWAY), str(exc)) from None
+
+
+def checked[T](check: Callable[[object], T], value: object) -> T:
+    """``check(value)`` from :mod:`reifeos.helper.checks`, its refusal as answer 422."""
+    try:
+        return check(value)
+    except InvalidRequestError as exc:
+        raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None

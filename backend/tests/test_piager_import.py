@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from reifeos import backup
 from reifeos.cli import EXIT_FAILURE, main
 from reifeos.db import Database, calibrations, history, program_runs, programs, settings
 from reifeos.db.programs import Phase
@@ -364,3 +365,21 @@ async def test_the_mithermometer_is_pointed_out(
     ) in report.warnings
     stored = await db.read(lambda c: settings.get(c, "piager.atc_device_name"))
     assert stored == {"name": name}
+
+
+async def test_where_pi_ager_stored_its_backups(db: Database, piager: Path) -> None:
+    """Step 3.5: the NFS share becomes the setting of the data backup."""
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert backup.BACKUP_KEY not in await db.read(settings.get_all)  # Pi-Ager's default: none
+    with sqlite3.connect(piager) as conn:
+        conn.execute("UPDATE config_nfs_backup SET nfsvol = '192.168.0.111:/srv/backup'")
+    conn.close()
+    report = await db.write(lambda c: import_piager(c, piager, history=False))
+    assert backup.BACKUP_KEY in report.settings
+    stored = await db.read(backup.load_settings)
+    assert stored == backup.BackupSettings(
+        share="192.168.0.111:/srv/backup",
+        options="soft,nosuid,nodev",
+        name="PiAgerBackup",
+        keep=3,
+    )

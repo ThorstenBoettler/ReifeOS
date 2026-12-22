@@ -7,9 +7,12 @@ from fastapi import APIRouter, Depends, FastAPI
 
 from reifeos.api import (
     auth,
+    backup,
     calibrations,
+    display,
     history,
     live,
+    network,
     notifications,
     operation,
     programs,
@@ -64,6 +67,9 @@ def create_app(context: ApiContext) -> FastAPI:
         notifications,
         auth,
         system,
+        network,
+        backup,
+        display,
     ):
         protected.include_router(module.router)
     protected.include_router(live.view_router)

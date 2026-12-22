@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""A running system helper in front of a fake system, for the tests of the API (3.5)."""
+
+import contextlib
+import socket
+import threading
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from fakesystem import FakeSystem
+from reifeos.helper.client import HelperClient
+from reifeos.helper.network import Network
+from reifeos.helper.nfs import BackupStore
+from reifeos.helper.server import Helper, actions
+from reifeos.helper.timedate import Clock
+
+NOW = 1766400000.0
+DEVICES = "wlan0:wifi:connected:preconfigured\neth0:ethernet:connected:Wired\n"
+HOTSPOT_DEVICES = "wlan0:wifi:connected:reifeos-hotspot\neth0:ethernet:connected:Wired\n"
+PROFILES = (
+    "preconfigured:u-pre:802-11-wireless:yes:0:wlan0\n"
+    "reifeos-hotspot:u-hot:802-11-wireless:no:0:\n"
+    "Wired:u-eth:802-3-ethernet:yes:-999:eth0\n"
+)
+STATUS = ("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status")
+TIMEDATE = "Timezone=Europe/Berlin\nNTP=yes\nNTPSynchronized=no\n"
+
+
+def networkmanager(fake: FakeSystem) -> FakeSystem:
+    """NetworkManager with the Pi in its WLAN ``Home`` and a hotspot set up."""
+    fake.on(*STATUS, stdout=DEVICES)
+    fake.on(
+        "nmcli", "-t", "-f", "NAME,UUID,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY,DEVICE",
+        "connection", "show", stdout=PROFILES,
+    )  # fmt: skip
+    for profile_uuid, ssid, mode in (
+        ("u-pre", "Home", "infrastructure"),
+        ("u-hot", "ReifeOS", "ap"),
+    ):
+        show = ("connection", "show", "uuid", profile_uuid)
+        fake.on("nmcli", "-g", "802-11-wireless.ssid", *show, stdout=ssid + "\n")
+        fake.on("nmcli", "-g", "802-11-wireless.mode", *show, stdout=mode + "\n")
+    fake.on(
+        "nmcli", "-t", "-f", "IP4.ADDRESS", "device", "show", stdout="IP4.ADDRESS[1]:10.0.0.9/24"
+    )
+    fake.on(
+        "nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL", "device", "wifi", "list",
+        stdout="*:Home:66\n",
+    )  # fmt: skip
+    fake.on(
+        "nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,CHAN,SECURITY", "device", "wifi", "list",
+        stdout="*:Home:66:6:WPA2\n :Werkstatt:51:11:WPA2\n",
+    )  # fmt: skip
+    fake.on("nmcli", "connection", "load")
+    fake.on("nmcli", "--wait")
+    fake.on("raspi-config", "nonint", "get_wifi_country", stdout="DE\n")
+    fake.on("timedatectl", "show", stdout=TIMEDATE)
+    fake.on("timedatectl", "set-ntp").on("timedatectl", "set-time")
+    fake.on("timedatectl", "set-timezone")
+    fake.on("systemctl")
+    fake.on("mount").on("umount")
+    return fake
+
+
+@dataclass
+class RunningHelper:
+    helper: Helper
+    client: HelperClient
+    fake: FakeSystem
+    share: Path
+    """Stands in for the mounted NFS share."""
+    connections: Path
+
+
+@contextlib.contextmanager
+def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
+    fake = networkmanager(FakeSystem())
+    share = tmp_path / "share"
+    connections = tmp_path / "system-connections"
+    zones = tmp_path / "zoneinfo"
+    for path in (share, connections, zones / "Europe"):
+        path.mkdir(parents=True)
+    (zones / "Europe" / "Berlin").write_bytes(b"TZif")
+    codes = tmp_path / "iso3166.tab"
+    codes.write_text("DE\tGermany\nAT\tAustria\n", encoding="utf-8")
+    table = actions(
+        Network(
+            fake,
+            connections_dir=connections,
+            result_file=tmp_path / "network-change.json",
+            country_codes=codes,
+            clock=lambda: NOW,
+            sleep=lambda seconds: None,
+        ),
+        Clock(fake, zoneinfo_dir=zones, clock=lambda: NOW, sleep=lambda seconds: None),
+        BackupStore(fake, mount_dir=share),
+    )
+    helper = Helper(table, allowed_uids=None, idle_s=60.0, change_wait_s=0.5, poll_s=0.02)
+    path = socket_dir / "helper.sock"
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(path))
+    listener.listen(8)
+    thread = threading.Thread(target=helper.serve, args=(listener,), daemon=True)
+    thread.start()
+    try:
+        yield RunningHelper(
+            helper, HelperClient(str(path), timeout_s=10.0), fake, share, connections
+        )
+    finally:
+        helper.stop()
+        thread.join(timeout=10)
+        listener.close()

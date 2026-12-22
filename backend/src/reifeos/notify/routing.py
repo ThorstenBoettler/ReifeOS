@@ -39,6 +39,8 @@ EVENT_TITLES: Final[dict[str, str]] = {
     EventKind.CONTROL_STARTED: "Regelung gestartet",
     EventKind.CONTROL_STOPPED: "Regelung angehalten",
     EventKind.TASK_CRASHED: "Interner Fehler im Dienst",
+    EventKind.BACKUP_FINISHED: "Backup gespeichert",
+    EventKind.BACKUP_FAILED: "Backup gescheitert",
 }
 """The subject of a message per event, in German."""
 TEST_KIND: Final = "test"

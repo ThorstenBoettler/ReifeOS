@@ -6,10 +6,13 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from reifeos.backup import Backup
 from reifeos.cabinet import Cabinet
 from reifeos.config import ApiSettings
 from reifeos.core.events import EventLog
 from reifeos.db import Database
+from reifeos.firmware import DisplayFirmware
+from reifeos.helper.client import HelperClient
 
 FREE_FAILURES = 5
 """Wrong passwords in a row from one address before it has to wait."""
@@ -98,6 +101,11 @@ class ApiContext:
     """One password hash at a time (each takes 19 MiB for a moment)."""
     cabinet: Cabinet | None = None
     """The running cabinet (step 3.2); ``None`` only in tests of the login."""
+    helper: HelperClient | None = None
+    """The system helper (step 3.5): WLAN, clock, restart, backup."""
+    backup: Backup | None = None
+    firmware: DisplayFirmware | None = None
+    """New firmware for the Nextion display (step 3.5); ``None`` without one."""
 
     @property
     def session_s(self) -> int:

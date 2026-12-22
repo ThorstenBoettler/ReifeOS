@@ -33,6 +33,7 @@ fi
 scp -q "$dist/$wheel" "$dist/requirements.txt" \
     "$backend/deploy/install.sh" "$backend/deploy/reifeos.service" \
     "$backend/deploy/reifeos-poweroff.path" "$backend/deploy/reifeos-poweroff.service" \
+    "$backend/deploy/reifeos-helper.socket" "$backend/deploy/reifeos-helper.service" \
     "$backend/deploy/reifeos.toml" "$host:$remote_dir/"
 
 echo "==> Installiere auf $host"

@@ -128,6 +128,8 @@ class EventKind(StrEnum):
     CONTROL_STARTED = "control_started"
     CONTROL_STOPPED = "control_stopped"
     TASK_CRASHED = "task_crashed"
+    BACKUP_FINISHED = "backup_finished"
+    BACKUP_FAILED = "backup_failed"
 
 
 DEFAULT_PATTERNS: Final = {
