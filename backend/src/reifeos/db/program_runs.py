@@ -2,6 +2,7 @@
 """Runs of aging programs: started by the user, advanced and ended by the service."""
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Literal
 
@@ -160,6 +161,19 @@ def save_progress(
         "UPDATE program_runs SET phase = ?, phase_elapsed_s = ?, updated_at = ? "
         "WHERE id = ? AND ended_at IS NULL",
         (phase, max(0.0, elapsed_s), now() if ts is None else ts, run_id),
+    )
+    return cursor.rowcount > 0
+
+
+def replace_phases(
+    conn: sqlite3.Connection, run_id: int, phases: Sequence[Phase], ts: int | None = None
+) -> bool:
+    """Give a running run new phases (its program was changed); ``False`` if it ended."""
+    if not phases:
+        raise ValueError("a run needs at least one phase")
+    cursor = conn.execute(
+        "UPDATE program_runs SET phases = ?, updated_at = ? WHERE id = ? AND ended_at IS NULL",
+        (to_json([asdict(p) for p in phases]), now() if ts is None else ts, run_id),
     )
     return cursor.rowcount > 0
 

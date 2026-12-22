@@ -32,6 +32,8 @@ type View = RouteComponent | (() => Promise<RouteComponent>)
 const VIEWS: Partial<Record<PageName, View>> = {
   overview: OverviewView,
   history: () => import('@/views/HistoryView.vue'),
+  programs: () => import('@/views/ProgramsView.vue'),
+  control: () => import('@/views/ControlSettingsView.vue'),
   system: () => import('@/views/SystemView.vue'),
 }
 

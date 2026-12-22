@@ -108,9 +108,12 @@ Mockup 1 und 3:
 - **Hinweise** oben: sicherer Zustand, ausgefallene Sensoren, Stromausfall, schwache
   USV-Batterie, keine Verbindung.
 
-Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: „Sollwerte ändern“
-(4.5), Gewichtsverlust und Ziel der Waagen (4.7) sowie „seit“ und „bis“ an den Relais,
-wofür die API noch nichts liefert.
+- **Sollwerte ändern** (seit 4.5, `SetpointDialog.vue`): Betriebsart, Temperatur und
+  Feuchte in einem Dialog, am Handy als Blatt von unten (Mockup 3), siehe unten.
+
+Was die Mockups darüber hinaus zeigen, kommt mit späteren Schritten: Gewichtsverlust und
+Ziel der Waagen (4.7) sowie „seit“ und „bis“ an den Relais, wofür die API noch nichts
+liefert.
 
 ## Verlauf
 
@@ -137,6 +140,38 @@ Die Diagramme (`src/components/history/`, Seite `src/views/HistoryView.vue`) zei
   ab; ein einzelner Wert dazwischen ist ein Punkt.
 - **Flüssig am Handy:** Beim Zoomen zeichnet jedes Diagramm höchstens einmal je Bild, und
   nur die Diagramme, die gerade zu sehen sind.
+
+## Einstellungen und Reifeprogramme
+
+Seit Schritt 4.5. Gemeinsame Teile in `src/components/form/`: Zahlenfeld mit Einheit und
+Plus/Minus (Reka NumberField, schreibt „15,5“), Schalter, Auswahl, und die **Leiste für
+ungespeicherte Änderungen** (`UnsavedBar.vue`). Sie steht unten am Bildschirm, solange
+etwas nicht gespeichert ist, sagt was („Solltemperatur von 15,0 °C auf 15,5 °C“), und
+meldet nach dem Speichern Erfolg oder den Grund vom Dienst. Wer die Seite mit
+ungespeicherten Änderungen verlässt, wird gefragt. `src/composables/useDraft.ts` hält
+den gespeicherten Stand und den Entwurf und baut daraus den JSON-Merge-Patch.
+
+- **Regelung** (`ControlSettingsView.vue`): alles aus Pi-Agers Einstellungsseite, was die
+  Regelung betrifft, beschrieben in `src/components/settings/fields.ts` (ein Eintrag je
+  Feld mit Grenzen und Einheit; Texte unter `settings.fields` und `settings.hints`).
+  Felder, die in der gewählten Betriebsart nichts tun, sind ausgeblendet. Fehlt ein Teil
+  (z. B. nach dem ersten Start), richtet ein Knopf ihn mit den Standardwerten ein.
+- **Laufendes Programm:** Ändert man Betriebsart, Sollwerte oder Umluft und Abluft,
+  sagt die Leiste (und der Dialog „Sollwerte ändern“), wann das Programm sie wieder
+  umstellt, und bietet „Auch in Phase X von „Name“ speichern“ an. Das schickt
+  `program_phase: true` mit; der Dienst schreibt die Werte dann in einem Zug auch in die
+  laufende Phase und ins Programm.
+- **Reifeprogramme** (`ProgramsView.vue`, Teile in `src/components/programs/`): Liste
+  mit Suche, rechts das Programm mit seinen Phasen (am Handy nacheinander, `?id=`). Eine
+  Phase klappt zum Bearbeiten auf; das Menü am Zeilenende verschiebt, dupliziert oder
+  entfernt sie. Leere Werte heißen „wie davor“. Starten ab Phase und Stunde (ein
+  laufendes Programm wird dafür beendet), Beenden, Duplizieren, Löschen mit Rückfrage.
+  Änderungen am laufenden Programm übernimmt der Dienst sofort für die laufende Phase.
+- **CSV** (`csv.ts`): Import und Export im Format von Pi-Agers Reifetabelle (Lüfterzeiten
+  in Minuten, Kommentar in einfachen Anführungszeichen, Name aus dem Dateinamen), damit
+  Dateien in beide Richtungen gehen.
+
+Bewusst weggelassen: das Diagramm der Programm-Sollwerte aus Mockup 2.
 
 ## Aufbau
 

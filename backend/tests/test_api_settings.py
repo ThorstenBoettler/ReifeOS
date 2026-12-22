@@ -231,3 +231,72 @@ async def test_while_a_program_runs_the_note_says_what_it_changes(api: CabinetAp
     assert body["program"] is not None
     assert "Reifeprogramm „Salami“" in body["program"]
     assert body["values"]["climate"]["setpoint_humidity"] == 80.0
+
+
+async def test_also_in_the_running_phase(api: CabinetApi) -> None:
+    """Step 4.5: "Auch in Phase X des Programms speichern"."""
+
+    def start(conn: sqlite3.Connection) -> int:
+        program_id = programs.create(
+            conn, "Salami", [Phase(24, 1, 18.0, 90.0), Phase(72, temperature=14.0)]
+        )
+        program = programs.get(conn, program_id)
+        assert program is not None
+        program_runs.start(conn, program, phase=2)
+        return program_id
+
+    program_id = await api.db.write(start)
+    runner = api.cabinet.program
+    assert runner is not None
+    await runner.step()
+    runner._wake.clear()
+
+    response = await api.client.patch(
+        "/api/settings",
+        json={
+            "climate": {"setpoint_temperature": 13.5, "setpoint_humidity": 82},
+            "timers": {"exhaust": {"on_s": 600}},
+            "program_phase": True,
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["values"]["climate"]["setpoint_temperature"] == 13.5
+    assert runner._wake.is_set()
+    run = await api.db.read(program_runs.running)
+    program = await api.db.read(lambda conn: programs.get(conn, program_id))
+    assert run is not None and program is not None
+    for phases in (run.phases, program.phases):
+        assert phases[0] == Phase(24, 1, 18.0, 90.0)  # only the running phase
+        assert phases[1] == Phase(72, temperature=13.5, humidity=82.0, exhaust_duration_s=600)
+    (changed,) = await api.events("settings_changed")
+    assert changed.message.endswith("55 min Pause). Auch in Phase 2 von „Salami“ gespeichert.")
+    # the runner takes the new phases without changing anything again
+    await runner.step()
+    assert await api.events("program_changed") == []
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_temperature == 13.5
+
+
+async def test_also_in_the_phase_needs_a_running_program(api: CabinetApi) -> None:
+    response = await api.client.patch(
+        "/api/settings", json={"climate": {"setpoint_temperature": 13.5}, "program_phase": True}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith("Es läuft kein Reifeprogramm")
+    assert climate_of(api) == CLIMATE
+
+
+async def test_a_phase_takes_at_most_60_degrees(api: CabinetApi) -> None:
+    def start(conn: sqlite3.Connection) -> None:
+        program_id = programs.create(conn, "Salami", [Phase(24, 1, 18.0, 90.0)])
+        program = programs.get(conn, program_id)
+        assert program is not None
+        program_runs.start(conn, program)
+
+    await api.db.write(start)
+    response = await api.client.patch(
+        "/api/settings", json={"climate": {"setpoint_temperature": 65}, "program_phase": True}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith("In einer Phase gehen höchstens 60 °C.")
+    assert climate_of(api) == CLIMATE

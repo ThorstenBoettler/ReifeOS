@@ -2446,6 +2446,11 @@
             ],
             "title": "Notifications"
           },
+          "program_phase": {
+            "default": false,
+            "title": "Program Phase",
+            "type": "boolean"
+          },
           "switch": {
             "anyOf": [
               {
@@ -5152,7 +5157,7 @@
         ]
       },
       "put": {
-        "description": "Ein laufendes Programm läuft mit seinen bisherigen Phasen weiter.",
+        "description": "Läuft das Programm gerade, gelten die neuen Phasen sofort: Es bleibt in seiner Phase, geänderte Werte dieser Phase stellt der Dienst gleich ein, spätere Phasen gelten ab ihrem Beginn. Ist die laufende Phase jetzt kürzer als die Zeit, die sie schon läuft, beginnt die nächste.",
         "operationId": "update_program_api_programs__program_id__put",
         "parameters": [
           {
@@ -5196,17 +5201,10 @@
             "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
           },
           "409": {
-            "description": "Es gibt schon ein Reifeprogramm „{name}“."
+            "description": "Es gibt schon ein Reifeprogramm „{name}“. Oder: „{name}“ läuft gerade in Phase {phase}. Solange es läuft, braucht es mindestens {phase} Phasen."
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Eine Phase passt nicht zu den Einstellungen."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."

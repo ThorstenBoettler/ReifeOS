@@ -1912,3 +1912,59 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 Die Diagramme rechnet der Browser; der Pi mittelt nur in der Datenbank. Nach einigen
 Abfragen über 30 Tage sollte der Dienst bei etwa 64 MB bleiben.
+
+## 4.5 Einstellungen und Reifeprogramme
+
+Fertig, wenn: Alles aus der heutigen Einstellungsseite ist bedienbar, und jedes Speichern
+meldet Erfolg oder einen Fehler.
+
+Den Branch wie gewohnt auf den Test-Pi bringen: `backend/deploy/deploy.sh pi@reifeos-test.local`.
+Die Datenbank aus 4.4 (mit den Pi-Ager-Programmen) passt dafür gut.
+
+### Regelung
+
+1. „Regelung“ öffnen (am Rechner links unter „Einstellungen“, am Handy unter „Mehr“).
+   Erwartet: Betriebsart und Sollwerte, Umluft und Abluft, Schaltpunkte mit den drei
+   Offset-Tabellen, Entfeuchten, Kühlung, Kompressor prüfen, Abtauen, Licht und UV,
+   Überwachung. Mit Pi-Agers Einstellungsseite vergleichen: fehlt etwas?
+2. Die Solltemperatur ändern. Erwartet: Unten erscheint „Nicht gespeichert:
+   Solltemperatur von … auf …“ mit „Verwerfen“ und „Speichern“.
+3. Auf eine andere Seite gehen. Erwartet: die Rückfrage „Änderungen verwerfen?“.
+   „Bleiben“.
+4. „Speichern“. Erwartet: „Gespeichert: …“ in Grün, die Übersicht zeigt den neuen Sollwert.
+5. Einen Fehler auslösen: „Temperatur Grenzwert tief“ auf 50 (über „hoch“) und speichern.
+   Erwartet: der Grund vom Dienst in Rot, die Änderung bleibt ungespeichert. „Verwerfen“.
+
+### Sollwerte ändern mit laufendem Programm
+
+1. Unter „Reifeprogramme“ ein Programm wählen, „Starten“, z. B. ab Phase 2.
+2. In der Übersicht „Sollwerte ändern“ (am Handy unter den Messwerten). Die Temperatur
+   mit Plus erhöhen. Erwartet: „vorher …“, der Hinweis, wann das Programm die Werte
+   wieder umstellt, und der Schalter „Auch in Phase 2 von „…“ speichern“.
+3. Schalter an, „Übernehmen“. Erwartet: Die Übersicht zeigt den neuen Sollwert; im
+   Programm steht er in Phase 2; unter „Ereignisse“ (oder `reifeos events`) „… Auch in
+   Phase 2 von „…“ gespeichert.“
+
+### Reifeprogramme
+
+1. Eine Phase des laufenden Programms aufklappen, die Feuchte ändern, „Speichern“.
+   Erwartet: „Gespeichert: Phase …, Luftfeuchte von … auf …“. Ist es die laufende
+   Phase, stellt die Regelung den Wert sofort um (Übersicht).
+2. „Als CSV exportieren“ und die Datei mit einem Texteditor ansehen. Erwartet: dieselben
+   Spalten wie Pi-Agers Export, beginnend mit `modus,setpoint_humidity,…`. (Pi-Ager
+   selbst bleibt dafür unberührt.)
+3. Dieselbe Datei umbenennen und mit „CSV importieren“ wieder einlesen. Erwartet: ein
+   neues Programm mit dem Dateinamen als Namen. Noch einmal importieren: „Es gibt schon
+   ein Reifeprogramm …“.
+4. „Neues Programm“, Namen eingeben, eine Phase hinzufügen, speichern. „Duplizieren“,
+   dann die Kopie löschen (mit Rückfrage).
+5. Am Handy: Liste, ein Programm antippen, „Alle Programme“ führt zurück.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Die Seiten rechnen im Browser; der Dienst sollte bei etwa 64 bis 67 MB bleiben.
+

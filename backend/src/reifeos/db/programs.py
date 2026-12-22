@@ -7,6 +7,9 @@ from dataclasses import astuple, dataclass, fields
 
 from reifeos.db._common import now
 
+PHASE_TEMPERATURE_MAX = 60
+"""The table takes phase temperatures up to 60 °C (the settings up to 70 °C)."""
+
 
 @dataclass(frozen=True, slots=True)
 class Phase:

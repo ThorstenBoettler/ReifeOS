@@ -3,8 +3,10 @@
 
 A program is a list of phases; a phase sets what it names (mode, setpoints, fan times)
 for its hours, empty values keep what is set (as in Pi-Ager). Starting checks the phases
-against the current settings; the service applies the first phase right away. Changing
-or deleting a program does not touch a run that is going: the run has its own copy.
+against the current settings; the service applies the first phase right away. A run has
+its own copy of the phases. Changing the program that runs changes that copy too (step
+4.5): the service goes on in the same phase and takes changed values of it at once.
+Deleting a program does not touch a run that is going.
 """
 
 import sqlite3
@@ -17,22 +19,27 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from reifeos.api.common import RESPONSES, CabinetDep, problem
 from reifeos.cabinet import Cabinet
 from reifeos.control import program_commands
+from reifeos.control.program import check_phases
 from reifeos.control.program_commands import ProgramCommandError
 from reifeos.control.settings import (
     SETPOINT_HUMIDITY_MAX,
     SETPOINT_HUMIDITY_MIN,
     SETPOINT_TEMPERATURE_MIN,
+    SettingsError,
+    load,
 )
 from reifeos.db import program_runs, programs
 from reifeos.db.program_runs import ProgramRun
-from reifeos.db.programs import Phase, Program
+from reifeos.db.programs import PHASE_TEMPERATURE_MAX, Phase, Program
 
 router = APIRouter(tags=["Reifeprogramme"], responses=RESPONSES)
 
-PHASE_TEMPERATURE_MAX = 60
-"""The database takes phases up to 60 °C (the settings up to 70 °C)."""
 NOT_FOUND = "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
 NAME_TAKEN = "Es gibt schon ein Reifeprogramm „{name}“."
+TOO_FEW_PHASES = (
+    "„{name}“ läuft gerade in Phase {phase}. Solange es läuft, braucht es mindestens "
+    "{phase} Phasen."
+)
 
 Seconds = Annotated[int, Field(ge=0, le=86_400)]
 
@@ -211,20 +218,60 @@ async def get_program(program_id: ProgramId, cabinet: CabinetDep) -> ProgramOut:
 @router.put(
     "/api/programs/{program_id}",
     summary="Reifeprogramm ändern (Name, Beschreibung, alle Phasen)",
-    description="Ein laufendes Programm läuft mit seinen bisherigen Phasen weiter.",
-    responses={404: {"description": NOT_FOUND}, 409: {"description": NAME_TAKEN}},
+    description=(
+        "Läuft das Programm gerade, gelten die neuen Phasen sofort: Es bleibt in seiner "
+        "Phase, geänderte Werte dieser Phase stellt der Dienst gleich ein, spätere Phasen "
+        "gelten ab ihrem Beginn. Ist die laufende Phase jetzt kürzer als die Zeit, die sie "
+        "schon läuft, beginnt die nächste."
+    ),
+    responses={
+        404: {"description": NOT_FOUND},
+        409: {"description": f"{NAME_TAKEN} Oder: {TOO_FEW_PHASES}"},
+        422: {"description": "Eine Phase passt nicht zu den Einstellungen."},
+    },
 )
 async def update_program(program_id: ProgramId, body: ProgramIn, cabinet: CabinetDep) -> ProgramOut:
-    def update(conn: sqlite3.Connection) -> Program:
+    def update(conn: sqlite3.Connection) -> tuple[Program, bool]:
         _get(conn, program_id)
         phases = [phase.phase() for phase in body.phases]
+        run = program_runs.running(conn)
+        follows = run is not None and run.program_id == program_id
+        if run is not None and follows:
+            _check_running(conn, run, phases, cabinet.program_phase(run))
         try:
             programs.update(conn, program_id, body.name, phases, body.description)
         except sqlite3.IntegrityError as exc:
             _name_taken(exc, body.name)
-        return _get(conn, program_id)
+        if run is not None and follows:
+            program_runs.replace_phases(conn, run.id, phases)
+        return _get(conn, program_id), follows
 
-    return ProgramOut.of(await cabinet.db.write(update))
+    program, follows = await cabinet.db.write(update)
+    if follows:
+        cabinet.wake_program()
+    return ProgramOut.of(program)
+
+
+def _check_running(
+    conn: sqlite3.Connection, run: ProgramRun, phases: list[Phase], number: int
+) -> None:
+    """New phases for the run that is going: from its phase on, they must apply."""
+    if len(phases) < number:
+        raise problem(
+            status.HTTP_409_CONFLICT,
+            TOO_FEW_PHASES.format(name=run.program_name, phase=number),
+        )
+    setup = load(conn)
+    if setup.climate is None:
+        return
+    try:
+        check_phases(phases, number - 1, setup.climate, setup.timers)
+    except SettingsError as exc:
+        raise problem(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"„{run.program_name}“ läuft gerade, und die Phasen passen nicht zu den "
+            f"Einstellungen: {exc}",
+        ) from None
 
 
 @router.delete(

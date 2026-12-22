@@ -256,6 +256,15 @@ nachher. So ist jeder Sollwert, den eine Phase überschrieben hat, nachvollziehb
 man während eines Programms Einstellungen mit `reifeos settings set`, weist der Befehl
 darauf hin, dass der nächste Phasenwechsel sie wieder nach dem Programm stellt.
 
+**Ein laufendes Programm ändern** (seit Schritt 4.5, der Editor der Oberfläche): Ein Lauf
+hat seine eigene Kopie der Phasen. Ändert man das Programm, das gerade läuft
+(`PUT /api/programs/{id}`), bekommt der Lauf die neuen Phasen mit. Er bleibt in seiner
+Phase und ihrer Zeit; geänderte Werte der laufenden Phase stellt der Dienst sofort ein
+(Ereignis `program_changed`), spätere Phasen gelten ab ihrem Beginn. Ist die laufende
+Phase jetzt kürzer, als sie schon läuft, beginnt die nächste. Weniger Phasen als die, in
+der es gerade ist, lehnt die API ab (409). Wird ein Programm gelöscht, läuft sein Lauf mit
+der Kopie weiter.
+
 Der Dienst speichert die Phase und die Stunden darin, wenn eine Stunde voll ist, und
 genau, wenn er stoppt. Nach einem Neustart läuft das Programm dort weiter. Die Zeit, in
 der der Dienst nicht lief, zählt wie bei Pi-Ager nicht mit; nach einem Stromausfall
@@ -622,6 +631,10 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
   Überwachung, Schalter und Summer die Werte, ohne Neustart. Das Ereignis
   `settings_changed` nennt alte und neue Werte. Läuft ein Reifeprogramm, sagt die Antwort,
   dass sein nächster Phasenwechsel Betriebsart, Sollwerte und Lüfterzeiten wieder setzt.
+  Mit `"program_phase": true` (seit Schritt 4.5) speichert der Dienst geänderte
+  Betriebsart, Sollwerte und Lüfterzeiten in derselben Transaktion auch in der laufenden
+  Phase des Programms und seines Laufs, so bleiben sie auch nach einem Neustart. Ohne
+  laufendes Programm gibt das 422, ebenso über 60 °C (mehr nimmt eine Phase nicht).
 - **Gleichzeitig:** Eine Änderung über die API und ein Phasenwechsel lesen, speichern und
   übergeben die Einstellungen nacheinander (eine Sperre), so überschreibt keiner den
   anderen. Geschrieben wird ohnehin nur über die eine schreibende Verbindung der

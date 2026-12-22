@@ -14,6 +14,7 @@ export function useFormat() {
     return {
       one: number(1),
       none: number(0),
+      upTo2: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 }),
       moment: new Intl.DateTimeFormat(locale.value, {
         weekday: 'short',
         day: 'numeric',
@@ -41,6 +42,8 @@ export function useFormat() {
     grams: (value: number) => formats.value.none.format(value),
     /** 8,9 */
     decimal: (value: number) => formats.value.one.format(value),
+    /** 10 or 1,5: as many places as the value has, up to two */
+    decimalOrWhole: (value: number) => formats.value.upTo2.format(value),
     /** Mo., 21. Dez., 08:15 */
     moment: (seconds: number) => formats.value.moment.format(seconds * 1000),
     /** 27. Dez. */

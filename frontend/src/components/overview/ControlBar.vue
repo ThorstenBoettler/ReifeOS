@@ -21,6 +21,7 @@ import { useFormat } from '@/composables/useFormat'
 import { useLive } from '@/stores/live'
 
 import { controlState } from './control'
+import SetpointDialog from './SetpointDialog.vue'
 
 const props = defineProps<{
   /** On the phone: no clock, a small button. */
@@ -72,12 +73,14 @@ async function setRunning(running: boolean): Promise<void> {
     <span v-if="mode" class="meta" data-test="mode">{{ mode }}</span>
     <span v-if="time" class="meta time">{{ time }}</span>
     <template v-if="live.status && live.state === 'open'">
+      <SetpointDialog v-if="!compact" />
       <button
         v-if="live.status.running"
         type="button"
         class="btn"
         :class="{ sm: compact }"
         :disabled="busy"
+        data-test="stop-control"
         @click="confirming = true"
       >
         <Pause aria-hidden="true" />
@@ -89,6 +92,7 @@ async function setRunning(running: boolean): Promise<void> {
         class="btn primary"
         :class="{ sm: compact }"
         :disabled="busy"
+        data-test="start-control"
         @click="setRunning(true)"
       >
         <Play aria-hidden="true" />

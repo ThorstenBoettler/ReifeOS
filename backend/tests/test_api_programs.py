@@ -195,11 +195,52 @@ async def test_no_start_without_climate_settings(db: Database) -> None:
     assert response.json()["detail"].startswith("Ohne Regelungseinstellungen läuft kein Programm")
 
 
-async def test_a_run_keeps_its_phases_when_the_program_changes(api: CabinetApi) -> None:
+async def test_the_run_follows_its_changed_program(api: CabinetApi) -> None:
+    """Step 4.5: the editor changes the program that runs."""
     program = await create(api)
+    runner = api.cabinet.program
+    assert runner is not None
+    await api.client.post("/api/program-run", json={"program_id": program["id"], "phase": 2})
+    await runner.step()
+    runner._wake.clear()
+
+    phases = [dict(phase) for phase in SALAMI["phases"]]
+    phases[1]["temperature"] = 12
+    phases.append({"duration_hours": 48, "humidity": 70})
+    response = await api.client.put(
+        f"/api/programs/{program['id']}", json={**SALAMI, "phases": phases}
+    )
+    assert response.status_code == 200, response.text
+    assert runner._wake.is_set()  # the service takes it right away
+    run = (await api.client.get("/api/program-run")).json()
+    assert len(run["phases"]) == 4
+    assert run["phases"][1]["temperature"] == 12
+    await runner.step()
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_temperature == 12
+    (changed,) = await api.events("program_changed")
+    assert "Phase 2 von 4 gilt sofort" in changed.message
+
+    # it runs in phase 2: it needs at least two phases
+    response = await api.client.put(
+        f"/api/programs/{program['id']}", json={**SALAMI, "phases": phases[:1]}
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "„Salami“ läuft gerade in Phase 2. Solange es läuft, braucht es mindestens 2 Phasen."
+    )
+    assert len((await api.client.get(f"/api/programs/{program['id']}")).json()["phases"]) == 4
+
+
+async def test_a_run_keeps_its_phases_when_another_program_changes_or_its_own_goes(
+    api: CabinetApi,
+) -> None:
+    program = await create(api)
+    other = await create(api, {**SALAMI, "name": "Coppa"})
     await api.client.post("/api/program-run", json={"program_id": program["id"]})
     await api.client.put(
-        f"/api/programs/{program['id']}", json={**SALAMI, "phases": [{"duration_hours": 1}]}
+        f"/api/programs/{other['id']}",
+        json={**SALAMI, "name": "Coppa", "phases": [{"duration_hours": 1}]},
     )
     assert len((await api.client.get("/api/program-run")).json()["phases"]) == 3
     assert (await api.client.delete(f"/api/programs/{program['id']}")).status_code == 204
