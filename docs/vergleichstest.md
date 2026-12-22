@@ -67,23 +67,31 @@ Wie empfindlich das ist, zeigt ein Gegenversuch mit Thorstens Kopie: Mit einem u
 0,1 K falschen Schaltpunkt der Kühlung meldet der Vergleich in zehn Tagen 16 nicht
 erklärte Abweichungen, mit 0,3 K sind es 321.
 
-## Ergebnis mit Thorstens Schrank (22.12.2026)
+## Ergebnis mit Thorstens Schrank (Freigabe 1, 22.12.2026)
 
-Kopie vom 21.12.2026, Pi-Ager 4.0.0 build 0220 bookworm. Zeitraum 26.10.2026 16:20 bis
-21.12.2026 00:56 (55 Tage 8 h, 66.490 Messwerte, keine Lücke). Einstellungen: Kühlen auf
-7,0 °C, Kühlung ein ab 8,0 °C und aus bei 7,0 °C, danach mindestens 60 s aus; Abtauen
-alle 6 h bis 11,0 °C mit Umluft; Umluft immer an, Abluft aus, UV-Licht pausiert.
+Abnahmelauf mit einer frischen Kopie vom 22.12.2026, Pi-Ager 4.0.0 build 0220 bookworm.
+Zeitraum 26.10.2026 17:20 bis 22.12.2026 02:13 (56 Tage 8 h, 67.706 Messwerte).
+Einstellungen: Kühlen auf 7,0 °C, Kühlung ein ab 8,0 °C und aus bei 7,0 °C, danach
+mindestens 60 s aus; Abtauen alle 6 h bis 11,0 °C mit Umluft; Umluft immer an, Abluft aus,
+UV-Licht pausiert. Alle Zeiten hier sind deutsche Zeit, wie sie das Werkzeug ausgibt.
 
 | Relais      | Schaltungen Pi-Ager | Schaltungen ReifeOS | gleicher Zustand | Abweichungen |
 | ----------- | ------------------: | ------------------: | ---------------: | -----------: |
-| Kühlung     |               2.021 |               2.024 |           99,1 % |          163 |
-| Heizung     |                 442 |                 442 |           99,4 % |          156 |
+| Kühlung     |               2.068 |               2.071 |           99,1 % |          165 |
+| Heizung     |                 450 |                 450 |           99,4 % |          158 |
 | Befeuchter  |                   0 |                   0 |          100,0 % |            0 |
 | Entfeuchter |                   0 |                   0 |          100,0 % |            0 |
 | Umluft      |                   0 |                   0 |          100,0 % |            0 |
 | Abluft      |                   0 |                   0 |          100,0 % |            0 |
 
-Alle 163 Abweichungen sind durch das Messraster erklärt, keine ist offen:
+Alle 165 Abweichungen sind durch das Messraster erklärt, keine ist offen: 158 Enden
+eines Abtauens, 6-mal das Einschalten und 1-mal das Ausschalten der Kühlung. Daneben
+schalten Kühlung und Heizung 1.754-mal zeitversetzt, im Mittel um 9 bis 22 s, höchstens
+um 78 s.
+
+Die einzelnen Fälle sind mit der Kopie vom 21.12.2026 untersucht (bis 21.12.2026 01:56,
+66.490 Messwerte, keine Lücke, 221 Abtauvorgänge). Dort waren es 163 Abweichungen, zwei
+Abtau-Enden weniger als im Abnahmelauf:
 
 - **156-mal das Ende eines Abtauens.** Gegen Ende steigt die Temperatur nur noch um
   etwa 0,01 K je Messung. Pi-Ager hat 11,00 °C zwischen zwei Aufzeichnungen gemessen,
@@ -92,13 +100,12 @@ Alle 163 Abweichungen sind durch das Messraster erklärt, keine ist offen:
   höchstens einen Messwert später.
 - **6-mal das Einschalten der Kühlung** bei 7,96 bis 7,98 °C in der Aufzeichnung, Pi-Ager
   hat dazwischen 8,00 °C gesehen.
-- **1-mal das Ausschalten der Kühlung** am 19.11.2026 um 10:12: Pi-Ager hat 7,00 °C
+- **1-mal das Ausschalten der Kühlung** am 19.11.2026 um 11:12: Pi-Ager hat 7,00 °C
   gemessen, sechs Sekunden nach einer Aufzeichnung von 7,03 °C. Im selben Moment ging
   die Tür auf (das Licht ging an), die nächste Aufzeichnung zeigt 7,60 °C.
 
-Daneben schalten Kühlung und Heizung 1.717-mal zeitversetzt, im Mittel um 9 bis 22 s,
-höchstens um 78 s. Das Abtauen beginnt in ReifeOS über die ganzen acht Wochen meist einen
-Durchlauf (6 s) nach Pi-Ager, höchstens 18 s, ohne zu wandern.
+Das Abtauen beginnt in ReifeOS über die ganzen acht Wochen meist einen Durchlauf (6 s)
+nach Pi-Ager, höchstens 18 s, ohne zu wandern.
 
 ## Behoben: Pi-Ager rechnet in ganzen Sekunden
 
