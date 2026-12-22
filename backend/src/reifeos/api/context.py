@@ -12,6 +12,7 @@ from reifeos.config import ApiSettings
 from reifeos.core.events import EventLog
 from reifeos.db import Database
 from reifeos.firmware import DisplayFirmware
+from reifeos.hardware import Camera
 from reifeos.helper.client import HelperClient
 
 FREE_FAILURES = 5
@@ -106,6 +107,8 @@ class ApiContext:
     backup: Backup | None = None
     firmware: DisplayFirmware | None = None
     """New firmware for the Nextion display (step 3.5); ``None`` without one."""
+    camera: Camera | None = None
+    """The webcam (step 3.6); ``None`` without one."""
 
     @property
     def session_s(self) -> int:

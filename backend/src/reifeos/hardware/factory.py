@@ -26,6 +26,7 @@ from reifeos.hardware.simulator import (
     build_simulated_hardware,
 )
 from reifeos.hardware.simulator_control import CONTROL_FILENAME
+from reifeos.hardware.webcam import V4l2Camera
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +97,8 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
     )
     if sim.real_display:
         hardware = dataclasses.replace(hardware, display=nextion_display(settings))
+    if sim.real_camera:
+        hardware = dataclasses.replace(hardware, camera=webcam(settings))
     if sim.real_mithermometer:
         thermometer = mithermometer(settings)
         hardware = dataclasses.replace(
@@ -120,6 +123,12 @@ def nextion_display(settings: Settings) -> Display:
 
     hw = settings.hardware
     return NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
+
+
+def webcam(settings: Settings) -> V4l2Camera:
+    """The USB webcam of ``[hardware] camera_device``; opened only for each picture."""
+    hw = settings.hardware
+    return V4l2Camera(hw.camera_device, hw.camera_width, hw.camera_height)
 
 
 def mithermometer(settings: Settings) -> MiThermometer:
@@ -189,6 +198,7 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
         meat_probes=meat_probes,
         scales=tuple(scales),
         display=nextion_display(settings) if hw.display else None,
+        camera=webcam(settings) if hw.camera else None,
         current_sensor=current_sensor,
         inputs=gpio.open_gpio_inputs(),
         buzzer=gpio.open_gpio_buzzer(),

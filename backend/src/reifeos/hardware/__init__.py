@@ -5,6 +5,7 @@ from reifeos.hardware.factory import create_hardware
 from reifeos.hardware.interfaces import (
     Buzzer,
     Camera,
+    CameraError,
     ClimateReading,
     ClimateSensor,
     CurrentSensor,
@@ -25,6 +26,7 @@ from reifeos.hardware.interfaces import (
 __all__ = [
     "Buzzer",
     "Camera",
+    "CameraError",
     "ClimateReading",
     "ClimateSensor",
     "CurrentSensor",

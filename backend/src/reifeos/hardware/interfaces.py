@@ -9,7 +9,8 @@ The core only talks to these protocols. There are two implementations:
   over Bluetooth, :mod:`reifeos.hardware.mithermometer`, meat
   probes and current sensor in :mod:`reifeos.hardware.mcp3204`, scales in
   :mod:`reifeos.hardware.hx711`, the display in :mod:`reifeos.display` with
-  :mod:`reifeos.hardware.nextion`; the camera follows in step 3.6.
+  :mod:`reifeos.hardware.nextion`, the webcam in :mod:`reifeos.hardware.webcam` with
+  :mod:`reifeos.hardware.v4l2`.
 
 All methods are ``async``: real drivers do blocking I/O (I2C, SPI, HX711 bit-banging)
 and run it in a worker thread, so the event loop never stalls. Switching a GPIO line is
@@ -32,6 +33,10 @@ class SensorError(Exception):
 
 class HardwareUnavailableError(RuntimeError):
     """The configured hardware cannot be used (not on a Pi, missing device, no access)."""
+
+
+class CameraError(Exception):
+    """The webcam gave no picture (the text is for people, in German)."""
 
 
 class Relay(StrEnum):
@@ -191,7 +196,7 @@ class Display(Protocol):
 
 class Camera(Protocol):
     async def snapshot(self) -> bytes:
-        """A current picture as JPEG."""
+        """A current picture as JPEG; raises :class:`CameraError`."""
         ...
 
 

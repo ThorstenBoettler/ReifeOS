@@ -9,6 +9,7 @@ from reifeos.api import (
     auth,
     backup,
     calibrations,
+    camera,
     display,
     history,
     live,
@@ -70,6 +71,7 @@ def create_app(context: ApiContext) -> FastAPI:
         network,
         backup,
         display,
+        camera,
     ):
         protected.include_router(module.router)
     protected.include_router(live.view_router)

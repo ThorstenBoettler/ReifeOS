@@ -37,6 +37,7 @@ from types import MappingProxyType
 
 from reifeos.config import CompressorFault
 from reifeos.hardware.interfaces import (
+    CameraError,
     ClimateReading,
     DisplayCabinet,
     DisplayValues,
@@ -398,7 +399,10 @@ class SimCamera:
         self._cabinet = cabinet
 
     async def snapshot(self) -> bytes:
-        self._cabinet.check("camera")
+        try:
+            self._cabinet.check("camera")
+        except SensorError as exc:
+            raise CameraError("Die simulierte Webcam ist ausgefallen.") from exc
         return (resources.files("reifeos.hardware") / "simulator_camera.jpg").read_bytes()
 
 

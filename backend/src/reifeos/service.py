@@ -28,7 +28,7 @@ from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
 from reifeos.db import Database, auth, calibrations, history
 from reifeos.firmware import DisplayFirmware, FirmwareTarget
-from reifeos.hardware import create_hardware
+from reifeos.hardware import Camera, create_hardware
 from reifeos.helper.client import HelperClient
 from reifeos.notify.channels import Channels
 from reifeos.notify.credentials import CredentialsError, CredentialStore
@@ -166,7 +166,9 @@ async def run(
                     if isinstance(display, FirmwareTarget)
                     else None
                 )
-                await _add_api(cabinet, db, events, settings, helper, backup, firmware)
+                await _add_api(
+                    cabinet, db, events, settings, helper, backup, firmware, hardware.camera
+                )
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
             problems = (
@@ -248,6 +250,7 @@ async def _add_api(
     helper: HelperClient,
     backup: Backup,
     firmware: DisplayFirmware | None,
+    camera: Camera | None = None,
 ) -> None:
     context = ApiContext(
         db=db,
@@ -260,6 +263,7 @@ async def _add_api(
         helper=helper,
         backup=backup,
         firmware=firmware,
+        camera=camera,
     )
     server = ApiServer(create_app(context), settings.api, events)
     cabinet.core.add_task(TaskSpec("api", server.run))

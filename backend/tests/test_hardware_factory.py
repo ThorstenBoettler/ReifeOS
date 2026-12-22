@@ -23,7 +23,8 @@ from reifeos.hardware.factory import (
 from reifeos.hardware.gpio import GpioBuzzer, GpioInputs, GpioRelayBoard
 from reifeos.hardware.interfaces import InputReading
 from reifeos.hardware.mithermometer import MiThermometer
-from reifeos.hardware.simulator import SimClimateSensor
+from reifeos.hardware.simulator import SimCamera, SimClimateSensor
+from reifeos.hardware.webcam import V4l2Camera
 
 
 class Lines:
@@ -211,6 +212,39 @@ def test_pi_hardware_with_display(opened: list[bool]) -> None:
     assert isinstance(hardware.display, NextionDisplay)
     assert (hardware.display.port, hardware.display.baudrate) == ("/dev/ttyAMA0", 115200)
     assert hardware.display.version
+
+
+def test_pi_hardware_with_webcam(opened: list[bool]) -> None:
+    hardware = create_hardware(pi(camera=True))
+    assert isinstance(hardware.camera, V4l2Camera)
+    assert (hardware.camera.device, hardware.camera.width, hardware.camera.height) == (
+        None,
+        640,
+        480,
+    )
+    camera = create_hardware(
+        pi(camera=True, camera_device="/dev/video2", camera_width=1280, camera_height=720)
+    ).camera
+    assert isinstance(camera, V4l2Camera)
+    assert (camera.device, camera.width, camera.height) == ("/dev/video2", 1280, 720)
+
+
+def test_simulator_with_the_real_webcam(tmp_path: Path) -> None:
+    simulated, _ = create_simulator(Settings(data_dir=tmp_path))
+    assert simulated.camera is None
+    simulated, _ = create_simulator(
+        Settings(data_dir=tmp_path, hardware=HardwareSettings(camera=True))
+    )
+    assert isinstance(simulated.camera, SimCamera)
+    settings = Settings(
+        data_dir=tmp_path,
+        hardware=HardwareSettings(camera_device="/dev/video0"),
+        simulator=SimulatorSettings(real_camera=True),
+    )
+    hardware, _ = create_simulator(settings)
+    assert isinstance(hardware.camera, V4l2Camera)
+    assert hardware.camera.device == "/dev/video0"
+    assert isinstance(hardware.climate, SimClimateSensor)  # the rest stays simulated
 
 
 def test_simulator_on_the_real_display(tmp_path: Path) -> None:

@@ -1598,3 +1598,75 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 Nach 3.4 waren es 69 MB. Der Dienst selbst wächst kaum; der Helfer läuft nur bei Bedarf
 und braucht dann etwa 20 MB, die er nach einer Minute wieder freigibt. Die Zahl bitte
 mitschicken.
+
+## 3.6 Webcam
+
+Fertig ist der Schritt, wenn sich ein aktuelles Bild über die API abrufen lässt. Am
+Test-Pi geht das vorerst nur mit dem Bild des Simulators: Die Webcam hat einen
+Micro-USB-Stecker für den Zero 2 W, der Pi 4 hat nur USB-A-Buchsen. Mit der echten Webcam
+prüfen wir es beim Testlauf am Zero 2 W in Phase 4, oder früher mit einem Adapter von
+USB-A-Stecker auf Micro-USB-Buchse. Wie ReifeOS mit der Webcam spricht, prüfen bis dahin
+die automatischen Tests an einer nachgebildeten Webcam.
+
+### Aufspielen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+ssh pi@reifeos-test.local 'id reifeos'
+```
+
+`install.sh` nimmt den Dienstbenutzer in die Gruppe `video` auf; `id reifeos` zeigt sie
+mit an.
+
+### Ohne Webcam
+
+```sh
+ssh pi@reifeos-test.local 'reifeos camera --list'
+```
+
+Erwartet: Die Videogeräte des Pi 4 selbst (`bcm2835-codec`, `bcm2835-isp` und so weiter)
+mit „kein JPEG“ oder „keine Bilder“, aber keins mit „JPEG, geeignet“. `reifeos camera`
+ohne `--list` sagt dann „Kein Bild: Keine Webcam mit JPEG-Bildern unter …“. Ist noch
+`camera = false` eingestellt, antwortet `GET /api/camera` (unter „Webcam“ in
+`http://reifeos-test.local:8080/api/docs`, vorher anmelden) mit 503 „Es ist keine Webcam
+eingerichtet.“
+
+### Bild des Simulators
+
+In `/etc/reifeos/reifeos.toml` unter `[hardware]`:
+
+```toml
+camera = true
+```
+
+```sh
+ssh pi@reifeos-test.local 'sudo systemctl restart reifeos'
+```
+
+Dann im Browser, wenn du angemeldet bist: `http://reifeos-test.local:8080/api/camera`.
+Erwartet: das feste Bild des Simulators.
+
+### Mit der Webcam (später)
+
+Webcam anstecken, dann:
+
+```sh
+reifeos camera --list          # die Webcam mit "JPEG, geeignet"
+reifeos camera /tmp/bild.jpg   # "Bild von /dev/videoN: 640 x 480, ... kB in 1,0 s"
+```
+
+Am Test-Pi mit Simulator dazu unter `[simulator]` `real_camera = true` und den Dienst neu
+starten; am Zero 2 W mit `backend = "raspberry_pi"` reicht `camera = true`. Danach
+`http://<name-des-pi>.local:8080/api/camera` im Browser: ein frisches Bild, bei jedem
+Neuladen ein neues. Zieht man die Webcam ab, kommt 502 mit „Keine Webcam …“ oder „… ist
+nicht mehr da (abgezogen?)“, nach dem Anstecken geht es ohne Neustart wieder.
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Nach 3.5 waren es 62 MB. Die Webcam kostet den Dienst fast nichts: Sie läuft nur, während
+ein Bild aufgenommen wird, und das Bild wird nicht umgerechnet. Die Zahl bitte mitschicken.
