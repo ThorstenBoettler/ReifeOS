@@ -109,13 +109,18 @@ test('hardware: change the parts, ReifeOS restarts (helper as a stand-in)', asyn
   })
   await page.route('**/api/system/hardware/change', (route) =>
     route.fulfill(
-      json({ ok: true, message: 'ReifeOS läuft mit den neuen Teilen.', keys: ['scales'], at: 1 }),
+      json({
+        ok: true,
+        message: 'ReifeOS läuft mit den neuen Komponenten.',
+        keys: ['scales'],
+        at: 1,
+      }),
     ),
   )
 
   await page.goto('/settings/hardware')
   await page.getByRole('button', { name: 'Ändern' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Teile im Schrank ändern' })
+  const dialog = page.getByRole('dialog', { name: 'Verbaute Komponenten ändern' })
   await dialog.getByRole('combobox', { name: 'Fleischfühler' }).selectOption('2')
   await dialog.getByRole('switch', { name: 'Stromsensor am Kompressor' }).click()
   await dialog.getByRole('combobox', { name: 'Art des Außensensors' }).selectOption('mithermometer')
@@ -125,7 +130,7 @@ test('hardware: change the parts, ReifeOS restarts (helper as a stand-in)', asyn
   await dialog.getByRole('button', { name: 'Speichern und neu starten' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('[data-test=parts-restarting]')).toBeVisible()
-  await expect(page.getByText('ReifeOS läuft mit den neuen Teilen.')).toBeVisible({
+  await expect(page.getByText('ReifeOS läuft mit den neuen Komponenten.')).toBeVisible({
     timeout: 10_000,
   })
   expect(sent).toMatchObject({
@@ -142,7 +147,7 @@ test('hardware: without /etc/reifeos/reifeos.toml the parts stay in the file', a
   const problems = complaints(page)
   await page.goto('/settings/hardware')
   await page.getByRole('button', { name: 'Ändern' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Teile im Schrank ändern' })
+  const dialog = page.getByRole('dialog', { name: 'Verbaute Komponenten ändern' })
   await dialog.getByRole('combobox', { name: 'Waagen' }).selectOption('1')
   await dialog.getByRole('button', { name: 'Speichern und neu starten' }).click()
   await expect(dialog.getByRole('alert')).toContainText('/etc/reifeos/reifeos.toml')

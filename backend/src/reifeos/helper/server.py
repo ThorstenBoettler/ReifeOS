@@ -317,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reifeos-helper",
         description=(
-            "ReifeOS-Systemhelfer: WLAN, Hotspot, Uhr, Neustart, Backup, Teile im Schrank, "
+            "ReifeOS-Systemhelfer: WLAN, Hotspot, Uhr, Neustart, Backup, verbaute Komponenten, "
             "Protokoll (läuft als root)."
         ),
     )

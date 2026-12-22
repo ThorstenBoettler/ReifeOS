@@ -126,6 +126,18 @@ describe('the page "Benachrichtigungen"', () => {
     expect(row.get('[role=alert]').text()).toBe('Mailserver nicht erreichbar: Connection refused')
   })
 
+  it.each(['email', 'pushover', 'telegram', 'openwa', 'mqtt'])(
+    'opens the dialog to set up %s',
+    async (channel) => {
+      await open()
+      await app.get(`[data-test=edit-${channel}]`).trigger('click')
+      await flushPromises()
+      const form = document.querySelector(`[data-test=channel-dialog-${channel}]`)
+      expect(form, 'the button did nothing').not.toBeNull()
+      expect(plain(form?.textContent)).toContain('einrichten')
+    },
+  )
+
   it('keeps the stored password when its box stays empty', async () => {
     channels.email = {
       host: 'smtp.example.org',

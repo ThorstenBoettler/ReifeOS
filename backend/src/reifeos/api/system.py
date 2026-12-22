@@ -115,17 +115,17 @@ class HardwareChangeResult(BaseModel):
 @router.put(
     "/hardware",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Teile im Schrank ändern; ReifeOS startet danach neu",
+    summary="Verbaute Komponenten ändern; ReifeOS startet danach neu",
     description=(
         "Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von "
         f"{DEFAULT_CONFIG_PATH} (die alte Datei bleibt als reifeos.toml.bak) und startet "
-        "den Dienst neu. Läuft er mit den neuen Teilen nicht an, gilt die alte Datei wieder; "
+        "den Dienst neu. Läuft er mit den neuen Komponenten nicht an, gilt die alte Datei wieder; "
         "das Ergebnis steht danach in GET /api/system/hardware/change."
     ),
     responses={
         **HELPER_RESPONSES,
         409: {"description": f"Der Dienst läuft nicht mit {DEFAULT_CONFIG_PATH}."},
-        422: {"description": "Die Teile passen so nicht zusammen, der Grund steht dabei."},
+        422: {"description": "Die Komponenten passen so nicht zusammen, der Grund steht dabei."},
     },
 )
 async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> HardwareChangeOut:
@@ -149,7 +149,7 @@ async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> Har
     await ctx.events.emit(
         "hardware_changed",
         "info",
-        f"Teile im Schrank geändert (im Browser): {', '.join(sorted(differs))}. "
+        f"Verbaute Komponenten geändert (im Browser): {', '.join(sorted(differs))}. "
         "ReifeOS startet neu.",
     )
     return HardwareChangeOut(restarting=True, in_s=float(answer["in_s"]))
@@ -157,7 +157,7 @@ async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> Har
 
 @router.get(
     "/hardware/change",
-    summary="Ergebnis der letzten Änderung der Teile seit dem Start des Pi",
+    summary="Ergebnis der letzten Änderung der Komponenten seit dem Start des Pi",
     responses=HELPER_RESPONSES,
 )
 async def get_hardware_change(helper: HelperDep) -> HardwareChangeResult | None:

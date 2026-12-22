@@ -285,7 +285,7 @@ Logo nötig).
 | `src/components/notifications/` | Kanäle, Ereignisse je Kanal, Tonfolgen                               |
 | `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Passwort, Neustart                   |
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
-| `src/components/hardware/`      | Teile im Schrank, Display-Firmware, Entwurf der Hardware-Seite       |
+| `src/components/hardware/`      | Verbaute Komponenten, Display-Firmware, Entwurf der Hardware-Seite   |
 | `src/components/events/`        | Ereignisliste, Protokoll, Dateien speichern                          |
 | `src/views/`                    | die Seiten, eine Datei je Seite                                      |
 | `src/styles/base.css`           | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |

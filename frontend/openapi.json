@@ -5828,7 +5828,7 @@
         ]
       },
       "put": {
-        "description": "Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von /etc/reifeos/reifeos.toml (die alte Datei bleibt als reifeos.toml.bak) und startet den Dienst neu. Läuft er mit den neuen Teilen nicht an, gilt die alte Datei wieder; das Ergebnis steht danach in GET /api/system/hardware/change.",
+        "description": "Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von /etc/reifeos/reifeos.toml (die alte Datei bleibt als reifeos.toml.bak) und startet den Dienst neu. Läuft er mit den neuen Komponenten nicht an, gilt die alte Datei wieder; das Ergebnis steht danach in GET /api/system/hardware/change.",
         "operationId": "put_hardware_api_system_hardware_put",
         "requestBody": {
           "content": {
@@ -5858,7 +5858,7 @@
             "description": "Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml."
           },
           "422": {
-            "description": "Die Teile passen so nicht zusammen, der Grund steht dabei."
+            "description": "Die Komponenten passen so nicht zusammen, der Grund steht dabei."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -5875,7 +5875,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Teile im Schrank ändern; ReifeOS startet danach neu",
+        "summary": "Verbaute Komponenten ändern; ReifeOS startet danach neu",
         "tags": [
           "System"
         ]
@@ -5921,7 +5921,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Ergebnis der letzten Änderung der Teile seit dem Start des Pi",
+        "summary": "Ergebnis der letzten Änderung der Komponenten seit dem Start des Pi",
         "tags": [
           "System"
         ]

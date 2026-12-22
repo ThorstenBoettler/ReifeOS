@@ -12,10 +12,15 @@ from reifeos.helper.protocol import HelperError
 logger = logging.getLogger(__name__)
 
 ENVIRONMENT: Final = {
-    "LC_ALL": "C",
+    "LC_ALL": "C.UTF-8",
     "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 }
-"""Programs run with English messages (the helper reads them) and a fixed search path."""
+"""Programs run with English messages (the helper reads them), a fixed search path and UTF-8.
+
+Plain ``C`` would keep the messages English too, but nmcli then writes each character
+outside ASCII as "?": a WLAN named with emojis showed up as "???????" and could not be
+chosen.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +54,7 @@ def run_program(args: Sequence[str], timeout: float = 30.0) -> Completed:
             list(args),
             capture_output=True,
             text=True,
+            encoding="utf-8",
             errors="replace",
             timeout=timeout,
             env=ENVIRONMENT,

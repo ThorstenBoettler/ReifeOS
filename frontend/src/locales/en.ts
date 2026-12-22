@@ -656,7 +656,7 @@ export default {
   },
   hardware: {
     parts: {
-      title: 'Parts in the cabinet',
+      title: 'Components installed in the cabinet',
       backend: 'Mode',
       backends: { simulator: 'Simulator', raspberry_pi: 'Raspberry Pi with real hardware' },
       sensor: 'Climate sensor',
@@ -672,9 +672,9 @@ export default {
       yes: 'yes',
       no: 'no',
       change: 'Change',
-      changeTitle: 'Change the parts in the cabinet',
+      changeTitle: 'Change the installed components',
       changeText:
-        'ReifeOS writes them into its configuration and restarts, which takes about half a minute. The control is off meanwhile. Should ReifeOS not start with the new parts, the old ones apply again.',
+        'ReifeOS writes them into its configuration and restarts, which takes about half a minute. The control is off meanwhile. Should ReifeOS not start with the new components, the old ones apply again.',
       saveRestart: 'Save and restart',
       address: 'I2C address',
       usual: 'usual',
@@ -758,7 +758,7 @@ export default {
     about: {
       email: "Your mail provider's outgoing server. Every recipient gets a mail of their own.",
       pushover: 'User key and API token are on pushover.net.',
-      telegram: "Your bot's token (from @BotFather) and the chat it writes to.",
+      telegram: "Your bot's token (from {'@'}BotFather) and the chat it writes to.",
       openwa: 'Your own OpenWA server, with the same details as in the ioBroker adapter.',
       mqtt: "A broker that gets all values and events, with Pi-Ager's topics.",
     },
@@ -818,7 +818,7 @@ export default {
         recipients: 'One address per line, at most 10.',
       },
       pushover: { user_key: '30 characters, top right on pushover.net.' },
-      telegram: { chat_id: 'A number (with a minus for groups) or @channelname.' },
+      telegram: { chat_id: "A number (with a minus for groups) or {'@'}channelname." },
       openwa: {
         session: 'ID or name of the session in OpenWA.',
         chat_id:

@@ -174,6 +174,15 @@ def test_scan_lists_each_network_once_strongest_first(network: Network, fake: Fa
     ]
 
 
+def test_a_wlan_named_with_emojis(network: Network, fake: FakeSystem, tmp_path: Path) -> None:
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout=" :🏡🍺🥃:64:6:WPA2\n")
+    assert [n["ssid"] for n in network.scan({}, []).result] == ["🏡🍺🥃"]
+    fake.on("nmcli", "--wait", "45", "connection", "up", "id", CLIENT_PROFILE)
+    network.connect({"ssid": "🏡🍺🥃", "password": "geheim123", "country": "DE"}, [])
+    text = (tmp_path / "nm" / "reifeos-wlan.nmconnection").read_text(encoding="utf-8")
+    assert "ssid=240;159;143;161;240;159;141;186;240;159;165;131;\n" in text
+
+
 def test_scan_takes_the_last_results_if_a_new_scan_is_refused(
     network: Network, fake: FakeSystem
 ) -> None:

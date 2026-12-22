@@ -657,7 +657,7 @@ export default {
   },
   hardware: {
     parts: {
-      title: 'Teile im Schrank',
+      title: 'Verbaute Komponenten im Reifeschrank',
       backend: 'Betrieb',
       backends: { simulator: 'Simulator', raspberry_pi: 'Raspberry Pi mit echter Hardware' },
       sensor: 'Klimasensor',
@@ -673,9 +673,9 @@ export default {
       yes: 'ja',
       no: 'nein',
       change: 'Ändern',
-      changeTitle: 'Teile im Schrank ändern',
+      changeTitle: 'Verbaute Komponenten ändern',
       changeText:
-        'ReifeOS schreibt sie in die Konfiguration und startet neu, das dauert etwa eine halbe Minute. So lange ist die Regelung aus. Läuft ReifeOS mit den neuen Teilen nicht an, gelten die alten wieder.',
+        'ReifeOS schreibt sie in die Konfiguration und startet neu, das dauert etwa eine halbe Minute. So lange ist die Regelung aus. Läuft ReifeOS mit den neuen Komponenten nicht an, gelten die alten wieder.',
       saveRestart: 'Speichern und neu starten',
       address: 'I2C-Adresse',
       usual: 'üblich',
@@ -760,7 +760,7 @@ export default {
       email:
         'Der Postausgangsserver deines Mail-Anbieters. Jeder Empfänger bekommt eine eigene Mail.',
       pushover: 'User Key und API-Token stehen auf pushover.net.',
-      telegram: 'Der Token deines Bots (von @BotFather) und der Chat, in den er schreibt.',
+      telegram: "Der Token deines Bots (von {'@'}BotFather) und der Chat, in den er schreibt.",
       openwa: 'Dein eigener OpenWA-Server, mit denselben Angaben wie im ioBroker-Adapter.',
       mqtt: 'Ein Broker, der alle Messwerte und Ereignisse bekommt, mit den Topics von Pi-Ager.',
     },
@@ -820,7 +820,7 @@ export default {
         recipients: 'Eine Adresse je Zeile, höchstens 10.',
       },
       pushover: { user_key: '30 Zeichen, auf pushover.net oben rechts.' },
-      telegram: { chat_id: 'Eine Zahl (bei Gruppen mit Minus davor) oder @kanalname.' },
+      telegram: { chat_id: "Eine Zahl (bei Gruppen mit Minus davor) oder {'@'}kanalname." },
       openwa: {
         session: 'ID oder Name der Session in OpenWA.',
         chat_id:

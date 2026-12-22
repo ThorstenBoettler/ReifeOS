@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 
 /** The Pi whose API the development server passes requests on to (`npm run dev`). */
 const api = process.env.REIFEOS_API ?? 'http://reifeos-test.local:8080'
@@ -49,6 +49,13 @@ export default defineConfig({
     target: 'es2022',
   },
   server: {
+    fs: {
+      // "Was ist neu" imports CHANGELOG.md from the main folder, outside this one
+      allow: [
+        searchForWorkspaceRoot(process.cwd()),
+        fileURLToPath(new URL('../CHANGELOG.md', import.meta.url)),
+      ],
+    },
     proxy: {
       '/api': {
         target: api,

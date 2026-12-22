@@ -275,7 +275,7 @@ class HardwareConfig:
         started = int(self.clock())
         done = self.run(["systemctl", "restart", SERVICE_UNIT], RESTART_TIMEOUT_S)
         if done.ok:
-            self._record(True, "ReifeOS läuft mit den neuen Teilen.", keys)
+            self._record(True, "ReifeOS läuft mit den neuen Komponenten.", keys)
             return
         reason = self._reason(started) or done.reason()
         if not reason.endswith((".", "!", "?")):
@@ -292,13 +292,15 @@ class HardwareConfig:
             return
         again = self.run(["systemctl", "restart", SERVICE_UNIT], RESTART_TIMEOUT_S)
         restored = (
-            "Die alten Teile gelten wieder."
+            "Die alten Komponenten gelten wieder."
             if again.ok
-            else "Auch mit den alten Teilen startet ReifeOS nicht, bitte auf dem Pi nachsehen: "
-            "journalctl -u reifeos"
+            else "Auch mit den alten Komponenten startet ReifeOS nicht, bitte auf dem Pi "
+            "nachsehen: journalctl -u reifeos"
         )
         self._record(
-            False, f"ReifeOS ist mit den neuen Teilen nicht angelaufen: {reason} {restored}", keys
+            False,
+            f"ReifeOS ist mit den neuen Komponenten nicht angelaufen: {reason} {restored}",
+            keys,
         )
 
     def _reason(self, since: int) -> str:
