@@ -28,12 +28,14 @@ from reifeos.display import (
     FIRMWARE_RESTART_S,
     LIGHT_TIMEOUT_S,
     RECONNECT_S,
+    DisplayPages,
     NextionDisplay,
     Page,
     PiSystem,
     number,
 )
-from reifeos.hardware import DisplayValues, Relay
+from reifeos.display_firmware import MARKER_VARIABLE
+from reifeos.hardware import DisplayOptions, DisplayValues, Relay
 from reifeos.hardware.nextion import (
     CommandTimeoutError,
     ConnectionFailedError,
@@ -79,6 +81,8 @@ class Recorder:
         self.info: DisplayInfo | None = DisplayInfo(9600, model=MODEL)
         self.on_event: EventHandler | None = None
         self.fail_connect = 0
+        self.theme = "steak"
+        """What Pi-Ager's firmware says where ReifeOS' own has its marker."""
         self.connected = asyncio.Event()
 
     async def connect(self) -> DisplayInfo:
@@ -93,7 +97,12 @@ class Recorder:
         self.log.append(("command", command))
         return True
 
+    async def change_baudrate(self, baudrate: int) -> None:
+        raise AssertionError("Pi-Ager's pages keep the speed")
+
     async def get(self, key: str) -> Value | bool | None:
+        if key == MARKER_VARIABLE:
+            return self.theme  # only ReifeOS asks for it
         self.log.append(("get", key))
         return self.answers.get(key, 0)
 
@@ -148,7 +157,7 @@ class FakeCabinet:
     async def program_running(self) -> bool:
         return self.world.program
 
-    async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+    async def save_setpoints(self, temperature: float, humidity: float, mode: int) -> bool:
         self.effects.append(("save", temperature, humidity, mode))
         self.world.values = dataclasses.replace(
             self.world.values,
@@ -157,6 +166,12 @@ class FakeCabinet:
             mode=mode,
         )
         return True
+
+    async def display_options(self) -> DisplayOptions:
+        raise AssertionError("only ReifeOS' own pages have options")
+
+    async def save_display_options(self, options: DisplayOptions) -> None:
+        raise AssertionError("only ReifeOS' own pages have options")
 
 
 class FakeSystem:
@@ -353,7 +368,7 @@ async def run_reifeos(world: World, steps: list[Step], end: float) -> Run:
                 change(world)
     await asyncio.sleep(start + end - asyncio.get_running_loop().time())
     count = len(log)
-    assert display.pages is not None
+    assert isinstance(display.pages, DisplayPages)
     theme = display.pages.theme
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -676,7 +691,7 @@ def test_setpoints_that_are_no_numbers_are_not_saved(virtual_time: VirtualTime) 
 
 def test_refused_setpoints_show_the_stored_ones(virtual_time: VirtualTime) -> None:
     class Refusing(FakeCabinet):
-        async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+        async def save_setpoints(self, temperature: float, humidity: float, mode: int) -> bool:
             return False
 
     world = World(answers={"n_temp_soll.val": 10, "n_hum_soll.val": 70, "n_mod.val": 1})
@@ -689,7 +704,7 @@ def test_refused_setpoints_show_the_stored_ones(virtual_time: VirtualTime) -> No
         )
         task = asyncio.create_task(display.run(Refusing(world, [])))
         await asyncio.sleep(1)
-        assert display.pages is not None
+        assert isinstance(display.pages, DisplayPages)
         display.pages.page = Page.CONTROL_FRIDGE
         await display.pages.touched(Touch(17, 8, 1))
         task.cancel()

@@ -9,7 +9,14 @@ from pathlib import Path
 import pytest
 
 from reifeos.config import CompressorFault, HardwareSettings, Settings, SimulatorSettings
-from reifeos.hardware import DisplayValues, InputReading, Relay, SensorError, create_hardware
+from reifeos.hardware import (
+    DisplayOptions,
+    DisplayValues,
+    InputReading,
+    Relay,
+    SensorError,
+    create_hardware,
+)
 from reifeos.hardware.factory import create_simulator
 from reifeos.hardware.simulator import (
     CabinetParameters,
@@ -185,8 +192,13 @@ async def test_meat_probes_scales_display_and_camera(cabinet: SimulatedCabinet) 
         async def program_running(self) -> bool:
             return False
 
-        async def save_setpoints(self, temperature: int, humidity: int, mode: int) -> bool:
+        async def save_setpoints(self, temperature: float, humidity: float, mode: int) -> bool:
             return False
+
+        async def display_options(self) -> DisplayOptions:
+            return DisplayOptions()
+
+        async def save_display_options(self, options: DisplayOptions) -> None: ...
 
     task = asyncio.create_task(hardware.display.run(Cabinet()))
     await asyncio.sleep(0)

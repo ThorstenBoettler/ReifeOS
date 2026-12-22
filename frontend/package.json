@@ -16,6 +16,7 @@
     "format": "prettier --write . && eslint --fix .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "display": "node scripts/display-sheets.mjs",
     "api": "uv run --project ../backend python -m reifeos.api.openapi > openapi.json && npm run api:types",
     "api:types": "openapi-typescript openapi.json --output src/api/schema.d.ts"
   },

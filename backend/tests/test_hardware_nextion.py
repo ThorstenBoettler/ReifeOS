@@ -73,6 +73,8 @@ class FakeNextion:
     unsupported: set[int] = field(default_factory=set)
     plain_connect: bool = True
     """Answers ``connect``; without it only the broadcast ``connect``."""
+    keeps_speed: bool = False
+    """Ignores ``baud=...``."""
     chunks: random.Random | None = None
     """Splits what it sends into random pieces."""
     bkcmd: int = 2
@@ -163,6 +165,10 @@ class FakeNextion:
                 return b"\x01" + EOL if self.bkcmd in (1, 3) else None
             if key == "sleep":
                 self.sleep = int(value)
+            elif key == "baud":
+                if not self.keeps_speed:
+                    self.baudrate = int(value)
+                return None  # comes at the new speed, before the port is open again
             else:
                 self.values[key] = value[1:-1] if value.startswith('"') else int(value)
             return ok
@@ -509,6 +515,32 @@ def test_an_unplugged_display_gives_a_timeout(virtual_time: VirtualTime) -> None
     steps: list[Step] = [("connect",), ("do", unplug), ("command", "page 2")]
     session, _ = compare(virtual_time, FakeNextion, steps)
     assert session.results[-1][:2] == ("error", "CommandTimeoutError")
+
+
+@pytest.mark.parametrize("keeps_speed", [False, True])
+def test_change_baudrate(virtual_time: VirtualTime, keeps_speed: bool) -> None:
+    device = FakeNextion(keeps_speed=keeps_speed)
+
+    async def run() -> None:
+        client = NextionClient(
+            "/dev/serial0", 9600, open_port=lambda path, baud, data: FakePort(device, baud, data)
+        )
+        await client.change_baudrate(115200)  # nothing to change without a connection
+        assert device.log == []
+        await client.connect()
+        await client.change_baudrate(115200)
+        # a display that does not follow is found again at its old speed
+        assert client.baudrate == device.baudrate == (9600 if keeps_speed else 115200)
+        assert await client.command("page 16") is True
+        before = len(device.log)
+        if not keeps_speed:
+            await client.change_baudrate(115200)
+            assert len(device.log) == before
+        with pytest.raises(ValueError, match="Baudrate 1234"):
+            await client.change_baudrate(1234)
+        client.shutdown()
+
+    virtual_time.run(run())
 
 
 # --- events and packets -------------------------------------------------------------------

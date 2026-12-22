@@ -456,14 +456,16 @@ Alarm einmal aus. Bewusst anders als bei Pi-Ager:
 
 ## Display, Start/Stopp und Licht-Taste
 
-Seit Schritt 2.10 spricht der Dienst mit Pi-Agers Nextion-Touch-Display, mit dessen
-vorhandener Firmware: dieselben Seiten, dieselben Tasten. Es hängt an der UART des Pi
+Seit Schritt 2.10 spricht der Dienst mit Pi-Agers Nextion-Touch-Display. Was es zeigt,
+hängt von der Firmware im Display ab: Mit Pi-Agers Firmware sind es dieselben Seiten und
+Tasten wie bei Pi-Ager (dieser Abschnitt), mit der von ReifeOS die eigenen Seiten (nächster
+Abschnitt). Es hängt an der UART des Pi
 (`display_port`, Standard `/dev/serial0`: GPIO 14 an RX des Displays, GPIO 15 an TX) und
 braucht 5 V. Eingeschaltet wird es mit `display = true` unter `[hardware]`. Der Dienst
 sucht es zuerst mit `display_baudrate` (Standard 9600), dann wie Pi-Ager auf allen
 anderen Geschwindigkeiten. Fehlt es beim Start, versucht er es jede Minute wieder.
 
-Das Display zeigt wie bei Pi-Ager die Mittelwerte von Temperatur und Feuchte (Pi-Agers
+Mit Pi-Agers Firmware zeigt das Display wie bei Pi-Ager die Mittelwerte von Temperatur und Feuchte (Pi-Agers
 `temperature_avg`, 40 Minuten), Sollwerte, Betriebsart, Relais, den zweiten Sensor,
 Fleischfühler, Waagen, Modell, Version, WLAN und IP-Adresse, alle 3 Sekunden neu. Nach
 60 Sekunden ohne Berührung schläft es. Die Tasten:
@@ -516,7 +518,49 @@ Berührungen. Bewusst anders als bei Pi-Ager:
 - Angehalten misst und speichert der Dienst weiter, und die Mittelwerte laufen mit;
   Pi-Ager misst angehalten gar nicht. Das Display zeigt dann wie bei Pi-Ager `--.-` für
   Temperatur und Feuchte.
-- Die Firmware des Displays spielt ReifeOS noch nicht auf, das kommt mit Schritt 3.5.
+
+### Eigene Seiten von ReifeOS
+
+Ein Nextion-Display führt nur aus, was in seiner Firmware (`.tft`) steht, und das Programm,
+das solche Dateien baut, gibt es nur für Windows. ReifeOS kommt ohne aus: Es nimmt Pi-Agers
+`pi-ager.tft`, tauscht darin zwei große, unbenutzte Bilder gegen fünf eigene mit allen
+Buchstaben, Symbolen und Tasten (`display_data/`), dazu Startbild und Starttext, und rechnet
+die Prüfsummen neu (`display_firmware.py`, das Format steht dort). Alles andere bleibt, auch
+Pi-Agers Seiten: Das Display geht mit dieser Datei weiter an einem Pi-Ager. Das klappt für
+die Modelle mit K (Enhanced) und T (Basic) im Namen; bei F (Discovery) sind die Bilder
+gepackt, da bleibt es bei Pi-Agers Seiten.
+
+Auf dem Display ist dann nur eine leere Seite zu sehen, und den Rest macht der Dienst:
+
+- Er zeichnet mit zwei Befehlen, `fill` (Rechteck) und `xpic` (Stück aus einem Bild), und
+  schickt nur, was sich geändert hat (`display_canvas.py`). Das Aussehen steckt damit in
+  ReifeOS und ändert sich mit einem Update, ohne neue Firmware.
+- Er bekommt gemeldet, wo jemand hintippt (`sendxy`), und entscheidet, was das heißt
+  (`display_pages.py`).
+- Er schaltet das Display dunkel (`dim`). Die erste Berührung macht es nur wieder hell.
+- Er stellt auf 115200 Baud, dieselbe Geschwindigkeit wie beim Aufspielen. Eine Seite
+  braucht etwa 100 Befehle.
+
+Ob die Firmware von ReifeOS ist, erkennt der Dienst an einem Text darin
+(`values.theme.txt`). Passt die Version der Bilder nicht zum Dienst, zeigt er Pi-Agers
+Seiten und die Oberfläche bittet, neu aufzuspielen.
+
+| Seite | Inhalt |
+| --- | --- |
+| Start | Temperatur und Feuchte groß, Sollwerte, Relais, Programm mit Tag und Fortschritt; angehalten steht das statt des Programms da |
+| Werte | Waagen, Kerntemperaturen, Raum, absolute Feuchte; mehr als fünf Zeilen auf weiteren Schirmen |
+| Regelung | Sollwerte und Betriebsart mit „Speichern“ (nicht, solange ein Programm läuft), Anhalten mit Rückfrage und Starten |
+| Mehr | Adresse der Oberfläche mit QR-Code, WLAN, Version, Helligkeit, wann es dunkel wird |
+
+Die Licht-Taste ist überall und wirkt wie bei Pi-Ager. Ein Problem (Klimasensor antwortet
+nicht, zu warm, zu kalt, Stromausfall) deckt die Seite rot zu und macht das Display hell, bis
+es bestätigt oder vorbei ist; danach bleibt es als rote Zeile auf der Startseite.
+
+Die Tests zeichnen alle Seiten auf einem nachgebildeten Display (`tests/nextion_screen.py`)
+und prüfen, dass nach jeder Änderung genau das zu sehen ist, was ein Neuzeichnen ergäbe. Die
+Umwandlung ist mit Pi-Agers Dateien für NX3224K024, K028, T024 und T028 geprüft: Die
+nachgerechneten Prüfsummen der Originale stimmen. Die Dateien selbst liegen nicht im Repo,
+sie enthalten das Programm von Nextion.
 
 ## Webcam
 
@@ -883,7 +927,9 @@ neuesten, die passen, mit `truncated: true`.
 **Display-Firmware** braucht keinen Helfer: Der Dienst besitzt die serielle Schnittstelle
 ohnehin. `PUT /api/display/firmware` nimmt die Datei als Inhalt der Anfrage, eine `.tft` für
 das Modell des Displays oder eine `.zip` mit genau einer `.tft` wie Pi-Agers `pi-ager.zip`
-(höchstens 16 MB; Pi-Agers Dateien liegen unter `var/www/nextion/<Modell>/`). Die
+(höchstens 16 MB; Pi-Agers Dateien liegen unter `var/www/nextion/<Modell>/`). Mit
+`?look=reifeos` baut der Dienst vorher das Aussehen von ReifeOS ein, ohne geht die Datei
+unverändert aufs Display. Unter `look` steht, wessen Seiten es gerade zeigt. Die
 Übertragung ist die von Pi-Ager (`whmi-wri`, 115200 Baud, 4096 Bytes je Bestätigung); die
 Seiten des Displays warten so lange, danach sucht der Dienst das Display wieder und zeigt
 die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
@@ -986,7 +1032,9 @@ mitschickt.
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`), die USB-Webcam über V4L2 (`v4l2.py`, `webcam.py`) |
 | `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
-| `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
+| `display.py` | Display: Verbindung, welche Seiten zur Firmware passen; Seiten und Tasten wie Pi-Ager |
+| `display_pages.py` | eigene Seiten auf dem Display; `display_canvas.py` zeichnet sie, `qr.py` den QR-Code |
+| `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |
 | `firmware.py` | Display-Firmware aus dem Browser annehmen und aufspielen |

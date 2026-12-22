@@ -3,17 +3,19 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
 from reifeos.api.auth import Context
 from reifeos.api.common import RESPONSES, problem
+from reifeos.display_firmware import Look
 from reifeos.firmware import (
     MAX_BYTES,
     DisplayFirmware,
     FirmwareError,
     FirmwareTooLargeError,
+    NewLook,
     too_large,
 )
 
@@ -46,6 +48,9 @@ class FirmwareOut(BaseModel):
     """As the display reports it, e.g. ``NX3224T024_011R``."""
     firmware: str | None
     """The display's own firmware number from the start of the connection."""
+    look: Look | None
+    """Whose pages the display shows: ReifeOS' own ones, or Pi-Ager's, because its firmware
+    is Pi-Ager's or from another ReifeOS version (``outdated``)."""
     running: bool
     sent: int
     """Bytes the display confirmed so far."""
@@ -56,11 +61,13 @@ class FirmwareOut(BaseModel):
 
 def _out(firmware: DisplayFirmware) -> FirmwareOut:
     info = firmware.target.info
+    look = firmware.target.look
     last = firmware.last
     return FirmwareOut(
         connected=firmware.target.connected,
         model=info.model or None if info is not None else None,
         firmware=info.firmware or None if info is not None else None,
+        look=look,
         running=firmware.running,
         sent=firmware.sent,
         total=firmware.total,
@@ -84,12 +91,18 @@ async def get_display_firmware(firmware: FirmwareDep) -> FirmwareOut:
         "Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. "
         "Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis "
         "(`display_firmware_finished` oder `display_firmware_failed`).\n\n"
+        "Mit `look=reifeos` bekommt Pi-Agers `pi-ager.tft` vorher das Aussehen von ReifeOS "
+        "(Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe geht die "
+        "Datei unverändert aufs Display.\n\n"
         "Mit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`"
     ),
     responses={
         409: {"description": "Kein Display verbunden oder es läuft schon ein Upload."},
         413: {"description": "Die Datei ist zu groß."},
-        422: {"description": "Keine brauchbare Datei (leer, ZIP ohne genau eine .tft)."},
+        422: {
+            "description": "Keine brauchbare Datei (leer, ZIP ohne genau eine .tft, mit "
+            "`look=reifeos` nicht die von Pi-Ager)."
+        },
     },
     openapi_extra={
         "requestBody": {
@@ -100,7 +113,16 @@ async def get_display_firmware(firmware: FirmwareDep) -> FirmwareOut:
         }
     },
 )
-async def put_display_firmware(request: Request, firmware: FirmwareDep) -> FirmwareOut:
+async def put_display_firmware(
+    request: Request,
+    firmware: FirmwareDep,
+    look: Annotated[
+        NewLook,
+        Query(
+            description="`reifeos`: Aussehen von ReifeOS einbauen, `original`: Datei wie sie ist"
+        ),
+    ] = "original",
+) -> FirmwareOut:
     try:
         firmware.check_ready()
     except FirmwareError as exc:
@@ -109,7 +131,7 @@ async def put_display_firmware(request: Request, firmware: FirmwareDep) -> Firmw
     if length.isdigit() and int(length) > MAX_BYTES:
         raise problem(status.HTTP_413_CONTENT_TOO_LARGE, too_large())
     try:
-        size = await firmware.receive(request.stream())
+        size = await firmware.receive(request.stream(), look)
     except FirmwareTooLargeError as exc:
         raise problem(status.HTTP_413_CONTENT_TOO_LARGE, str(exc)) from None
     except ClientDisconnect:

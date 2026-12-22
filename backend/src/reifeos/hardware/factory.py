@@ -121,8 +121,13 @@ def nextion_display(settings: Settings) -> Display:
     # the pages use the control's settings, which need this package: import late
     from reifeos.display import NextionDisplay
 
-    hw = settings.hardware
-    return NextionDisplay(hw.display_port, hw.display_baudrate, version=__version__)
+    hw, api = settings.hardware, settings.api
+    return NextionDisplay(
+        hw.display_port,
+        hw.display_baudrate,
+        version=__version__,
+        web_port=api.port if api.enabled else None,
+    )
 
 
 def webcam(settings: Settings) -> V4l2Camera:

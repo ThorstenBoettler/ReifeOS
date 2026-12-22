@@ -206,7 +206,8 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   Systemhelfer schreibt die Datei und startet den Dienst neu, `restart.ts` wartet darauf
   und zeigt das Ergebnis), Feuchte-Korrektur
   je Sensor, Fühlertyp je Eingang (nur die Eingänge, die der Dienst liest), was der
-  Schalter mit Licht und UV macht, und neue Firmware fürs Nextion-Display.
+  Schalter mit Licht und UV macht, und neue Firmware fürs Nextion-Display, mit dem Aussehen
+  von ReifeOS oder unverändert.
 
 ## Ereignisse, Webcam, Was ist neu
 
@@ -293,6 +294,7 @@ Logo nötig).
 | `public/manifest.webmanifest`   | App auf dem Handy, mit `icons/`, `sw.js` und `offline.html`          |
 | `scripts/icons.mjs`             | Symbole der App aus dem Logo                                         |
 | `scripts/compress.mjs`          | gzip-Kopien nach dem Bau                                             |
+| `scripts/display-sheets.mjs`    | Buchstaben und Symbole fürs Display (`npm run display`)              |
 | `src/testing/`                  | Ersatz für API, WebSocket und uPlot in den Vitest-Tests              |
 | `e2e/`                          | Playwright-Tests, der Start des Dienstes und 30 Tage Testverlauf     |
 

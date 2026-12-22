@@ -44,6 +44,13 @@ npm run e2e                 # Playwright gegen den echten Dienst mit Simulator (
 OpenAPI-Beschreibung nach `frontend/openapi.json` und erzeugt daraus die TypeScript-Typen
 (`src/api/schema.d.ts`). Ein Test des Backends meldet, wenn `openapi.json` veraltet ist.
 
+Buchstaben, Symbole und Tasten des Displays am Schrank zeichnet `npm run display` im Ordner
+`frontend/` mit der Schrift und den Symbolen der Oberfläche, nach
+`backend/src/reifeos/display_data/`. Das ist nur nötig, wenn sich dort etwas ändern soll.
+Dann in `frontend/scripts/display-sheets.mjs` auch `VERSION` erhöhen: Die Bilder stecken in
+der Firmware des Displays und müssen neu aufgespielt werden. Alles andere am Aussehen
+(`display_pages.py`) braucht keine neue Firmware.
+
 Wer die Skripte in `backend/deploy/` ändert, prüft sie zusätzlich mit
 `shellcheck backend/deploy/*.sh` (am Mac: `brew install shellcheck`).
 

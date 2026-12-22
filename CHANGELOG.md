@@ -18,6 +18,9 @@ Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.
 - Waagen mit Tara und dem Kalibrier-Assistenten.
 - Hardware: verbaute Komponenten im Browser ändern, Feuchte-Korrektur, Fühlertypen, Schalter,
   Firmware fürs Nextion-Display.
+- Eigenes Aussehen für das Display am Schrank: große Zahlen, Programmtag, Regelung, QR-Code
+  zur Oberfläche und Warnungen in Rot. Es kommt unter „Hardware“ > „Display“ aufs Gerät; ohne
+  das bleiben Pi-Agers Seiten.
 - Benachrichtigungen per E-Mail, Pushover, Telegram, WhatsApp (OpenWA) und MQTT.
 - System: WLAN, Hotspot, Uhrzeit, Backup auf eine NFS-Freigabe, Passwort, Neustart.
 - Ereignisse zum Quittieren, als CSV-Datei, und das Protokoll des Dienstes ohne SSH.
