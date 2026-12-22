@@ -18,6 +18,11 @@ looks at ``status_agingtable`` every second. It then
 
 The values of the last phase stay after the end of the program and after a stop.
 
+A program changed while it runs (step 4.5, the editor) goes on with its new phases, in
+the same phase and with the time spent in it. If the values of the running phase
+changed, the control takes them at once; later phases count from their start. A phase
+made shorter than the time already spent in it ends right away.
+
 The API (step 3.2) changes the settings while the service runs. Applying a phase reads
 the control's settings, stores them and hands them back to the control; ``lock`` keeps a
 change by the API out of that, so neither overwrites the other. After a start or stop
@@ -39,6 +44,7 @@ from reifeos.control.program import (
     changed_values,
     phase_settings,
     phase_values,
+    same_values,
 )
 from reifeos.control.settings import ClimateSettings, SettingsError, TimerSettings
 from reifeos.control.strategy import ClimateStrategy
@@ -108,6 +114,8 @@ class ProgramRunner:
             await self._stopped(now)
         if self.current is None and run is not None:
             await self._begin(run, now)
+        elif self.current is not None and run is not None and run.phases != self.current.phases:
+            await self._follow(run, now)
         if self.current is not None:
             await self._advance(now)
 
@@ -173,6 +181,46 @@ class ProgramRunner:
             f"({hours[timer.phase]} h). {text}"
         )
         await self.events.emit("program_started", "info", message, data)
+
+    async def _follow(self, run: ProgramRun, now: float) -> None:
+        """The program was changed while it runs: go on with its new phases."""
+        before, timer = self.current, self.timer
+        assert before is not None and timer is not None
+        hours = [phase.duration_hours or 0 for phase in run.phases]
+        index = min(timer.phase, len(hours) - 1)
+        try:
+            followed = ProgramTimer(hours, index, 0.0, now, self.hour_s)
+        except ValueError as exc:
+            logger.warning("New phases of %r not taken: %s", run.program_name, exc)
+            return
+        # the same start of the phase: a phase made shorter than its time so far ends now
+        followed.phase_start = timer.phase_start
+        self.current, self.timer = run, followed
+        phase = run.phases[index]
+        if index < len(before.phases) and same_values(before.phases[index], phase):
+            return
+        climate, timers = self.strategy.settings, self.strategy.timers
+        if climate is None:
+            return
+        with contextlib.suppress(SettingsError):
+            # already set, as when the values were saved with the settings (step 4.5)
+            if phase_values(*phase_settings(phase, climate, timers)) == phase_values(
+                climate, timers
+            ):
+                return
+        elapsed = followed.restart_elapsed_s(now)
+        applied = await self._apply_phase(run, index, elapsed)
+        if applied is None:
+            await self._stopped(now)
+            return
+        text, changes = applied
+        message = (
+            f"Reifeprogramm „{run.program_name}“ geändert, Phase {index + 1} von "
+            f"{len(run.phases)} gilt sofort. {text}"
+        )
+        data = self._data(run, index)
+        data["changes"] = changes
+        await self.events.emit("program_changed", "info", message, data)
 
     async def _advance(self, now: float) -> None:
         run, timer = self.current, self.timer

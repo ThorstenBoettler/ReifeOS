@@ -34,9 +34,9 @@ numbers anyway; ReifeOS keeps them. Pi-Ager stops the program thread with an err
 a phase runs in mode 0 (Kühlen, a missing log text); ReifeOS runs it.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Self
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any, Self
 
 from pydantic import ValidationError
 
@@ -152,6 +152,32 @@ PHASE_FIELDS = (
     "exhaust.off_s",
 )
 """What a phase sets: the seven values Pi-Ager's ``write_settings`` writes."""
+
+_PHASE_ATTRIBUTES = {
+    "mode": "mode",
+    "setpoint_temperature": "temperature",
+    "setpoint_humidity": "humidity",
+    "circulation.on_s": "circulation_duration_s",
+    "circulation.off_s": "circulation_period_s",
+    "exhaust.on_s": "exhaust_duration_s",
+    "exhaust.off_s": "exhaust_period_s",
+}
+"""The attribute of :class:`Phase` for each of :data:`PHASE_FIELDS`."""
+
+
+def with_values(phase: Phase, values: Mapping[str, JsonValue]) -> Phase:
+    """``phase`` with some of its values set, named as in :data:`PHASE_FIELDS`."""
+    attributes: dict[str, Any] = {_PHASE_ATTRIBUTES[name]: value for name, value in values.items()}
+    return replace(phase, **attributes)
+
+
+def same_values(phase: Phase, other: Phase) -> bool:
+    """Whether both phases set the same values; duration and comment do not count."""
+    return all(
+        getattr(phase, attribute) == getattr(other, attribute)
+        for attribute in _PHASE_ATTRIBUTES.values()
+    )
+
 
 NO_LIGHTS = LightTimerSettings()
 """UV light and light when a phase brings fan timers to a cabinet without timers."""

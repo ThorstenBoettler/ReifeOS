@@ -49,7 +49,7 @@ from reifeos.control.monitoring_settings import (
     SwitchSettings,
 )
 from reifeos.control.operation import is_running, start, stop
-from reifeos.control.program import changed_values, phase_values
+from reifeos.control.program import changed_values, phase_values, with_values
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.control.settings import (
     CLIMATE_SENSORS,
@@ -60,8 +60,9 @@ from reifeos.control.settings import (
 )
 from reifeos.control.strategy import ClimateStrategy
 from reifeos.core import Core
-from reifeos.db import Database, calibrations, program_runs
+from reifeos.db import Database, calibrations, program_runs, programs
 from reifeos.db._common import JsonValue
+from reifeos.db.program_runs import ProgramRun
 from reifeos.hardware import DisplayValues, Scale
 from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibrationError
 from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
@@ -244,28 +245,41 @@ class Cabinet:
     # --- settings (API) -----------------------------------------------------------------
 
     async def change_settings(
-        self, changes: Mapping[str, JsonValue], source: str = "api"
+        self, changes: Mapping[str, JsonValue], source: str = "api", *, program_phase: bool = False
     ) -> SettingsChange:
         """Check, store and use changed settings: ``{key: object to merge in}``.
 
         Every key is stored in one transaction, or none: :class:`~reifeos.control.edit.
         EditError` says why not, an error of the database reaches the caller unchanged.
         The running service uses the settings only once they are stored.
+
+        With ``program_phase`` the changed values of a phase (mode, setpoints, fan times)
+        are also stored in the running phase of the aging program, in the same
+        transaction, so that it keeps them, also after a restart (step 4.5).
         """
 
         def store(
             conn: sqlite3.Connection,
-        ) -> tuple[dict[str, BaseModel | None], list[edit.Change]]:
-            before = edit.effective(control_settings.load(conn))
-            return before, edit.update_many(conn, changes)
+        ) -> tuple[dict[str, BaseModel | None], list[edit.Change], str]:
+            setup = control_settings.load(conn)
+            before = edit.effective(setup)
+            changed = edit.update_many(conn, changes)
+            saved = ""
+            if program_phase:
+                saved = self._store_in_phase(conn, setup, control_settings.load(conn))
+            return before, changed, saved
 
         async with self.settings_lock:
-            before, changed = await self.db.write(store)
+            before, changed, saved = await self.db.write(store)
             self._use(changed)
+        if saved:
+            self.wake_program()
         after = {**before, **{change.key: change.after for change in changed}}
         text = edit.changes_text(before, after)
         where = "Im Browser" if source == "api" else "Mit reifeos settings"
         message = f"{where} geändert: {text}" if text else f"{where} gespeichert, ohne Änderung."
+        if saved:
+            message += f" {saved}"
         data: dict[str, JsonValue] = {
             "source": source,
             "keys": [change.key for change in changed],
@@ -274,6 +288,46 @@ class Cabinet:
         await self.core.events.emit("settings_changed", "info", message, data)
         logger.info("Settings changed (%s): %s", source, text or "no change")
         return SettingsChange(changed, text)
+
+    def _store_in_phase(
+        self,
+        conn: sqlite3.Connection,
+        before: control_settings.ControlSetup,
+        after: control_settings.ControlSetup,
+    ) -> str:
+        """Put the changed phase values into the running phase; says what it did."""
+        run = program_runs.running(conn)
+        if run is None:
+            raise edit.EditError(
+                "Es läuft kein Reifeprogramm, in dessen Phase die Werte gespeichert werden "
+                "könnten. Nichts wurde gespeichert."
+            )
+        if before.climate is None or after.climate is None:
+            return ""
+        old, new = (
+            phase_values(before.climate, before.timers),
+            phase_values(after.climate, after.timers),
+        )
+        values = {name: value for name, value in new.items() if old.get(name) != value}
+        if not values:
+            return ""
+        number = self.program_phase(run)
+        phases = list(run.phases)
+        phases[number - 1] = with_values(phases[number - 1], values)
+        program_runs.replace_phases(conn, run.id, phases)
+        program = programs.get(conn, run.program_id) if run.program_id is not None else None
+        if program is not None and number <= len(program.phases):
+            own = list(program.phases)
+            own[number - 1] = with_values(own[number - 1], values)
+            programs.update(conn, program.id, program.name, own, program.description)
+        return f"Auch in Phase {number} von „{run.program_name}“ gespeichert."
+
+    def program_phase(self, run: ProgramRun) -> int:
+        """The phase (from 1) that ``run`` is in: exact from the runner, else as stored."""
+        position = self.program.position() if self.program is not None else None
+        if position is not None and position[0] == run.id:
+            return position[1]
+        return min(run.phase if run.phase is not None else run.start_phase, len(run.phases))
 
     def _use(self, changed: list[edit.Change]) -> None:
         """Hand stored settings to the parts of the service that work with them."""

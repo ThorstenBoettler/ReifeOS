@@ -6,6 +6,7 @@ import itertools
 import shutil
 import sqlite3
 import statistics
+from dataclasses import replace as replace_phase
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,12 @@ from reifeos.db.history import Event
 from reifeos.db.programs import Phase
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
 from reifeos.piager_import import import_piager
+
+
+def replace_settings(settings: ClimateSettings | None, **values: float) -> ClimateSettings:
+    assert settings is not None
+    return settings.model_copy(update=values)
+
 
 SAMPLE = Path(__file__).parent / "data" / "pi-ager-9caf293.sqlite3"
 H = 3600.0
@@ -408,3 +415,101 @@ async def test_wake_picks_a_program_up_at_once(
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+
+
+async def replace(db: Database, run_id: int, program_id: int, phases: list[Phase]) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        program = programs.get(conn, program_id)
+        assert program is not None
+        programs.update(conn, program_id, program.name, phases)
+        program_runs.replace_phases(conn, run_id, phases)
+
+    await db.write(write)
+
+
+async def test_a_changed_running_phase_applies_at_once(db: Database) -> None:
+    """Step 4.5: the editor changes the program that runs."""
+    runner, clock, program_id = await setup(db)
+    run_id = await start(db, program_id)
+    await runner.step()
+    clock.now += 0.5 * H
+    changed = [replace_phase(PHASES[0], temperature=16.0), *PHASES[1:]]
+    await replace(db, run_id, program_id, changed)
+    await runner.step()
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_temperature == 16.0
+    assert (await stored(db)).climate == settings
+    assert runner.position() == (run_id, 1, 0.5 * H)  # the same phase, the same time
+    *_, event = await events(db)
+    assert event.kind == "program_changed"
+    assert event.message == (
+        "Reifeprogramm „Salami“ geändert, Phase 1 von 3 gilt sofort. Neue Werte: 16,0 °C "
+        "(vorher 18,0 °C)"
+    )
+    assert event.data["changes"] == {"setpoint_temperature": {"from": 18.0, "to": 16.0}}
+
+    # the next phase comes with its own time
+    clock.now += 1.5 * H
+    await runner.step()
+    assert runner.position() == (run_id, 2, 0.0)
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_temperature == 14.0
+
+
+async def test_a_change_of_a_later_phase_waits_for_it(db: Database) -> None:
+    runner, clock, program_id = await setup(db)
+    run_id = await start(db, program_id)
+    await runner.step()
+    # by hand, as in "Sollwerte ändern": the program must not take it back
+    runner.strategy.apply(
+        replace_settings(runner.strategy.settings, setpoint_temperature=17.0),
+        runner.strategy.timers,
+        None,
+        None,
+    )
+    before = len(await events(db))
+    await replace(
+        db, run_id, program_id, [PHASES[0], replace_phase(PHASES[1], temperature=12.0), PHASES[2]]
+    )
+    await runner.step()
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_temperature == 17.0
+    assert len(await events(db)) == before
+    clock.now += 2 * H
+    await runner.step()
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_temperature == 12.0
+
+
+async def test_a_shorter_running_phase_ends_at_once(db: Database) -> None:
+    runner, clock, program_id = await setup(db)
+    run_id = await start(db, program_id, phase=2)
+    await runner.step()
+    clock.now += 2.5 * H
+    await replace(
+        db, run_id, program_id, [PHASES[0], replace_phase(PHASES[1], duration_hours=2), PHASES[2]]
+    )
+    await runner.step()
+    assert runner.position() == (run_id, 3, 0.5 * H)
+    settings = runner.strategy.settings
+    assert settings is not None and settings.setpoint_humidity == 80.0
+
+
+async def test_values_already_set_are_not_applied_again(db: Database) -> None:
+    """Saved with the settings ("Auch in Phase X speichern"): no second change."""
+    runner, _clock, program_id = await setup(db)
+    run_id = await start(db, program_id)
+    await runner.step()
+    runner.strategy.apply(
+        replace_settings(runner.strategy.settings, setpoint_temperature=16.0),
+        runner.strategy.timers,
+        None,
+        None,
+    )
+    before = len(await events(db))
+    await replace(db, run_id, program_id, [replace_phase(PHASES[0], temperature=16.0), *PHASES[1:]])
+    await runner.step()
+    assert len(await events(db)) == before
+    run = await db.read(program_runs.running)
+    assert run is not None and run.phases[0].temperature == 16.0
+    assert runner.current is not None and runner.current.phases[0].temperature == 16.0

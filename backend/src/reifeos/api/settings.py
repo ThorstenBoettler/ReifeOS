@@ -84,6 +84,9 @@ class SettingsChange(BaseModel):
     notifications: dict[str, Any] | None = Field(
         default=None, examples=[{"events": {"power_failed": ["email", "pushover"]}}]
     )
+    program_phase: bool = False
+    """Also store the changed mode, setpoints and fan times in the running phase of the
+    aging program, so that it keeps them (also after a restart). Only while one runs."""
 
 
 def _read(conn: sqlite3.Connection) -> SettingsOut:
@@ -126,9 +129,9 @@ async def get_settings(cabinet: CabinetDep) -> SettingsOut:
     responses={422: {"description": "Ein Wert ist ungültig; nichts wurde gespeichert."}},
 )
 async def change_settings(body: SettingsChange, cabinet: CabinetDep) -> SettingsChanged:
-    changes = body.model_dump(exclude_none=True)
+    changes = body.model_dump(exclude_none=True, exclude={"program_phase"})
     try:
-        result = await cabinet.change_settings(changes)
+        result = await cabinet.change_settings(changes, program_phase=body.program_phase)
     except edit.EditError as exc:
         raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     current = await cabinet.db.read(_read)

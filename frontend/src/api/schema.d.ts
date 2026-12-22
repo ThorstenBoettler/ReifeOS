@@ -631,7 +631,7 @@ export interface paths {
         get: operations["get_program_api_programs__program_id__get"];
         /**
          * Reifeprogramm ändern (Name, Beschreibung, alle Phasen)
-         * @description Ein laufendes Programm läuft mit seinen bisherigen Phasen weiter.
+         * @description Läuft das Programm gerade, gelten die neuen Phasen sofort: Es bleibt in seiner Phase, geänderte Werte dieser Phase stellt der Dienst gleich ein, spätere Phasen gelten ab ihrem Beginn. Ist die laufende Phase jetzt kürzer als die Zeit, die sie schon läuft, beginnt die nächste.
          */
         put: operations["update_program_api_programs__program_id__put"];
         post?: never;
@@ -1985,6 +1985,11 @@ export interface components {
             notifications?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Program Phase
+             * @default false
+             */
+            program_phase: boolean;
             /** Switch */
             switch?: {
                 [key: string]: unknown;
@@ -3994,21 +3999,19 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Es gibt schon ein Reifeprogramm „{name}“. */
+            /** @description Es gibt schon ein Reifeprogramm „{name}“. Oder: „{name}“ läuft gerade in Phase {phase}. Solange es läuft, braucht es mindestens {phase} Phasen. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Eine Phase passt nicht zu den Einstellungen. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
