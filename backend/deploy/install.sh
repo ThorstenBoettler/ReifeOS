@@ -31,7 +31,7 @@ VENV="$PREFIX/venv"
 CONFIG_DIR=/etc/reifeos
 UNIT=/etc/systemd/system/reifeos.service
 SERVICE_USER=reifeos
-HARDWARE_GROUPS=(gpio i2c spi dialout)
+HARDWARE_GROUPS=(gpio i2c spi dialout video)
 # Only if the group exists: BlueZ lets this group use Bluetooth (MiThermometer, step 2.11)
 OPTIONAL_GROUPS=(bluetooth)
 MIN_PYTHON=3.13

@@ -165,6 +165,13 @@ class HardwareSettings(BaseModel):
     display_baudrate: Literal[2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400] = 9600
     """Tried first; if the display does not answer, all other speeds follow."""
     camera: bool = False
+    """USB webcam for still pictures (``GET /api/camera``)."""
+    camera_device: str | None = None
+    """``None``: the first camera that delivers JPEG pictures; else e.g. ``/dev/video0`` or,
+    stable across replugging, ``/dev/v4l/by-id/usb-…-video-index0``."""
+    camera_width: int = Field(default=640, ge=160, le=4096)
+    """Size of the picture (Pi-Ager: 640 x 480); the webcam takes the nearest it can."""
+    camera_height: int = Field(default=480, ge=120, le=4096)
     current_sensor: bool = False
     """Current transducer on the compressor's supply line, on channel 4 of the MCP3204
     (Pi-Ager: LEM HO 6-P as meat probe 4); with it the control notices when the cooling
@@ -217,11 +224,6 @@ class HardwareSettings(BaseModel):
                 "Mit current_sensor = true ist Kanal 4 des MCP3204 der Stromsensor, wie bei "
                 "Pi-Ager. Dann gehen höchstens 3 Fleischfühler (meat_probes = 3)."
             )
-        if self.camera:
-            raise ValueError(
-                "Für den Raspberry Pi fehlt noch der Treiber für: Webcam (camera, Schritt "
-                "3.6). Bis dahin bitte auf false setzen."
-            )
         return self
 
 
@@ -257,6 +259,9 @@ class SimulatorSettings(BaseModel):
     """Take the external sensor's values from the real MiThermometer (``[hardware]
     mithermometer``) instead of simulating them, to try it with the service on a Pi
     without other sensors."""
+    real_camera: bool = False
+    """Take the pictures from the real USB webcam (``[hardware] camera_device``) instead of
+    the simulator's picture, to try it with the service on a Pi without sensors."""
 
 
 class CoreSettings(BaseModel):

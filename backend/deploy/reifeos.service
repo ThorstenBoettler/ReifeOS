@@ -25,7 +25,7 @@ TimeoutStopSec=20
 
 User=reifeos
 Group=reifeos
-SupplementaryGroups=gpio i2c spi dialout
+SupplementaryGroups=gpio i2c spi dialout video
 StateDirectory=reifeos
 StateDirectoryMode=0750
 # /run/reifeos: hier fordert der Dienst das Herunterfahren an (reifeos-poweroff.path)

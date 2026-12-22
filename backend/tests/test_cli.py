@@ -86,16 +86,17 @@ def test_service_process_starts_and_stops_on_sigterm(tmp_path: Path) -> None:
     assert "ReifeOS stopped" in log
 
 
-def test_pi_parts_without_driver_are_a_config_error(
+def test_pi_parts_that_do_not_fit_together_are_a_config_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = tmp_path / "reifeos.toml"
     path.write_text(
-        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\ncamera = true\n',
+        f'data_dir = "{tmp_path}"\n[hardware]\nbackend = "raspberry_pi"\n'
+        "current_sensor = true\nmeat_probes = 4\n",
         encoding="utf-8",
     )
     assert main(["--config", str(path), "run"]) == EXIT_CONFIG
-    assert "Webcam (camera, Schritt 3.6)" in capsys.readouterr().err
+    assert "höchstens 3 Fleischfühler" in capsys.readouterr().err
 
 
 def test_pi_backend_without_gpio_fails_and_may_be_restarted(

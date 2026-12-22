@@ -26,8 +26,8 @@ backend/deploy/deploy.sh <benutzer>@reifeos-test.local
 
 Das Skript baut das Paket, kopiert es mit [`deploy/install.sh`](deploy/install.sh) per SSH
 auf den Pi und führt dort die Installation aus. Beim ersten Mal legt sie den
-Systembenutzer `reifeos` an (kein Login, nur in den Gruppen `gpio`, `i2c`, `spi` und
-`dialout`), die Python-Umgebung unter `/opt/reifeos/venv`, die Konfiguration und den Dienst.
+Systembenutzer `reifeos` an (kein Login, nur in den Gruppen `gpio`, `i2c`, `spi`,
+`dialout` und `video`), die Python-Umgebung unter `/opt/reifeos/venv`, die Konfiguration und den Dienst.
 Jedes weitere Mal aktualisiert sie Paket und Dienst; eine vorhandene Konfiguration bleibt
 unverändert. Ist `reifeos` auf dem Pi schon ein normaler Login-Benutzer, bricht sie ab,
 ohne etwas zu ändern. Danach wird der Dienst neu gestartet und geprüft, ob er läuft. Die
@@ -508,6 +508,44 @@ Berührungen. Bewusst anders als bei Pi-Ager:
   Temperatur und Feuchte.
 - Die Firmware des Displays spielt ReifeOS noch nicht auf, das kommt mit Schritt 3.5.
 
+## Webcam
+
+Seit Schritt 3.6 nimmt der Dienst Standbilder mit einer USB-Webcam auf, wie Pi-Agers
+Webcam-Seite. Pi-Ager ruft dafür per sudo `fswebcam --fps 30 -r 640x480 -S 20` auf, ein
+mitgeliefertes 32-Bit-Programm, und legt das Bild unter `/var/www/images/webcam/` ab.
+ReifeOS spricht die Webcam selbst über die Kamera-Schnittstelle von Linux (V4L2) an, ohne
+weiteres Programm und ohne Bild auf der Karte: Bei jeder Anfrage öffnet es die Webcam,
+lässt sie wie Pi-Ager 20 Bilder lang Licht und Farbe einstellen (höchstens 5 Sekunden),
+nimmt das nächste und schließt sie wieder. Das Bild kommt als JPEG direkt von der Webcam
+(MJPEG, das können fast alle USB-Webcams), der Pi muss nichts umrechnen. Fehlen darin die
+Huffman-Tabellen, wie bei vielen Webcams, setzt ReifeOS die Standardtabellen ein, damit
+jedes Programm das Bild zeigt. Fragen mehrere Browser gleichzeitig, bekommen alle dasselbe
+Bild.
+
+```toml
+[hardware]
+camera = true
+# camera_device = "/dev/video0"   # ohne: die erste Webcam mit JPEG-Bildern
+# camera_width = 640              # Größe wie bei Pi-Ager, die Webcam nimmt die nächste, die sie kann
+# camera_height = 480
+```
+
+Ohne `camera_device` nimmt der Dienst das erste Videogerät, das JPEG liefert; die eigenen
+Videogeräte des Pi (Codec, ISP, Kameraanschluss) tun das nicht. Bei mehreren Webcams hilft
+ein fester Name aus `/dev/v4l/by-id/`. Der Dienst braucht die Gruppe `video` (macht
+`install.sh`).
+
+```sh
+reifeos camera --list      # Videogeräte mit ihren Bildformaten
+reifeos camera bild.jpg    # ein Bild mit den Werten aus [hardware] aufnehmen und speichern
+```
+
+`reifeos camera` geht auch, während der Dienst läuft, nur nicht im selben Augenblick wie
+ein Bild für den Browser ("wird gerade von einem anderen Programm benutzt"). Mit
+`[simulator] real_camera = true` kommen die Bilder im Simulator von der echten Webcam,
+sonst zeigt er ein festes Bild. Eine Kamera am Kameraanschluss des Pi (Flachbandkabel)
+geht so nicht, Pi-Ager unterstützt sie ebenfalls nicht.
+
 ## API und Login
 
 Seit Schritt 3.1 hat der Dienst eine Web-Schnittstelle: FastAPI, ausgeliefert von uvicorn
@@ -795,6 +833,16 @@ die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
 `display_firmware_finished` oder `display_firmware_failed`. Mit curl:
 `curl -b cookies.txt -T pi-ager.tft http://reifeos-test.local:8080/api/display/firmware`.
 
+### Webcam (Schritt 3.6)
+
+| Endpunkt | Inhalt |
+|---|---|
+| `GET /api/camera` | ein aktuelles Bild als JPEG (etwa eine Sekunde); 503 ohne Webcam, 502 mit dem Grund, wenn sie keins liefert |
+
+Der Browser zeigt es mit `<img src="/api/camera">`; jede Anfrage nimmt ein neues Bild auf
+(`Cache-Control: no-store`). Mit curl:
+`curl -b cookies.txt -o bild.jpg http://reifeos-test.local:8080/api/camera`.
+
 Eingestellt wird die API unter `[api]` in der Konfiguration: `enabled`, `host`
 (Standard `0.0.0.0`, also aus dem ganzen Netz; `127.0.0.1` nur vom Pi selbst), `port`
 (Standard 8080) und `session_days`. Port 80 bräuchte zusätzliche Rechte für den Dienst,
@@ -807,11 +855,11 @@ zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), uvicorn als Aufgabe des Kerns (`server.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
-| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`) |
+| `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`), die USB-Webcam über V4L2 (`v4l2.py`, `webcam.py`) |
 | `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
 | `display.py` | Seiten und Tasten des Displays wie Pi-Ager |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
@@ -825,6 +873,7 @@ zusammen etwa 15 MB, ein Login kurz 19 MiB für den Hash.
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen, auch das MiThermometer |
 | `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |
 | `scaletest.py` | `reifeos scale`: Waagen ablesen, tarieren und kalibrieren |
+| `cameratest.py` | `reifeos camera`: Webcam suchen und ein Bild aufnehmen |
 | `iotest.py` | `reifeos simulate`, `reifeos inputs` und `reifeos buzzer` (`reifeos events` steht in `cli.py`) |
 | `db/` | SQLite-Zugriff, Migrationen und die Tabellenfunktionen |
 

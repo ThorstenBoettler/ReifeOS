@@ -55,7 +55,10 @@ external_sensor = false   # zweiter Klimasensor außerhalb des Schranks
 meat_probes = 0           # Fleischfühler an Kanal 1 bis N, 0 bis 4
 scales = 0                # Waagen mit HX711, 0 bis 2 (Waage 1 an GPIO 5/6, Waage 2 an 10/9)
 display = false           # Nextion-Display in der Tür
-camera = false            # Webcam
+camera = false            # USB-Webcam für Standbilder (GET /api/camera)
+# camera_device = "/dev/video0"   # ohne Angabe: die erste Webcam mit JPEG-Bildern
+# camera_width = 640                # Bildgröße wie bei Pi-Ager
+# camera_height = 480
 current_sensor = false    # Stromsensor am Kompressor an Kanal 4 (dann meat_probes höchstens 3)
 # Schalter (GPIO 22), USV (GPIO 11), Netzwächter (GPIO 26) und Summer (GPIO 13) sind wie
 # bei Pi-Ager immer dabei; ein Eingang ohne Kabel gilt als offen bzw. in Ordnung.
@@ -71,6 +74,7 @@ gpio_relays = false          # echte Relais und Summer am GPIO mitschalten (Test
 compressor_fault = "none"    # Kompressor ausfallen lassen: "none", "no_start", "no_stop"
 real_display = false         # den simulierten Schrank auf dem echten Display zeigen
 real_mithermometer = false   # Außenwerte vom echten MiThermometer (siehe [hardware])
+real_camera = false          # Bilder von der echten USB-Webcam (siehe [hardware])
 # Schalter, USV, Stromausfall und Defekte im laufenden Betrieb:  reifeos simulate
 
 [api]

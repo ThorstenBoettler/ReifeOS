@@ -69,6 +69,17 @@ def build_parser() -> argparse.ArgumentParser:
     _add_probes_parser(commands)
     _add_scale_parser(commands)
     _add_display_parsers(commands)
+    camera = commands.add_parser(
+        "camera",
+        help="USB-Webcam suchen und ein Bild aufnehmen, zum Anstecken und Testen",
+        description="Zeigt alle Videogeräte mit ihren Bildformaten und nimmt dann ein Bild "
+        "mit den Werten aus [hardware] (camera_device, camera_width, camera_height) auf, "
+        "egal welches backend eingestellt ist. Geht auch, während der Dienst läuft.",
+    )
+    camera.add_argument(
+        "output", nargs="?", type=Path, metavar="DATEI", help="das Bild hier speichern (JPEG)"
+    )
+    camera.add_argument("--list", action="store_true", help="nur die Geräte zeigen, kein Bild")
     sensor = commands.add_parser(
         "sensor",
         help="Klimasensoren ablesen (I2C-Bus, MiThermometer), zum Verdrahten und Testen",
@@ -361,7 +372,7 @@ def _run(settings: Settings, config: Path | None) -> int:
         asyncio.run(run(settings, config_file=config))
     except HardwareUnavailableError as exc:
         # e.g. the relay lines are still held by `reifeos relay`: worth a restart, unlike
-        # a config error (parts without a driver are refused when the config is loaded)
+        # a config error (parts that do not fit together are refused when it is loaded)
         logger.critical("%s", exc)
         return EXIT_FAILURE
     except OSError as exc:
@@ -438,6 +449,13 @@ def _display(settings: Settings, args: argparse.Namespace) -> int:
 
     hw = settings.hardware
     ok = displaytest.run(hw.display_port, hw.display_baudrate, watch=args.watch, out=sys.stdout)
+    return EXIT_OK if ok else EXIT_FAILURE
+
+
+def _camera(settings: Settings, args: argparse.Namespace) -> int:
+    from reifeos import cameratest
+
+    ok = cameratest.run(settings, output=args.output, list_only=args.list, out=sys.stdout)
     return EXIT_OK if ok else EXIT_FAILURE
 
 
@@ -972,6 +990,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _inputs(args)
     if args.command == "display":
         return _display(settings, args)
+    if args.command == "camera":
+        return _camera(settings, args)
     try:
         if args.command == "control":
             return _control(settings, args.action)
