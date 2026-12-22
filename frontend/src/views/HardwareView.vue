@@ -116,7 +116,7 @@ const switchOptions = (light: 'light' | 'uv') =>
       <button type="button" class="btn sm" @click="load">{{ t('form.retry') }}</button>
     </p>
 
-    <SensorsPanel v-if="hardware" :state="hardware" />
+    <SensorsPanel v-if="hardware" :state="hardware" @restarted="load" />
 
     <template v-if="draft">
       <section class="panel" aria-labelledby="offsets-title">

@@ -245,6 +245,19 @@
         "title": "Climate",
         "type": "object"
       },
+      "ClimateSensorType": {
+        "description": "Climate sensors on the I2C bus, the ones Pi-Ager supports without DHT and SHT75.",
+        "enum": [
+          "sht3x",
+          "sht85",
+          "sht4x",
+          "aht1x",
+          "aht2x",
+          "aht30"
+        ],
+        "title": "ClimateSensorType",
+        "type": "string"
+      },
       "ClimateSettings": {
         "additionalProperties": false,
         "description": "What the user sets for the climate control. Defaults as in a new Pi-Ager 4.1.3.",
@@ -702,6 +715,17 @@
         "title": "EventOut",
         "type": "object"
       },
+      "ExternalSensorType": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ClimateSensorType"
+          },
+          {
+            "const": "mithermometer",
+            "type": "string"
+          }
+        ]
+      },
       "FanTimerSettings": {
         "additionalProperties": false,
         "description": "Circulation or exhaust fan: ``on_s`` on, then ``off_s`` pause.",
@@ -798,6 +822,187 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HardwareChangeOut": {
+        "properties": {
+          "in_s": {
+            "title": "In S",
+            "type": "number"
+          },
+          "restarting": {
+            "title": "Restarting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restarting",
+          "in_s"
+        ],
+        "title": "HardwareChangeOut",
+        "type": "object"
+      },
+      "HardwareChangeResult": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keys",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "keys",
+          "at"
+        ],
+        "title": "HardwareChangeResult",
+        "type": "object"
+      },
+      "HardwareIn": {
+        "additionalProperties": false,
+        "description": "The parts that can change in the browser; what is left out stays.",
+        "properties": {
+          "camera": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "current_sensor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Sensor"
+          },
+          "display": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display"
+          },
+          "external_sensor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Sensor"
+          },
+          "external_sensor_address": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Sensor Address"
+          },
+          "external_sensor_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalSensorType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meat_probes": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meat Probes"
+          },
+          "mithermometer": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mithermometer"
+          },
+          "scales": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scales"
+          },
+          "sensor_address": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Address"
+          },
+          "sensor_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClimateSensorType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "HardwareIn",
         "type": "object"
       },
       "HardwareOut": {
@@ -5559,6 +5764,105 @@
           }
         ],
         "summary": "Welche Hardware der Dienst nutzt (Abschnitt [hardware] der Konfiguration)",
+        "tags": [
+          "System"
+        ]
+      },
+      "put": {
+        "description": "Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von /etc/reifeos/reifeos.toml (die alte Datei bleibt als reifeos.toml.bak) und startet den Dienst neu. Läuft er mit den neuen Teilen nicht an, gilt die alte Datei wieder; das Ergebnis steht danach in GET /api/system/hardware/change.",
+        "operationId": "put_hardware_api_system_hardware_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HardwareIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml."
+          },
+          "422": {
+            "description": "Die Teile passen so nicht zusammen, der Grund steht dabei."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Teile im Schrank ändern; ReifeOS startet danach neu",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/hardware/change": {
+      "get": {
+        "operationId": "get_hardware_change_api_system_hardware_change_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HardwareChangeResult"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Hardware Change Api System Hardware Change Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ergebnis der letzten Änderung der Teile seit dem Start des Pi",
         "tags": [
           "System"
         ]

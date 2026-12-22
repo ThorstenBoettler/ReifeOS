@@ -7,7 +7,7 @@ import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Call } from '@/testing/fakeApi'
+import { fakeApi, type Call, type Handler } from '@/testing/fakeApi'
 import { fakeSocket } from '@/testing/fakeSocket'
 import { makeSettings } from '@/testing/settings'
 
@@ -56,7 +56,10 @@ function hardware(changes: Record<string, unknown> = {}) {
   }
 }
 
-function serve(parts = hardware()) {
+let started = 1_765_900_000
+
+function serve(parts = hardware(), change: Handler = () => [202, { restarting: true, in_s: 1 }]) {
+  started = 1_765_900_000
   const settings = makeSettings()
   ;(settings.values as Record<string, unknown>).switch = { light: 'open', uv: 'open' }
   ;({ calls } = fakeApi({
@@ -65,6 +68,15 @@ function serve(parts = hardware()) {
     'GET /api/calibrations/probe-types': [200, TYPES],
     'GET /api/settings': [200, settings],
     'GET /api/system/hardware': [200, parts],
+    'GET /api/system': () => [
+      200,
+      { version: '0.4.6', hardware: 'raspberry_pi', started_at: started },
+    ],
+    'PUT /api/system/hardware': change,
+    'GET /api/system/hardware/change': [
+      200,
+      { ok: true, message: 'ReifeOS läuft mit den neuen Teilen.', keys: ['scales'], at: 1 },
+    ],
     'GET /api/display/firmware': [503, { detail: 'Kein Display eingerichtet.' }],
     'PUT /api/calibrations/humidity/climate': [200, CALIBRATIONS],
     'PUT /api/calibrations/probes/2': [200, CALIBRATIONS],
@@ -79,6 +91,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   app.unmount()
   document.body.innerHTML = ''
 })
@@ -119,7 +132,7 @@ describe('the page "Hardware"', () => {
       'MiThermometer ATC_800BF3',
     ])
     expect(parts).toContain('ja, 640 × 480')
-    expect(plain(app.text())).toContain('Geändert wird das in /etc/reifeos/reifeos.toml')
+    expect(plain(app.text())).toContain('Steht in /etc/reifeos/reifeos.toml auf dem Pi.')
   })
 
   it('offers the probe types only on the inputs the service reads', async () => {
@@ -162,5 +175,81 @@ describe('the page "Hardware"', () => {
       ['PUT', '/api/calibrations/probes/2', { type: 2 }],
       ['PATCH', '/api/settings', { switch: { light: 'none', uv: 'open' }, program_phase: false }],
     ])
+  })
+
+  it('changes the parts and waits until ReifeOS runs again', async () => {
+    serve()
+    await open()
+    await app.get('[data-test=parts-edit]').trigger('click')
+    await flushPromises()
+    const dialog = () => document.querySelector('[data-test=parts-dialog]') as HTMLElement
+    const select = async (id: string, value: string) => {
+      const element = document.getElementById(id) as HTMLSelectElement
+      element.value = value
+      element.dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+    // input 4 carries the current sensor: at most three probes then
+    expect(document.querySelectorAll('#parts-probes option')).toHaveLength(5)
+    ;(document.getElementById('parts-current') as HTMLElement).click()
+    await flushPromises()
+    expect(document.querySelectorAll('#parts-probes option')).toHaveLength(4)
+    ;(document.getElementById('parts-current') as HTMLElement).click()
+    await flushPromises()
+
+    await select('parts-probes', '3')
+    await select('parts-scales', '2')
+    await select('parts-sensor-address', '69')
+    ;(document.getElementById('parts-display') as HTMLElement).click()
+    await flushPromises()
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    ;(dialog().querySelector('[data-test=parts-dialog-confirm]') as HTMLElement).click()
+    await flushPromises()
+    const put = calls.find((call) => call.method === 'PUT')
+    expect(put?.body).toEqual({
+      sensor_type: 'sht3x',
+      sensor_address: 0x45,
+      external_sensor: true,
+      external_sensor_type: 'mithermometer',
+      external_sensor_address: null,
+      mithermometer: 'ATC_800BF3',
+      meat_probes: 3,
+      current_sensor: false,
+      scales: 2,
+      display: true,
+      camera: true,
+    })
+    expect(dialog()).toBeNull()
+    expect(app.get('[data-test=parts-restarting]').text()).toContain('ReifeOS startet neu')
+    expect((app.get('[data-test=parts-edit]').element as HTMLButtonElement).disabled).toBe(true)
+
+    // the old service still answers, then the new one
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(app.find('[data-test=parts-restarting]').exists()).toBe(true)
+    started += 40
+    const loads = calls.filter((call) => call.path === '/api/system/hardware').length
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(app.find('[data-test=parts-restarting]').exists()).toBe(false)
+    expect(app.get('[data-test=parts]').element.parentElement?.textContent).toContain(
+      'ReifeOS läuft mit den neuen Teilen.',
+    )
+    // and the page loaded anew
+    expect(calls.filter((call) => call.path === '/api/system/hardware').length).toBe(loads + 1)
+  })
+
+  it('shows why the parts did not change', async () => {
+    serve(hardware(), () => [
+      409,
+      { detail: 'Im Browser geht das nur, wenn ReifeOS mit /etc/reifeos/reifeos.toml läuft.' },
+    ])
+    await open()
+    await app.get('[data-test=parts-edit]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test=parts-dialog]') as HTMLElement
+    ;(dialog.querySelector('[data-test=parts-dialog-confirm]') as HTMLElement).click()
+    await flushPromises()
+    expect(dialog.querySelector('[role=alert]')?.textContent).toContain('Im Browser geht das nur')
+    expect(app.find('[data-test=parts-restarting]').exists()).toBe(false)
   })
 })

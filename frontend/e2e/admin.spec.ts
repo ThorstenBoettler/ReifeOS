@@ -86,6 +86,69 @@ test('hardware: correction, probe type and the parts in the cabinet', async ({ p
   expect(problems).toEqual([])
 })
 
+test('hardware: change the parts, ReifeOS restarts (helper as a stand-in)', async ({ page }) => {
+  const problems = complaints(page)
+  const json = (body: unknown, status = 200) => ({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+  let sent: unknown = null
+  let restarted = false
+  await page.route('**/api/system/hardware', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    sent = route.request().postDataJSON()
+    await route.fulfill(json({ restarting: true, in_s: 1 }, 202))
+    // the "new" service answers with a later start a moment later
+    setTimeout(() => (restarted = true), 1500)
+  })
+  await page.route('**/api/system', async (route) => {
+    const answer = await route.fetch()
+    const info = (await answer.json()) as { started_at: number }
+    await route.fulfill(json({ ...info, started_at: info.started_at + (restarted ? 60 : 0) }))
+  })
+  await page.route('**/api/system/hardware/change', (route) =>
+    route.fulfill(
+      json({ ok: true, message: 'ReifeOS läuft mit den neuen Teilen.', keys: ['scales'], at: 1 }),
+    ),
+  )
+
+  await page.goto('/settings/hardware')
+  await page.getByRole('button', { name: 'Ändern' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Teile im Schrank ändern' })
+  await dialog.getByRole('combobox', { name: 'Fleischfühler' }).selectOption('2')
+  await dialog.getByRole('switch', { name: 'Stromsensor am Kompressor' }).click()
+  await dialog.getByRole('combobox', { name: 'Art des Außensensors' }).selectOption('mithermometer')
+  await dialog
+    .getByRole('textbox', { name: 'Name oder Adresse des MiThermometers' })
+    .fill('ATC_800BF3')
+  await dialog.getByRole('button', { name: 'Speichern und neu starten' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('[data-test=parts-restarting]')).toBeVisible()
+  await expect(page.getByText('ReifeOS läuft mit den neuen Teilen.')).toBeVisible({
+    timeout: 10_000,
+  })
+  expect(sent).toMatchObject({
+    meat_probes: 2,
+    current_sensor: true,
+    external_sensor: true,
+    external_sensor_type: 'mithermometer',
+    mithermometer: 'ATC_800BF3',
+  })
+  expect(problems).toEqual([])
+})
+
+test('hardware: without /etc/reifeos/reifeos.toml the parts stay in the file', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/hardware')
+  await page.getByRole('button', { name: 'Ändern' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Teile im Schrank ändern' })
+  await dialog.getByRole('combobox', { name: 'Waagen' }).selectOption('1')
+  await dialog.getByRole('button', { name: 'Speichern und neu starten' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('/etc/reifeos/reifeos.toml')
+  expect(problems).toEqual([])
+})
+
 test('scales: values by hand, tare after asking; the simulator cannot be calibrated', async ({
   page,
 }) => {

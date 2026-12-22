@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the service is, and the Pi's clock, restart and power off (step 3.5)."""
+"""What the service is, its parts, and the Pi's clock, restart and power off (3.5, 4.6)."""
 
 import asyncio
 import time
@@ -7,12 +7,18 @@ import zoneinfo
 from typing import Any
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
-from reifeos.api.common import HELPER_RESPONSES, HelperDep, ask, checked
-from reifeos.config import SENSOR_ADDRESSES
+from reifeos.api.common import HELPER_RESPONSES, HelperDep, ask, checked, problem
+from reifeos.config import (
+    DEFAULT_CONFIG_PATH,
+    SENSOR_ADDRESSES,
+    ClimateSensorType,
+    ExternalSensorType,
+)
 from reifeos.helper import checks
+from reifeos.helper.hardware import validated
 
 router = APIRouter(prefix="/api/system", tags=["System"])
 
@@ -66,6 +72,96 @@ async def get_hardware(ctx: Context) -> HardwareOut:
             for kind, addresses in SENSOR_ADDRESSES.items()
         ],
     )
+
+
+class HardwareIn(BaseModel):
+    """The parts that can change in the browser; what is left out stays."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sensor_type: ClimateSensorType | None = None
+    sensor_address: int | None = None
+    """``null``: the usual address of the type."""
+    external_sensor: bool | None = None
+    external_sensor_type: ExternalSensorType | None = None
+    external_sensor_address: int | None = None
+    mithermometer: str | None = Field(default=None, max_length=64)
+    meat_probes: int | None = Field(default=None, ge=0, le=4)
+    current_sensor: bool | None = None
+    scales: int | None = Field(default=None, ge=0, le=2)
+    display: bool | None = None
+    camera: bool | None = None
+
+
+NULLABLE = frozenset({"sensor_address", "external_sensor_address", "mithermometer"})
+
+
+class HardwareChangeOut(BaseModel):
+    restarting: bool
+    """``false``: nothing differed, nothing was written."""
+    in_s: float
+    """The service restarts after this many seconds."""
+
+
+class HardwareChangeResult(BaseModel):
+    ok: bool
+    """The service runs with the new parts; ``false``: the old ones are back."""
+    message: str
+    keys: list[str]
+    at: int
+
+
+@router.put(
+    "/hardware",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Teile im Schrank ändern; ReifeOS startet danach neu",
+    description=(
+        "Der Systemhelfer schreibt die Werte in den Abschnitt [hardware] von "
+        f"{DEFAULT_CONFIG_PATH} (die alte Datei bleibt als reifeos.toml.bak) und startet "
+        "den Dienst neu. Läuft er mit den neuen Teilen nicht an, gilt die alte Datei wieder; "
+        "das Ergebnis steht danach in GET /api/system/hardware/change."
+    ),
+    responses={
+        **HELPER_RESPONSES,
+        409: {"description": f"Der Dienst läuft nicht mit {DEFAULT_CONFIG_PATH}."},
+        422: {"description": "Die Teile passen so nicht zusammen, der Grund steht dabei."},
+    },
+)
+async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> HardwareChangeOut:
+    changes = body.model_dump(mode="json", exclude_unset=True)
+    for key, value in changes.items():
+        if value is None and key not in NULLABLE:
+            raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} braucht einen Wert.")
+    current = ctx.hardware_settings.model_dump(mode="json")
+    differs = {key: value for key, value in changes.items() if current.get(key) != value}
+    if not differs:
+        return HardwareChangeOut(restarting=False, in_s=0)
+    checked(lambda _: validated(current, differs), None)
+    config = ctx.config_file
+    if config is None or config.resolve() != DEFAULT_CONFIG_PATH.resolve():
+        raise problem(
+            status.HTTP_409_CONFLICT,
+            f"Im Browser geht das nur, wenn ReifeOS mit {DEFAULT_CONFIG_PATH} läuft "
+            f"(hier: {config or 'ohne Datei'}). Bitte die Datei von Hand ändern.",
+        )
+    answer = await ask(helper, "hardware.configure", {"changes": differs})
+    await ctx.events.emit(
+        "hardware_changed",
+        "info",
+        f"Teile im Schrank geändert (im Browser): {', '.join(sorted(differs))}. "
+        "ReifeOS startet neu.",
+    )
+    return HardwareChangeOut(restarting=True, in_s=float(answer["in_s"]))
+
+
+@router.get(
+    "/hardware/change",
+    summary="Ergebnis der letzten Änderung der Teile seit dem Start des Pi",
+    responses=HELPER_RESPONSES,
+)
+async def get_hardware_change(helper: HelperDep) -> HardwareChangeResult | None:
+    value = await ask(helper, "hardware.status")
+    return None if value is None else HardwareChangeResult.model_validate(value)
 
 
 class TimeStatus(BaseModel):

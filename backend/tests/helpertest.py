@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fakesystem import FakeSystem
 from reifeos.helper.client import HelperClient
+from reifeos.helper.hardware import HardwareConfig
 from reifeos.helper.network import Network
 from reifeos.helper.nfs import BackupStore
 from reifeos.helper.server import Helper, actions
@@ -25,6 +26,20 @@ PROFILES = (
 )
 STATUS = ("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status")
 TIMEDATE = "Timezone=Europe/Berlin\nNTP=yes\nNTPSynchronized=no\n"
+CONFIG = """\
+data_dir = "/var/lib/reifeos"
+
+[hardware]
+backend = "raspberry_pi"
+sensor_type = "sht3x"             # Sensor im Schrank
+# sensor_address = 0x44
+external_sensor_type = "sht3x"    # zweiter Sensor
+external_sensor = false   # zweiter Klimasensor
+meat_probes = 0           # Fleischfühler an Kanal 1 bis N
+
+[api]
+port = 8080
+"""
 
 
 def networkmanager(fake: FakeSystem) -> FakeSystem:
@@ -58,7 +73,7 @@ def networkmanager(fake: FakeSystem) -> FakeSystem:
     fake.on("timedatectl", "show", stdout=TIMEDATE)
     fake.on("timedatectl", "set-ntp").on("timedatectl", "set-time")
     fake.on("timedatectl", "set-timezone")
-    fake.on("systemctl")
+    fake.on("systemctl").on("journalctl")
     fake.on("mount").on("umount")
     return fake
 
@@ -71,6 +86,8 @@ class RunningHelper:
     share: Path
     """Stands in for the mounted NFS share."""
     connections: Path
+    config: Path
+    """Stands in for /etc/reifeos/reifeos.toml."""
 
 
 @contextlib.contextmanager
@@ -82,6 +99,9 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
     for path in (share, connections, zones / "Europe"):
         path.mkdir(parents=True)
     (zones / "Europe" / "Berlin").write_bytes(b"TZif")
+    config = tmp_path / "etc" / "reifeos.toml"
+    config.parent.mkdir()
+    config.write_text(CONFIG, encoding="utf-8")
     codes = tmp_path / "iso3166.tab"
     codes.write_text("DE\tGermany\nAT\tAustria\n", encoding="utf-8")
     table = actions(
@@ -95,6 +115,13 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
         ),
         Clock(fake, zoneinfo_dir=zones, clock=lambda: NOW, sleep=lambda seconds: None),
         BackupStore(fake, mount_dir=share),
+        HardwareConfig(
+            fake,
+            config_file=config,
+            result_file=tmp_path / "hardware-change.json",
+            clock=lambda: NOW,
+            sleep=lambda seconds: None,
+        ),
     )
     helper = Helper(table, allowed_uids=None, idle_s=60.0, change_wait_s=0.5, poll_s=0.02)
     path = socket_dir / "helper.sock"
@@ -105,7 +132,7 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
     thread.start()
     try:
         yield RunningHelper(
-            helper, HelperClient(str(path), timeout_s=10.0), fake, share, connections
+            helper, HelperClient(str(path), timeout_s=10.0), fake, share, connections, config
         )
     finally:
         helper.stop()

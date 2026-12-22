@@ -29,6 +29,7 @@ from typing import Any, Final
 
 from reifeos import __version__
 from reifeos.helper.base import Outcome
+from reifeos.helper.hardware import HardwareConfig
 from reifeos.helper.network import Network
 from reifeos.helper.nfs import BackupStore
 from reifeos.helper.protocol import (
@@ -63,7 +64,9 @@ class Action:
     takes_files: bool = False
 
 
-def actions(network: Network, clock: Clock, backup: BackupStore) -> dict[str, Action]:
+def actions(
+    network: Network, clock: Clock, backup: BackupStore, hardware: HardwareConfig
+) -> dict[str, Action]:
     return {
         "ping": Action(lambda args, fds: Outcome({"version": __version__}), changes=False),
         "network.status": Action(network.status, changes=False),
@@ -79,6 +82,8 @@ def actions(network: Network, clock: Clock, backup: BackupStore) -> dict[str, Ac
         "system.reboot": Action(clock.reboot, changes=True),
         "system.poweroff": Action(clock.poweroff, changes=True),
         "backup.store": Action(backup.store, changes=True, takes_files=True),
+        "hardware.status": Action(hardware.status, changes=False),
+        "hardware.configure": Action(hardware.configure, changes=True),
     }
 
 
@@ -305,7 +310,10 @@ def _allowed(user: str) -> frozenset[int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reifeos-helper",
-        description="ReifeOS-Systemhelfer: WLAN, Hotspot, Uhr, Neustart, Backup (läuft als root).",
+        description=(
+            "ReifeOS-Systemhelfer: WLAN, Hotspot, Uhr, Neustart, Backup, Teile im Schrank "
+            "(läuft als root)."
+        ),
     )
     parser.add_argument(
         "--socket", help=f"auf diesem Socket lauschen statt dem von systemd ({SOCKET_PATH})"
@@ -327,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         listener.bind(args.socket)
         listener.listen(8)
-    table = actions(Network(), Clock(), BackupStore())
+    table = actions(Network(), Clock(), BackupStore(), HardwareConfig())
     helper = Helper(table, allowed_uids=_allowed(args.user), idle_s=args.idle)
     logger.info("ReifeOS system helper %s ready", __version__)
     try:

@@ -684,8 +684,23 @@ export default {
       activeHigh: '3,3 V',
       yes: 'ja',
       no: 'nein',
-      howToChange:
-        'Geändert wird das in {file} auf dem Pi, danach den Dienst neu starten: sudo systemctl restart reifeos',
+      change: 'Ändern',
+      changeTitle: 'Teile im Schrank ändern',
+      changeText:
+        'ReifeOS schreibt sie in die Konfiguration und startet neu, das dauert etwa eine halbe Minute. So lange ist die Regelung aus. Läuft ReifeOS mit den neuen Teilen nicht an, gelten die alten wieder.',
+      saveRestart: 'Speichern und neu starten',
+      address: 'I2C-Adresse',
+      usual: 'üblich',
+      externalType: 'Art des Außensensors',
+      mithermometer: 'MiThermometer (Bluetooth)',
+      mithermometerName: 'Name oder Adresse des MiThermometers',
+      mithermometerHint: 'Wie im Pi-Ager-Webinterface, z. B. ATC_800BF3.',
+      currentHint: 'Misst an Eingang 4 der Fleischfühler, dann gehen höchstens 3 Fühler.',
+      restarting: 'ReifeOS startet neu …',
+      restarted: 'ReifeOS läuft wieder.',
+      restartTimeout:
+        'ReifeOS ist nach 3 Minuten nicht wieder erreichbar. Bitte auf dem Pi nachsehen: journalctl -u reifeos',
+      where: 'Steht in {file} auf dem Pi.',
     },
     offsets: {
       title: 'Feuchte-Korrektur',
