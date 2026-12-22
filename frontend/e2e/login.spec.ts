@@ -1,22 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /** The "Fertig, wenn" of step 4.1 against the real service: set the password, log in. */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-const PASSWORD = 'Schinken123'
-
-/**
- * Everything the browser complains about, a broken rule of the CSP included; not the
- * answers with an error that a test asks for on purpose (wrong password, too short).
- */
-function complaints(page: Page): string[] {
-  const found: string[] = []
-  page.on('console', (message) => {
-    const text = message.text()
-    if (message.type() === 'error' && !text.startsWith('Failed to load resource:')) found.push(text)
-  })
-  page.on('pageerror', (error) => found.push(error.message))
-  return found
-}
+import { complaints, PASSWORD } from './helpers'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -38,10 +24,11 @@ test('the first start sets the password', async ({ page }) => {
   await repeat.fill(PASSWORD)
   await submit.click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.locator('[data-test=hardware]')).toHaveText('Simulator')
+  await expect(page.locator('[data-test=hardware-name]')).toHaveText('Simulator')
+  await expect(page.locator('[data-test=version-line]')).toHaveText(/^Version \S+$/)
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Übersicht', level: 1 })).toBeVisible()
   expect(problems).toEqual([])
 })
 
@@ -58,7 +45,7 @@ test('log out and in again', async ({ page }) => {
 
   await password.fill(PASSWORD)
   await page.getByRole('button', { name: 'Anmelden' }).click()
-  await expect(page.locator('[data-test=version]')).not.toBeEmpty()
+  await expect(page.getByRole('heading', { name: 'Übersicht', level: 1 })).toBeVisible()
 
   await page.getByRole('button', { name: 'Abmelden' }).click()
   await expect(page).toHaveURL(/\/login$/)

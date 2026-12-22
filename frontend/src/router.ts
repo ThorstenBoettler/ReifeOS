@@ -9,14 +9,22 @@ import {
   type RouterHistory,
 } from 'vue-router'
 
+import { PAGES, type PageName } from '@/navigation'
 import { useAuthStore } from '@/stores/auth'
-import HomeView from '@/views/HomeView.vue'
+import PlaceholderView from '@/views/PlaceholderView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
     /** Reachable without login. */
     public?: boolean
+    /** Key of the page's title in the translations. */
+    title?: string
   }
+}
+
+/** The pages that already have content of their own; the others are still empty. */
+const VIEWS: Partial<Record<PageName, RouteRecordRaw['component']>> = {
+  system: () => import('@/views/SystemView.vue'),
 }
 
 /** Only a path on this Pi, never another site (`//evil.example`). */
@@ -36,9 +44,20 @@ export function makeRouter(
         path: '/login',
         name: 'login',
         component: () => import('@/views/LoginView.vue'),
-        meta: { public: true },
+        meta: { public: true, title: 'login.title' },
       },
-      { path: '/', name: 'home', component: HomeView },
+      ...PAGES.map((page): RouteRecordRaw => ({
+        path: page.path,
+        name: page.name,
+        component: VIEWS[page.name] ?? PlaceholderView,
+        meta: { title: `pages.${page.name}.title` },
+      })),
+      {
+        path: '/more',
+        name: 'more',
+        component: () => import('@/views/MoreView.vue'),
+        meta: { title: 'pages.more.title' },
+      },
       ...more,
       { path: '/:unknown(.*)*', redirect: '/' },
     ],
