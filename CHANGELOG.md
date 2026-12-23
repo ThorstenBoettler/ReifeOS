@@ -3,7 +3,7 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
-## 0.1.0 (in Arbeit)
+## 0.1.0 (23.12.2026)
 
 Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.
 
