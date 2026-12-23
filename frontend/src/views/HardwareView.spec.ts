@@ -8,11 +8,12 @@ import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
 import { fakeApi, type Call, type Handler } from '@/testing/fakeApi'
-import { fakeSocket } from '@/testing/fakeSocket'
+import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 import { makeSettings } from '@/testing/settings'
 
 let calls: Call[]
 let app: VueWrapper
+let sockets: typeof FakeSocket
 
 const CALIBRATIONS = {
   humidity_offsets: { climate: 0, climate_external: 0 },
@@ -27,7 +28,8 @@ const CALIBRATIONS = {
 const TYPES = [
   { number: 1, name: 'Fantast', kind: 'ntc' },
   { number: 2, name: 'MAVERICK', kind: 'ntc' },
-  { number: 16, name: 'LEM_HO_6-P', kind: 'current' },
+  { number: 18, name: 'LEM-HO6P-AC', kind: 'current' },
+  { number: 19, name: 'LEM-HO6P-DC', kind: 'current' },
 ]
 
 function hardware(changes: Record<string, unknown> = {}) {
@@ -80,6 +82,7 @@ function serve(parts = hardware(), change: Handler = () => [202, { restarting: t
     'GET /api/display/firmware': [503, { detail: 'Kein Display eingerichtet.' }],
     'PUT /api/calibrations/humidity/climate': [200, CALIBRATIONS],
     'PUT /api/calibrations/probes/2': [200, CALIBRATIONS],
+    'PUT /api/calibrations/probes/4': [200, CALIBRATIONS],
     'PATCH /api/settings': [200, { ...settings, changed: 'x' }],
   }))
 }
@@ -87,7 +90,7 @@ function serve(parts = hardware(), change: Handler = () => [202, { restarting: t
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }))
-  fakeSocket()
+  sockets = fakeSocket()
 })
 
 afterEach(() => {
@@ -150,17 +153,44 @@ describe('the page "Hardware"', () => {
     expect(app.find('[data-test=probe-3]').exists()).toBe(false)
     expect(options(2)).toEqual(['kein Fühler', 'Fantast', 'MAVERICK'])
 
-    serve(hardware({ meat_probes: 1, current_sensor: true }))
-    app.unmount()
-    await open()
-    expect(app.find('[data-test=probe-2]').exists()).toBe(false)
-    expect(app.get('[data-test=probe-4] label').text()).toBe('Eingang 4 (Stromsensor)')
-    expect(options(4)).toEqual(['LEM_HO_6-P'])
-
     serve(hardware({ meat_probes: 0 }))
     app.unmount()
     await open()
     expect(app.get('[data-test=no-probes]').text()).toContain('keine Fleischfühler')
+  })
+
+  it('shows the current sensor in its own panel, not with the meat probes', async () => {
+    serve()
+    await open()
+    expect(app.find('[data-test=current-sensor]').exists()).toBe(false)
+
+    serve(hardware({ meat_probes: 1, current_sensor: true }))
+    app.unmount()
+    await open()
+    expect(app.find('[data-test=probe-1]').exists()).toBe(true)
+    expect(app.find('[data-test=probe-4]').exists()).toBe(false)
+    const panel = app.get('[data-test=current-sensor]')
+    expect(panel.get('h2').text()).toBe('Stromsensor am Kompressor')
+    expect(panel.findAll('option').map((o) => o.text())).toEqual(['LEM-HO6P-AC', 'LEM-HO6P-DC'])
+    // no type stored: the one the service measures with then
+    const select = panel.get('select')
+    expect((select.element as HTMLSelectElement).value).toBe('18')
+    expect(app.find('[data-test=unsaved]').exists()).toBe(false)
+
+    sockets.last.open()
+    sockets.last.send('status', makeStatus({ compressor_current: 1.38 }))
+    await flushPromises()
+    expect(panel.text()).toContain('misst gerade 1,4 A')
+
+    await select.setValue('19')
+    const bar = app.get('[data-test=unsaved]')
+    expect(plain(bar.text())).toContain('Nicht gespeichert: Stromsensor am Kompressor: LEM-HO6P-DC')
+    await bar.get('button.primary').trigger('click')
+    await flushPromises()
+    const writes = calls.filter((call) => call.method !== 'GET')
+    expect(writes.map((call) => [call.method, call.path, call.body])).toEqual([
+      ['PUT', '/api/calibrations/probes/4', { type: 19 }],
+    ])
   })
 
   it('saves the correction, a probe type and the switch one after the other', async () => {

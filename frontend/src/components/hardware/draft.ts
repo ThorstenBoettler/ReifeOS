@@ -15,28 +15,14 @@ export type Calibrations = components['schemas']['CalibrationsOut']
 export type HardwareOut = components['schemas']['HardwareOut']
 
 /** The input of the MCP3204 that measures the current when there is a current sensor. */
-export const CURRENT_CHANNEL = 4
+export const CURRENT_CHANNEL = '4'
+/** What the service measures the current with until a type is chosen (LEM-HO6P-AC). */
+export const DEFAULT_CURRENT_TYPE = 18
 
-/**
- * The inputs the service reads (`meat_probes` under [hardware], and input 4 with a
- * current sensor) and the probe types each one can take.
- */
-export function probeInputs(
-  hardware: HardwareOut['settings'],
-  types: ProbeType[],
-): { channel: string; current: boolean; types: ProbeType[] }[] {
+/** The inputs with a meat probe (`meat_probes` under [hardware]), counted from input 1. */
+export function probeInputs(hardware: HardwareOut['settings']): string[] {
   const probes = typeof hardware.meat_probes === 'number' ? hardware.meat_probes : 0
-  const inputs = []
-  for (let channel = 1; channel <= 4; channel++) {
-    const current = channel === CURRENT_CHANNEL && hardware.current_sensor === true
-    if (!current && channel > probes) continue
-    inputs.push({
-      channel: String(channel),
-      current,
-      types: types.filter((type) => (type.kind === 'current') === current),
-    })
-  }
-  return inputs
+  return Array.from({ length: probes }, (_, index) => String(index + 1))
 }
 
 export interface HardwareDraft {
@@ -112,10 +98,12 @@ export function useHardwareText() {
     }
     for (const [channel, type] of Object.entries(draft.probes)) {
       if (saved.probes[channel] === type) continue
-      const name = types.find((probe) => probe.number === type)?.name ?? t('hardware.probes.none')
-      parts.push(
-        t('form.became', { label: t('hardware.probes.channel', { n: channel }), value: name }),
-      )
+      const probe = types.find((probe) => probe.number === type)
+      const label =
+        probe?.kind === 'current'
+          ? t('hardware.current.title')
+          : t('hardware.probes.channel', { n: channel })
+      parts.push(t('form.became', { label, value: probe?.name ?? t('hardware.probes.none') }))
     }
     for (const light of ['light', 'uv'] as const) {
       if (saved.switch[light] === draft.switch[light]) continue

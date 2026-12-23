@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   The page "Hardware": what of Pi-Ager's settings and admin pages is about the parts in
-  the cabinet. Humidity correction, meat probes and the door switch wait in the bar for
-  unsaved changes; new firmware goes onto the display at once (after a question).
+  the cabinet. Humidity correction, meat probes, the current sensor and the door switch
+  wait in the bar for unsaved changes; new firmware goes onto the display at once (after a
+  question).
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
@@ -16,6 +17,8 @@ import UnsavedBar from '@/components/form/UnsavedBar.vue'
 import DisplayPanel from '@/components/hardware/DisplayPanel.vue'
 import SensorsPanel from '@/components/hardware/SensorsPanel.vue'
 import {
+  CURRENT_CHANNEL,
+  DEFAULT_CURRENT_TYPE,
   draftOf,
   probeInputs,
   store,
@@ -102,9 +105,21 @@ function setOffset(sensor: string, value: number | null): void {
 }
 
 const meat = computed(() => live.status?.meat ?? [])
-const inputs = computed(() =>
-  hardware.value ? probeInputs(hardware.value.settings, types.value) : [],
-)
+const inputs = computed(() => (hardware.value ? probeInputs(hardware.value.settings) : []))
+const probeTypes = computed(() => types.value.filter((type) => type.kind !== 'current'))
+
+const amperes = computed(() => live.status?.compressor_current ?? null)
+const currentTypes = computed(() => types.value.filter((type) => type.kind === 'current'))
+/** The current sensor sits on an input of the meat probes, its type is stored like theirs. */
+const currentType = computed({
+  get: () => {
+    const type = draft.value?.probes[CURRENT_CHANNEL]
+    return currentTypes.value.some((known) => known.number === type) ? type : DEFAULT_CURRENT_TYPE
+  },
+  set: (type) => {
+    if (draft.value && type) draft.value.probes[CURRENT_CHANNEL] = type
+  },
+})
 const switchOptions = (light: 'light' | 'uv') =>
   SWITCH_ACTIONS.map((value) => ({ value, label: t(`hardware.switch.${light}Actions.${value}`) }))
 </script>
@@ -158,37 +173,49 @@ const switchOptions = (light: 'light' | 'uv') =>
         </div>
         <p class="about">{{ t('hardware.probes.about') }}</p>
         <div v-if="inputs.length" class="rows">
-          <div
-            v-for="input in inputs"
-            :key="input.channel"
-            class="row"
-            :data-test="`probe-${input.channel}`"
-          >
-            <label class="label" :for="`probe-${input.channel}`">{{
-              t(input.current ? 'hardware.probes.currentChannel' : 'hardware.probes.channel', {
-                n: input.channel,
-              })
+          <div v-for="input in inputs" :key="input" class="row" :data-test="`probe-${input}`">
+            <label class="label" :for="`probe-${input}`">{{
+              t('hardware.probes.channel', { n: input })
             }}</label>
-            <select
-              :id="`probe-${input.channel}`"
-              v-model="draft.probes[input.channel]"
-              class="input"
-            >
-              <option v-if="!input.current" :value="null">{{ t('hardware.probes.none') }}</option>
-              <option v-for="probe in input.types" :key="probe.number" :value="probe.number">
+            <select :id="`probe-${input}`" v-model="draft.probes[input]" class="input">
+              <option :value="null">{{ t('hardware.probes.none') }}</option>
+              <option v-for="probe in probeTypes" :key="probe.number" :value="probe.number">
                 {{ probe.name }}
               </option>
             </select>
-            <p v-if="!input.current && meat[Number(input.channel) - 1] != null" class="hint">
+            <p v-if="meat[Number(input) - 1] != null" class="hint">
               {{
-                t('hardware.probes.now', {
-                  value: format.temperature(meat[Number(input.channel) - 1]!),
-                })
+                t('hardware.probes.now', { value: format.temperature(meat[Number(input) - 1]!) })
               }}
             </p>
           </div>
         </div>
         <p v-else class="about none" data-test="no-probes">{{ t('hardware.probes.noInputs') }}</p>
+      </section>
+
+      <section
+        v-if="hardware?.settings.current_sensor"
+        class="panel"
+        aria-labelledby="current-title"
+        data-test="current-sensor"
+      >
+        <div class="panel-h">
+          <h2 id="current-title">{{ t('hardware.current.title') }}</h2>
+        </div>
+        <p class="about">{{ t('hardware.current.about', { n: CURRENT_CHANNEL }) }}</p>
+        <div class="rows">
+          <div class="row">
+            <label class="label" for="current-type">{{ t('hardware.current.type') }}</label>
+            <select id="current-type" v-model="currentType" class="input">
+              <option v-for="type in currentTypes" :key="type.number" :value="type.number">
+                {{ type.name }}
+              </option>
+            </select>
+            <p v-if="amperes !== null" class="hint">
+              {{ t('hardware.current.now', { value: format.decimal(amperes) }) }}
+            </p>
+          </div>
+        </div>
       </section>
 
       <section class="panel" aria-labelledby="switch-title">

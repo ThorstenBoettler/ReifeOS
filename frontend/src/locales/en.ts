@@ -703,9 +703,15 @@ export default {
       about: 'Which probe is plugged into which input. Each type has its own curve.',
       channel: 'Input {n}',
       none: 'no probe',
-      currentChannel: 'Input {n} (current sensor)',
       noInputs: 'No meat probes are set up (meat_probes under [hardware]).',
       now: 'measures {value} °C now',
+    },
+    current: {
+      title: 'Current sensor on the compressor',
+      about:
+        'Measures on input {n} how much current the compressor draws. That tells ReifeOS whether it really runs; the check for it is under “Control”.',
+      type: 'Type',
+      now: 'measures {value} A now',
     },
     switch: {
       title: 'Switch',
