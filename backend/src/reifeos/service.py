@@ -30,6 +30,7 @@ from reifeos.db import Database, calibrations, history, users
 from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware import Camera, create_hardware
 from reifeos.helper.client import HelperClient
+from reifeos.netwatch import NetworkWatch
 from reifeos.notify.channels import Channels
 from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import mqtt_values
@@ -162,6 +163,12 @@ async def run(
                 core.add_task(TaskSpec(name, job))
             if settings.api.enabled:
                 helper = helper or HelperClient()
+                helper_there = await asyncio.to_thread(Path(helper.path).exists)
+                if settings.network.auto_hotspot and helper_there:
+                    watch = NetworkWatch(
+                        helper, lambda: _set_up(db), events, port=settings.api.port
+                    )
+                    core.add_task(TaskSpec("network", watch.run))
                 backup = Backup(
                     db,
                     settings.database_path,
@@ -232,6 +239,11 @@ async def run(
                 lambda conn: history.add_event(conn, "service_stopped", "info", "ReifeOS beendet.")
             )
     logger.info("ReifeOS stopped")
+
+
+async def _set_up(db: Database) -> bool:
+    """ReifeOS has a password: the open hotspot of the first start does not come again."""
+    return await db.read(users.count) > 0
 
 
 async def _notifier(

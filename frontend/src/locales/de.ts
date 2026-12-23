@@ -22,6 +22,47 @@ export default {
     forgottenAsk:
       'Passwort vergessen? Ein Admin gibt dir unter „Benutzer“ ein neues. Oder auf dem Pi zurücksetzen mit',
   },
+  setup: {
+    title: 'Einrichtung',
+    step: 'Schritt {n} von {of}',
+    hotspot: {
+      title: 'Notfall-Hotspot',
+      text: 'Findet der Pi 10 Minuten lang kein Netz, öffnet er diesen Hotspot mit Passwort. So kommst du mit dem Handy immer an ReifeOS. Der offene Einrichtungs-Hotspot kommt nach der Einrichtung nicht wieder.',
+      there: 'Der Notfall-Hotspot „{ssid}“ ist schon eingerichtet. Du kannst ihn hier ändern.',
+      ssid: 'Name',
+      password: 'Passwort',
+      passwordHint: '8 bis 63 Zeichen.',
+      short: 'Das Passwort braucht mindestens 8 Zeichen.',
+      save: 'Speichern und weiter',
+      skip: 'Überspringen',
+      keep: 'So lassen und weiter',
+      skipHint:
+        'Ohne Notfall-Hotspot kommst du nur über das WLAN an den Pi. Einrichten lässt er sich auch später unter System.',
+    },
+    wifi: {
+      title: 'WLAN',
+      text: 'Mit welchem WLAN soll sich der Pi verbinden? Im Hotspot kann er nicht suchen, die Liste ist von kurz davor.',
+      found: 'Gefundene WLANs',
+      other: 'Anderes WLAN, Name selbst eingeben',
+      noList: 'Der Pi hat vor dem Hotspot kein WLAN gefunden. Gib den Namen des WLANs selbst ein.',
+      passwordFor: 'Passwort für „{ssid}“',
+      noName: 'Bitte den Namen des WLANs eingeben.',
+      short: 'Das WLAN-Passwort hat mindestens 8 Zeichen.',
+      switchHint: 'Beim Verbinden geht der Hotspot aus, diese Seite verliert die Verbindung.',
+      connect: 'Verbinden',
+      later: 'Ohne WLAN weiter',
+    },
+    done: {
+      title: 'Fast fertig',
+      text: 'Der Pi verbindet sich jetzt mit „{ssid}“, der Hotspot geht dafür aus. Verbinde dein Handy wieder mit diesem WLAN und öffne ReifeOS unter:',
+      local:
+        'Klappt die Adresse mit .local nicht (bei manchen Android-Handys), nimm die Adresse, die dein Router für den Pi anzeigt, mit :8080 dahinter.',
+      fallback:
+        'Klappt das WLAN nicht, ist der Einrichtungs-Hotspot nach etwa einer Minute wieder da. Verbinde dich dann erneut mit ihm und versuche es noch einmal.',
+      noEmergency:
+        'Einen Notfall-Hotspot hast du übersprungen. Du kannst ihn später unter System einrichten.',
+    },
+  },
   shell: {
     navigation: 'Seiten',
     tabs: 'Seiten',
@@ -208,11 +249,12 @@ export default {
       title: 'Hotspot',
       state: 'Zustand',
       active: 'eingeschaltet, der Pi ist unter {address} erreichbar',
+      open: 'Einrichtungs-Hotspot ohne Passwort, der Pi ist unter {address} erreichbar',
       off: 'aus',
       notSetUp: 'nicht eingerichtet',
       ssid: 'Name',
       about:
-        'Das eigene WLAN des Pi, für unterwegs oder wenn das WLAN fehlt. Während der Hotspot läuft, ist der Pi nicht in seinem WLAN. Nach einem Neustart ist das WLAN wieder da.',
+        'Das eigene WLAN des Pi, für unterwegs oder wenn das WLAN fehlt. Während der Hotspot läuft, ist der Pi nicht in seinem WLAN. Ist 10 Minuten lang kein Netz da, startet er von selbst. Ist 5 Minuten niemand im Hotspot, versucht der Pi wieder sein WLAN, nach einem Neustart auch.',
       setUp: 'Einrichten',
       change: 'Ändern',
       start: 'Einschalten',

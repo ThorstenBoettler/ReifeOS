@@ -48,6 +48,8 @@ scp -q "$dist/$wheel" "$dist/requirements.txt" \
     "$backend/deploy/reifeos-poweroff.path" "$backend/deploy/reifeos-poweroff.service" \
     "$backend/deploy/reifeos-helper.socket" "$backend/deploy/reifeos-helper.service" \
     "$backend/deploy/reifeos-journald.conf" "$backend/deploy/reifeos-watchdog.conf" \
+    "$backend/deploy/reifeos-portal-dnsmasq.conf" "$backend/deploy/reifeos-portal.nft" \
+    "$backend/deploy/reifeos-portal.service" \
     "$backend/deploy/reifeos.toml" "$host:$remote_dir/"
 
 echo "==> Installiere auf $host"

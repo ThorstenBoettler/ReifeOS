@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ReifeOS (Schritt 5.1): Im Hotspot des Pi führt jede Webseite zu ReifeOS (Port 80 auf
+# 8080, siehe reifeos-portal.nft). deploy/install.sh installiert die Unit nach
+# /etc/systemd/system/.
+
+[Unit]
+Description=ReifeOS: Webseiten im Hotspot zum Dienst leiten
+Documentation=https://github.com/ThorstenBoettler/ReifeOS
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/reifeos/portal.nft
+ExecStop=/usr/sbin/nft delete table ip reifeos_portal
+
+[Install]
+WantedBy=multi-user.target

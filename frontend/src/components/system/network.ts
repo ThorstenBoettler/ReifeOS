@@ -7,6 +7,8 @@ import type { components } from '@/api/schema'
 import { useErrorText } from '@/composables/useErrorText'
 
 export type NetworkStatus = components['schemas']['NetworkStatus']
+/** The Pi's address in its own hotspot (NetworkManager's shared mode). */
+export const HOTSPOT_ADDRESS = '10.42.0.1'
 export type WifiNetwork = components['schemas']['WifiNetwork']
 
 export function useNetwork() {

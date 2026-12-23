@@ -11,6 +11,11 @@ others alone (the one Raspberry Pi Imager set up, for example):
   (``autoconnect-priority`` 10). Choosing another WLAN replaces it.
 * ``reifeos-hotspot``: the Pi's own WLAN (access point) with address 10.42.0.1, only on
   request. It does not start by itself, so a restart always brings back the normal WLAN.
+* ``reifeos-setup``: an open hotspot "ReifeOS-Einrichtung" for the first start (step 5.1),
+  started by the service when the Pi has no network and no password is set yet. Later
+  the service starts ``reifeos-hotspot`` instead, if one is set up (emergency hotspot).
+  NetworkManager can not search for WLANs while a hotspot runs, so the last search is
+  kept in a file and shown in the meantime.
 
 The profiles are written as NetworkManager key files (``/etc/NetworkManager/
 system-connections``, mode 0600) and loaded with ``nmcli``: that way no password shows
@@ -46,6 +51,11 @@ logger = logging.getLogger(__name__)
 WLAN_DEVICE: Final = "wlan0"
 CLIENT_PROFILE: Final = "reifeos-wlan"
 HOTSPOT_PROFILE: Final = "reifeos-hotspot"
+SETUP_PROFILE: Final = "reifeos-setup"
+SETUP_SSID: Final = "ReifeOS-Einrichtung"
+HOTSPOTS: Final = (HOTSPOT_PROFILE, SETUP_PROFILE)
+DEFAULT_COUNTRY: Final = "DE"
+"""For the first start: without a country, Raspberry Pi OS keeps the WLAN switched off."""
 CLIENT_PRIORITY: Final = 10
 HOTSPOT_ADDRESS: Final = "10.42.0.1"
 """NetworkManager's address for a shared connection."""
@@ -53,9 +63,12 @@ HOTSPOT_CHANNEL: Final = 6
 """2.4 GHz, as in Pi-Ager: the Zero 2 W has no 5 GHz."""
 CONNECTIONS_DIR: Final = Path("/etc/NetworkManager/system-connections")
 RESULT_FILE: Final = Path("/run/reifeos-helper/network-change.json")
+SCAN_FILE: Final = Path("/run/reifeos-helper/wifi-scan.json")
 CONNECT_WAIT_S: Final = 45
 SWITCH_DELAY_S: Final = 1.0
 """Time for the answer to reach the browser before the WLAN switches."""
+RESCAN_DELAY_S: Final = 3.0
+"""After the hotspot, NetworkManager needs a moment before it can search."""
 
 
 def unescape(value: str) -> str:
@@ -152,6 +165,29 @@ def hotspot_keyfile(profile_uuid: str, ssid: str, password: str) -> str:
     )
 
 
+def setup_keyfile(profile_uuid: str) -> str:
+    """The open hotspot of the first start: no password, same channel and address."""
+    return keyfile(
+        {
+            "connection": {
+                "id": SETUP_PROFILE,
+                "uuid": profile_uuid,
+                "type": "wifi",
+                "interface-name": WLAN_DEVICE,
+                "autoconnect": "false",
+            },
+            "wifi": {
+                "band": "bg",
+                "channel": str(HOTSPOT_CHANNEL),
+                "mode": "ap",
+                "ssid": _ssid_bytes(SETUP_SSID),
+            },
+            "ipv4": {"method": "shared"},
+            "ipv6": {"method": "ignore"},
+        }
+    )
+
+
 def _nmcli_reason(done: Completed, ssid: str) -> str:
     text = done.stderr + done.stdout
     if "Secrets were required" in text or "802-11-wireless-security.psk" in text:
@@ -172,6 +208,7 @@ class Network:
         *,
         connections_dir: Path = CONNECTIONS_DIR,
         result_file: Path = RESULT_FILE,
+        scan_file: Path = SCAN_FILE,
         country_codes: Path = checks.COUNTRY_CODES_FILE,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
@@ -180,6 +217,7 @@ class Network:
         self.run = run
         self.connections_dir = connections_dir
         self.result_file = result_file
+        self.scan_file = scan_file
         self.country_codes = country_codes
         self.clock = clock
         self.sleep = sleep
@@ -278,6 +316,16 @@ class Network:
                 return match.group(1)
         return None
 
+    def clients(self) -> int | None:
+        """How many phones or PCs are in the hotspot; ``None`` if ``iw`` cannot tell."""
+        try:
+            done = self.run(["iw", "dev", WLAN_DEVICE, "station", "dump"], 10.0)
+        except MissingProgramError:
+            return None
+        if not done.ok:
+            return None
+        return sum(1 for line in done.stdout.splitlines() if line.startswith("Station "))
+
     def _current_wifi(self) -> tuple[str, int | None]:
         """SSID and signal (0 to 100) of the WLAN the Pi is in."""
         done = self._nmcli(
@@ -305,7 +353,7 @@ class Network:
         wifi = None
         hotspot_active = False
         if wlan is not None:
-            hotspot_active = wlan["connection"] == HOTSPOT_PROFILE
+            hotspot_active = wlan["connection"] in HOTSPOTS
             connected = wlan["state"] == "connected"
             ssid, signal = ("", None)
             if connected and not hotspot_active:
@@ -342,6 +390,8 @@ class Network:
                     "active": hotspot_active,
                     "ssid": hotspot["ssid"] if hotspot is not None else None,
                     "address": HOTSPOT_ADDRESS,
+                    "open": wlan is not None and wlan["connection"] == SETUP_PROFILE,
+                    "clients": self.clients() if hotspot_active else 0,
                 },
                 "ethernet": ethernet,
                 "saved": saved,
@@ -349,12 +399,23 @@ class Network:
             }
         )
 
+    def _last_scan(self) -> list[dict[str, Any]] | None:
+        try:
+            value = json.loads(self.scan_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return value if isinstance(value, list) else None
+
     def scan(self, args: dict[str, Any], fds: list[int]) -> Outcome:
         wlan = self._require_wlan()
-        if wlan["connection"] == HOTSPOT_PROFILE:
-            raise HelperError(
-                "Während der Hotspot läuft, kann der Pi nicht nach WLANs suchen.", Kind.CONFLICT
-            )
+        if wlan["connection"] in HOTSPOTS:
+            last = self._last_scan()
+            if last is None:
+                raise HelperError(
+                    "Während der Hotspot läuft, kann der Pi nicht nach WLANs suchen.",
+                    Kind.CONFLICT,
+                )
+            return Outcome([network | {"in_use": False} for network in last])
         fields = ("-t", "-f", "IN-USE,SSID,SIGNAL,CHAN,SECURITY", "device", "wifi", "list")
         done = self._nmcli(*fields, "--rescan", "yes", "ifname", WLAN_DEVICE)
         if not done.ok:  # "Scanning not allowed immediately following previous scan"
@@ -381,6 +442,11 @@ class Network:
             elif found["in_use"]:
                 known["in_use"] = True
         result = sorted(networks.values(), key=lambda n: (-n["signal"], n["ssid"]))
+        try:
+            self.scan_file.parent.mkdir(parents=True, exist_ok=True)
+            self.scan_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        except OSError as exc:
+            logger.warning("Could not keep the WLAN search: %s", exc)
         return Outcome(result)
 
     # --- changing -------------------------------------------------------------------
@@ -465,7 +531,7 @@ class Network:
         if done.ok:
             message = (
                 f"Hotspot läuft, Adresse {HOTSPOT_ADDRESS}."
-                if profile == HOTSPOT_PROFILE
+                if profile in HOTSPOTS
                 else f"Verbunden mit „{label}“."
             )
             self._record(action, label, True, message)
@@ -559,15 +625,92 @@ class Network:
 
     def stop_hotspot(self, args: dict[str, Any], fds: list[int]) -> Outcome:
         wlan = self._require_wlan()
-        if wlan["connection"] != HOTSPOT_PROFILE:
+        profile = wlan["connection"]
+        if profile not in HOTSPOTS:
             return Outcome({"switching": False})
 
         def stop() -> None:
             self.sleep(SWITCH_DELAY_S)
-            done = self._nmcli("connection", "down", "id", HOTSPOT_PROFILE)
+            done = self._nmcli("connection", "down", "id", profile)
             if done.ok:
-                self._record("hotspot", HOTSPOT_PROFILE, True, "Hotspot aus.")
+                self._record("hotspot", profile, True, "Hotspot aus.")
             else:
-                self._record("hotspot", HOTSPOT_PROFILE, False, _nmcli_reason(done, ""))
+                self._record("hotspot", profile, False, _nmcli_reason(done, ""))
 
         return Outcome({"switching": True}, stop)
+
+    def retry_wifi(self, args: dict[str, Any], fds: list[int]) -> Outcome:
+        """Leave the hotspot and try the WLANs the Pi knows (step 5.1).
+
+        NetworkManager gives up on a WLAN after a few failed tries, and it can not search
+        while the hotspot runs. So the helper ends the hotspot, searches, and brings up the
+        known WLAN in reach with the highest priority. If none comes, the Pi stays without
+        network: the service then starts the hotspot again.
+        """
+        wlan = self._require_wlan()
+        profile = wlan["connection"]
+
+        def retry() -> None:
+            self.sleep(SWITCH_DELAY_S)
+            if profile in HOTSPOTS:
+                self._nmcli("connection", "down", "id", profile)
+                self.sleep(RESCAN_DELAY_S)
+            try:
+                visible = {network["ssid"] for network in self.scan({}, []).result}
+            except HelperError as exc:
+                self._record("wifi", WLAN_DEVICE, False, f"Keine WLAN-Suche möglich: {exc}")
+                return
+            known = sorted(
+                (p for p in self.profiles() if p["mode"] != "ap" and p["ssid"] in visible),
+                key=lambda p: (-p["priority"], p["name"] != CLIENT_PROFILE),
+            )
+            for candidate in known:
+                done = self._nmcli(
+                    "--wait", str(CONNECT_WAIT_S), "connection", "up", "uuid", candidate["uuid"],
+                    "ifname", WLAN_DEVICE, timeout=CONNECT_WAIT_S + 15,
+                )  # fmt: skip
+                if done.ok:
+                    self._record(
+                        "wifi", candidate["ssid"], True, f"Verbunden mit „{candidate['ssid']}“."
+                    )
+                    return
+                logger.info("%s did not come: %s", candidate["name"], done.reason())
+            self._record("wifi", WLAN_DEVICE, False, "Kein bekanntes WLAN in Reichweite.")
+
+        return Outcome({"switching": True}, retry)
+
+    def fallback_hotspot(self, args: dict[str, Any], fds: list[int]) -> Outcome:
+        """The hotspot for a Pi without network, started by the service (step 5.1).
+
+        ``open``: the hotspot of the first start without password, else the one set up in
+        ReifeOS. Without a WLAN country (a fresh Raspberry Pi OS) the country becomes
+        :data:`DEFAULT_COUNTRY`, which also switches the WLAN on. Before the switch the
+        Pi searches for WLANs once: in the hotspot, that list is all it can show.
+        """
+        open_ = checks.flag(args.get("open", False), "open")
+        wlan = self._require_wlan()
+        if wlan["connection"] in HOTSPOTS:
+            return Outcome({"switching": False, "address": HOTSPOT_ADDRESS})
+        if open_:
+            profile, ssid = SETUP_PROFILE, SETUP_SSID
+        else:
+            hotspot = next((p for p in self.profiles() if p["name"] == HOTSPOT_PROFILE), None)
+            if hotspot is None:
+                raise HelperError("Der Hotspot ist noch nicht eingerichtet.", Kind.CONFLICT)
+            profile, ssid = HOTSPOT_PROFILE, hotspot["ssid"]
+        if self.country() is None:
+            self._set_country(DEFAULT_COUNTRY)
+        try:
+            self.scan({}, [])
+        except HelperError as exc:
+            logger.info("No WLAN search before the hotspot: %s", exc)
+        if open_:
+            path = self._profile_path(SETUP_PROFILE)
+            self._write_profile(
+                SETUP_PROFILE, setup_keyfile(self._stored_uuid(path) or self.new_uuid())
+            )
+        previous = wlan["connection"]
+        return Outcome(
+            {"switching": True, "address": HOTSPOT_ADDRESS, "ssid": ssid},
+            lambda: self._switch("hotspot", profile, ssid, previous),
+        )

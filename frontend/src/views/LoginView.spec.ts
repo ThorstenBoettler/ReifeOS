@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, type RouteRecordRaw, type Router } from 'vue-router'
 
 import { makeI18n } from '@/i18n'
@@ -57,6 +57,39 @@ describe('login page', () => {
       body: { password: 'Schinken123' },
     })
     expect(router.currentRoute.value.fullPath).toBe('/')
+  })
+
+  it('goes on to the setup assistant on the hotspot of the first start', async () => {
+    let set = false
+    fakeApi({
+      'GET /api/auth': () => (set ? loggedInAs('admin') : NO_PASSWORD),
+      'POST /api/auth/setup': () => {
+        set = true
+        return [204]
+      },
+      'GET /api/system/network': [
+        200,
+        {
+          wifi: null,
+          hotspot: {
+            configured: false,
+            active: true,
+            ssid: null,
+            address: '10.42.0.1',
+            open: true,
+          },
+          ethernet: [],
+          saved: [],
+          last_change: null,
+        },
+      ],
+    })
+    const view = await open()
+    await view.get('#password').setValue('Schinken123')
+    await view.get('#repeat').setValue('Schinken123')
+    await view.get('form').trigger('submit')
+    // the assistant's page loads on demand
+    await vi.waitUntil(() => router.currentRoute.value.name === 'setup')
   })
 
   it('shows why the login failed and goes back where it came from', async () => {

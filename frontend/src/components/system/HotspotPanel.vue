@@ -95,7 +95,9 @@ async function confirmSwitch(): Promise<void> {
           <RadioTower v-if="hotspot.active" class="on" aria-hidden="true" />
           {{
             hotspot.active
-              ? t('system.hotspot.active', { address: hotspot.address })
+              ? t(hotspot.open ? 'system.hotspot.open' : 'system.hotspot.active', {
+                  address: hotspot.address,
+                })
               : hotspot.configured
                 ? t('system.hotspot.off')
                 : t('system.hotspot.notSetUp')

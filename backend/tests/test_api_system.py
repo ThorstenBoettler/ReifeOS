@@ -36,6 +36,8 @@ async def test_network_status(api: CabinetApi) -> None:
         "active": False,
         "ssid": "ReifeOS",
         "address": "10.42.0.1",
+        "open": False,
+        "clients": 0,
     }
     assert status["ethernet"] == [
         {"device": "eth0", "state": "connected", "addresses": ["10.0.0.9/24"]}

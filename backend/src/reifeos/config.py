@@ -326,6 +326,17 @@ class ApiSettings(BaseModel):
         return value
 
 
+class NetworkSettings(BaseModel):
+    """What the Pi does without network (step 5.1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    auto_hotspot: bool = True
+    """Without network: at the first start (no password yet) the open hotspot
+    „ReifeOS-Einrichtung“ after 90 s, later the hotspot set up in ReifeOS after 10 minutes.
+    An empty hotspot gives the known WLANs another try every 5 minutes."""
+
+
 class Settings(BaseSettings):
     """Effective configuration of the ReifeOS service."""
 
@@ -345,6 +356,7 @@ class Settings(BaseSettings):
     simulator: SimulatorSettings = SimulatorSettings()
     core: CoreSettings = CoreSettings()
     api: ApiSettings = ApiSettings()
+    network: NetworkSettings = NetworkSettings()
 
     @property
     def database_path(self) -> Path:

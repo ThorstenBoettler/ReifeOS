@@ -24,6 +24,46 @@ export default {
     forgottenAsk:
       'Forgot the password? An admin can give you a new one under “Users”. Or reset it on the Pi with',
   },
+  setup: {
+    title: 'Setup',
+    step: 'Step {n} of {of}',
+    hotspot: {
+      title: 'Emergency hotspot',
+      text: 'If the Pi finds no network for 10 minutes, it opens this hotspot with a password. So your phone can always reach ReifeOS. The open setup hotspot does not come back after the setup.',
+      there: 'The emergency hotspot "{ssid}" is already set up. You can change it here.',
+      ssid: 'Name',
+      password: 'Password',
+      passwordHint: '8 to 63 characters.',
+      short: 'The password needs at least 8 characters.',
+      save: 'Save and go on',
+      skip: 'Skip',
+      keep: 'Keep it and go on',
+      skipHint:
+        'Without an emergency hotspot only the WLAN leads to the Pi. You can set it up later under System.',
+    },
+    wifi: {
+      title: 'WLAN',
+      text: 'Which WLAN should the Pi join? In the hotspot it cannot search, the list is from just before.',
+      found: 'WLANs found',
+      other: 'Another WLAN, type in the name',
+      noList: 'The Pi found no WLAN before the hotspot. Type in the name of the WLAN.',
+      passwordFor: 'Password for "{ssid}"',
+      noName: 'Please type in the name of the WLAN.',
+      short: 'The WLAN password has at least 8 characters.',
+      switchHint: 'Connecting ends the hotspot, this page loses its connection.',
+      connect: 'Connect',
+      later: 'Go on without WLAN',
+    },
+    done: {
+      title: 'Almost done',
+      text: 'The Pi is joining "{ssid}" now and ends the hotspot for it. Connect your phone to that WLAN again and open ReifeOS at:',
+      local:
+        'If the .local address does not work (on some Android phones), take the address your router shows for the Pi, with :8080 after it.',
+      fallback:
+        'If the WLAN does not work, the setup hotspot is back after about a minute. Join it again and try once more.',
+      noEmergency: 'You skipped the emergency hotspot. You can set it up later under System.',
+    },
+  },
   shell: {
     navigation: 'Pages',
     tabs: 'Pages',
@@ -207,11 +247,12 @@ export default {
       title: 'Hotspot',
       state: 'State',
       active: 'on, the Pi is at {address}',
+      open: 'setup hotspot without password, the Pi is at {address}',
       off: 'off',
       notSetUp: 'not set up',
       ssid: 'Name',
       about:
-        "The Pi's own WLAN, for on the road or when the WLAN is missing. While the hotspot runs, the Pi is not in its WLAN. After a restart the WLAN is back.",
+        "The Pi's own WLAN, for on the road or when the WLAN is missing. While the hotspot runs, the Pi is not in its WLAN. After 10 minutes without network it starts by itself. With nobody in it for 5 minutes, the Pi tries its WLAN again, after a restart too.",
       setUp: 'Set up',
       change: 'Change',
       start: 'Switch on',

@@ -28,7 +28,7 @@ watch(
 
 <template>
   <template v-if="route.matched.length">
-    <RouterView v-if="route.meta.public" />
+    <RouterView v-if="route.meta.public || route.meta.plain" />
     <AppShell v-else>
       <RouterView />
     </AppShell>

@@ -27,6 +27,9 @@
 #     Der Dienst selbst bekommt keinen sudo-Eintrag; findet das Skript doch einen, warnt es.
 #   - Das Journal bleibt über einen Neustart erhalten (höchstens 64 MB), und systemd meldet
 #     sich beim Hardware-Wächter des Pi: Hängt der ganze Pi 15 s lang, startet er neu.
+#   - Im Hotspot des Pi führt jede Webseite zu ReifeOS (Schritt 5.1): DNS über
+#     NetworkManager, Port 80 auf 8080 mit nftables (reifeos-portal.service), dazu
+#     nftables, falls es fehlt.
 #
 # Mehrfaches Ausführen ist gefahrlos und aktualisiert die Installation.
 
@@ -67,7 +70,8 @@ done
 [[ -z "$requirements" || -f "$requirements" ]] || die "$requirements nicht gefunden"
 for file in reifeos.service reifeos-poweroff.path reifeos-poweroff.service \
     reifeos-helper.socket reifeos-helper.service reifeos-journald.conf \
-    reifeos-watchdog.conf reifeos.toml; do
+    reifeos-watchdog.conf reifeos-portal-dnsmasq.conf reifeos-portal.nft \
+    reifeos-portal.service reifeos.toml; do
     [[ -f "$here/$file" ]] || die "$here/$file fehlt"
 done
 
@@ -112,6 +116,13 @@ if [[ ! -x /usr/sbin/mount.nfs && ! -x /sbin/mount.nfs ]]; then
     info "Installiere nfs-common (Backup auf ein NFS-Laufwerk)"
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends nfs-common
+fi
+
+# nft for the captive portal in the hotspot (step 5.1)
+if [[ ! -x /usr/sbin/nft ]]; then
+    info "Installiere nftables (Webseiten im Hotspot zu ReifeOS leiten)"
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends nftables
 fi
 
 # --- Benutzer --------------------------------------------------------------------------
@@ -210,6 +221,14 @@ fi
 install -m 0644 "$here/reifeos.service" "$UNIT"
 install -m 0644 "$here/reifeos-poweroff.path" "$here/reifeos-poweroff.service" /etc/systemd/system/
 install -m 0644 "$here/reifeos-helper.socket" "$here/reifeos-helper.service" /etc/systemd/system/
+# Captive portal: every name in the hotspot points to the Pi, port 80 goes to the service.
+# NetworkManager reads the DNS part each time a hotspot starts.
+install_changed "$here/reifeos-portal-dnsmasq.conf" \
+    /etc/NetworkManager/dnsmasq-shared.d/90-reifeos-portal.conf || true
+portal_changed=0
+install_changed "$here/reifeos-portal.nft" "$CONFIG_DIR/portal.nft" && portal_changed=1
+install_changed "$here/reifeos-portal.service" /etc/systemd/system/reifeos-portal.service \
+    && portal_changed=1
 now=(--now)
 if [[ $image -eq 1 ]]; then
     now=()  # nothing runs in the chroot; systemd starts everything at the first boot
@@ -219,6 +238,11 @@ fi
 systemctl enable reifeos.service
 systemctl enable "${now[@]}" reifeos-poweroff.path
 systemctl enable "${now[@]}" reifeos-helper.socket
+systemctl enable "${now[@]}" reifeos-portal.service
+if [[ $image -eq 0 && $portal_changed -eq 1 ]]; then
+    systemctl restart reifeos-portal.service \
+        || echo "Warnung: Die Weiterleitung im Hotspot (reifeos-portal.service) läuft nicht" >&2
+fi
 # A helper that is still running has the old code; the next request starts the new one.
 # systemd points out that the socket stays active: that is the point, so keep it quiet.
 systemctl stop reifeos-helper.service 2> /dev/null || true

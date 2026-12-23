@@ -91,6 +91,14 @@ session_days = 30      # so lange bleibt ein Browser angemeldet, gezählt ab dem
 # dann sieht die Login-Sperre den echten Browser und das Cookie gilt nur über HTTPS.
 # trusted_proxies = ["192.168.1.5"]
 
+[network]
+# Ohne Netz (kein WLAN, kein Kabel): beim ersten Start, solange kein Passwort gesetzt ist,
+# nach 90 s der offene Hotspot „ReifeOS-Einrichtung“ mit dem Einrichtungsassistenten unter
+# http://10.42.0.1. Danach nur noch der im Browser eingerichtete Hotspot (mit Passwort),
+# nach 10 Minuten ohne Netz. Ist 5 Minuten niemand im Hotspot, versucht es der Pi wieder
+# mit seinen WLANs.
+auto_hotspot = true
+
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden
 store_interval_s = 60.0         # Messwert in die Datenbank schreiben, Sekunden
