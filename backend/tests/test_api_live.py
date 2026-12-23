@@ -374,13 +374,14 @@ async def test_a_browser_that_falls_behind_is_closed(
     await wait_until(lambda: feed.watchers == 0)
 
 
-async def test_a_browser_that_takes_nothing_holds_up_nobody(
-    live_api: Live, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Its connection fills up and is closed; the events go on at full speed."""
-    monkeypatch.setattr(live, "SEND_TIMEOUT_S", 0.2)
-    feed = live_api.api.cabinet.core.feed
-    feed.max_pending = 10_000
+BIG = "x" * 100_000
+"""An event of which 100 (10 MB) are more than any socket takes."""
+
+
+@contextlib.asynccontextmanager
+async def takes_nothing(live_api: Live) -> AsyncIterator[None]:
+    """A browser that connects and then takes nothing more."""
+    live_api.api.cabinet.core.feed.max_pending = 10_000
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
     sock.setblocking(False)
@@ -390,21 +391,41 @@ async def test_a_browser_that_takes_nothing_holds_up_nobody(
     try:
         await client.handshake(f"127.0.0.1:{live_api.port}", live.PATH, {"cookie": live_api.cookie})
         await client.message("status")
+        yield
+    finally:
+        await client.close()
+
+
+async def test_a_browser_that_takes_nothing_holds_up_nobody(
+    live_api: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The events go on while the service still waits for it. How long one takes says
+    nothing about that: storing it waits for the disk (SQLite's checkpoint every 4 MB)."""
+    monkeypatch.setattr(live, "SEND_TIMEOUT_S", 600)
+    feed = live_api.api.cabinet.core.feed
+    async with takes_nothing(live_api):
+        async with asyncio.timeout(60):
+            for _ in range(100):
+                await live_api.api.context.events.emit("test", "info", BIG)
+                await asyncio.sleep(0.01)
         assert feed.watchers == 1
-        big = "x" * 100_000
-        slowest = 0.0
-        for _ in range(100):  # 10 MB, more than any socket takes
-            started = time.monotonic()
-            await live_api.api.context.events.emit("test", "info", big)
-            slowest = max(slowest, time.monotonic() - started)
+    await wait_until(lambda: feed.watchers == 0)
+
+
+async def test_a_browser_that_takes_nothing_is_closed(
+    live_api: Live, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(live, "SEND_TIMEOUT_S", 0.2)
+    feed = live_api.api.cabinet.core.feed
+    async with takes_nothing(live_api):
+        assert feed.watchers == 1
+        for _ in range(100):
+            await live_api.api.context.events.emit("test", "info", BIG)
             if feed.watchers == 0:
                 break
             await asyncio.sleep(0.01)
         await wait_until(lambda: feed.watchers == 0)
-        assert slowest < 0.5
-        assert "Live connection took no message" in caplog.text
-    finally:
-        await client.close()
+    assert "Live connection took no message" in caplog.text
 
 
 async def test_the_service_stopping_closes_the_connections(db: Database) -> None:
