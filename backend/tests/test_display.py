@@ -13,6 +13,7 @@ import dataclasses
 import io
 import logging
 import random
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -908,6 +909,15 @@ async def test_without_iwgetid_the_wlan_name_comes_from_iw(
     assert await PiSystem().network() == ("Keller 2: Gewölbe", "192.168.1.20")
     outputs[("iw", "dev", "wlan0", "link")] = "Not connected."
     assert await PiSystem().network() == ("", "192.168.1.20")
+
+
+def test_the_unit_lets_the_service_ask_for_the_address() -> None:
+    """Without netlink ``hostname -I`` fails, and the display says "Kein Netzwerk"
+    (cabinet, 23.12.2026)."""
+    unit = Path(__file__).parents[1] / "deploy" / "reifeos.service"
+    families = re.search(r"^RestrictAddressFamilies=(.*)$", unit.read_text("utf-8"), re.MULTILINE)
+    assert families is not None
+    assert "AF_NETLINK" in families[1].split()
 
 
 async def test_command_output() -> None:
