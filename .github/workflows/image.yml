@@ -23,7 +23,7 @@ concurrency:
 jobs:
   image:
     name: SD-Karten-Image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +54,7 @@ jobs:
       - name: Werkzeuge für das Image
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user-static parted e2fsprogs xz-utils zerofree
+          sudo apt-get install -y -qq qemu-user-binfmt parted e2fsprogs xz-utils zerofree
 
       - name: Image bauen
         run: sudo image/build.sh dist out

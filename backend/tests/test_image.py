@@ -3,9 +3,11 @@
 
 import hashlib
 import importlib.util
+import io
 import json
 import lzma
 import re
+import subprocess
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -170,3 +172,53 @@ def test_install_starts_nothing_in_image_mode() -> None:
     assert "now=(--now)" in install
     assert re.search(r"if \[\[ \$image -eq 0 \]\]; then\n\s+modprobe", install)
     assert re.search(r"--image\) image=1; start=0 ;;", install)
+
+
+def test_create_without_the_official_list_fails_cleanly(
+    image: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unreachable(*args: object, **kwargs: object) -> None:
+        raise OSError("Tunnel connection failed: 403 Forbidden")
+
+    monkeypatch.setattr(manifest.urllib.request, "urlopen", unreachable)
+    args = ["--create", str(image), "--base-url", BASE_URL, "--version", "0.7.0"]
+    assert manifest.main([*args, "--release-date", "2026-12-23"]) == 1
+    assert "403 Forbidden" in capsys.readouterr().err
+    assert not list(image.parent.glob("*.rpi-imager-manifest"))
+
+
+def test_create_writes_the_manifest_beside_the_image(
+    image: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Response(io.BytesIO):
+        def __enter__(self) -> "Response":
+            return self
+
+    official = json.dumps(_official()).encode()
+    monkeypatch.setattr(manifest.urllib.request, "urlopen", lambda *a, **k: Response(official))
+    args = ["--create", str(image), "--base-url", BASE_URL, "--version", "0.7.0"]
+    assert manifest.main([*args, "--release-date", "2026-12-23"]) == 0
+    path = image.with_name("reifeos-0.7.0-raspios-arm64.rpi-imager-manifest")
+    assert json.loads(path.read_text("utf-8"))["os_list"][0]["url"] == image.name
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            "console=serial0,115200 console=tty1 root=PARTUUID=1-02",
+            "console=tty1 root=PARTUUID=1-02",
+        ),
+        ("console=tty1 console=serial0,115200 rootwait", "console=tty1 rootwait"),
+        ("console=tty1 root=PARTUUID=1-02", "console=tty1 root=PARTUUID=1-02"),
+    ],
+)
+def test_build_switches_off_the_serial_console(before: str, after: str) -> None:
+    """The display needs the UART; the kernel must not write its messages there."""
+    build = (IMAGE / "build.sh").read_text("utf-8")
+    match = re.search(r"sed -i -E '(s/.+/)' \"\$root/boot/firmware/cmdline.txt\"", build)
+    assert match is not None
+    done = subprocess.run(
+        ["sed", "-E", match[1]], input=before, capture_output=True, text=True, check=True
+    )
+    assert done.stdout.strip() == after

@@ -28,8 +28,9 @@ Vorteil gegenüber pi-gen: Das Image bleibt so nah an Raspberry Pi OS, wie es ge
 behält dessen Einrichtung beim ersten Start (cloud-init). Damit stellt der Raspberry Pi
 Imager wie gewohnt Benutzer, SSH, WLAN und Zeitzone ein.
 
-Am Linux-PC geht der Bau auch von Hand, als root und mit `qemu-user-static`, `parted`,
-`e2fsprogs`, `xz-utils` (und `zerofree`, dann wird das Image kleiner):
+Am Linux-PC geht der Bau auch von Hand, als root und mit `qemu-user-binfmt` (bis Debian 12
+und Ubuntu 24.04 `qemu-user-static`), `parted`, `e2fsprogs`, `xz-utils` (und `zerofree`,
+dann wird das Image kleiner):
 
 ```sh
 npm --prefix frontend ci && npm --prefix frontend run build

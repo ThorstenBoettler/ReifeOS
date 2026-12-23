@@ -124,10 +124,18 @@ def write_json(path: pathlib.Path, data: dict[str, Any]) -> None:
 
 
 def run_create(args: argparse.Namespace) -> int:
-    with urllib.request.urlopen(OFFICIAL_LIST, timeout=60) as response:
-        official = json.load(response)
+    try:
+        with urllib.request.urlopen(OFFICIAL_LIST, timeout=60) as response:
+            official = json.load(response)
+    except (OSError, ValueError) as exc:
+        print(f"Fehler: Die Liste des Raspberry Pi Imager kam nicht: {exc}", file=sys.stderr)
+        return 1
     image = pathlib.Path(args.create)
-    manifest = create_manifest(official, args.base_url, image, args.version, args.release_date)
+    try:
+        manifest = create_manifest(official, args.base_url, image, args.version, args.release_date)
+    except LookupError as exc:
+        print(f"Fehler: {exc}", file=sys.stderr)
+        return 1
     target = image.with_name(image.name.removesuffix(".img.xz") + SUFFIX)
     write_json(target, manifest)
     entry = manifest["os_list"][0]

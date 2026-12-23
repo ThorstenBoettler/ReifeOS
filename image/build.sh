@@ -9,7 +9,8 @@
 #
 # Im Paket-Ordner liegen reifeos-<version>-py3-none-any.whl und requirements.txt, so wie
 # backend/deploy/deploy.sh sie baut. Nötig sind curl, xz, parted, e2fsprogs und
-# qemu-user-static, damit die Programme des Pi in der chroot-Umgebung laufen.
+# qemu-user-binfmt (bis Debian 12 / Ubuntu 24.04: qemu-user-static), damit die Programme
+# des Pi in der chroot-Umgebung laufen.
 #
 # Was passiert:
 #   - Raspberry Pi OS Lite (64 Bit) laden und die Prüfsumme prüfen (image/raspios.conf)
@@ -43,8 +44,12 @@ info() { echo "==> $*"; }
 for tool in curl xz parted losetup e2fsck resize2fs sha256sum chroot python3; do
     command -v "$tool" > /dev/null || die "$tool fehlt"
 done
-[[ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 || "$(uname -m)" == aarch64 ]] \
-    || die "Programme für aarch64 laufen hier nicht (apt install qemu-user-static)"
+if [[ "$(uname -m)" != aarch64 ]]; then
+    binfmt=/proc/sys/fs/binfmt_misc/qemu-aarch64
+    [[ -e "$binfmt" ]] || die "Programme für aarch64 laufen hier nicht (apt install qemu-user-binfmt)"
+    # F: the kernel keeps the emulator open, so it also works inside the chroot
+    grep -q '^flags:.*F' "$binfmt" || die "qemu-aarch64 ist ohne Flag F eingetragen (statisches qemu nötig)"
+fi
 
 dist="$(cd "$1" && pwd)"
 mkdir -p "$2"
@@ -61,7 +66,7 @@ source "$here/raspios.conf"
 
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/reifeos-image.XXXXXX")"
 root="$work/root"
-loop=""
+loops=()
 
 cleanup() {
     set +e
@@ -69,7 +74,9 @@ cleanup() {
         mountpoint -q "$root/$mount" && umount -l "$root/$mount"
     done
     mountpoint -q "$root" && umount -l "$root"
-    [[ -n "$loop" ]] && losetup -d "$loop"
+    for loop in "${loops[@]}"; do
+        losetup -d "$loop"
+    done
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -102,18 +109,24 @@ xz -dc "$work/raspios.img.xz" > "$img"
 rm "$work/raspios.img.xz"
 truncate -s "+${GROW_MB}M" "$img"
 parted -s "$img" resizepart 2 100%
-loop="$(losetup --find --partscan --show "$img")"
-for _ in {1..10}; do
-    [[ -b "${loop}p1" && -b "${loop}p2" ]] && break
-    udevadm settle 2> /dev/null || sleep 1
-done
-[[ -b "${loop}p1" && -b "${loop}p2" ]] || die "Partitionen von $loop nicht gefunden"
-e2fsck -fy "${loop}p2" > /dev/null || [[ $? -eq 1 ]]
-resize2fs "${loop}p2" > /dev/null
+# One loop device per partition, at its offset: works without udev (in a container, too)
+attach() {
+    local start size
+    read -r start size < <(parted -s -m "$img" unit B print \
+        | awk -F: -v n="$1" '$1 == n { sub(/B$/, "", $2); sub(/B$/, "", $4); print $2, $4 }')
+    [[ -n "$start" && -n "$size" ]] || die "Partition $1 im Image nicht gefunden"
+    losetup --find --show --offset "$start" --sizelimit "$size" "$img"
+}
+bootfs="$(attach 1)"
+loops+=("$bootfs")
+rootfs="$(attach 2)"
+loops+=("$rootfs")
+e2fsck -fy "$rootfs" > /dev/null || [[ $? -eq 1 ]]
+resize2fs "$rootfs" > /dev/null
 
 mkdir -p "$root"
-mount "${loop}p2" "$root"
-mount "${loop}p1" "$root/boot/firmware"
+mount "$rootfs" "$root"
+mount "$bootfs" "$root/boot/firmware"
 mount -t proc proc "$root/proc"
 mount -t sysfs sys "$root/sys"
 mount --bind /dev "$root/dev"
@@ -158,7 +171,7 @@ in_image /opt/reifeos/venv/bin/reifeos --config /etc/reifeos/reifeos.toml config
 
 info "config.txt: Busse wie Pi-Ager, serielle Konsole aus"
 cat "$here/config.txt" >> "$root/boot/firmware/config.txt"
-sed -i -E 's/ ?console=serial0,[0-9]+//' "$root/boot/firmware/cmdline.txt"
+sed -i -E 's/(^| )console=serial0,[0-9]+( |$)/\1/' "$root/boot/firmware/cmdline.txt"
 
 info "Hostname $HOSTNAME_DEFAULT (der Raspberry Pi Imager kann ihn ändern)"
 echo "$HOSTNAME_DEFAULT" > "$root/etc/hostname"
@@ -183,12 +196,14 @@ for mount in run dev/pts dev sys proc boot/firmware; do
     umount "$root/$mount"
 done
 umount "$root"
-e2fsck -fy "${loop}p2" > /dev/null || [[ $? -eq 1 ]]
+e2fsck -fy "$rootfs" > /dev/null || [[ $? -eq 1 ]]
 if command -v zerofree > /dev/null; then
-    zerofree "${loop}p2"  # freed blocks become zeros, the image packs smaller
+    zerofree "$rootfs"  # freed blocks become zeros, the image packs smaller
 fi
-losetup -d "$loop"
-loop=""
+for loop in "${loops[@]}"; do
+    losetup -d "$loop"
+done
+loops=()
 
 name="reifeos-$version-raspios-arm64.img.xz"
 info "Packe $name"

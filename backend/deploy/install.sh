@@ -210,10 +210,11 @@ fi
 install -m 0644 "$here/reifeos.service" "$UNIT"
 install -m 0644 "$here/reifeos-poweroff.path" "$here/reifeos-poweroff.service" /etc/systemd/system/
 install -m 0644 "$here/reifeos-helper.socket" "$here/reifeos-helper.service" /etc/systemd/system/
-systemctl daemon-reload || true
 now=(--now)
 if [[ $image -eq 1 ]]; then
     now=()  # nothing runs in the chroot; systemd starts everything at the first boot
+else
+    systemctl daemon-reload || true
 fi
 systemctl enable reifeos.service
 systemctl enable "${now[@]}" reifeos-poweroff.path
