@@ -29,11 +29,13 @@ const PLACES: Partial<Record<RelayKey, [number, number]>> = {
   heating: [262, 574],
   cooling: [222, 698],
 }
+/** The measured values below the meat stand in one row, right under the longest piece. */
+const TAGS_Y = 500
 const SCALES: [number, number][] = [
-  [44, 484],
-  [252, 500],
+  [44, TAGS_Y],
+  [252, TAGS_Y],
 ]
-const PROBE: [number, number] = [146, 494]
+const PROBE: [number, number] = [146, TAGS_Y]
 
 const climate = computed(() => inside(props.status))
 const setpoints = computed(() => props.status?.setpoints ?? null)
@@ -210,7 +212,7 @@ function value(number: number | undefined, digits: 'temperature' | 'humidity'): 
       />
       <!-- meat probe -->
       <template v-if="probe">
-        <path d="M126 420C150 450 172 462 178 494" class="cable" />
+        <path d="M126 420C150 450 172 466 178 500" class="cable" />
         <circle cx="126" cy="420" r="3.2" class="cable-end" />
       </template>
       <!-- climate sensor -->
