@@ -77,6 +77,28 @@ test('what is new, and English', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
+test('the description of the API opens in its own window and leads back', async ({
+  page,
+  context,
+}) => {
+  // Swagger UI comes from the internet; the way back must be there without it
+  await context.route('https://cdn.jsdelivr.net/**', (route) => route.abort())
+  await page.goto('/settings/system')
+  const opened = page.waitForEvent('popup')
+  await page.getByRole('link', { name: 'Beschreibung der API' }).click()
+  const docs = await opened
+  await expect(docs).toHaveURL('/api/docs')
+  const closed = docs.waitForEvent('close')
+  await docs.getByRole('link', { name: 'Zurück zu ReifeOS' }).click()
+  await closed
+  await expect(page).toHaveURL('/settings/system')
+
+  // in the same window, as an app may open it: there is nothing to close
+  await page.goto('/api/docs')
+  await page.getByRole('link', { name: 'Zurück zu ReifeOS' }).click()
+  await expect(page.getByRole('heading', { name: 'System', level: 1 })).toBeVisible()
+})
+
 test('everything a phone needs to install the app', async ({ page, request }) => {
   await page.goto('/')
   const href = await page.locator('link[rel=manifest]').getAttribute('href')

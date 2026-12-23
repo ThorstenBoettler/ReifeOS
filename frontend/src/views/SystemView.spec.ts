@@ -116,6 +116,17 @@ describe('the page "System"', () => {
     expect(app.find('[data-test=hotspot-state]').exists()).toBe(false)
   })
 
+  it('opens the description of the API in a window of its own', async () => {
+    serve(false)
+    await open()
+    const link = app.get('[data-test=system-api-docs]')
+    expect(link.attributes()).toMatchObject({
+      href: '/api/docs',
+      target: '_blank',
+      rel: 'opener',
+    })
+  })
+
   it('finds a WLAN and connects to it', async () => {
     serve(true)
     await open()

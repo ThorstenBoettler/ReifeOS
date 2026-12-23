@@ -4,6 +4,7 @@
   hotspot, clock, backup, restart; version and hardware of the service on top.
 -->
 <script setup lang="ts">
+import { ExternalLink } from '@lucide/vue'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -59,7 +60,11 @@ onMounted(() => {
         <RouterLink to="/changelog" data-test="system-changelog">{{
           t('pages.changelog.title')
         }}</RouterLink>
-        <a href="/api/docs">{{ t('system.apiDocs') }}</a>
+        <!-- a window of its own: the app on the phone has no button back. With "opener" the
+             page can close itself (backend: reifeos/api/docs.html). -->
+        <a href="/api/docs" target="_blank" rel="opener" data-test="system-api-docs"
+          >{{ t('system.apiDocs') }}<ExternalLink aria-hidden="true"
+        /></a>
       </p>
     </section>
     <WifiPanel
@@ -102,6 +107,13 @@ dt {
   flex-wrap: wrap;
   gap: 6px 18px;
   padding: 14px 20px 0;
+}
+
+.links svg {
+  width: 14px;
+  height: 14px;
+  margin-left: 5px;
+  vertical-align: -1px;
 }
 
 .about {
