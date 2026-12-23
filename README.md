@@ -53,6 +53,7 @@ kommerziell ein.
 - [Prüfen am Test-Pi](docs/test-am-pi.md)
 - [Vergleichstest mit Pi-Ager (Freigabe 1)](docs/vergleichstest.md)
 - [Testlauf am Schrank (Freigabe 2)](docs/testlauf-schrank.md)
+- [ReifeOS-Datei für Reifeprogramme](docs/reifeprogramm-datei.md)
 
 Kurzfassung:
 

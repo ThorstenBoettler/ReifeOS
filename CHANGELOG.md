@@ -3,6 +3,19 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.4.0 (23.12.2026)
+
+### Neu
+
+- Reifeprogramme lassen sich als ReifeOS-Datei exportieren und wieder importieren, zum
+  Aufheben, Weitergeben oder für einen zweiten Schrank. Anders als in der CSV-Datei bleibt
+  darin alles erhalten: Name, Beschreibung, Notizen und genaue Lüfterzeiten.
+- „Exportieren“ fragt jetzt, ob es eine ReifeOS-Datei oder eine CSV-Datei für Pi-Ager werden
+  soll. „Importieren“ nimmt beide und erkennt selbst, welche es ist.
+- Gibt es den Namen aus einer ReifeOS-Datei schon, bekommt das importierte Programm den Zusatz
+  „(importiert)“. Passt etwas in der Datei nicht, sagt ReifeOS, in welcher Phase und welchem
+  Feld.
+
 ## 0.3.0 (23.12.2026)
 
 ### Neu

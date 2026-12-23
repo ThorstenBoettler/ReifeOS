@@ -2,7 +2,8 @@
 <!--
   The aging programs (mockup 2): the list with a search on the left, the chosen program
   to change on the right. On the phone the list and the program are one after the other
-  (`?id=` picks the program). New programs start empty or from a Pi-Ager CSV file.
+  (`?id=` picks the program). New programs start empty or from a file: one that ReifeOS
+  exported (JSON) or a Pi-Ager CSV file.
 -->
 <script setup lang="ts">
 import { ArrowLeft, Plus, Search, Upload } from '@lucide/vue'
@@ -11,7 +12,9 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap } from '@/api/client'
+import { createProgram } from '@/components/programs/create'
 import { CsvError, fromCsv, nameOf } from '@/components/programs/csv'
+import { FileError, fromJson, looksLikeJson } from '@/components/programs/json'
 import ProgramEditor from '@/components/programs/ProgramEditor.vue'
 import { newPhase, type Program, type ProgramDraft } from '@/components/programs/phases'
 import { useErrorText } from '@/composables/useErrorText'
@@ -116,23 +119,39 @@ function copied(next: Program): void {
   pick(next.id)
 }
 
-async function importCsv(): Promise<void> {
+/** The endings to try when the name in a file is taken: none, " (importiert)", … */
+function importedEnding(n: number): string {
+  if (n === 1) return ''
+  const ending = t('programs.importedName', { name: '' })
+  return n === 2 ? ending : `${ending} ${n - 1}`
+}
+
+async function importProgram(chosenFile: File): Promise<Program> {
+  const text = await chosenFile.text()
+  if (looksLikeJson(text)) return await createProgram(fromJson(text), importedEnding)
+  // the name is the file's name: if it is taken, the service says so
+  const body = { name: nameOf(chosenFile.name), description: '', phases: fromCsv(text) }
+  return unwrap(await api.POST('/api/programs', { body }))
+}
+
+function describeImport(error: unknown): string {
+  if (error instanceof CsvError) return t(`programs.csv.${error.problem.key}`, { ...error.problem })
+  if (error instanceof FileError) {
+    const { key, phase } = error.problem
+    const where = phase ? t('program.phase', { n: phase }) : t('programs.file.program')
+    return t(`programs.file.${key}`, { ...error.problem, where })
+  }
+  return describeError(error)
+}
+
+async function importFile(): Promise<void> {
   const chosenFile = file.value?.files?.[0]
   if (!chosenFile) return
   problem.value = null
   try {
-    const phases = fromCsv(await chosenFile.text())
-    const created = unwrap(
-      await api.POST('/api/programs', {
-        body: { name: nameOf(chosenFile.name), description: '', phases },
-      }),
-    )
-    copied(created)
+    copied(await importProgram(chosenFile))
   } catch (error) {
-    problem.value =
-      error instanceof CsvError
-        ? t(`programs.csv.${error.problem.key}`, { ...error.problem })
-        : describeError(error)
+    problem.value = describeImport(error)
   } finally {
     if (file.value) file.value.value = ''
   }
@@ -149,17 +168,17 @@ watch(runningId, () => void load())
         <button type="button" class="btn primary" data-test="new-program" @click="pick('new')">
           <Plus aria-hidden="true" />{{ t('programs.new') }}
         </button>
-        <button type="button" class="btn" data-test="import-csv" @click="file?.click()">
+        <button type="button" class="btn" data-test="import-program" @click="file?.click()">
           <Upload aria-hidden="true" />{{ t('programs.import') }}
         </button>
         <input
           ref="file"
           type="file"
-          accept=".csv,text/csv"
+          accept=".json,.csv,application/json,text/csv"
           class="visually-hidden"
           tabindex="-1"
-          data-test="csv-file"
-          @change="importCsv"
+          data-test="program-file"
+          @change="importFile"
         />
       </div>
       <p class="hint">{{ summary }}</p>
