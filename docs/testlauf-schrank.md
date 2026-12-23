@@ -343,7 +343,15 @@ Mindestens drei Tage, gern eine Woche. Täglich:
 Einmal während des Testlaufs:
 
 - **Neustart** unter „System“ → „Neu starten“. Nach etwa zwei Minuten regelt ReifeOS
-  weiter, im Verlauf eine kurze Lücke.
+  weiter, im Verlauf eine kurze Lücke. Danach das Protokoll und den Hardware-Wächter
+  prüfen (beides richtet `install.sh` ein):
+
+  ```sh
+  ssh pi@reifeos-schrank.local 'journalctl --list-boots --no-pager | tail -n 3; systemctl show -p RuntimeWatchdogUSec'
+  ```
+
+  Erwartet: mindestens zwei Zeilen bei den Starts, das Protokoll vor dem Neustart ist also
+  noch da (`journalctl -b -1`), und `RuntimeWatchdogUSec=15s`.
 - **Backup** unter „System“ → „Backup jetzt“, wenn in Pi-Ager eine NFS-Freigabe
   eingerichtet war (sie wird übernommen). ReifeOS legt dort eine eigene Datei
   `<name>_<datum>.tar.gz` ab und räumt nur eigene Dateien auf, Pi-Agers Abbilder bleiben.

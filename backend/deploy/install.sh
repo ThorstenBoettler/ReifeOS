@@ -21,6 +21,8 @@
 #   - reifeos-helper.socket/.service: der Systemhelfer für WLAN, Hotspot, Uhrzeit, Neustart
 #     und Backup auf ein NFS-Laufwerk (Schritt 3.5), dazu nfs-common, falls es fehlt.
 #     Der Dienst selbst bekommt keinen sudo-Eintrag; findet das Skript doch einen, warnt es.
+#   - Das Journal bleibt über einen Neustart erhalten (höchstens 64 MB), und systemd meldet
+#     sich beim Hardware-Wächter des Pi: Hängt der ganze Pi 15 s lang, startet er neu.
 #
 # Mehrfaches Ausführen ist gefahrlos und aktualisiert die Installation.
 
@@ -58,7 +60,8 @@ done
 [[ -n "$wheel" && -f "$wheel" ]] || die "ReifeOS-Paket (.whl) fehlt"
 [[ -z "$requirements" || -f "$requirements" ]] || die "$requirements nicht gefunden"
 for file in reifeos.service reifeos-poweroff.path reifeos-poweroff.service \
-    reifeos-helper.socket reifeos-helper.service reifeos.toml; do
+    reifeos-helper.socket reifeos-helper.service reifeos-journald.conf \
+    reifeos-watchdog.conf reifeos.toml; do
     [[ -f "$here/$file" ]] || die "$here/$file fehlt"
 done
 
@@ -127,6 +130,35 @@ usermod --groups "$(IFS=,; echo "${groups[*]}")" "$SERVICE_USER"
 install -d -m 0755 /etc/modules-load.d
 printf '%s\n' "# ReifeOS: /dev/i2c-N für die Klimasensoren" i2c-dev > /etc/modules-load.d/reifeos.conf
 modprobe i2c-dev || echo "Warnung: Kernelmodul i2c-dev ließ sich nicht laden" >&2
+
+# --- Protokoll und Hardware-Wächter ----------------------------------------------------
+
+# Copies $1 to $2; true if $2 was missing or different (so that nothing restarts for nothing)
+install_changed() {
+    if [[ -f "$2" ]] && cmp -s "$1" "$2"; then
+        return 1
+    fi
+    install -D -m 0644 "$1" "$2"
+}
+
+# Raspberry Pi OS keeps the journal in memory only: after a crash nobody could see what
+# happened before. The drop-in sorts after the system's own ones and so wins.
+if install_changed "$here/reifeos-journald.conf" /etc/systemd/journald.conf.d/90-reifeos.conf; then
+    info "Protokoll bleibt ab jetzt über einen Neustart erhalten"
+    systemctl restart systemd-journald || echo "Warnung: journald ließ sich nicht neu starten" >&2
+fi
+
+# A Pi that hangs as a whole leaves the relays as they are; the watchdog in the chip
+# restarts it, and config.txt keeps the relays off until the service runs again.
+watchdog_conf=/etc/systemd/system.conf.d/90-reifeos-watchdog.conf
+if [[ -e /dev/watchdog0 ]]; then
+    if install_changed "$here/reifeos-watchdog.conf" "$watchdog_conf"; then
+        info "Hardware-Wächter: Hängt der Pi 15 s lang, startet er neu"
+        systemctl daemon-reexec || echo "Warnung: systemd übernimmt den Wächter erst nach einem Neustart" >&2
+    fi
+else
+    echo "Warnung: Kein Hardware-Wächter (/dev/watchdog0); ein hängender Pi startet nicht von selbst neu" >&2
+fi
 
 # --- Python-Umgebung -------------------------------------------------------------------
 

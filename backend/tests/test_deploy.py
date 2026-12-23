@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The files in ``deploy/`` that the scripts install on the Pi."""
+
+import configparser
+import re
+from pathlib import Path
+
+DEPLOY = Path(__file__).parents[1] / "deploy"
+SCRIPTS = {"deploy.sh", "install.sh"}
+
+WATCHDOG_MAX_S = 15
+"""The longest timeout the watchdog of the Raspberry Pi takes (bcm2835_wdt)."""
+
+
+def _shipped() -> list[str]:
+    return sorted(path.name for path in DEPLOY.iterdir() if path.name not in SCRIPTS)
+
+
+def _systemd_file(name: str) -> configparser.ConfigParser:
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str  # type: ignore[assignment,method-assign]
+    parser.read_string((DEPLOY / name).read_text("utf-8"))
+    return parser
+
+
+def _seconds(value: str) -> float:
+    units = {"": 1, "s": 1, "min": 60}
+    match = re.fullmatch(r"(\d+)(s|min|)", value)
+    assert match is not None, value
+    return int(match[1]) * units[match[2]]
+
+
+def test_deploy_copies_every_file_and_install_checks_it() -> None:
+    """A file that deploy.sh forgets is missing on the Pi, and install.sh stops."""
+    deploy = (DEPLOY / "deploy.sh").read_text("utf-8")
+    install = (DEPLOY / "install.sh").read_text("utf-8")
+    for name in _shipped():
+        assert f"$backend/deploy/{name}" in deploy, name
+        assert name in install, name
+
+
+def test_the_journal_survives_a_restart_and_stays_small() -> None:
+    """Raspberry Pi OS keeps the journal in memory only (cabinet, 23.12.2026)."""
+    journal = _systemd_file("reifeos-journald.conf")["Journal"]
+    assert journal["Storage"] == "persistent"
+    assert journal["SystemMaxUse"] == "64M"
+    install = (DEPLOY / "install.sh").read_text("utf-8")
+    # sorts after the system's own drop-ins, so its Storage= wins
+    assert "/etc/systemd/journald.conf.d/90-reifeos.conf" in install
+
+
+def test_the_watchdog_restarts_a_hanging_pi() -> None:
+    manager = _systemd_file("reifeos-watchdog.conf")["Manager"]
+    runtime = _seconds(manager["RuntimeWatchdogSec"])
+    assert 0 < runtime <= WATCHDOG_MAX_S
+    assert _seconds(manager["RebootWatchdogSec"]) > runtime
+    install = (DEPLOY / "install.sh").read_text("utf-8")
+    assert "/etc/systemd/system.conf.d/90-reifeos-watchdog.conf" in install
