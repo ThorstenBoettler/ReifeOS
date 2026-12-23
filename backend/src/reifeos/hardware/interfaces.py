@@ -162,10 +162,8 @@ class DisplayProblem:
 
 @dataclass(frozen=True, slots=True)
 class DisplayOptions:
-    """How bright the display is and when it goes dark (ReifeOS' own pages)."""
+    """When the display goes dark (ReifeOS' own pages)."""
 
-    brightness: int = 100
-    """Percent."""
     dark_after_s: int = 60
     """Seconds without a touch, 0 for never."""
 
@@ -226,7 +224,7 @@ class DisplayCabinet(Protocol):
         ...
 
     async def display_options(self) -> DisplayOptions:
-        """Brightness and when the display goes dark, as stored."""
+        """When the display goes dark, as stored."""
         ...
 
     async def save_display_options(self, options: DisplayOptions) -> None: ...

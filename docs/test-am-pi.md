@@ -1598,9 +1598,9 @@ die Hauptseite.
 ### Firmware „ReifeOS“ für das Display
 
 Geht nur mit einem echten Display (Modell mit K oder T im Namen, zum Beispiel NX3224K028).
-Der Weg ist am PC geprüft, aber noch auf keinem echten Display. Deshalb vorher bereitlegen,
-womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unveränderter
-`pi-ager.tft` für das Modell (siehe 2.10).
+Mit dem NX3224K028 im Schrank hat das Aufspielen in beide Richtungen geklappt (23.12.2026).
+Bei einem anderen Modell vorher bereitlegen, womit es sicher zurückgeht: eine microSD-Karte
+(FAT32) mit nur Pi-Agers unveränderter `pi-ager.tft` für das Modell (siehe 2.10).
 
 1. Im Browser „Hardware“ > „Display“: Dort stehen das Modell und „Firmware: Classic
    Pi-Ager“. „ReifeOS“ ausgewählt lassen, „Aufs Display spielen“. Eine Datei braucht es nicht.
@@ -1611,7 +1611,8 @@ womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unverä
    weniger als einer Sekunde auf?
 4. „Regelung“: + gedrückt halten, dann „Speichern“. „Anhalten“ fragt nach; nach 5 Sekunden
    ohne zweiten Tipp steht wieder „Anhalten“ da.
-5. „Mehr“: den QR-Code mit dem Handy öffnen. Helligkeit und „Dunkel nach“ durchtippen.
+5. „Mehr“: den QR-Code mit dem Handy öffnen. „Dunkel nach“ durchtippen, danach unten jede
+   Taste noch einmal: Alle müssen weiter reagieren.
 6. Eine Minute warten: Das Display wird dunkel. Die erste Berührung macht es nur hell.
 7. Dem Display kurz den Strom nehmen: Spätestens 10 Sekunden später ist die Seite wieder da.
 8. `sudo systemctl stop reifeos`: „ReifeOS ist beendet“. Danach wieder starten.

@@ -573,11 +573,15 @@ aufzuspielen.
 | Start | Temperatur und Feuchte groß, Sollwerte, Relais, Programm mit Tag und Fortschritt; angehalten steht das statt des Programms da |
 | Werte | Waagen, Kerntemperaturen, Raum, absolute Feuchte; mehr als fünf Zeilen auf weiteren Schirmen |
 | Regelung | Sollwerte und Betriebsart mit „Speichern“ (nicht, solange ein Programm läuft), Anhalten mit Rückfrage und Starten |
-| Mehr | Adresse der Oberfläche mit QR-Code, WLAN, Version, Helligkeit, wann es dunkel wird |
+| Mehr | Adresse der Oberfläche mit QR-Code, WLAN, Version, wann es dunkel wird |
 
 Die Licht-Taste ist überall und wirkt wie bei Pi-Ager. Ein Problem (Klimasensor antwortet
 nicht, zu warm, zu kalt, Stromausfall) deckt die Seite rot zu und macht das Display hell, bis
 es bestätigt oder vorbei ist; danach bleibt es als rote Zeile auf der Startseite.
+
+Das Display ist entweder ganz hell oder dunkel, eine Helligkeit zum Einstellen gibt es nicht:
+Mit `dim=75` meldete das NX3224K028 im Schrank nur noch Berührungen am rechten Rand, mit
+`dim=100` alle (23.12.2026). Damit ließ sich das Display selbst nicht wieder hell stellen.
 
 Die Tests zeichnen alle Seiten auf einem nachgebildeten Display (`tests/nextion_screen.py`)
 und prüfen, dass nach jeder Änderung genau das zu sehen ist, was ein Neuzeichnen ergäbe. Die

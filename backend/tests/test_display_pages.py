@@ -98,7 +98,7 @@ class FakeCabinet:
         return self.options
 
     async def save_display_options(self, options: DisplayOptions) -> None:
-        self.done.append(("options", options.brightness, options.dark_after_s))
+        self.done.append(("options", options.dark_after_s))
         self.options = options
 
 
@@ -164,13 +164,13 @@ class Bench:
 def test_sets_the_display_up(virtual_time: VirtualTime) -> None:
     async def run() -> None:
         bench = Bench()
-        bench.cabinet.options = DisplayOptions(75, 300)
+        bench.cabinet.options = DisplayOptions(300)
         await bench.pages.start()
         screen = bench.screen
         assert screen.baudrates == [DRAW_BAUDRATE]
         assert screen.page == CANVAS_PAGE
         assert not screen.timer
-        assert screen.settings == {"dim": 75, "thsp": 0, "sleep": 0, "sendxy": 1}
+        assert screen.settings == {"dim": 100, "thsp": 0, "sleep": 0, "sendxy": 1}
         await bench.check()
 
     virtual_time.run(run())
@@ -221,7 +221,7 @@ STEPS: list[tuple[str, Callable[[Bench], Any]]] = [
     ("more, offline", lambda b: b.tap(MORE)),
     ("online", lambda b: setattr(b.system, "answer", ("Keller", "10.0.0.7"))),
     ("other network", lambda b: setattr(b.system, "answer", ("", "192.168.178.123"))),
-    ("options", lambda b: b.tap((80, 172), (240, 172), (240, 172))),
+    ("options", lambda b: b.tap((80, 172), (240, 172))),
     ("no web", lambda b: setattr(b.pages, "web_port", None)),
     ("problem", lambda b: b.cabinet.change(problem=SENSOR)),
     ("light", lambda b: b.tap(LIGHT)),
@@ -336,7 +336,7 @@ def test_goes_dark_and_the_first_touch_only_lights_up(virtual_time: VirtualTime)
 def test_never_dark(virtual_time: VirtualTime) -> None:
     async def run() -> None:
         bench = Bench()
-        bench.cabinet.options = DisplayOptions(100, 0)
+        bench.cabinet.options = DisplayOptions(0)
         await bench.pages.start()
         await bench.wait(100000)
         assert bench.screen.settings["dim"] == 100
@@ -344,15 +344,30 @@ def test_never_dark(virtual_time: VirtualTime) -> None:
     virtual_time.run(run())
 
 
-def test_brightness_and_dark_time_are_kept(virtual_time: VirtualTime) -> None:
+def test_dark_time_is_kept(virtual_time: VirtualTime) -> None:
     async def run() -> None:
         bench = Bench()
         await bench.pages.start()
-        await bench.tap(MORE, (80, 172), (80, 172), (240, 172))
-        assert bench.screen.settings["dim"] == 50
-        assert bench.cabinet.options == DisplayOptions(50, 300)
-        await bench.tap((80, 172), (80, 172), (240, 172), (240, 172), (240, 172))
-        assert bench.cabinet.options == DisplayOptions(100, 60)
+        await bench.tap(MORE, (80, 172))
+        assert bench.cabinet.options == DisplayOptions(300)
+        await bench.tap((240, 172), (240, 172), (160, 172))
+        assert bench.cabinet.options == DisplayOptions(60)
+
+    virtual_time.run(run())
+
+
+def test_the_display_is_never_dimmed(virtual_time: VirtualTime) -> None:
+    """Dimmed, the display in the cabinet reports touches only at its right edge."""
+
+    async def run() -> None:
+        bench = Bench()
+        await bench.pages.start()
+        await bench.tap(MORE, *((x, y) for x in range(5, 320, 30) for y in range(5, 200, 30)))
+        await bench.wait(1000)
+        await bench.tap(LIGHT)
+        await bench.pages.show_offline()
+        levels = {text for text in bench.screen.log if text.startswith("dim=")}
+        assert levels == {"dim=0", "dim=100"}
 
     virtual_time.run(run())
 
