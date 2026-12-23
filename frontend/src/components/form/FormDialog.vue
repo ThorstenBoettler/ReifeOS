@@ -22,7 +22,10 @@ withDefaults(
   defineProps<{
     title: string
     text?: string
-    confirm: string
+    /** Without it there is nothing to confirm, only the button to close. */
+    confirm?: string
+    /** The other button, instead of "Abbrechen". */
+    cancel?: string
     icon?: Component | null
     busy?: boolean
     problem?: string | null
@@ -31,7 +34,7 @@ withDefaults(
     wide?: boolean
     testId?: string
   }>(),
-  { text: '', icon: null, problem: null, testId: 'form-dialog' },
+  { text: '', confirm: '', cancel: '', icon: null, problem: null, testId: 'form-dialog' },
 )
 const emit = defineEmits<{ confirm: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -55,8 +58,9 @@ const { t } = useI18n()
           <div class="fields"><slot /></div>
           <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
           <div class="buttons">
-            <DialogClose type="button" class="btn">{{ t('form.cancel') }}</DialogClose>
+            <DialogClose type="button" class="btn">{{ cancel || t('form.cancel') }}</DialogClose>
             <button
+              v-if="confirm"
               type="submit"
               class="btn primary"
               :disabled="busy || blocked"

@@ -784,8 +784,8 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
 
 ### Benachrichtigungen und MQTT (Schritt 3.4)
 
-Der Dienst meldet Ereignisse per E-Mail, Pushover, Telegram und WhatsApp und schickt alle
-Werte und Ereignisse an einen MQTT-Broker.
+Der Dienst meldet Ereignisse per E-Mail, Pushover, Telegram, WhatsApp und
+[Browser-Push](#browser-push) und schickt alle Werte und Ereignisse an einen MQTT-Broker.
 
 **Zugangsdaten** stehen nicht in der Datenbank (Pi-Ager: im Klartext, nur das
 Mail-Passwort verschlüsselt, mit dem Schlüssel auf derselben Karte), sondern in
@@ -798,7 +798,7 @@ die neue zurück. Eingetragen wird über die API:
 | --- | --- |
 | `GET /api/notifications` | eingerichtete Kanäle; Passwort, Token und Key als `***` |
 | `PUT /api/notifications/{kanal}` | Kanal einrichten oder ändern: `email`, `pushover`, `telegram`, `openwa`, `mqtt`; `***` behält das Gespeicherte |
-| `DELETE /api/notifications/{kanal}` | Kanal entfernen |
+| `DELETE /api/notifications/{kanal}` | Kanal entfernen (`webpush`: alle Geräte) |
 | `POST /api/notifications/{kanal}/test` | Testnachricht, sofort und ohne Wiederholung: 204 vom Server angenommen, 409 nicht eingerichtet, 502 mit dem Grund |
 
 - **E-Mail:** `host`, `port` (587), `security` (`ssl`, `starttls`, `none`; ohne Angabe wie
@@ -850,9 +850,45 @@ Ereignisse hebt es solange auf (QoS 1, höchstens 100). Die Testnachricht geht a
 - Ist die Datei für andere lesbar (etwa von Hand hineinkopiert), macht der Dienst sie beim
   Start privat und schreibt das ins Log. Ist sie kaputt, läuft er ohne Benachrichtigungen
   weiter und meldet `credentials_unreadable`.
-- Speicher am PC: ohne Kanäle 58,6 MB (nach 3.3: 58,1), mit MQTT verbunden 60,8 MB
+- Speicher am PC (Schritt 3.4): ohne Kanäle 58,6 MB (nach 3.3: 58,1), mit MQTT verbunden 60,8 MB
   (paho-mqtt mit eigenem Thread). Die Mail- und HTTP-Module (etwa 1 MB) lädt der Dienst
   erst, wenn eine Nachricht hinausgeht.
+
+### Browser-Push
+
+Seit 0.2.0 kommen Nachrichten auch direkt in den Browser, am Handy wie am Computer, selbst wenn
+ReifeOS dort geschlossen ist (Web Push). Ein Konto braucht es nicht: Der Browser holt sich bei
+seinem Hersteller (Apple, Google, Mozilla, Microsoft) eine Adresse und gibt sie ReifeOS, und
+der Dienst schickt die Nachrichten dorthin. Der Pi braucht dafür Internet.
+
+- **Voraussetzung ist HTTPS**, also ein [Reverse-Proxy](#über-https-mit-einem-reverse-proxy)
+  vor dem Pi: Browser erlauben Push nur dort. iPhone und iPad können es ab iOS 16.4 und nur in
+  der App vom Home-Bildschirm. Die Oberfläche sagt, was fehlt.
+- **Verschlüsselt bis ins Gerät** (RFC 8291): Der Push-Dienst sieht, dass und wann eine
+  Nachricht kommt, nicht, was darin steht. Als Absender bekommt er einen eigenen Schlüssel
+  dieses ReifeOS (VAPID, RFC 8292) und als Kontakt die https-Adresse, unter der das Gerät
+  ReifeOS geöffnet hat; ohne eine echte Adresse lehnt Apple ab.
+- Schlüssel und Geräte stehen wie die anderen Zugangsdaten in `credentials.json`. Die
+  Adressen der Geräte zeigt die API nicht, nur Name, Hersteller und Datum. Höchstens 20.
+- **Zustellung** wie bei den anderen Kanälen, mit Wiederholung nur für die Geräte, die die
+  Nachricht noch nicht haben. Ist ein Gerät aus, hebt der Push-Dienst sie 24 Stunden auf.
+  Meldet er, dass es ein Gerät nicht mehr gibt (Erlaubnis entzogen, App gelöscht), streicht
+  der Dienst es aus der Liste, und das Ereignis `push_device_gone` nennt es.
+
+| Endpunkt | wofür |
+| --- | --- |
+| `POST /api/notifications/webpush/key` | öffentlicher Schlüssel für `pushManager.subscribe`; beim ersten Mal entsteht das Paar |
+| `POST /api/notifications/webpush/devices` | Gerät einschalten: `name`, `origin` und was der Browser bekommen hat (`endpoint`, `p256dh`, `auth`) |
+| `PUT /api/notifications/webpush/devices/{id}` | neue Adresse eines Geräts, vom Service Worker |
+| `DELETE /api/notifications/webpush/devices/{id}` | Gerät ausschalten |
+
+Der Inhalt ist JSON in der Form des „Declarative Web Push“: Safari ab iOS 18.4 und macOS 15.5
+zeigt ihn selbst an, sonst tut es der Service Worker (`frontend/public/sw.js`).
+
+Verschlüsselt wird mit [cryptography](https://cryptography.io/), in einem eigenen kurzen
+Prozess je Nachricht (`notify/webpush_crypto.py`): Im Dienst geladen bliebe die Bibliothek
+dauerhaft dort und kostete etwa 13 MB (am PC gemessen), ein Fünftel des ganzen Dienstes. Für
+Macs mit Intel-Prozessor gibt es sie nur bis Version 48, dort nimmt uv diese.
 
 ### Systemhelfer: Netzwerk, Uhr, Neustart, Backup, Display-Firmware (Schritt 3.5)
 
@@ -1070,7 +1106,7 @@ mitschickt.
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
 | `hardware/` | Schnittstellen zur Hardware, der simulierte Schrank und seine Steuerdatei (`simulator_control.py`), Relais, Eingänge und Summer am GPIO (`gpio.py`), die Klimasensoren am I2C-Bus (`climate.py`, `i2c.py`), Fleischfühler und Stromsensor am MCP3204 (`mcp3204.py`, `spi.py`), die Waagen (`hx711.py`), das Nextion-Protokoll an der seriellen Schnittstelle (`nextion.py`, `serial.py`), das MiThermometer über Bluetooth (`mithermometer.py`), die USB-Webcam über V4L2 (`v4l2.py`, `webcam.py`) |
-| `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
+| `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), Browser-Push (`webpush.py`, verschlüsselt in einem eigenen Prozess: `webpush_crypto.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
 | `display.py` | Display: Verbindung, welche Seiten zur Firmware passen; Seiten und Tasten wie Pi-Ager |
 | `display_pages.py` | eigene Seiten auf dem Display; `display_canvas.py` zeichnet sie, `qr.py` den QR-Code |
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |

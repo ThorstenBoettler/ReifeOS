@@ -12,6 +12,7 @@ from typing import Final
 
 from reifeos.control.monitoring_settings import EventKind
 from reifeos.db.history import Severity
+from reifeos.notify.channels import Channel
 
 EVENT_TITLES: Final[dict[str, str]] = {
     EventKind.TEMPERATURE_LOW: "Temperatur zu niedrig",
@@ -91,12 +92,10 @@ def message_for(
     return Message(kind, severity, title, shortened, host, time.time() if now is None else now)
 
 
-def probe_message(host: str, now: float | None = None) -> Message:
-    return message_for(
-        TEST_KIND,
-        "info",
-        "Diese Nachricht hat ReifeOS zum Test geschickt. Wenn sie ankommt, stimmen die "
-        "Zugangsdaten.",
-        host,
-        now,
-    )
+def probe_message(channel: Channel, host: str, now: float | None = None) -> Message:
+    text = "Diese Nachricht hat ReifeOS zum Test geschickt. "
+    if channel is Channel.WEBPUSH:  # nobody typed in anything
+        text += "Browser-Push funktioniert auf diesem Gerät."
+    else:
+        text += "Wenn sie ankommt, stimmen die Zugangsdaten."
+    return message_for(TEST_KIND, "info", text, host, now)

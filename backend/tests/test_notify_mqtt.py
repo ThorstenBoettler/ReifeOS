@@ -14,7 +14,7 @@ from apitest import open_api
 from fakeservers import FakeBroker
 from reifeos.db import Database
 from reifeos.hardware import Relay
-from reifeos.notify.channels import MqttChannel
+from reifeos.notify.channels import Channel, MqttChannel
 from reifeos.notify.mqtt import MqttPublisher, mqtt_values, probe
 from reifeos.notify.routing import probe_message
 from reifeos.notify.send import SendError
@@ -126,7 +126,7 @@ async def test_connects_again_after_the_broker_was_away() -> None:
 
 
 async def test_probe_waits_for_the_broker_to_confirm() -> None:
-    message = probe_message("schrank")
+    message = probe_message(Channel.MQTT, "schrank")
     async with broker() as fake:
         await asyncio.to_thread(probe, config(fake.port), "schrank", message)
     [sent] = fake.published
@@ -136,7 +136,7 @@ async def test_probe_waits_for_the_broker_to_confirm() -> None:
 
 
 async def test_probe_errors() -> None:
-    message = probe_message("schrank")
+    message = probe_message(Channel.MQTT, "schrank")
     async with broker({"reifeos": "pw"}) as fake:
         wrong = config(fake.port, username="reifeos", password="falsch")
         with pytest.raises(SendError, match="lehnt die Verbindung ab: Benutzername oder Pass"):

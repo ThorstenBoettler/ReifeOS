@@ -5,30 +5,36 @@ import asyncio
 import contextlib
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from fakebrowser import FakeBrowser
 from fakeservers import FakeBroker
 from reifeos.control.monitoring_settings import EventKind, NotificationSettings
 from reifeos.core.events import EventLog
 from reifeos.db import Database, history
 from reifeos.notify.channels import (
     MASK,
+    MAX_DEVICES,
     Channel,
     Channels,
     EmailChannel,
     MessageChannel,
     MqttChannel,
+    PushDevice,
     PushoverChannel,
+    PushSubscription,
     TelegramChannel,
+    WebPushChannel,
 )
-from reifeos.notify.credentials import CredentialStore
+from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.notifier import CHANGED_KIND, QUEUE_SIZE, NotConfiguredError, Notifier
 from reifeos.notify.routing import Message
 from reifeos.notify.send import SendError
+from reifeos.notify.webpush import PushResult
 
 EMAIL = EmailChannel(
     host="mail.local", username="a@example.org", password="geheim", recipients=["b@example.org"]
@@ -58,6 +64,31 @@ class FakeSender:
         self.sent.append((config, message))
 
 
+class FakePush:
+    """Stands for :func:`reifeos.notify.webpush.push`: per name of a device what becomes of
+    each attempt, ``ok`` once the list is used up."""
+
+    def __init__(self, **outcomes: list[str]) -> None:
+        self.outcomes = outcomes
+        self.attempts: list[list[str]] = []
+
+    async def __call__(
+        self, config: WebPushChannel, message: Message, devices: Sequence[PushDevice]
+    ) -> PushResult:
+        self.attempts.append([device.name for device in devices])
+        result = PushResult()
+        for device in devices:
+            planned = self.outcomes.get(device.name)
+            outcome = planned.pop(0) if planned else "ok"
+            if outcome == "ok":
+                result.delivered.add(device.id)
+            elif outcome == "gone":
+                result.gone.add(device.id)
+            else:
+                result.problems[device.id] = outcome
+        return result
+
+
 async def until(check: Callable[[], bool], within_s: float = 5.0) -> None:
     async with asyncio.timeout(within_s):
         while not check():  # noqa: ASYNC110 - polling state of the code under test
@@ -80,6 +111,7 @@ class Setup:
         self.senders = {
             channel: senders.get(channel.value, FakeSender()) for channel in MessageChannel
         }
+        self.push = FakePush()
         self.events = EventLog(db)
         self.db = db
         self.store = CredentialStore(tmp_path / "credentials.json")
@@ -92,6 +124,7 @@ class Setup:
             events=self.events,
             host="schrank",
             senders=self.senders,
+            push=lambda config, message, devices: self.push(config, message, devices),
             probe_mqtt=lambda config, host, message: self.probed.append((config, host, message)),
             retry_delays_s=(0.0, 0.0),
         )
@@ -232,6 +265,133 @@ async def test_configure_stores_keeps_secrets_and_reports(setup: Setup) -> None:
     ]
     assert all(e.data == {"channel": "telegram"} for e in events)
     assert not any("geheim" in json.dumps(e.data) + e.message for e in events)
+
+
+# --- browser push ------------------------------------------------------------------------
+
+
+async def with_browsers(setup: Setup, *names: str) -> list[PushDevice]:
+    """The browsers ``names`` on the list, with a power failure going to all of them."""
+    setup.notifier.routing = NotificationSettings(
+        events={EventKind.POWER_FAILED: [MessageChannel.WEBPUSH]}
+    )
+    await setup.notifier.push_key()
+    return [await setup.notifier.add_device(FakeBrowser(name).device(f"/{name}")) for name in names]
+
+
+async def test_browsers_come_and_go(setup: Setup) -> None:
+    notifier = setup.notifier
+    with pytest.raises(ValueError, match="keinen Schlüssel"):
+        await notifier.add_device(FakeBrowser("iPhone").device())
+    key = await notifier.push_key()
+    assert await notifier.push_key() == key  # made once
+    with pytest.raises(NotConfiguredError, match="Browser-Push ist nicht eingerichtet"):
+        await notifier.test(Channel.WEBPUSH)  # a key alone is not set up
+
+    phone = await notifier.add_device(FakeBrowser("iPhone").device("/1"))
+    laptop = await notifier.add_device(FakeBrowser("Mac").device("/2"))
+    assert phone.added > 0
+    again = phone.model_copy(update={"name": "Telefon"})
+    await notifier.add_device(again)  # the same subscription: only the new name
+    stored = setup.store.load().webpush
+    assert stored is not None and stored == notifier.channels.webpush
+    assert [device.name for device in stored.devices] == ["Mac", "Telefon"]
+
+    assert await notifier.remove_device(laptop.id)
+    assert not await notifier.remove_device(laptop.id)
+    assert notifier.channels.configured() == [Channel.EMAIL, Channel.PUSHOVER, Channel.WEBPUSH]
+    await notifier.configure(Channel.WEBPUSH, None)
+    assert setup.store.load().webpush is None
+    events = await setup.stored_events("notifications_changed")
+    assert [e.message for e in events] == [
+        "Browser-Push: „iPhone“ eingeschaltet.",
+        "Browser-Push: „Mac“ eingeschaltet.",
+        "Browser-Push: „Mac“ ausgeschaltet.",
+        "Browser-Push entfernt (im Browser).",
+    ]
+
+
+async def test_a_browser_changes_its_subscription(setup: Setup) -> None:
+    [phone] = await with_browsers(setup, "iPhone")
+    new = PushSubscription.model_validate(FakeBrowser("neu").subscription("/neu"))
+    renewed = await setup.notifier.renew_device(phone.id, new)
+    assert renewed is not None and renewed.id == new.id
+    assert (renewed.name, renewed.origin, renewed.auth) == ("iPhone", phone.origin, new.auth)
+    # switched off here: the browser must not come back by itself
+    assert await setup.notifier.renew_device(phone.id, new) is None
+    channel = setup.store.load().webpush
+    assert channel is not None and channel.devices == [renewed]
+
+
+async def test_the_list_of_browsers_has_an_end(setup: Setup) -> None:
+    names = [str(n) for n in range(MAX_DEVICES)]
+    await with_browsers(setup, *names)
+    with pytest.raises(ValueError, match="Mehr als 20 Geräte"):
+        await setup.notifier.add_device(FakeBrowser("zu viel").device("/zuviel"))
+    await setup.notifier.add_device(FakeBrowser("3").device("/3"))  # already on it
+
+
+async def test_a_browser_gets_a_message_once(setup: Setup) -> None:
+    await with_browsers(setup, "iPhone", "Mac")
+    setup.push = push = FakePush(Mac=["Apple meldet 503", "Apple meldet 503"])
+    async with running(setup.notifier):
+        await setup.events.emit("power_failed", "alarm", "Strom weg")
+        await until(lambda: len(push.attempts) == 3)
+        await until(lambda: setup.notifier._queues[MessageChannel.WEBPUSH].empty())
+    assert push.attempts == [["iPhone", "Mac"], ["Mac"], ["Mac"]]
+    assert await setup.stored_events("notification_failed") == []
+
+
+async def test_after_three_attempts_the_event_names_the_browser(setup: Setup) -> None:
+    await with_browsers(setup, "iPhone", "Mac")
+    setup.push = push = FakePush(Mac=["Apple meldet 503"] * 3)
+    async with running(setup.notifier):
+        await setup.events.emit("power_failed", "alarm", "Strom weg")
+        await until(lambda: len(push.attempts) == 3)
+        await asyncio.sleep(0.05)
+    [event] = await setup.stored_events("notification_failed")
+    assert event.message == (
+        "Browser-Push: „Stromausfall“ nicht zugestellt, 3 Versuche: „Mac“: Apple meldet 503"
+    )
+
+
+async def test_a_browser_that_is_gone_leaves_the_list(setup: Setup) -> None:
+    await with_browsers(setup, "iPhone", "Mac")
+    setup.push = push = FakePush(iPhone=["gone"])
+    async with running(setup.notifier):
+        await setup.events.emit("power_failed", "alarm", "Strom weg")
+        await until(lambda: len(push.attempts) == 1)
+        await asyncio.sleep(0.05)
+    assert push.attempts == [["iPhone", "Mac"]]  # the others have it: no second attempt
+    channel = setup.store.load().webpush
+    assert channel is not None and [device.name for device in channel.devices] == ["Mac"]
+    [event] = await setup.stored_events("push_device_gone")
+    assert event.severity == "warning" and "„iPhone“ nimmt keine Nachrichten" in event.message
+
+    setup.push = FakePush(Mac=["gone"])
+    with pytest.raises(SendError, match="„Mac“: abgemeldet und aus der Liste entfernt"):
+        await setup.notifier.test(Channel.WEBPUSH)
+    with pytest.raises(NotConfiguredError):
+        await setup.notifier.test(Channel.WEBPUSH)
+
+
+async def test_a_browser_that_is_gone_stays_if_the_file_cannot_be_written(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    await with_browsers(setup, "iPhone", "Mac")
+    setup.push = FakePush(iPhone=["gone"])
+
+    def full(channels: Channels) -> None:
+        raise CredentialsError("Karte voll")
+
+    monkeypatch.setattr(setup.store, "save", full)
+    await setup.notifier.test(Channel.WEBPUSH)  # the Mac has it
+    assert "Karte voll" in caplog.text
+    channel = setup.notifier.channels.webpush
+    assert channel is not None and len(channel.devices) == 2
+
+
+# --- MQTT ----------------------------------------------------------------------------------
 
 
 def events_on(fake: FakeBroker, topic: str) -> list[str]:

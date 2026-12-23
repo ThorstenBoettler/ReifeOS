@@ -3,6 +3,18 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.2.0 (23.12.2026)
+
+### Neu
+
+- Browser-Push: ReifeOS schickt Nachrichten direkt aufs Handy oder den Computer, auch wenn die
+  App dort gerade zu ist. Ein Konto oder eine weitere App braucht es nicht. Einschalten auf
+  jedem Gerät einmal unter „Benachrichtigungen“ > „Browser-Push“, dann unten ankreuzen, welche
+  Ereignisse dorthin gehen. Ein Tippen auf die Nachricht öffnet die Ereignisse.
+- Das geht nur über HTTPS (also über deinen Reverse-Proxy), auf iPhone und iPad nur in der App
+  vom Home-Bildschirm. Wo es nicht geht, sagt ReifeOS, was fehlt.
+- Ein eingerichteter Kanal, der noch kein Ereignis bekommt, weist jetzt darauf hin.
+
 ## 0.1.0 (23.12.2026)
 
 Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.

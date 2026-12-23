@@ -82,7 +82,7 @@ export default {
       title: 'Notifications',
       short: 'Notifications',
       about:
-        'Email, Pushover, Telegram, WhatsApp through OpenWA and MQTT, and which event goes where.',
+        'Browser push, email, Pushover, Telegram, WhatsApp through OpenWA and MQTT, and which event goes where.',
     },
     system: {
       title: 'System',
@@ -774,14 +774,23 @@ export default {
       pushover: 'Pushover',
       telegram: 'Telegram',
       openwa: 'WhatsApp via OpenWA',
+      webpush: 'Browser push',
       mqtt: 'MQTT',
     },
-    shortNames: { email: 'Email', pushover: 'Pushover', telegram: 'Telegram', openwa: 'WhatsApp' },
+    shortNames: {
+      email: 'Email',
+      pushover: 'Pushover',
+      telegram: 'Telegram',
+      openwa: 'WhatsApp',
+      webpush: 'Browser',
+    },
     about: {
       email: "Your mail provider's outgoing server. Every recipient gets a mail of their own.",
       pushover: 'User key and API token are on pushover.net.',
       telegram: "Your bot's token (from {'@'}BotFather) and the chat it writes to.",
       openwa: 'Your own OpenWA server, with the same details as in the ioBroker adapter.',
+      webpush:
+        'Messages straight to this device, even while ReifeOS is closed there. No account needed; you switch on each device once.',
       mqtt: "A broker that gets all values and events, with Pi-Ager's topics.",
     },
     setUp: 'set up',
@@ -801,6 +810,29 @@ export default {
     removed: '{name} removed.',
     removeTitle: 'Remove {name}?',
     removeText: 'The access data are deleted. After that no message goes via {name}.',
+    unused: 'Gets nothing yet: tick events below in "Which events go where".',
+    push: {
+      switchOn: 'Switch on here',
+      switchOff: 'Switch off {name}',
+      isOn: 'Browser push is on for "{name}".',
+      name: 'Name of this device',
+      nameHint: 'How the list shows it.',
+      devices: 'Devices',
+      own: 'this device',
+      since: 'via {service}, since {day}',
+      close: 'Close',
+      removeText: 'After that no device gets messages via browser push.',
+      refused: 'It does not work without your permission in the browser. Please choose "Allow".',
+      serviceFailed: 'The browser got no address from its push service: {message}',
+      ready: '',
+      insecure:
+        'Browsers allow push only over HTTPS. Open ReifeOS at your https address (reverse proxy) and switch it on there.',
+      install:
+        'iPhone and iPad have it only in the app: in Safari "Share" > "Add to Home Screen", then open ReifeOS from the Home Screen and switch it on here.',
+      denied:
+        "Notifications from ReifeOS are blocked on this device. Allow them in the browser's settings for this page, on the iPhone under Settings > Notifications > ReifeOS.",
+      unsupported: 'This browser has no push.',
+    },
     secretKept: 'Stored. Leave empty to keep it.',
     required: '* required',
     missing: 'Please fill in: {fields}.',

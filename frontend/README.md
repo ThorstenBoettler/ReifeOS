@@ -194,13 +194,15 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
 „läuft gerade“ und das Ergebnis eines Knopfs, `OutcomeLine.vue` zeigt es an.
 
 - **Benachrichtigungen** (`NotificationsView.vue`, Teile in
-  `src/components/notifications/`): die fünf Kanäle mit Einrichten, Ändern, Test senden
+  `src/components/notifications/`): die Kanäle mit Einrichten, Ändern, Test senden
   und Entfernen. Welche Felder ein Kanal hat, steht in `channels.ts`. Gespeicherte
   Passwörter und Schlüssel schickt der Dienst nur als `***`; das Feld bleibt leer, und
   leer gelassen schickt die Seite `***` zurück, dann behält der Dienst den alten Wert.
   Darunter die Tabelle „Welche Ereignisse wohin“ (`events.ts`, am Handy mit Symbolen
   statt Spalten) und die Tonfolgen des Summers. Diese beiden warten in der Leiste für
-  ungespeicherte Änderungen, die Kanäle speichern sofort im Dialog.
+  ungespeicherte Änderungen, die Kanäle speichern sofort im Dialog. Browser-Push hat statt
+  Zugangsdaten eine Liste von Geräten (`PushDialog.vue`): Jedes schaltet sich selbst ein, und
+  `push.ts` prüft, ob der Browser das kann (HTTPS, am iPhone nur als App).
 - **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
   verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Backup auf NFS, Passwort,
   Neustart und Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die
@@ -271,8 +273,9 @@ Logo nötig).
 - Über **HTTPS** (etwa mit Nginx Proxy Manager vor dem Pi, siehe
   [Backend-README](../backend/README.md#über-https-mit-einem-reverse-proxy)) installiert
   Android sie als echte App, und `public/sw.js` registriert sich: Er hält nur die Seite
-  `offline.html` bereit, die erscheint, wenn der Pi nicht erreichbar ist. Daten speichert er
-  nicht, denn die Werte sollen live vom Pi kommen.
+  `offline.html` bereit, die erscheint, wenn der Pi nicht erreichbar ist, und zeigt die
+  Nachrichten des [Browser-Push](../backend/README.md#browser-push) an, auch bei geschlossener
+  App. Daten speichert er nicht, denn die Werte sollen live vom Pi kommen.
 - Über **http** im Heimnetz geht auf Android nur „Zum Startbildschirm hinzufügen“ (eine
   Verknüpfung, die im Browser öffnet), am iPhone „Zum Home-Bildschirm“. Einen Service Worker
   gibt es dort nicht, Browser erlauben ihn nur über HTTPS.
@@ -291,7 +294,7 @@ Logo nötig).
 | `src/components/overview/`      | Übersicht: Schrankgrafik, Statuszeile, Programm, Kacheln, Hinweise   |
 | `src/components/history/`       | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
 | `src/components/form/`          | Felder, Dialoge, Leiste für ungespeicherte Änderungen                |
-| `src/components/notifications/` | Kanäle, Ereignisse je Kanal, Tonfolgen                               |
+| `src/components/notifications/` | Kanäle, Browser-Push, Ereignisse je Kanal, Tonfolgen                 |
 | `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Passwort, Neustart                   |
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
 | `src/components/hardware/`      | Verbaute Komponenten, Display-Firmware, Entwurf der Hardware-Seite   |

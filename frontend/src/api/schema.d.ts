@@ -563,6 +563,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/webpush/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Browser-Push auf einem Gerät einschalten */
+        post: operations["add_device_api_notifications_webpush_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/webpush/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Neue Adresse eines Geräts eintragen
+         * @description Der Browser hat seine bisherige Adresse durch eine neue ersetzt (`pushsubscriptionchange` im Service Worker).
+         */
+        put: operations["renew_device_api_notifications_webpush_devices__device_id__put"];
+        post?: never;
+        /** Browser-Push auf einem Gerät ausschalten */
+        delete: operations["remove_device_api_notifications_webpush_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/webpush/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schlüssel für Browser-Push holen
+         * @description Der öffentliche Schlüssel, mit dem ein Browser Nachrichten von diesem ReifeOS bestellt. Beim ersten Mal legt der Dienst das Schlüsselpaar an.
+         */
+        post: operations["push_key_api_notifications_webpush_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/{channel}": {
         parameters: {
             query?: never;
@@ -1141,7 +1199,7 @@ export interface components {
          * Channel
          * @enum {string}
          */
-        Channel: "email" | "pushover" | "telegram" | "openwa" | "mqtt";
+        Channel: "email" | "pushover" | "telegram" | "openwa" | "webpush" | "mqtt";
         /** Climate */
         Climate: {
             /** Battery V */
@@ -1725,7 +1783,7 @@ export interface components {
          * @description The channels that carry messages for people; MQTT carries every event anyway.
          * @enum {string}
          */
-        MessageChannel: "email" | "pushover" | "telegram" | "openwa";
+        MessageChannel: "email" | "pushover" | "telegram" | "openwa" | "webpush";
         /**
          * Mode
          * @description Operating mode (Pi-Ager ``modus``).
@@ -1995,6 +2053,47 @@ export interface components {
             phases: components["schemas"]["PhaseModel"][];
             /** Updated At */
             updated_at: number;
+        };
+        /** PushDeviceIn */
+        PushDeviceIn: {
+            /** Auth */
+            auth: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Name */
+            name: string;
+            /** Origin */
+            origin: string;
+            /** P256Dh */
+            p256dh: string;
+        };
+        /** PushDeviceOut */
+        PushDeviceOut: {
+            /** Added */
+            added: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Service */
+            service: string;
+        };
+        /** PushKeyOut */
+        PushKeyOut: {
+            /** Public Key */
+            public_key: string;
+        };
+        /**
+         * PushSubscription
+         * @description What a browser got from its push service when it asked for messages.
+         */
+        PushSubscription: {
+            /** Auth */
+            auth: string;
+            /** Endpoint */
+            endpoint: string;
+            /** P256Dh */
+            p256dh: string;
         };
         /** PushoverChannel */
         PushoverChannel: {
@@ -3832,6 +3931,198 @@ export interface operations {
             };
             /** @description Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datei mit den Zugangsdaten lässt sich nicht schreiben. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_device_api_notifications_webpush_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Noch kein Schlüssel geholt, oder die Liste ist voll. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datei mit den Zugangsdaten lässt sich nicht schreiben. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renew_device_api_notifications_webpush_devices__device_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscription"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dieses Gerät ist nicht in der Liste. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datei mit den Zugangsdaten lässt sich nicht schreiben. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_device_api_notifications_webpush_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dieses Gerät ist nicht in der Liste. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datei mit den Zugangsdaten lässt sich nicht schreiben. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    push_key_api_notifications_webpush_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushKeyOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

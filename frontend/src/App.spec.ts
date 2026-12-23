@@ -103,7 +103,7 @@ describe('frame around the pages', () => {
     await router.push('/changelog')
     await flushPromises()
     expect(app.get('.topbar h1').text()).toBe('Was ist neu')
-    expect(app.get('[data-test=changelog] h2').text()).toMatch(/^0\.1\.0/)
+    expect(app.get('[data-test=changelog] h2').text()).toMatch(/^\d+\.\d+\.\d+ \(/)
     // the words for readers of the file stay out
     expect(app.get('[data-test=changelog]').text()).not.toContain('Hier steht')
   })

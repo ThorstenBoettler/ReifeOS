@@ -206,6 +206,7 @@
           "pushover",
           "telegram",
           "openwa",
+          "webpush",
           "mqtt"
         ],
         "title": "Channel",
@@ -1639,7 +1640,8 @@
           "email",
           "pushover",
           "telegram",
-          "openwa"
+          "openwa",
+          "webpush"
         ],
         "title": "MessageChannel",
         "type": "string"
@@ -2310,6 +2312,118 @@
           "updated_at"
         ],
         "title": "ProgramOut",
+        "type": "object"
+      },
+      "PushDeviceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 100,
+            "title": "Auth",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 2000,
+            "pattern": "^https://[^\\s/]+/\\S+$",
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "maxLength": 300,
+            "pattern": "^https?://[A-Za-z0-9.:\\-\\[\\]]+$",
+            "title": "Origin",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 200,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth",
+          "name",
+          "origin"
+        ],
+        "title": "PushDeviceIn",
+        "type": "object"
+      },
+      "PushDeviceOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "service",
+          "added"
+        ],
+        "title": "PushDeviceOut",
+        "type": "object"
+      },
+      "PushKeyOut": {
+        "properties": {
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "PushKeyOut",
+        "type": "object"
+      },
+      "PushSubscription": {
+        "additionalProperties": false,
+        "description": "What a browser got from its push service when it asked for messages.",
+        "properties": {
+          "auth": {
+            "maxLength": 100,
+            "title": "Auth",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 2000,
+            "pattern": "^https://[^\\s/]+/\\S+$",
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 200,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushSubscription",
         "type": "object"
       },
       "PushoverChannel": {
@@ -3595,7 +3709,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5154,6 +5268,203 @@
           }
         ],
         "summary": "Telegram einrichten oder ändern",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/webpush/devices": {
+      "post": {
+        "operationId": "add_device_api_notifications_webpush_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Noch kein Schlüssel geholt, oder die Liste ist voll."
+          },
+          "422": {
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Browser-Push auf einem Gerät einschalten",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/webpush/devices/{device_id}": {
+      "delete": {
+        "operationId": "remove_device_api_notifications_webpush_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Dieses Gerät ist nicht in der Liste."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Browser-Push auf einem Gerät ausschalten",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      },
+      "put": {
+        "description": "Der Browser hat seine bisherige Adresse durch eine neue ersetzt (`pushsubscriptionchange` im Service Worker).",
+        "operationId": "renew_device_api_notifications_webpush_devices__device_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscription"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Dieses Gerät ist nicht in der Liste."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Neue Adresse eines Geräts eintragen",
+        "tags": [
+          "Benachrichtigungen"
+        ]
+      }
+    },
+    "/api/notifications/webpush/key": {
+      "post": {
+        "description": "Der öffentliche Schlüssel, mit dem ein Browser Nachrichten von diesem ReifeOS bestellt. Beim ersten Mal legt der Dienst das Schlüsselpaar an.",
+        "operationId": "push_key_api_notifications_webpush_key_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Schlüssel für Browser-Push holen",
         "tags": [
           "Benachrichtigungen"
         ]

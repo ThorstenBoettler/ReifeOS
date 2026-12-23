@@ -2215,3 +2215,69 @@ CSV-Datei entsteht beim Senden; beides sollte den Dienst nicht wachsen lassen.
 Der Testlauf läuft nicht am Test-Pi, sondern im Schrank, mit einer zweiten SD-Karte im
 Zero 2 W. Vorbereitung, Kartentausch, Prüfungen und der Weg zurück zu Pi-Ager stehen in
 [Testlauf am Schrank](testlauf-schrank.md).
+
+## Version 0.2.0: Browser-Push
+
+Fertig, wenn: Eine Testnachricht und ein echtes Ereignis kommen auf dem iPhone und am Mac an,
+auch bei geschlossener App.
+
+Du brauchst die https-Adresse des Pi (Nginx Proxy Manager, siehe 4.7), denn Browser erlauben
+Push nur dort. Der Pi selbst braucht Internet.
+
+### Aufspielen
+
+```sh
+git pull
+backend/deploy/deploy.sh pi@reifeos-test.local
+```
+
+Unten in der Seitenleiste steht danach Version 0.2.0.
+
+### iPhone
+
+1. ReifeOS vom Home-Bildschirm öffnen (nicht in Safari), „Mehr“ → „Benachrichtigungen“, bei
+   „Browser-Push“ auf „Einrichten“, dann „Hier einschalten“. Erwartet: iOS fragt, ob ReifeOS
+   Mitteilungen senden darf. „Erlauben“. Danach steht das iPhone in der Zeile „Browser-Push“.
+2. „Test senden“ antippen und das iPhone sperren. Erwartet: „Testnachricht“ auf dem
+   Sperrbildschirm.
+3. Die Adresse zum Vergleich in Safari öffnen, „Browser-Push“ → „Geräte“. Erwartet: der
+   Hinweis, dass es auf dem iPhone nur in der App geht.
+
+### Mac
+
+1. Die https-Adresse in Safari oder Chrome öffnen und dort ebenso einschalten.
+2. „Test senden“. Erwartet: Die Nachricht kommt auf beiden Geräten an.
+3. `http://reifeos-test.local:8080` öffnen, „Browser-Push“ → „Geräte“. Erwartet: der Hinweis
+   auf HTTPS und die Liste mit beiden Geräten.
+
+### Ein Ereignis
+
+1. In „Welche Ereignisse wohin“ bei „Schalter geschlossen“ die Spalte „Browser“ ankreuzen und
+   speichern. Der Hinweis „Bekommt noch nichts“ bei Browser-Push verschwindet.
+2. Die App auf dem iPhone ganz schließen, dann am Test-Pi:
+
+   ```sh
+   ssh pi@reifeos-test.local 'sudo -u reifeos reifeos simulate switch closed'
+   ```
+
+   Erwartet: „Schalter geschlossen“ auf beiden Geräten. Antippen öffnet ReifeOS bei den
+   Ereignissen. Danach `sudo -u reifeos reifeos simulate reset`.
+3. Die Auswahl so einstellen, wie du sie haben willst.
+
+### Ausschalten
+
+„Geräte“ → Papierkorb neben dem Mac, dann „Test senden“. Erwartet: Nur das iPhone meldet sich.
+
+Kommt etwas nicht an, steht der Grund in Rot unter „Browser-Push“ und im Journal:
+
+```sh
+ssh pi@reifeos-test.local 'journalctl -u reifeos --since -10min --no-pager | grep -i -E "webpush|push"'
+```
+
+### Speicher
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+```
+
+Erwartet: wie bisher etwa 61 bis 70 MB, auch nach dem Senden.

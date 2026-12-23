@@ -5,7 +5,7 @@
   On a narrow screen each row becomes a block with the channels below the event.
 -->
 <script setup lang="ts">
-import { Mail, MessageCircle, Send, Smartphone } from '@lucide/vue'
+import { BellRing, Mail, MessageCircle, Send, Smartphone } from '@lucide/vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -24,6 +24,7 @@ const text = useDeliveryText()
 
 /** On a narrow screen the channels are icons, with this legend above the list. */
 const ICONS: Record<MessageChannel, Component> = {
+  webpush: BellRing,
   email: Mail,
   pushover: Smartphone,
   telegram: Send,
@@ -227,7 +228,7 @@ th.event {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 6px;
+    gap: 6px 4px;
     padding: 8px 0;
     border-bottom: 1px solid var(--line);
   }
@@ -246,10 +247,16 @@ th.event {
     flex-basis: 100%;
   }
 
+  /* five chips and the beep fit into one line, down to a screen of 360 px */
+  .tick {
+    flex: 1 1 34px;
+    max-width: 42px;
+  }
+
   /* the box stays for keyboard and screen reader, the chip shows its state */
   .tick label {
     position: relative;
-    width: 42px;
+    width: 100%;
     min-width: 0;
     min-height: 36px;
     border: 1px solid var(--line-strong);
@@ -285,12 +292,15 @@ th.event {
   }
 
   .beep {
+    flex: 0 0 5.9rem;
     margin-left: auto;
   }
 
   .beep .input {
     min-width: 0;
-    width: 7.25rem;
+    width: 100%;
+    padding: 0 2px 0 8px;
+    font-size: 14px;
   }
 }
 </style>
