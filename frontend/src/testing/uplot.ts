@@ -64,6 +64,10 @@ export class FakePlot {
     return ((value - min) / (max - min || 1)) * this.bbox.width
   }
 
+  setSeries(index: number, change: { show?: boolean }): void {
+    Object.assign(this.options.series[index]!, change)
+  }
+
   redraw(): void {}
 
   destroy(): void {

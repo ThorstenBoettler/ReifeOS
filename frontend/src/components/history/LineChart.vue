@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  One chart of the history (uPlot): lines over a fixed time window, a dashed setpoint,
-  shaded defrosting. Zooms with a marked stretch (mouse) or two fingers; a double click
-  shows the whole time span again.
+  One chart of the history (uPlot): solid lines over a fixed time window, told apart by
+  their colour, and shaded defrosting. A hidden line leaves the y axis to the others.
+  Zooms with a marked stretch (mouse) or two fingers; a double click shows the whole time
+  span again.
 -->
 <script setup lang="ts">
 import uPlot from 'uplot'
@@ -28,7 +29,7 @@ export interface Line {
   /** A colour of the theme, e.g. `--temp`. */
   color: string
   width?: number
-  dash?: number[]
+  hidden?: boolean
 }
 
 const props = defineProps<{
@@ -99,7 +100,7 @@ function options(width: number): uPlot.Options {
         label: line.label,
         stroke: () => themeColor(line.color),
         width: line.width ?? 2,
-        dash: line.dash,
+        show: !line.hidden,
         spanGaps: false,
         // dots only where a value stands alone (see lonelyPoints)
         points: {
@@ -172,9 +173,14 @@ onBeforeUnmount(() => {
 })
 
 // new lines (another set of series) need a new chart, new values only new data
+watch(() => props.lines.map((line) => `${line.label}|${line.color}`).join(';'), build)
+// switched on or off: uPlot fits the y axis to the lines that are left
 watch(
-  () => props.lines.map((line) => `${line.label}|${line.color}|${line.dash?.join()}`).join(';'),
-  build,
+  () => props.lines.map((line) => Boolean(line.hidden)),
+  (hidden, before) =>
+    hidden.forEach((off, index) => {
+      if (off !== before[index]) chart?.setSeries(index + 1, { show: !off })
+    }),
 )
 watch(
   () => [props.x, props.lines.map((line) => line.values), props.shade],

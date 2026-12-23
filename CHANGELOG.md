@@ -11,7 +11,8 @@ Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.
 
 - Übersicht mit dem Schrank als Grafik: Messwerte, Relais an ihrem Platz, Waagen,
   Fleischfühler, laufendes Reifeprogramm, Start und Stopp.
-- Verlauf von Temperatur, Feuchte, Gewicht und Fleischfühlern mit Zoom, auch am Handy.
+- Verlauf von Temperatur, Feuchte, Gewicht und Fleischfühlern mit Zoom, auch am Handy. Jeder
+  Messwert hat seine eigene Farbe und lässt sich einzeln ausblenden.
 - Regelung mit Leiste für ungespeicherte Änderungen; Sollwerte lassen sich auch in die
   laufende Phase des Programms übernehmen.
 - Editor für Reifeprogramme, Import und Export als CSV wie bei Pi-Ager.

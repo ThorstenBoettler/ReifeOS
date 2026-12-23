@@ -2,7 +2,8 @@
 <!--
   The history as in mockup 1: a chart per quantity, the relays below, one time window for
   all of them. The span (1 hour to 30 days) is chosen above; a marked stretch, or two
-  fingers on the phone, zooms in, and the zoomed window loads in finer detail.
+  fingers on the phone, zooms in, and the zoomed window loads in finer detail. Beside each
+  chart its measurements, each with its colour and a tick to hide its line.
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
@@ -10,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { relay, type RelayKey } from '@/components/overview/relays'
 import { useFormat } from '@/composables/useFormat'
+import { useHiddenSeries } from '@/stores/hiddenSeries'
 
 import LineChart, { type Line } from './LineChart.vue'
 import RelayStrips from './RelayStrips.vue'
@@ -59,11 +61,13 @@ const ALL_RELAYS: RelayKey[] = [
 ]
 /** Below this width the values move above the chart (see the container query below). */
 const NARROW_PX = 560
-const PROBE_DASHES = [undefined, [6, 3], [2, 3], [8, 3, 2, 3]]
+/** Room beside the charts: the values (see .row) and the y axis. */
+const SIDE_PX = { compact: 192, page: 212 }
 
 const { t } = useI18n()
 const format = useFormat()
 const history = useHistory()
+const hiddenSeries = useHiddenSeries()
 const root = ref<HTMLElement>()
 const cursor = ref<number | null>(null)
 const sync = `history-${Math.random().toString(36).slice(2)}`
@@ -90,107 +94,138 @@ function shown(name: Column): number | null {
   return lastValue(values)
 }
 
-function climateLines(inside: Column, outside: Column, setpoint: Column, color: string): Line[] {
-  const lines: Line[] = []
-  if (hasValues(column(setpoint)))
-    lines.push({
-      label: t('history.setpoint'),
-      values: column(setpoint),
-      color: '--ink-2',
-      width: 1.3,
-      dash: [5, 4],
-    })
-  if (hasValues(column(outside)))
-    lines.push({
-      label: t('history.outside'),
-      values: column(outside),
-      color: '--ink-3',
-      width: 1.25,
-    })
-  lines.push({ label: t('history.inside'), values: column(inside), color, width: 2 })
-  return lines
+/** One measurement of a chart: a line, and an entry beside the chart to hide it. */
+interface Series {
+  column: Column
+  name: string
+  color: string
+  width: number
+}
+
+interface Row {
+  kind: Kind
+  title: string
+  digits: number
+  unit: string
+  /** The measurement shown large. */
+  main?: Column
+  series: Series[]
+  floor: [number, number]
+}
+
+/** Setpoint and outside sensor: only where there are values, stored or live. */
+const OPTIONAL: Column[] = [
+  'setpoint_temperature',
+  'temperature_ext',
+  'setpoint_humidity',
+  'humidity_ext',
+]
+// joined to a text, which stays the same while only the values change: the live status comes
+// every few seconds and must not draw the charts again
+const optional = computed(() =>
+  OPTIONAL.filter(
+    (name) =>
+      hasValues(column(name)) ||
+      (history.following.value && typeof liveValue(name, history.status.value) === 'number'),
+  ).join(),
+)
+
+function climateSeries(
+  inside: Column,
+  outside: Column,
+  setpoint: Column,
+  colors: [string, string],
+): Series[] {
+  const all: Series[] = [
+    { column: inside, name: t('history.inside'), color: colors[0], width: 2 },
+    { column: outside, name: t('history.outside'), color: colors[1], width: 1.5 },
+    { column: setpoint, name: t('history.setpoint'), color: '--ink', width: 1.5 },
+  ]
+  const there = optional.value.split(',')
+  return all.filter(({ column: name }) => name === inside || there.includes(name))
 }
 
 const weights = computed(() =>
   ([1, 2] as const)
     .filter((n) => n <= props.scales || hasValues(column(`weight_${n}`)))
-    .map((n) => ({ n, column: `weight_${n}` as Column })),
+    .map((n): Series => ({
+      column: `weight_${n}`,
+      name: t('overview.scale', { n }),
+      color: n === 1 ? '--weight' : '--weight-2',
+      width: 2,
+    })),
 )
 const probes = computed(() =>
   ([1, 2, 3, 4] as const)
     .filter((n) => n <= props.probes || hasValues(column(`meat_${n}`)))
-    .map((n) => ({ n, column: `meat_${n}` as Column })),
+    .map((n): Series => ({
+      column: `meat_${n}`,
+      name: t('overview.probe', { n }),
+      color: `--probe-${n}`,
+      width: 2,
+    })),
 )
 
 const rows = computed(() => {
-  const found = []
+  const found: Row[] = []
   for (const kind of props.kinds) {
     if (kind === 'temperature')
       found.push({
         kind,
         title: t('history.temperature'),
-        color: '--temp',
         digits: 1,
         unit: '°C',
-        lines: climateLines('temperature', 'temperature_ext', 'setpoint_temperature', '--temp'),
-        main: 'temperature' as Column,
-        setpoint: 'setpoint_temperature' as Column,
-        outside: 'temperature_ext' as Column,
-        floor: [0, 30] as [number, number],
+        main: 'temperature',
+        series: climateSeries('temperature', 'temperature_ext', 'setpoint_temperature', [
+          '--temp',
+          '--temp-outside',
+        ]),
+        floor: [0, 30],
       })
     if (kind === 'humidity')
       found.push({
         kind,
         title: t('history.humidity'),
-        color: '--hum',
         digits: 0,
         unit: '%',
-        lines: climateLines('humidity', 'humidity_ext', 'setpoint_humidity', '--hum'),
-        main: 'humidity' as Column,
-        setpoint: 'setpoint_humidity' as Column,
-        outside: 'humidity_ext' as Column,
-        floor: [0, 100] as [number, number],
+        main: 'humidity',
+        series: climateSeries('humidity', 'humidity_ext', 'setpoint_humidity', [
+          '--hum',
+          '--hum-outside',
+        ]),
+        floor: [0, 100],
       })
     if (kind === 'weight' && weights.value.length)
       found.push({
         kind,
         title: t('history.weight'),
-        color: '--weight',
         digits: 0,
         unit: 'g',
-        lines: weights.value.map(({ n, column: name }): Line => ({
-          label: t('overview.scale', { n }),
-          values: column(name),
-          color: '--weight',
-          dash: n === 2 ? [6, 3] : undefined,
-        })),
-        parts: weights.value.map(({ n, column: name }) => ({
-          name: t('overview.scale', { n }),
-          column: name,
-        })),
-        floor: [0, 1000] as [number, number],
+        series: weights.value,
+        floor: [0, 1000],
       })
     if (kind === 'meat' && probes.value.length)
       found.push({
         kind,
         title: t('history.meat'),
-        color: '--accent',
         digits: 1,
         unit: '°C',
-        lines: probes.value.map(({ n, column: name }): Line => ({
-          label: t('overview.probe', { n }),
-          values: column(name),
-          color: '--accent',
-          dash: PROBE_DASHES[n - 1],
-        })),
-        parts: probes.value.map(({ n, column: name }) => ({
-          name: t('overview.probe', { n }),
-          column: name,
-        })),
-        floor: [0, 30] as [number, number],
+        series: probes.value,
+        floor: [0, 30],
       })
   }
-  return found
+  return found.map((row) => ({
+    ...row,
+    // the first of the list is drawn last, on top of the others
+    lines: [...row.series].reverse().map((one): Line => ({
+      label: one.name,
+      values: column(one.column),
+      color: one.color,
+      width: one.width,
+      hidden: hiddenSeries.hidden.has(one.column),
+    })),
+    empty: row.series.every((one) => hiddenSeries.hidden.has(one.column)),
+  }))
 })
 
 const relayRows = computed(() => {
@@ -201,16 +236,12 @@ const relayRows = computed(() => {
 })
 const showRelays = computed(() => props.kinds.includes('relays'))
 /** The lowest chart carries the time labels. */
-const lastKind = computed(() => (showRelays.value ? 'relays' : rows.value.at(-1)?.kind))
+const lastKind = computed(() =>
+  showRelays.value ? 'relays' : rows.value.filter((row) => !row.empty).at(-1)?.kind,
+)
 
 const defrosting = computed(() => column('defrosting'))
 const anyDefrost = computed(() => defrosting.value.some((share) => (share ?? 0) > 0))
-const anySetpoint = computed(
-  () => hasValues(column('setpoint_temperature')) || hasValues(column('setpoint_humidity')),
-)
-const anyOutside = computed(
-  () => hasValues(column('temperature_ext')) || hasValues(column('humidity_ext')),
-)
 const empty = computed(() => m.value !== null && x.value.length === 0)
 
 const value = (number: number | null, digits: number) =>
@@ -219,6 +250,9 @@ const value = (number: number | null, digits: number) =>
     : digits === 0
       ? format.humidity(number)
       : format.temperature(number)
+
+const valueWithUnit = (number: number | null, digits: number, unit: string) =>
+  number === null ? value(number, digits) : `${value(number, digits)} ${unit}`
 
 const windowText = computed(() => {
   if (cursor.value !== null && x.value[cursor.value] !== undefined)
@@ -235,7 +269,7 @@ onMounted(() => {
   // about one value per pixel of the charts
   // (on a narrow screen the values sit above the chart, which then has the whole width)
   const width = root.value?.clientWidth ?? 600
-  const side = width < NARROW_PX ? 0 : props.compact ? 170 : 190
+  const side = width < NARROW_PX ? 0 : props.compact ? SIDE_PX.compact : SIDE_PX.page
   history.points.value = Math.max(width - side, 100)
   void history.load()
 })
@@ -246,10 +280,6 @@ onMounted(() => {
     <header class="head">
       <h2 :class="{ 'visually-hidden': !heading }">{{ t('history.title') }}</h2>
       <ul class="legend">
-        <li v-if="anySetpoint">
-          <i class="dash" aria-hidden="true"></i>{{ t('history.setpoint') }}
-        </li>
-        <li v-if="anyOutside"><i class="thin" aria-hidden="true"></i>{{ t('history.outside') }}</li>
         <li v-if="anyDefrost"><i class="box" aria-hidden="true"></i>{{ t('history.defrost') }}</li>
       </ul>
       <div class="seg" role="group" :aria-label="t('history.span')">
@@ -287,34 +317,33 @@ onMounted(() => {
     <template v-if="m">
       <div v-for="row in rows" :key="row.kind" class="row" :data-test="`chart-${row.kind}`">
         <div class="side">
-          <p class="k"><i :style="{ background: `var(${row.color})` }"></i>{{ row.title }}</p>
-          <template v-if="'main' in row && row.main">
-            <p class="v">
-              {{ value(shown(row.main), row.digits) }}<span>{{ row.unit }}</span>
-            </p>
-            <p v-if="shown(row.setpoint) !== null" class="s">
-              {{
-                t('overview.setpoint', {
-                  value: `${value(shown(row.setpoint), row.digits)} ${row.unit}`,
-                })
-              }}
-            </p>
-            <p v-if="shown(row.outside) !== null" class="s">
-              {{
-                t('history.outsideValue', {
-                  value: `${value(shown(row.outside), row.digits)} ${row.unit}`,
-                })
-              }}
-            </p>
-          </template>
-          <dl v-else-if="'parts' in row && row.parts" class="parts">
-            <div v-for="part in row.parts" :key="part.name">
-              <dt>{{ part.name }}</dt>
-              <dd>{{ value(shown(part.column), row.digits) }} {{ row.unit }}</dd>
-            </div>
-          </dl>
+          <p class="k">{{ row.title }}</p>
+          <p v-if="row.main" class="v">
+            {{ value(shown(row.main), row.digits) }}<span>{{ row.unit }}</span>
+          </p>
+          <ul class="series" :aria-label="t('history.lines', { title: row.title })">
+            <li v-for="one in row.series" :key="one.column">
+              <label
+                :class="{ off: hiddenSeries.hidden.has(one.column) }"
+                :style="{ '--line-color': `var(${one.color})` }"
+              >
+                <input
+                  type="checkbox"
+                  :checked="!hiddenSeries.hidden.has(one.column)"
+                  :data-test="`line-${one.column}`"
+                  @change="hiddenSeries.toggle(one.column)"
+                />
+                <span class="name">{{ one.name }}</span>
+                <span v-if="one.column !== row.main" class="number">
+                  {{ valueWithUnit(shown(one.column), row.digits, row.unit) }}
+                </span>
+              </label>
+            </li>
+          </ul>
         </div>
+        <p v-if="row.empty" class="hint all-hidden">{{ t('history.allHidden') }}</p>
         <LineChart
+          v-else
           :x="x"
           :lines="row.lines"
           :window="history.window.value"
@@ -389,16 +418,6 @@ h2 {
   gap: 6px;
 }
 
-.legend .dash {
-  width: 18px;
-  border-top: 1.5px dashed var(--ink-2);
-}
-
-.legend .thin {
-  width: 18px;
-  border-top: 1.25px solid var(--ink-3);
-}
-
 .legend .box {
   width: 16px;
   height: 10px;
@@ -453,7 +472,7 @@ h2 {
 
 .row {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-columns: 150px minmax(0, 1fr);
   align-items: start;
   margin-top: 6px;
 }
@@ -463,17 +482,8 @@ h2 {
 }
 
 .k {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   color: var(--ink-2);
   font-size: 13px;
-}
-
-.k i {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
 }
 
 .v {
@@ -492,26 +502,70 @@ h2 {
   font-stretch: 95%;
 }
 
-.s {
-  color: var(--ink-2);
-  font-size: 12.5px;
-}
-
-.parts {
+.series {
   display: grid;
-  gap: 2px;
-  margin-top: 6px;
-  font-size: 12.5px;
+  margin-top: 4px;
 }
 
-.parts dt {
+.series label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  padding-right: 12px;
   color: var(--ink-2);
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
-.parts dd {
-  font-size: 16px;
+.series label:hover .name {
+  color: var(--ink);
+}
+
+/* the tick box is the key to the colour of the line */
+.series input {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1.5px solid var(--line-color);
+  border-radius: 4px;
+  background: var(--line-color);
+  appearance: none;
+  cursor: pointer;
+}
+
+.series input:checked::before {
+  width: 9px;
+  height: 9px;
+  background: var(--surface);
+  clip-path: polygon(14% 44%, 0 62%, 40% 100%, 100% 18%, 84% 4%, 38% 68%);
+  content: '';
+}
+
+.series .off input {
+  background: none;
+}
+
+.series .number {
+  margin-left: auto;
+  color: var(--ink);
+  font-size: 13.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.series .off .name,
+.series .off .number {
+  color: var(--ink-3);
+}
+
+.all-hidden {
+  align-self: center;
+  color: var(--ink-3);
 }
 
 .relays {
@@ -568,9 +622,30 @@ h2 {
     font-size: 22px;
   }
 
-  .parts {
+  /* large enough for a finger, as many beside each other as fit */
+  .series {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    margin: 2px 0 4px;
+  }
+
+  .series label {
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 9px 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .series .off {
+    border-color: var(--line);
+  }
+
+  .all-hidden {
+    padding: 2px 4px 8px;
   }
 
   /* the relays only with their icon, so that all charts start at the same place */

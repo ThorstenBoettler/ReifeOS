@@ -23,6 +23,14 @@
   --hum: #1f6ea8;
   --hum-soft: rgb(31 110 168 / 11%);
   --weight: #6a4ce2;
+  /* the other lines of the history: every measurement has a colour of its own */
+  --temp-outside: #008b7f;
+  --hum-outside: #2f6419;
+  --weight-2: #ec4b7c;
+  --probe-1: #8a2e3b;
+  --probe-2: #6684fb;
+  --probe-3: #8e9736;
+  --probe-4: #5c409a;
   --good: #1e7a33;
   --good-dot: #0aac23;
   --warn: #fbb315;
@@ -57,6 +65,13 @@
   --hum: #3e9bdb;
   --hum-soft: rgb(62 155 219 / 15%);
   --weight: #9887ef;
+  --temp-outside: #1fb3a6;
+  --hum-outside: #2f9e44;
+  --weight-2: #e0368a;
+  --probe-1: #d9707f;
+  --probe-2: #2f7ffb;
+  --probe-3: #9ca528;
+  --probe-4: #ae52cc;
   --good: #4cc764;
   --danger: #f08a8f;
   --on-ink: #172021;

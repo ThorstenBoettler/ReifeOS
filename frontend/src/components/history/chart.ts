@@ -15,8 +15,9 @@ export function themeColor(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888'
 }
 
+/** Whole pixels only: uPlot scales the digits before "px" and would read 11.5px as 5px. */
 export function axisFont(): string {
-  return `11.5px ${getComputedStyle(document.body).fontFamily}`
+  return `12px ${getComputedStyle(document.body).fontFamily}`
 }
 
 /** Labels of the time axis: hours for up to two days, else days. */

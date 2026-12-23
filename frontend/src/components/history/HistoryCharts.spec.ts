@@ -7,9 +7,10 @@ import { makeI18n } from '@/i18n'
 import { fakeApi, type Call } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 import { FakePlot } from '@/testing/uplot'
+import { STORED_HIDDEN } from '@/stores/hiddenSeries'
 
 import HistoryCharts from './HistoryCharts.vue'
-import LineChart from './LineChart.vue'
+import LineChart, { type Line } from './LineChart.vue'
 import type { Measurements, Relays } from './useHistory'
 
 const NOW = 1_766_400_000
@@ -63,6 +64,14 @@ function open(series = measurements(), props: Record<string, unknown> = {}) {
   })
 }
 
+/** Name and value of a measurement beside its chart. */
+const entry = (wrapper: ReturnType<typeof open>, name: string) =>
+  wrapper
+    .get(`label:has([data-test=line-${name}])`)
+    .findAll('span')
+    .map((part) => part.text())
+    .join(' ')
+
 const loads = () => calls.filter((call) => call.path === '/api/history/measurements')
 
 describe('history charts', () => {
@@ -75,6 +84,7 @@ describe('history charts', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    localStorage.clear()
     document.body.innerHTML = ''
   })
 
@@ -87,17 +97,16 @@ describe('history charts', () => {
     const temperature = wrapper.get('[data-test=chart-temperature]')
     expect(temperature.text()).toContain('Temperatur')
     expect(temperature.text()).toContain('15,2')
-    expect(temperature.text()).toContain('Soll 15,0 °C')
-    expect(temperature.text()).toContain('Außen 19,7 °C')
+    expect(entry(wrapper, 'setpoint_temperature')).toBe('Soll 15,0 °C')
+    expect(entry(wrapper, 'temperature_ext')).toBe('Außen 19,7 °C')
     expect(wrapper.get('[data-test=chart-humidity]').text()).toContain('81')
     expect(wrapper.get('[data-test=chart-weight]').text()).toContain('Waage 1')
     // no probe in the cabinet and none measured
     expect(wrapper.find('[data-test=chart-meat]').exists()).toBe(false)
 
-    const legend = wrapper.get('.legend').text()
-    expect(legend).toContain('Sollwert')
-    expect(legend).toContain('Außen')
-    expect(legend).toContain('Abtauen')
+    expect(wrapper.get('.legend').text()).toBe('Abtauen')
+    // no outside humidity in these measurements
+    expect(wrapper.find('[data-test=line-humidity_ext]').exists()).toBe(false)
 
     // the main relays always, others only when they switched: UV yes, light no
     const strips = wrapper.findAll('[data-test=chart-relays] li').map((item) => item.text())
@@ -111,7 +120,7 @@ describe('history charts', () => {
       '[data-test=chart-temperature] .line-chart',
     )
     expect(chart.props('lines').map((line: { label: string }) => line.label)).toEqual([
-      'Sollwert',
+      'Soll',
       'Außen',
       'Innen',
     ])
@@ -123,6 +132,82 @@ describe('history charts', () => {
     const plot = FakePlot.all.find((made) => made.data.length === 4)
     expect(plot?.data[0]).toEqual(TS)
     expect(plot?.data[3]).toEqual([15.1, 15.3, 15.2])
+  })
+
+  it('gives every measurement a solid line in a colour of its own', async () => {
+    const wrapper = open(
+      measurements({
+        humidity_ext: [55, 55, 55],
+        meat_1: [12, 12, 12],
+        meat_2: [13, 13, 13],
+        meat_3: [14, 14, 14],
+        meat_4: [15, 15, 15],
+        weight_2: [900, 899, 898],
+      }),
+    )
+    await flushPromises()
+    const lines = wrapper
+      .findAllComponents(LineChart)
+      .flatMap((chart) => chart.props('lines') as Line[])
+    const measured = lines.filter((line) => line.label !== 'Soll')
+    expect(measured).toHaveLength(10)
+    expect(new Set(measured.map((line) => line.color)).size).toBe(10)
+    for (const plot of FakePlot.all)
+      for (const series of plot.options.series) expect(series.dash).toBeUndefined()
+  })
+
+  it('hides a measurement, keeps its value and remembers the choice', async () => {
+    const probes = { meat_1: [12, 12, 12], meat_2: [13, 13, 13] }
+    const wrapper = open(measurements(probes))
+    await flushPromises()
+    const plot = FakePlot.all.find((made) => made.data[1]?.[0] === 13)!
+    const box = wrapper.get<HTMLInputElement>('[data-test=line-meat_1]')
+    expect(box.element.checked).toBe(true)
+
+    // probe 1 is the first of the list and the last (uppermost) line
+    await box.setValue(false)
+    expect(plot.options.series[2]?.show).toBe(false)
+    expect(plot.options.series[1]?.show).toBe(true)
+    expect(plot.destroyed).toBe(false)
+    expect(entry(wrapper, 'meat_1')).toBe('Kern 1 12,0 °C')
+    expect(JSON.parse(localStorage.getItem(STORED_HIDDEN)!)).toEqual(['meat_1'])
+
+    // the last one too: no empty chart
+    await wrapper.get('[data-test=line-meat_2]').setValue(false)
+    const meat = wrapper.get('[data-test=chart-meat]')
+    expect(meat.find('.line-chart').exists()).toBe(false)
+    expect(meat.text()).toContain('Alle Linien sind ausgeblendet')
+    await wrapper.get('[data-test=line-meat_2]').setValue(true)
+    expect(meat.find('.line-chart').exists()).toBe(true)
+    wrapper.unmount()
+
+    // the next visit
+    setActivePinia(createPinia())
+    const again = open(measurements(probes))
+    await flushPromises()
+    expect(again.get<HTMLInputElement>('[data-test=line-meat_1]').element.checked).toBe(false)
+    const drawn = FakePlot.all.filter((made) => made.data[1]?.[0] === 13).at(-1)!
+    expect(drawn.options.series.map((series) => series.show)).toEqual([undefined, true, false])
+    await again.get('[data-test=line-meat_1]').setValue(true)
+    expect(localStorage.getItem(STORED_HIDDEN)).toBeNull()
+  })
+
+  it('does not draw again when only the live values change', async () => {
+    const wrapper = open()
+    await flushPromises()
+    sockets.last.open()
+    sockets.last.send('status', makeStatus())
+    await flushPromises()
+    const drawn = vi.spyOn(FakePlot.prototype, 'setData')
+    sockets.last.send(
+      'status',
+      makeStatus({
+        climate: { temperature: 16.1, humidity: 84, humidity_abs: 11, battery_v: null },
+      }),
+    )
+    await flushPromises()
+    expect(wrapper.get('[data-test=chart-temperature]').text()).toContain('16,1')
+    expect(drawn).not.toHaveBeenCalled()
   })
 
   it('loads another span and a zoomed window, and goes back', async () => {
@@ -179,7 +264,7 @@ describe('history charts', () => {
     await flushPromises()
     const temperature = wrapper.get('[data-test=chart-temperature]').text()
     expect(temperature).toContain('15,6')
-    expect(temperature).toContain('Außen 18,4 °C')
+    expect(entry(wrapper, 'temperature_ext')).toBe('Außen 18,4 °C')
     expect(wrapper.get('[data-test=chart-humidity]').text()).toContain('83')
     expect(wrapper.get('[data-test=chart-weight]').text()).toContain('1.765')
 

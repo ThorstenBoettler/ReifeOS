@@ -1920,9 +1920,12 @@ Erwartet: jede Abfrage unter einer Sekunde (am Entwicklungsrechner 0,05 bis 0,1 
    Auflösung. „Ganzer Zeitraum“ oder ein Doppelklick geht zurück.
 5. „Übersicht“: Rechts unter dem Reifeprogramm Temperatur, Feuchte und Relais der letzten
    24 Stunden. Mit dem Simulator kommt jede Minute ein Wert dazu, ohne neu zu laden.
-6. Sollwert und Abtauen: Neue Messungen speichern den Sollwert (gestrichelt) und ob der
-   Schrank abtaut (grau hinterlegt). Der Pi-Ager-Verlauf hat beides nicht; mit dem
-   Simulator ist der Sollwert nach einigen Minuten als gestrichelte Linie da.
+6. Sollwert und Abtauen: Neue Messungen speichern den Sollwert (schwarze Linie, im dunklen
+   Design weiß) und ob der Schrank abtaut (grau hinterlegt). Der Pi-Ager-Verlauf hat beides
+   nicht; mit dem Simulator ist der Sollwert nach einigen Minuten als Linie da.
+7. Neben einem Diagramm den Haken bei einem Messwert wegnehmen, etwa „Kern 2“: Seine Linie
+   verschwindet, die Achse passt sich den übrigen an. Nach dem Neuladen der Seite ist er
+   immer noch aus, bis der Haken wieder da ist.
 
 ### Am Handy
 

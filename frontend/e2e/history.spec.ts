@@ -37,7 +37,7 @@ async function chartArea(
   page: Page,
 ): Promise<{ over: Locator; x: number; y: number; width: number; height: number }> {
   const over = page.locator('[data-test=chart-temperature] .u-over')
-  await expect(page.locator('[data-test=history] .legend')).toContainText('Sollwert')
+  await expect(page.locator('[data-test=line-setpoint_temperature]')).toBeVisible()
   await over.scrollIntoViewIfNeeded()
   const found = await over.boundingBox()
   if (!found) throw new Error('the chart is not visible')
@@ -58,7 +58,7 @@ test('thirty days at a glance', async ({ page }) => {
   const history = page.locator('[data-test=history]')
   for (const kind of ['temperature', 'humidity', 'weight', 'meat', 'relays'])
     await expect(history.locator(`[data-test=chart-${kind}] canvas`)).toBeVisible()
-  await expect(history.locator('.legend')).toContainText('Sollwert')
+  await expect(history.locator('[data-test=chart-temperature]')).toContainText('Soll')
   await expect(history.locator('.legend')).toContainText('Abtauen')
   await expect(history.locator('[data-test=chart-temperature] .side')).toContainText(/\d+,\d°C/)
   await expect(history.locator('[data-test=chart-weight]')).toContainText('Waage 2')
@@ -70,6 +70,39 @@ test('thirty days at a glance', async ({ page }) => {
   expect(loaded.end - loaded.start).toBe(30 * DAY)
   await expect(page.locator('[data-test=span-30d]')).toHaveAttribute('aria-pressed', 'true')
   await expect(history.locator('[data-test=window]')).toContainText(' bis ')
+  expect(problems).toEqual([])
+})
+
+test('hide a line, also after the next visit', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/history')
+  const chart = page.locator('[data-test=chart-weight]')
+  const second = chart.getByRole('checkbox', { name: 'Waage 2' })
+  await expect(second).toBeChecked()
+  // the colours of the lines in the canvas: weight 2 is gone once it is hidden
+  const has = (variable: string) =>
+    chart.locator('canvas').evaluate((element, name) => {
+      const canvas = element as HTMLCanvasElement
+      const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+      const want = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i + 3] === 255 && want.every((part, at) => Math.abs(data[i + at] - part) < 4))
+          return true
+      return false
+    }, variable)
+  await expect.poll(() => has('--weight-2')).toBe(true)
+
+  await chart.getByText('Waage 2').click()
+  await expect(second).not.toBeChecked()
+  await expect.poll(() => has('--weight-2')).toBe(false)
+  expect(await has('--weight')).toBe(true)
+
+  await page.reload()
+  await expect(second).not.toBeChecked()
+  await chart.getByText('Waage 1').click()
+  await expect(chart).toContainText('Alle Linien sind ausgeblendet')
+  await expect(chart.locator('canvas')).toHaveCount(0)
   expect(problems).toEqual([])
 })
 
