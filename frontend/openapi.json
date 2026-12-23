@@ -4204,7 +4204,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.7.1"
+    "version": "0.7.2"
   },
   "openapi": "3.1.0",
   "paths": {

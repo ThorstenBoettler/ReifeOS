@@ -3,6 +3,14 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.7.2 (23.12.2026)
+
+### Behoben
+
+- Ein neues Bild der Timelapse steht sofort auf der Seite, wenn die Aufnahme fertig ist. Bisher
+  konnte es bis zu einer Minute dauern, weil das Licht schon ausging, bevor das Bild gespeichert
+  war. Auch der Grund, wenn ein Bild nicht geklappt hat, erscheint jetzt gleich.
+
 ## 0.7.1 (23.12.2026)
 
 ### Behoben
