@@ -69,6 +69,8 @@ SWITCH_DELAY_S: Final = 1.0
 """Time for the answer to reach the browser before the WLAN switches."""
 RESCAN_DELAY_S: Final = 3.0
 """After the hotspot, NetworkManager needs a moment before it can search."""
+RADIO_WAIT_S: Final = 20
+"""After the WLAN is switched on, wlan0 needs a few seconds before it takes a connection."""
 
 
 def unescape(value: str) -> str:
@@ -487,6 +489,28 @@ class Network:
         with contextlib.suppress(FileNotFoundError):
             self._profile_path(name).unlink()
 
+    def _wifi_on(self) -> None:
+        """Switch the WLAN on if it is off, and wait until wlan0 can be used.
+
+        Raspberry Pi OS keeps the WLAN off (rfkill, NetworkManager "WIFI disabled") until a
+        WLAN is set up with Raspberry Pi Imager. Setting the country switches it on, but
+        only when the country changes: a card with the country already set (Imager, or an
+        earlier start) and no WLAN stays off without this.
+        """
+        done = self._nmcli("radio", "wifi")
+        if done.ok and done.stdout.strip() == "enabled":
+            return
+        logger.info("Switching the WLAN on")
+        done = self._nmcli("radio", "wifi", "on")
+        if not done.ok:
+            raise HelperError("Das WLAN lässt sich nicht einschalten: " + done.reason())
+        for _ in range(RADIO_WAIT_S):
+            wlan = self._wlan()
+            if wlan is not None and wlan["state"] != "unavailable":
+                return
+            self.sleep(1.0)
+        logger.warning("%s is still unavailable after switching the WLAN on", WLAN_DEVICE)
+
     def _set_country(self, code: str) -> None:
         if self.country() == code:
             return
@@ -524,6 +548,14 @@ class Network:
     ) -> None:
         """Bring ``profile`` up; if it fails, ``undo`` and bring ``previous`` back."""
         self.sleep(SWITCH_DELAY_S)
+        try:
+            self._wifi_on()
+        except HelperError as exc:
+            if undo is not None:
+                with contextlib.suppress(HelperError):
+                    undo()
+            self._record(action, label, False, str(exc))
+            return
         done = self._nmcli(
             "--wait", str(CONNECT_WAIT_S), "connection", "up", "id", profile, "ifname", WLAN_DEVICE,
             timeout=CONNECT_WAIT_S + 15,
@@ -656,6 +688,7 @@ class Network:
                 self._nmcli("connection", "down", "id", profile)
                 self.sleep(RESCAN_DELAY_S)
             try:
+                self._wifi_on()
                 visible = {network["ssid"] for network in self.scan({}, []).result}
             except HelperError as exc:
                 self._record("wifi", WLAN_DEVICE, False, f"Keine WLAN-Suche möglich: {exc}")
@@ -684,8 +717,8 @@ class Network:
 
         ``open``: the hotspot of the first start without password, else the one set up in
         ReifeOS. Without a WLAN country (a fresh Raspberry Pi OS) the country becomes
-        :data:`DEFAULT_COUNTRY`, which also switches the WLAN on. Before the switch the
-        Pi searches for WLANs once: in the hotspot, that list is all it can show.
+        :data:`DEFAULT_COUNTRY`; a WLAN that is switched off is switched on. Before the
+        switch the Pi searches for WLANs once: in the hotspot, that list is all it can show.
         """
         open_ = checks.flag(args.get("open", False), "open")
         wlan = self._require_wlan()
@@ -700,6 +733,7 @@ class Network:
             profile, ssid = HOTSPOT_PROFILE, hotspot["ssid"]
         if self.country() is None:
             self._set_country(DEFAULT_COUNTRY)
+        self._wifi_on()
         try:
             self.scan({}, [])
         except HelperError as exc:

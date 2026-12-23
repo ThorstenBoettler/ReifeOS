@@ -72,6 +72,7 @@ def networkmanager(fake: FakeSystem) -> FakeSystem:
     )  # fmt: skip
     fake.on("nmcli", "connection", "load")
     fake.on("nmcli", "--wait")
+    fake.on("nmcli", "radio", "wifi", stdout="enabled\n")
     fake.on("raspi-config", "nonint", "get_wifi_country", stdout="DE\n")
     fake.on("timedatectl", "show", stdout=TIMEDATE)
     fake.on("timedatectl", "set-ntp").on("timedatectl", "set-time")

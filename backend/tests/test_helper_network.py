@@ -67,6 +67,7 @@ def fake() -> FakeSystem:
     )  # fmt: skip
     fake.on("raspi-config", "nonint", "get_wifi_country", stdout="DE\n")
     fake.on("nmcli", "connection", "load")
+    fake.on("nmcli", "radio", "wifi", stdout="enabled\n")
     return fake
 
 
@@ -487,6 +488,75 @@ def test_fallback_keeps_a_country_that_is_set(network: Network, fake: FakeSystem
     fake.on(*WIFI_LIST, "--rescan", "yes", stdout="")
     network.fallback_hotspot({"open": True}, [])
     assert not fake.ran("raspi-config", "nonint", "do_wifi_country")
+
+
+UNAVAILABLE_DEVICES = "wlan0:wifi:unavailable:\neth0:ethernet:unavailable:\n"
+
+
+def _wifi_off(fake: FakeSystem, *, comes_on: bool = True) -> None:
+    """The WLAN of a fresh card written without WLAN: rfkill, "WIFI disabled"."""
+    fake.on(*STATUS, stdout=UNAVAILABLE_DEVICES)
+    fake.on("nmcli", "radio", "wifi", stdout="disabled\n")
+
+    def switch_on(command: list[str]) -> None:
+        fake.on("nmcli", "radio", "wifi", stdout="enabled\n")
+        if comes_on:
+            fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+
+    fake.on("nmcli", "radio", "wifi", "on", effect=switch_on)
+
+
+def test_fallback_switches_on_a_wlan_that_is_off(network: Network, fake: FakeSystem) -> None:
+    # the country is set (Raspberry Pi Imager), the WLAN is off all the same
+    _wifi_off(fake)
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout=" :Home:70:6:WPA2\n")
+    fake.on("nmcli", "--wait", "45", "connection", "up", "id", SETUP_PROFILE)
+
+    outcome = network.fallback_hotspot({"open": True}, [])
+
+    assert not fake.ran("raspi-config", "nonint", "do_wifi_country")
+    on = fake.calls.index(["nmcli", "radio", "wifi", "on"])
+    search = next(i for i, call in enumerate(fake.calls) if call[:5] == list(WIFI_LIST[:5]))
+    assert on < search  # searched with the WLAN on
+    assert outcome.after is not None
+    outcome.after()
+    change = network.last_change()
+    assert change is not None
+    assert change["ok"] is True
+    assert len(fake.ran("nmcli", "radio", "wifi", "on")) == 1  # once is enough
+
+
+def test_a_wlan_that_stays_unavailable_is_tried_all_the_same(
+    network: Network, fake: FakeSystem
+) -> None:
+    _wifi_off(fake, comes_on=False)
+    fake.on("nmcli", "--wait", "45", "connection", "up", "id", HOTSPOT_PROFILE, returncode=10,
+            stderr="Error: Connection activation failed: device is not available")  # fmt: skip
+    outcome = network.start_hotspot({}, [])
+    assert outcome.after is not None
+    outcome.after()
+    assert fake.ran("nmcli", "radio", "wifi", "on")
+    assert fake.ran("nmcli", "--wait", "45", "connection", "up", "id", HOTSPOT_PROFILE)
+    change = network.last_change()
+    assert change is not None
+    assert change["ok"] is False
+
+
+def test_a_wlan_that_cannot_be_switched_on_is_reported(
+    network: Network, fake: FakeSystem, tmp_path: Path
+) -> None:
+    _wifi_off(fake)
+    fake.on("nmcli", "radio", "wifi", "on", returncode=1, stderr="Error: not authorized")
+    fake.on("nmcli", "connection", "delete", "id", CLIENT_PROFILE)
+    outcome = network.connect({"ssid": "Home", "password": "geheim123", "country": "DE"}, [])
+    assert outcome.after is not None
+    outcome.after()
+    assert not fake.ran("nmcli", "--wait")
+    change = network.last_change()
+    assert change is not None
+    assert change["ok"] is False
+    assert change["message"].startswith("Das WLAN lässt sich nicht einschalten")
+    assert not (tmp_path / "nm" / "reifeos-wlan.nmconnection").exists()  # undone
 
 
 def test_emergency_hotspot_needs_one_set_up(network: Network, fake: FakeSystem) -> None:
