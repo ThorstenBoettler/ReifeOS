@@ -130,6 +130,7 @@ class EventKind(StrEnum):
     TASK_CRASHED = "task_crashed"
     BACKUP_FINISHED = "backup_finished"
     BACKUP_FAILED = "backup_failed"
+    TIMELAPSE_FAILED = "timelapse_failed"
 
 
 DEFAULT_PATTERNS: Final = {

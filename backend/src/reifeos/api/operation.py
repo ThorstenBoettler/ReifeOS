@@ -58,6 +58,8 @@ class Status(BaseModel):
     """Why the cabinet is held with everything off; empty in normal operation."""
     manual_light: bool
     """The light is held on by hand (display or ``PUT /api/control/light``)."""
+    camera_light: bool
+    """A picture for the timelapse is being taken, the light is on for it."""
     measured_at: float | None
     climate: Climate | None
     """The latest reading of the cabinet's sensor, with its humidity offset."""
@@ -100,6 +102,7 @@ def status_of(cabinet: Cabinet, now: float) -> Status:
         running=state.running,
         safe_state=sorted(state.safe_state_reasons),
         manual_light=state.manual_light,
+        camera_light=state.camera_light,
         measured_at=state.measured_at,
         climate=Climate.of(state.climate),
         climate_mean=mean,

@@ -64,6 +64,8 @@ async def test_every_page_is_the_app(browser: httpx.AsyncClient, path: str) -> N
         "connect-src 'self' ws://reifeos.test wss://reifeos.test"
         in (response.headers["content-security-policy"])
     )
+    # the video of a timelapse is made in the browser, which plays it from its memory
+    assert "media-src 'self' blob:" in response.headers["content-security-policy"]
     assert response.headers["x-content-type-options"] == "nosniff"
 
 

@@ -23,7 +23,8 @@ The control can be stopped and started (Pi-Ager's start/stop, from the display o
 ``reifeos control``): stopped, every relay is off and the strategy is not asked; started
 again, it begins afresh as at the start of the service. The light button of the display
 holds the light on (:meth:`Core.set_manual_light`), on top of what the strategy asks
-for, also while the control is stopped; the switch still applies.
+for, also while the control is stopped; the switch still applies. A picture for the
+timelapse does the same for as long as it takes (:meth:`Core.set_camera_light`).
 
 After every measurement round a monitor (:mod:`reifeos.control.monitoring`) looks at the
 cabinet, also in the safe state, and its findings go to the event log. The service adds
@@ -371,7 +372,7 @@ class Core:
 
     def _wanted(self) -> dict[Relay, bool]:
         desired = dict(self._desired)
-        if self.status.manual_light:
+        if self.status.manual_light or self.status.camera_light:
             desired[Relay.LIGHT] = True
         if self.outputs is None:
             return desired
@@ -383,6 +384,14 @@ class Core:
         self.feed.status_changed()
         if not self.status.safe_state:
             await self._switch_to(self._wanted(), "light_button")
+
+    async def set_camera_light(self, on: bool) -> None:
+        """The light for a picture of the timelapse; off again, the light goes back to
+        what the timer, the light button and the switch ask for (it stays on if it was)."""
+        self.status.camera_light = on
+        self.feed.status_changed()
+        if not self.status.safe_state:
+            await self._switch_to(self._wanted(), "timelapse")
 
     async def set_running(self, running: bool, source: str) -> None:
         """Start or stop the control (Pi-Ager ``status_pi_ager``); ``source`` says who."""

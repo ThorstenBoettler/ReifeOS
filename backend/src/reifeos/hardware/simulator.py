@@ -398,7 +398,7 @@ class SimCamera:
     def __init__(self, cabinet: SimulatedCabinet) -> None:
         self._cabinet = cabinet
 
-    async def snapshot(self) -> bytes:
+    async def snapshot(self, *, fresh: bool = False) -> bytes:
         try:
             self._cabinet.check("camera")
         except SensorError as exc:

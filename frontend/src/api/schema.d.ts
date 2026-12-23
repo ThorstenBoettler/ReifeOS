@@ -1139,6 +1139,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/timelapses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alle Timelapses, die laufende Aufnahme und die Einstellungen */
+        get: operations["get_timelapses_api_timelapses_get"];
+        put?: never;
+        /**
+         * Timelapse jetzt beginnen
+         * @description Das erste Bild kommt sofort. Läuft ein Reifeprogramm, gehört die Timelapse dazu und endet mit ihm, sonst läuft sie, bis man sie beendet. Vor jedem Bild geht kurz das Licht an.
+         */
+        post: operations["start_timelapse_api_timelapses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timelapses/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Abstand der Bilder und Aufnahme mit jedem Reifeprogramm
+         * @description `interval_min`: Minuten von Bild zu Bild, gilt auch für die laufende Aufnahme. `with_program`: Mit jedem Reifeprogramm beginnt und endet eine Timelapse von selbst, auch mit dem, das gerade läuft.
+         */
+        put: operations["put_settings_api_timelapses_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timelapses/{timelapse_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Timelapse mit allen Bildern löschen */
+        delete: operations["delete_timelapse_api_timelapses__timelapse_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timelapses/{timelapse_id}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wann die Bilder einer Timelapse entstanden sind, das älteste zuerst */
+        get: operations["get_pictures_api_timelapses__timelapse_id__pictures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timelapses/{timelapse_id}/pictures/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ein Bild einer Timelapse (JPEG) */
+        get: operations["get_picture_api_timelapses__timelapse_id__pictures__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timelapses/{timelapse_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aufnahme beenden
+         * @description Die Bilder bleiben. Ohne ein einziges Bild verschwindet die Timelapse.
+         */
+        post: operations["stop_timelapse_api_timelapses__timelapse_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1529,7 +1641,7 @@ export interface components {
          * @description The events the buzzer can sound for and the messages can report (step 3.4).
          * @enum {string}
          */
-        EventKind: "temperature_low" | "temperature_high" | "humidifier_failure" | "ups_battery_low" | "ups_battery_ok" | "power_failed" | "power_restored" | "switch_closed" | "switch_opened" | "defrost_started" | "defrost_stopped" | "compressor_not_running" | "compressor_not_stopping" | "sensor_failed" | "safe_state_entered" | "program_phase" | "program_finished" | "sensor_recovered" | "safe_state_left" | "program_started" | "program_stopped" | "program_failed" | "control_started" | "control_stopped" | "task_crashed" | "backup_finished" | "backup_failed";
+        EventKind: "temperature_low" | "temperature_high" | "humidifier_failure" | "ups_battery_low" | "ups_battery_ok" | "power_failed" | "power_restored" | "switch_closed" | "switch_opened" | "defrost_started" | "defrost_stopped" | "compressor_not_running" | "compressor_not_stopping" | "sensor_failed" | "safe_state_entered" | "program_phase" | "program_finished" | "sensor_recovered" | "safe_state_left" | "program_started" | "program_stopped" | "program_failed" | "control_started" | "control_stopped" | "task_crashed" | "backup_finished" | "backup_failed" | "timelapse_failed";
         /** EventOut */
         EventOut: {
             /** Acknowledged At */
@@ -1944,6 +2056,14 @@ export interface components {
         };
         /** @enum {string} */
         NewLook: "reifeos" | "original";
+        /** NewTimelapse */
+        NewTimelapse: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
         /**
          * NotificationSettings
          * @description Which events go to which channels (none in a new Pi-Ager); MQTT gets them all.
@@ -2033,6 +2153,13 @@ export interface components {
             mode?: number | null;
             /** Temperature */
             temperature?: number | null;
+        };
+        /** PictureOut */
+        PictureOut: {
+            /** Number */
+            number: number;
+            /** Taken At */
+            taken_at: number;
         };
         /** PowerOut */
         PowerOut: {
@@ -2394,6 +2521,8 @@ export interface components {
         };
         /** Status */
         Status: {
+            /** Camera Light */
+            camera_light: boolean;
             climate: components["schemas"]["Climate"] | null;
             climate_external: components["schemas"]["Climate"] | null;
             climate_mean: components["schemas"]["Climate"] | null;
@@ -2491,6 +2620,59 @@ export interface components {
             time: number;
             /** Timezone */
             timezone: string;
+        };
+        /** TimelapseOut */
+        TimelapseOut: {
+            /** Bytes */
+            bytes: number;
+            /** Ended At */
+            ended_at: number | null;
+            /** First At */
+            first_at: number | null;
+            /** Id */
+            id: number;
+            /** Last At */
+            last_at: number | null;
+            /** Last Number */
+            last_number: number;
+            /** Name */
+            name: string;
+            /** Pictures */
+            pictures: number;
+            /** Run Id */
+            run_id: number | null;
+            /** Started At */
+            started_at: number;
+        };
+        /** TimelapseSettings */
+        TimelapseSettings: {
+            /**
+             * Interval Min
+             * @default 60
+             */
+            interval_min: number;
+            /**
+             * With Program
+             * @default false
+             */
+            with_program: boolean;
+        };
+        /** TimelapsesOut */
+        TimelapsesOut: {
+            /** Camera */
+            camera: boolean;
+            /** Free Bytes */
+            free_bytes: number;
+            /** Min Free Bytes */
+            min_free_bytes: number;
+            /** Next At */
+            next_at: number | null;
+            /** Problem */
+            problem: string | null;
+            recording: components["schemas"]["TimelapseOut"] | null;
+            settings: components["schemas"]["TimelapseSettings"];
+            /** Timelapses */
+            timelapses: components["schemas"]["TimelapseOut"][];
         };
         /**
          * TimerSettings
@@ -5911,6 +6093,376 @@ export interface operations {
                 content: {
                     "application/json": string[];
                 };
+            };
+        };
+    };
+    get_timelapses_api_timelapses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelapsesOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_timelapse_api_timelapses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTimelapse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelapsesOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es läuft schon eine. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es ist keine Webcam eingerichtet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_settings_api_timelapses_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelapseSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelapsesOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_timelapse_api_timelapses__timelapse_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Nummer der Timelapse */
+                timelapse_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelapsesOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Eine Timelapse mit der Nummer {id} gibt es nicht. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wird noch aufgenommen. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pictures_api_timelapses__timelapse_id__pictures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Nummer der Timelapse */
+                timelapse_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureOut"][];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Eine Timelapse mit der Nummer {id} gibt es nicht. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_picture_api_timelapses__timelapse_id__pictures__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Nummer der Timelapse */
+                timelapse_id: number;
+                /** @description Nummer des Bildes, ab 1 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Das Bild */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dieses Bild gibt es nicht. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stop_timelapse_api_timelapses__timelapse_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Nummer der Timelapse */
+                timelapse_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelapsesOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Eine Timelapse mit der Nummer {id} gibt es nicht. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Schon beendet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -15,6 +15,7 @@ from reifeos.db import Database
 from reifeos.firmware import DisplayFirmware
 from reifeos.hardware import Camera
 from reifeos.helper.client import HelperClient
+from reifeos.timelapse import TimelapseRecorder
 
 FREE_FAILURES = 5
 """Wrong passwords in a row from one address before it has to wait."""
@@ -112,6 +113,8 @@ class ApiContext:
     """One report at a time: each takes the processor for some seconds."""
     camera: Camera | None = None
     """The webcam (step 3.6); ``None`` without one."""
+    timelapse: TimelapseRecorder | None = None
+    """Records and keeps the timelapses (0.5.0), also those from a webcam that is gone."""
     hardware_settings: HardwareSettings = field(default_factory=HardwareSettings)
     """The ``[hardware]`` part of the configuration the service runs with (step 4.6)."""
     config_file: Path | None = None

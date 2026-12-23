@@ -77,6 +77,9 @@ UNRELATED_EVENTS: Final = frozenset(
         "display_firmware_started",
         "display_firmware_finished",
         "display_firmware_failed",
+        "timelapse_started",
+        "timelapse_stopped",
+        "timelapse_failed",
     }
 )
 """Events that say nothing about the meat."""

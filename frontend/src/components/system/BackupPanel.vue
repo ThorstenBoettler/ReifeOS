@@ -27,7 +27,7 @@ interface Form {
   keep: number | null
 }
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -87,13 +87,6 @@ async function start(): Promise<void> {
   })
 }
 
-const size = (bytes: number) =>
-  new Intl.NumberFormat(locale.value, {
-    style: 'unit',
-    unit: bytes >= 1e6 ? 'megabyte' : 'kilobyte',
-    maximumFractionDigits: 1,
-  }).format(bytes >= 1e6 ? bytes / 1e6 : bytes / 1e3)
-
 const last = computed(() => {
   const done = state.value?.last
   if (!done) return null
@@ -105,7 +98,7 @@ const last = computed(() => {
     text: t('system.backup.done', {
       when,
       file: done.file ?? '',
-      size: done.bytes !== null ? size(done.bytes) : '–',
+      size: done.bytes !== null ? format.size(done.bytes) : '–',
       seconds: format.decimal(done.seconds),
     }),
   }

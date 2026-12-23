@@ -118,6 +118,7 @@ async def test_the_light_by_hand(api: CabinetApi) -> None:
     assert response.json() == {"on": True}
     assert api.cabinet.core.status.relays[Relay.LIGHT] is True
     assert (await api.client.get("/api/status")).json()["manual_light"] is True
+    assert (await api.client.get("/api/status")).json()["camera_light"] is False
     response = await api.client.put("/api/control/light", json={"on": False})
     assert response.json() == {"on": False}
     assert api.cabinet.core.status.relays[Relay.LIGHT] is False

@@ -56,6 +56,7 @@ export function makeStatus(changes: Partial<Status> = {}): Status {
     running: true,
     safe_state: [],
     manual_light: false,
+    camera_light: false,
     measured_at: 1_766_399_990,
     climate: { temperature: 15.24, humidity: 78.6, humidity_abs: 10.2, battery_v: null },
     climate_mean: null,

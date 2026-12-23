@@ -4,7 +4,8 @@
 One measurement a minute, as the Pi stores them: the cabinet cools between 14.5 and
 15.5 °C, defrosts every eight hours for 20 minutes, two scales lose weight, a meat probe
 follows the air. A pause of two hours on day 12 shows as a gap. From day 3 to day 27 a
-program ran, for its report (0.3.0). Usage::
+program ran, for its report (0.3.0); there is a timelapse of its first two days (0.5.0),
+with the simulator's picture again and again, beside the database. Usage::
 
     uv run --project ../backend python e2e/seed-history.py DATABASE
 """
@@ -13,11 +14,14 @@ import math
 import sqlite3
 import sys
 import time
+from importlib import resources
+from pathlib import Path
 
-from reifeos.db import history, program_runs
+from reifeos.db import history, program_runs, timelapses
 from reifeos.db.history import Measurement
 from reifeos.db.migrate import migrate
 from reifeos.db.programs import Phase, Program
+from reifeos.db.timelapses import Picture
 
 DAYS = 30
 STEP_S = 60
@@ -71,11 +75,13 @@ def main(path: str) -> None:
                     defrosting=1.0 if defrosting else 0.0,
                 ),
             )
-        seed_run(conn, start + RUN_DAY * 86_400)
+        run_id = seed_run(conn, start + RUN_DAY * 86_400)
+        folder = Path(path).parent / "timelapse"
+        seed_timelapse(conn, folder, run_id, start + RUN_DAY * 86_400)
     conn.close()
 
 
-def seed_run(conn: sqlite3.Connection, begin: int) -> None:
+def seed_run(conn: sqlite3.Connection, begin: int) -> int:
     """A finished run of a program that was deleted since."""
     program = Program(1, "Salami vom Vormonat", "", PHASES, begin, begin)
     run_id = program_runs.start(conn, program, ts=begin)
@@ -91,6 +97,23 @@ def seed_run(conn: sqlite3.Connection, begin: int) -> None:
     program_runs.end(conn, run_id, "finished", ts)
     text = f"Reifeprogramm „{program.name}“ ist fertig."
     history.add_event(conn, "program_finished", "info", text, {"run": run_id}, ts=ts)
+    return run_id
+
+
+def seed_timelapse(
+    conn: sqlite3.Connection, folder: Path, run_id: int, begin: int
+) -> None:
+    """One picture an hour for two days; the third is gone from the card."""
+    jpeg = (resources.files("reifeos.hardware") / "simulator_camera.jpg").read_bytes()
+    timelapse_id = timelapses.start(conn, "Salami vom Vormonat", run_id, ts=begin)
+    pictures = folder / str(timelapse_id)
+    pictures.mkdir(parents=True)
+    for number in range(1, 49):
+        if number != 3:
+            (pictures / f"{number:06d}.jpg").write_bytes(jpeg)
+        taken_at = begin + (number - 1) * 3600
+        timelapses.add_picture(conn, timelapse_id, Picture(number, taken_at, len(jpeg)))
+    timelapses.end(conn, timelapse_id, begin + 48 * 3600)
 
 
 if __name__ == "__main__":

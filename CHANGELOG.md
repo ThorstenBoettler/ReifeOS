@@ -3,6 +3,22 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.5.0 (23.12.2026)
+
+### Neu
+
+- Timelapse der Reifung: ReifeOS macht in festen Abständen ein Bild mit der Webcam und
+  schaltet dafür kurz das Licht an. Einstellen und starten unter „Webcam“ > „Timelapse“. Wie
+  oft, wählst du selbst, von alle 5 Minuten bis einmal am Tag. War das Licht schon an, bleibt
+  es an.
+- Aus den Bildern wird ein Video zum Speichern oder Teilen, auf Wunsch mit Tag und Uhrzeit im
+  Bild. Es entsteht im Browser, der Pi hat damit keine Arbeit. Über HTTPS dauert das nur
+  Sekunden, sonst so lange, wie das Video läuft.
+- „Jedes Reifeprogramm aufnehmen“ startet und beendet die Aufnahme von selbst mit dem Programm.
+- Liefert die Webcam kein Bild oder wird der Platz auf der SD-Karte knapp, meldet ReifeOS das,
+  auf Wunsch auch als Nachricht (unter „Benachrichtigungen“ das Ereignis „Timelapse ohne neues
+  Bild“).
+
 ## 0.4.0 (23.12.2026)
 
 ### Neu

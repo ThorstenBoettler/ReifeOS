@@ -12,12 +12,13 @@ from pathlib import Path
 import pytest
 
 from fakeservers import FakeBroker
+from reifeos import timelapse
 from reifeos.config import CoreSettings, HardwareSettings, Settings, SimulatorSettings
 from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings, operation
 from reifeos.control import settings as control_settings
 from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
 from reifeos.control.switch import SwitchAction
-from reifeos.db import Database, history, program_runs, programs, settings
+from reifeos.db import Database, history, program_runs, programs, settings, timelapses
 from reifeos.db._common import JsonValue
 from reifeos.db.database import connect
 from reifeos.db.programs import Phase
@@ -453,6 +454,34 @@ def free_port() -> int:
         sock.bind(("127.0.0.1", 0))
         port: int = sock.getsockname()[1]
         return port
+
+
+async def test_the_service_records_a_timelapse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(timelapse, "MIN_FREE_BYTES", 0)
+    settings = Settings(data_dir=tmp_path, hardware=HardwareSettings(camera=True))
+    async with Database(settings.database_path) as db:
+        await db.write(lambda conn: timelapses.start(conn, "Coppa"))
+    stop = asyncio.Event()
+    task = asyncio.create_task(run(settings, stop))
+    conn = connect(settings.database_path, read_only=True)
+    try:
+        async with asyncio.timeout(20):
+            while True:
+                if timelapses.pictures(conn, 1):
+                    break
+                await asyncio.sleep(0.05)
+    finally:
+        conn.close()
+    stop.set()
+    await task
+    assert (settings.timelapse_dir / "1" / "000001.jpg").is_file()
+    async with Database(settings.database_path) as db:
+        recording = await db.read(timelapses.recording)
+        changes = await db.read(lambda conn: history.relay_changes(conn, 0, 2**40))
+    assert recording is not None and recording.pictures == 1
+    assert [(c.relay, c.state) for c in changes] == [("light", True), ("light", False)]
 
 
 async def test_the_service_serves_the_api(

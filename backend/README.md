@@ -650,6 +650,34 @@ gerade von einem anderen Programm benutzt". Mit
 sonst zeigt er ein festes Bild. Eine Kamera am Kameraanschluss des Pi (Flachbandkabel)
 geht so nicht, Pi-Ager unterstützt sie ebenfalls nicht.
 
+### Timelapse
+
+Seit 0.5.0 nimmt der Dienst auf Wunsch in festen Abständen ein Bild auf, damit daraus ein
+Video der Reifung wird (`timelapse.py`):
+
+- **Aufnahme:** Eine zur gleichen Zeit. Läuft beim Start ein Reifeprogramm, gehört sie dazu
+  und endet mit ihm, sonst läuft sie, bis sie jemand beendet. Mit der Einstellung
+  `with_program` beginnt sie bei jedem Programm von selbst; wer sie dann von Hand beendet, hat
+  für diesen Lauf Ruhe.
+- **Abstand:** `interval_min`, 1 bis 1440 Minuten (Standard 60), gezählt vom Start an. Das
+  erste Bild kommt sofort. Nach einem Neustart geht es im selben Takt weiter.
+- **Licht:** Zwei Sekunden vor dem Bild geht das Licht an und danach wieder so, wie es
+  Zeitsteuerung, Licht-Taste und Schalter wollen: War es an, bleibt es an. Im Verlauf der
+  Schaltungen steht als Grund `timelapse`. Jedes Bild kostet zwei Schaltungen des
+  Lichtrelais, darum warnt die Oberfläche unter 15 Minuten. Im sicheren Zustand gibt es kein
+  Licht und kein Bild.
+- **Regelung:** Sie läuft weiter, während die Webcam arbeitet. Die Webcam liefert fertige
+  JPEG-Bilder, der Pi rechnet nichts um.
+- **Fehler:** Kommt kein Bild, versucht es der Dienst noch zweimal im Abstand von einer Minute
+  und wartet dann auf den nächsten Zeitpunkt. Beim ersten Mal gibt es das Ereignis
+  `timelapse_failed`, das sich als Nachricht verschicken lässt. Sind auf der Karte weniger als
+  1 GB frei, pausiert die Aufnahme, damit Datenbank und Backup Platz haben.
+- **Ablage:** `timelapse/<Nummer>/<Bild>.jpg` im Datenordner, was darüber bekannt ist, in der
+  Datenbank. 28 Tage mit einem Bild pro Stunde sind 672 Bilder, bei 50 kB je Bild 34 MB. Im
+  Backup der Daten sind die Bilder nicht.
+- **Video:** Das macht der Browser (siehe [frontend/README.md](../frontend/README.md)), der Pi
+  gibt nur die Bilder her.
+
 ## API und Login
 
 Seit Schritt 3.1 hat der Dienst eine Web-Schnittstelle: FastAPI, ausgeliefert von uvicorn
@@ -1037,6 +1065,14 @@ zeigt die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
 |---|---|
 | `GET /api/camera` | ein aktuelles Bild als JPEG (etwa eine Sekunde); 503 ohne Webcam, 502 mit dem Grund, wenn sie keins liefert |
 
+| `GET /api/timelapses` | Timelapse (0.5.0): Einstellungen, die laufende Aufnahme mit dem nächsten Zeitpunkt und dem letzten Problem, alle Timelapses, freier Platz |
+| `POST /api/timelapses` | Aufnahme starten, `{"name": "Coppa"}` (leer: Name des Programms oder Datum); 409, wenn schon eine läuft, 503 ohne Webcam |
+| `PUT /api/timelapses/settings` | `{"interval_min": 60, "with_program": false}` |
+| `POST /api/timelapses/{id}/stop` | Aufnahme beenden, die Bilder bleiben |
+| `DELETE /api/timelapses/{id}` | mit allen Bildern löschen; 409, solange sie läuft |
+| `GET /api/timelapses/{id}/pictures` | Nummer, Zeitpunkt und Größe jedes Bildes |
+| `GET /api/timelapses/{id}/pictures/{nummer}` | ein Bild als JPEG; es ändert sich nie, der Browser darf es behalten |
+
 Der Browser zeigt es mit `<img src="/api/camera">`; jede Anfrage nimmt ein neues Bild auf
 (`Cache-Control: no-store`). Mit curl:
 `curl -b cookies.txt -o bild.jpg http://reifeos-test.local:8080/api/camera`.
@@ -1121,7 +1157,7 @@ mitschickt.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
@@ -1133,6 +1169,7 @@ mitschickt.
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |
+| `timelapse.py` | Timelapse: in festen Abständen Licht an, Bild aufnehmen, ablegen; beginnt und endet mit dem Reifeprogramm |
 | `firmware.py` | Display-Firmware aufspielen: die passende von ReifeOS oder eine aus dem Browser |
 | `piager_files.py` | Pi-Agers Display-Firmware für jedes Modell, aus `display_data/pi-ager/` |
 | `cabinet.py` | was Display und API vom Dienst sehen und ändern dürfen: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte, Einstellungen und Kalibrierungen im laufenden Betrieb |

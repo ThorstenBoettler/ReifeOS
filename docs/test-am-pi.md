@@ -2330,3 +2330,38 @@ Erwartet: einige Sekunden, unter 300 kB, und danach höchstens ein paar MB mehr 
 5. Schritte 1 und 2 auf dem iPhone in der App vom Home-Bildschirm. Erwartet: Die Datei lässt
    sich sichern und beim Importieren auswählen.
 6. Das importierte Programm wieder löschen.
+
+## Version 0.5.0: Timelapse
+
+Am Test-Pi kommt das Bild aus dem Simulator, es sieht also immer gleich aus. Licht, Abstand und
+Video lassen sich damit prüfen, wie ein echtes Video aussieht, erst am Schrank mit der Webcam.
+
+1. „Webcam“ → „Timelapse“ öffnen, „Ein Bild“ auf „alle 5 Minuten“ stellen. Erwartet: darunter
+   steht, wie viele Bilder, wie viel Platz und wie viel Video das in 28 Tagen ergibt, und ein
+   Hinweis zum Lichtrelais.
+2. Licht aus lassen und „Aufnahme starten“. Erwartet: „Nimmt gerade ein Bild auf …“, das Licht
+   geht an (in der Übersicht zu sehen, am Schrank auch zu hören), nach ein paar Sekunden steht
+   dort das erste Bild, und das Licht geht wieder aus.
+3. Unter „Livebild“ das Licht von Hand einschalten und das nächste Bild abwarten. Erwartet: Das
+   Licht bleibt danach an. Zurück zur Zeitsteuerung schalten.
+4. Nach etwa einer halben Stunde „Ansehen“. Erwartet: Mit dem Schieber und „Abspielen“ laufen
+   die Bilder durch, mit Tag und Uhrzeit.
+5. „Video erstellen“, danach „Video speichern“. Erwartet: eine Datei `Timelapse <Name>
+   <Datum>.mp4`, die sich öffnen lässt. Einmal über `http://reifeos-test.local:8080` (dauert so
+   lange wie das Video) und einmal über die HTTPS-Adresse (viel schneller).
+6. Dasselbe auf dem iPhone in der App vom Home-Bildschirm. Erwartet: „Teilen“ bietet an, das
+   Video in den Fotos zu sichern.
+7. „Aufnahme beenden“ und die Timelapse löschen. „Ein Bild“ zurück auf „jede Stunde“.
+
+Die Regelung darf davon nichts merken:
+
+```sh
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos; sudo du -sh /var/lib/reifeos/timelapse'
+ssh pi@reifeos-test.local 'journalctl -u reifeos --since -1h --no-pager | grep -i -E "timelapse|watchdog|error"'
+```
+
+Erwartet: Speicher wie vorher (etwa 61 bis 70 MB) und keine Fehler.
+
+Am Schrank mit der echten Webcam zusätzlich ansehen, ob die Bilder gut belichtet sind. Sind sie
+zu hell oder zu dunkel, braucht die Webcam nach dem Einschalten des Lichts mehr Zeit als die
+zwei Sekunden, die sie jetzt bekommt.

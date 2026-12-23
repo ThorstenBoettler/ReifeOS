@@ -39,6 +39,7 @@ DEFAULT_CONFIG_PATH = Path("/etc/reifeos/reifeos.toml")
 DEFAULT_DATA_DIR = Path("/var/lib/reifeos")
 DATABASE_FILENAME = "reifeos.sqlite3"
 CREDENTIALS_FILENAME = "credentials.json"
+TIMELAPSE_DIRNAME = "timelapse"
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -353,6 +354,11 @@ class Settings(BaseSettings):
     def credentials_path(self) -> Path:
         """Access data of the messages and MQTT, only for the service (step 3.4)."""
         return self.data_dir / CREDENTIALS_FILENAME
+
+    @property
+    def timelapse_dir(self) -> Path:
+        """The pictures of the timelapses (0.5.0)."""
+        return self.data_dir / TIMELAPSE_DIRNAME
 
     @model_validator(mode="after")
     def _check_real_parts(self) -> Self:
