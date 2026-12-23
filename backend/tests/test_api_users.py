@@ -61,6 +61,9 @@ FOR_ADMINS = {
     ("GET", "/api/system/backup"),
     ("PUT", "/api/system/backup"),
     ("POST", "/api/system/backup"),
+    ("GET", "/api/system/update"),
+    ("POST", "/api/system/update"),
+    ("POST", "/api/system/update/check"),
 }
 """Written out, so that nobody opens one of them without changing this test too."""
 

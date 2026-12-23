@@ -15,7 +15,7 @@ After=reifeos-helper.socket network.target
 
 [Service]
 Type=simple
-ExecStart=/opt/reifeos/venv/bin/reifeos-helper --user reifeos
+ExecStart=/opt/reifeos/current/bin/reifeos-helper --user reifeos
 User=root
 Group=root
 Environment=PYTHONUNBUFFERED=1

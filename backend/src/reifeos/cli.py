@@ -14,6 +14,7 @@ from reifeos.config import DEFAULT_CONFIG_PATH, ConfigError, Settings, load_sett
 from reifeos.hardware import HardwareUnavailableError, Relay
 from reifeos.hardware.gpio import GpioRelayBoard
 from reifeos.logsetup import setup_logging
+from reifeos.update import cli as update_cli
 
 logger = logging.getLogger("reifeos")
 
@@ -49,6 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
     )
     _add_compare_parser(commands)
+    update_cli.add_parsers(commands)
     password = commands.add_parser(
         "password",
         help="Passwort eines Benutzers der Oberfläche setzen oder zurücksetzen",
@@ -1024,6 +1026,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _display(settings, args)
     if args.command == "camera":
         return _camera(settings, args)
+    if args.command == "update":
+        return update_cli.update_command(settings, args.config, args)
+    if args.command == "database":
+        return update_cli.database_command(settings, args)
     try:
         if args.command == "control":
             return _control(settings, args.action)

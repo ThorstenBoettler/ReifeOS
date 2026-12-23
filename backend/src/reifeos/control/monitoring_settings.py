@@ -131,6 +131,10 @@ class EventKind(StrEnum):
     BACKUP_FINISHED = "backup_finished"
     BACKUP_FAILED = "backup_failed"
     TIMELAPSE_FAILED = "timelapse_failed"
+    UPDATE_AVAILABLE = "update_available"
+    UPDATE_FINISHED = "update_finished"
+    UPDATE_FAILED = "update_failed"
+    UPDATE_ROLLED_BACK = "update_rolled_back"
 
 
 DEFAULT_PATTERNS: Final = {

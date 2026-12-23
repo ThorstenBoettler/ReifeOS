@@ -337,6 +337,28 @@ class NetworkSettings(BaseModel):
     An empty hotspot gives the known WLANs another try every 5 minutes."""
 
 
+DEFAULT_REPOSITORY: Final = "ThorstenBoettler/ReifeOS"
+_REPOSITORY: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
+
+
+class UpdateSettings(BaseModel):
+    """New versions without a new SD card (step 5.2)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    repository: str = DEFAULT_REPOSITORY
+    """The public GitHub repository whose releases are the new versions."""
+    check: bool = True
+    """Look once a day whether there is a newer version; installing it is up to a person."""
+
+    @field_validator("repository")
+    @classmethod
+    def _repository(cls, value: str) -> str:
+        if not _REPOSITORY.match(value) or ".." in value:
+            raise ValueError("erwartet besitzer/name eines GitHub-Repositorys")
+        return value
+
+
 class Settings(BaseSettings):
     """Effective configuration of the ReifeOS service."""
 
@@ -357,6 +379,7 @@ class Settings(BaseSettings):
     core: CoreSettings = CoreSettings()
     api: ApiSettings = ApiSettings()
     network: NetworkSettings = NetworkSettings()
+    update: UpdateSettings = UpdateSettings()
 
     @property
     def database_path(self) -> Path:

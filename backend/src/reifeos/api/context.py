@@ -16,6 +16,7 @@ from reifeos.firmware import DisplayFirmware
 from reifeos.hardware import Camera
 from reifeos.helper.client import HelperClient
 from reifeos.timelapse import TimelapseRecorder
+from reifeos.update.watch import UpdateWatch
 
 FREE_FAILURES = 5
 """Wrong passwords in a row from one address before it has to wait."""
@@ -135,6 +136,8 @@ class ApiContext:
     """The ``[hardware]`` part of the configuration the service runs with (step 4.6)."""
     config_file: Path | None = None
     """The configuration file it came from, ``None`` without one."""
+    update: UpdateWatch | None = None
+    """New versions from GitHub (step 5.2); ``None`` in tests that do not need it."""
     login_changes: int = 0
     """Counts what :meth:`logins_changed` was told."""
 

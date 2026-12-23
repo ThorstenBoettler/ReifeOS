@@ -3,6 +3,33 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.8.0 (23.12.2026)
+
+### Neu
+
+- Neue Versionen ohne neue SD-Karte: Unter „System“ > „Update“ steht, welche Version läuft und
+  welche die neueste auf GitHub ist, mit dem, was darin neu ist. „Auf … aktualisieren“ spielt sie
+  ein. Der Pi lädt die neue Version, während der Schrank weiterregelt, und hält die Regelung nur
+  fürs Umschalten an (etwa ein bis zwei Minuten, die Relais sind solange aus). Danach lädt die
+  Seite von selbst neu.
+- Vor dem Umschalten sichert das Update die Datenbank. Startet die neue Version nicht sauber,
+  geht der Pi von selbst zurück auf die bisherige Version und die gesicherte Datenbank. Unter
+  „Ereignisse“ steht dann, warum.
+- Einmal am Tag sieht ReifeOS selbst nach einer neuen Version und meldet sie als Ereignis
+  „Neue ReifeOS-Version“, auf Wunsch auch als Benachrichtigung. Abschalten lässt sich das in
+  `/etc/reifeos/reifeos.toml` mit `[update]` `check = false`.
+- Auf dem Pi geht es auch ohne Browser: `sudo reifeos update install` spielt die neueste Version
+  ein, `reifeos update status` zeigt, wie das letzte Update lief.
+- Jede Version erscheint auf GitHub als Release mit dem fertigen SD-Karten-Image und der Datei für
+  den Raspberry Pi Imager. Die Imager-Datei herunterladen und doppelklicken genügt, der Imager
+  lädt das Image dann selbst.
+
+### Geändert
+
+- ReifeOS liegt jetzt unter `/opt/reifeos/versions/<Version>`, `/opt/reifeos/current` zeigt auf
+  die laufende. Die bisherige Version bleibt für den Rückfall liegen. Das erste Aufspielen von
+  0.8.0 stellt das von selbst um.
+
 ## 0.7.0 (23.12.2026)
 
 ### Neu

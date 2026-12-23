@@ -242,3 +242,61 @@ test('system: find a WLAN and connect, with the helper as a stand-in', async ({ 
   await expect(page.locator('main')).toContainText('Systemhelfer')
   expect(problems).toEqual([])
 })
+
+test('system: install a new version, with GitHub and the update as stand-ins', async ({ page }) => {
+  const problems = complaints(page)
+  const json = (body: unknown, status = 200) => ({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+  const versionNow = ((await (await page.request.get('/api/system')).json()) as { version: string })
+    .version
+  const info = {
+    current: versionNow,
+    problem: '',
+    auto_check: true,
+    latest: {
+      version: '99.0.0',
+      name: 'ReifeOS 99.0.0',
+      published_at: '2026-12-24T10:00:00Z',
+      url: 'https://github.com/ThorstenBoettler/ReifeOS/releases/tag/v99.0.0',
+      notes: '### Neu\n\n- Updates direkt aus dem Browser',
+      size: 9_000_000,
+    },
+    newer: true,
+    checked_at: Math.floor(Date.now() / 1000),
+    check_error: '',
+    running: false,
+    last: null as null | Record<string, unknown>,
+  }
+  let sent: unknown = null
+  await page.route('**/api/system/update', (route) => {
+    if (route.request().method() === 'POST') {
+      sent = route.request().postDataJSON()
+      info.running = true
+      info.last = {
+        from_version: versionNow,
+        to_version: '99.0.0',
+        stage: 'install',
+        message: 'ReifeOS 99.0.0 wird installiert …',
+        started_at: Math.floor(Date.now() / 1000),
+        updated_at: Math.floor(Date.now() / 1000),
+      }
+      return route.fulfill(json({ version: '99.0.0' }, 202))
+    }
+    return route.fulfill(json(info))
+  })
+
+  await page.goto('/settings/system')
+  const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Update' }) })
+  await expect(panel.locator('[data-test=update-current]')).toHaveText(versionNow)
+  await expect(panel.locator('[data-test=update-latest]')).toContainText('99.0.0 vom 24.12.2026')
+  await panel.getByRole('button', { name: 'Auf 99.0.0 aktualisieren' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Auf ReifeOS 99.0.0 aktualisieren?' })
+  await expect(dialog).toContainText('ein bis zwei Minuten')
+  await dialog.getByRole('button', { name: 'Aktualisieren' }).click()
+  await expect(panel.getByRole('status')).toHaveText('ReifeOS 99.0.0 wird installiert …')
+  expect(sent).toEqual({ version: '99.0.0' })
+  expect(problems).toEqual([])
+})

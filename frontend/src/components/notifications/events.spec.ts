@@ -46,7 +46,7 @@ describe('which events go where', () => {
   it('has every event once', () => {
     const kinds = EVENT_GROUPS.flatMap((group) => group.kinds)
     expect(new Set(kinds).size).toBe(kinds.length)
-    expect(kinds).toHaveLength(28)
+    expect(kinds).toHaveLength(32)
   })
 
   it('keeps the channels in their order and drops an empty entry', () => {

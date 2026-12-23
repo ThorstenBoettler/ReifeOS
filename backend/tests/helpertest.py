@@ -16,6 +16,8 @@ from reifeos.helper.network import Network
 from reifeos.helper.nfs import BackupStore
 from reifeos.helper.server import Helper, actions
 from reifeos.helper.timedate import Clock
+from reifeos.helper.update import Updater
+from reifeos.update.layout import Layout
 
 NOW = 1766400000.0
 DEVICES = "wlan0:wifi:connected:preconfigured\neth0:ethernet:connected:Wired\n"
@@ -76,7 +78,21 @@ def networkmanager(fake: FakeSystem) -> FakeSystem:
     fake.on("timedatectl", "set-timezone")
     fake.on("systemctl").on("journalctl")
     fake.on("mount").on("umount")
+    fake.on("systemctl", "is-active", returncode=3)  # no update running
+    fake.on("systemd-run")
     return fake
+
+
+def installed(prefix: Path, *versions: str) -> Layout:
+    """``/opt/reifeos`` with these versions, the last one current."""
+    layout = Layout(prefix)
+    for version in versions:
+        program = layout.version_dir(version) / "bin" / "reifeos"
+        program.parent.mkdir(parents=True)
+        program.write_text("#!/bin/sh\n", encoding="utf-8")
+    if versions:
+        layout.switch(versions[-1])
+    return layout
 
 
 @dataclass
@@ -105,6 +121,7 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
     config.write_text(CONFIG, encoding="utf-8")
     codes = tmp_path / "iso3166.tab"
     codes.write_text("DE\tGermany\nAT\tAustria\n", encoding="utf-8")
+    layout = installed(tmp_path / "opt", "0.8.0")
     table = actions(
         Network(
             fake,
@@ -125,6 +142,7 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
             sleep=lambda seconds: None,
         ),
         Journal(fake),
+        Updater(fake, layout=layout, prefix=layout.version_dir("0.8.0"), config_file=config),
     )
     helper = Helper(table, allowed_uids=None, idle_s=60.0, change_wait_s=0.5, poll_s=0.02)
     path = socket_dir / "helper.sock"

@@ -83,6 +83,11 @@ UNRELATED_EVENTS: Final = frozenset(
         "timelapse_started",
         "timelapse_stopped",
         "timelapse_failed",
+        "update_available",
+        "update_started",
+        "update_finished",
+        "update_failed",
+        "update_rolled_back",
     }
 )
 """Events that say nothing about the meat."""

@@ -2458,12 +2458,14 @@ Karte des Test-Pi geht auch, seine bisherige Einrichtung ist danach weg.
    ls /dev/i2c-3 /dev/spidev1.0
    systemctl show -p RuntimeWatchdogUSec      # 15s
    journalctl --list-boots                    # nach einem Neustart zwei Zeilen
-   systemctl show -p MemoryCurrent reifeos
+   ps -o rss= -p "$(systemctl show -p MainPID --value reifeos)"   # Speicher in kB
    free -m
    ```
 
    Erwartet: drei Mal `active`, die Busse wie im Schrank, beide Geräte da, der Wächter auf
-   15 s. Bitte `MemoryCurrent` und die Zeile `Mem:` von `free -m` mitschicken.
+   15 s. Bitte den Speicher (Zahl von `ps`) und die Zeile `Mem:` von `free -m` mitschicken.
+   (`systemctl show -p MemoryCurrent` geht auf Raspberry Pi OS nicht, es zählt den Speicher
+   einzelner Dienste nicht.)
 10. `sudo reboot`, danach wieder `http://reifeos-image.local:8080`. Erwartet: Anmeldung mit
     dem Passwort von eben, `journalctl --list-boots` zeigt zwei Starts.
 
@@ -2519,7 +2521,95 @@ wieder der Assistent.
     sudo nmcli connection modify reifeos-wlan connection.autoconnect yes
     systemctl is-active reifeos-portal
     journalctl -u reifeos --since -30min | grep -i hotspot
-    systemctl show -p MemoryCurrent reifeos
+    ps -o rss= -p "$(systemctl show -p MainPID --value reifeos)"
     ```
 
-    Erwartet: `active` und die Hotspot-Zeilen. Bitte `MemoryCurrent` mitschicken.
+    Erwartet: `active` und die Hotspot-Zeilen. Bitte den Speicher (Zahl von `ps`, kB)
+    mitschicken.
+
+## Version 0.8.0: Updates ohne neue SD-Karte (5.2)
+
+Am Test-Pi, der Schrank bleibt unberührt. Es geht mit jeder Karte, auf der ReifeOS läuft
+(`reifeos-test` oder die Image-Karte `reifeos-image` aus 5.1), unten steht `reifeos-test`.
+„Fertig, wenn“ verlangt ein echtes Update von der Vorversion und ein absichtlich
+fehlschlagendes mit Rückfall. Dafür braucht es zwei Releases auf GitHub, darum in drei Teilen.
+
+**Teil 1: 0.8.0 aufspielen (mit diesem PR)**
+
+1. Vom Mac aus dem Hauptordner des Repositorys, auf dem Branch des PR:
+
+   ```sh
+   backend/deploy/deploy.sh pi@reifeos-test.local
+   ```
+
+   Erwartet: läuft durch wie immer.
+2. Per SSH nachsehen:
+
+   ```sh
+   ssh pi@reifeos-test.local
+   ls -l /opt/reifeos /opt/reifeos/versions
+   systemctl show -p ExecStart reifeos | grep -o '/opt/reifeos/[^ ]*'
+   reifeos update status
+   ```
+
+   Erwartet: `current -> versions/0.8.0`, `venv -> current`, unter `versions` nur `0.8.0`,
+   der Dienst startet `/opt/reifeos/current/bin/reifeos`. `reifeos update status` zeigt
+   „Aktiv: /opt/reifeos/versions/0.8.0“ und „Letztes Update: noch keines“.
+3. Im Browser *System*, ganz unten über *Neustart und Herunterfahren* steht *Update*:
+   „Läuft 0.8.0“. *Nach Updates suchen*. Erwartet, solange es noch keinen Release gibt:
+   „Nachsehen hat nicht geklappt: Auf GitHub ist noch keine Version veröffentlicht“. Damit ist
+   klar, dass der Pi GitHub erreicht.
+
+**Teil 2: Release 0.8.0 (nach dem Merge, nur mit deinem OK)**
+
+4. Ich setze den Tag `v0.8.0`, sobald du es freigibst (oder du selbst, siehe
+   [Entwicklung, Release](entwicklung.md#release)). Nach gut 15 Minuten liegen unter
+   *Releases → ReifeOS 0.8.0* vier Dateien: `reifeos-0.8.0-update.tar.gz`, das Image
+   `….img.xz`, seine Prüfsumme `….img.xz.sha256` und `….rpi-imager-manifest`.
+5. Im Browser *Nach Updates suchen*. Erwartet: „Neueste 0.8.0 vom …“ und „ReifeOS ist auf dem
+   neuesten Stand.“
+6. Wer mag, beschreibt eine freie Karte direkt aus dem Release: nur die
+   `.rpi-imager-manifest`-Datei laden und doppelklicken, der Imager lädt das Image selbst
+   (sonst wie in 5.1, Schritte 4 bis 8). Erwartet: Imager zeigt „ReifeOS 0.8.0“, die Karte
+   startet wie in 5.1.
+
+**Teil 3: Update auf 0.8.1 (sobald es den Release gibt)**
+
+7. Erst der absichtliche Fehler, per SSH:
+
+   ```sh
+   sudo reifeos update install 0.8.1 --simulate-failure
+   ```
+
+   Erwartet: Zeile für Zeile, wie weit es ist („Lade ReifeOS 0.8.1 (… MB)“, „Installiere
+   ReifeOS 0.8.1 neben 0.8.0“, „Halte ReifeOS 0.8.0 an und sichere die Datenbank“, …, „Fehler:
+   absichtlicher Fehler …. Stelle ReifeOS 0.8.0 wieder her“), nach einigen Minuten „Update auf
+   0.8.1 fehlgeschlagen: absichtlicher Fehler zum Ausprobieren (--simulate-failure). ReifeOS
+   0.8.0 läuft mit der Datenbank von vorher.“ Das Installieren dauert am längsten, der Schrank
+   regelt dabei weiter. Danach:
+
+   ```sh
+   readlink /opt/reifeos/current
+   ls /opt/reifeos/versions
+   journalctl -u reifeos-update --no-pager | tail -n 30
+   ```
+
+   Erwartet: `versions/0.8.0`, nur `0.8.0` (die halbe 0.8.1 ist wieder weg). Im Browser läuft
+   0.8.0 mit allen Werten von vorher, unter *Ereignisse* steht „Update zurückgenommen“.
+8. Jetzt das echte Update im Browser: *System → Update → Auf 0.8.1 aktualisieren*, die Frage mit
+   *Aktualisieren* beantworten. Erwartet: Mit drehendem Zeichen erscheinen dieselben Schritte
+   wie eben. Während der Dienst neu startet, bleibt der letzte eine Weile stehen, dann lädt die
+   Seite selbst neu und links unten steht „Version 0.8.1“. Unter *Ereignisse* „Update
+   installiert“.
+9. Per SSH:
+
+   ```sh
+   reifeos update status
+   ls /opt/reifeos/versions /var/lib/reifeos/update
+   ps -o rss= -p "$(systemctl show -p MainPID --value reifeos)"   # Speicher in kB
+   free -m
+   ```
+
+   Erwartet: „Aktiv: …/0.8.1“, „Daneben: 0.8.0“, die Sicherung `before-0.8.1.sqlite3`.
+   Bitte die Dauer von Schritt 8 (Klick bis neu geladen), den Speicher und die Zeile `Mem:`
+   mitschicken.

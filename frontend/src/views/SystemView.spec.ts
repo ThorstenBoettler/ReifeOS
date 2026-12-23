@@ -72,6 +72,20 @@ function serve(helper: boolean) {
           },
         ]
       : NO_HELPER,
+    'GET /api/system/update': [
+      200,
+      {
+        current: '0.4.6',
+        problem: helper ? '' : 'Kein Systemhelfer',
+        auto_check: true,
+        latest: null,
+        newer: false,
+        checked_at: null,
+        check_error: '',
+        running: false,
+        last: null,
+      },
+    ],
   }))
 }
 
@@ -114,6 +128,9 @@ describe('the page "System"', () => {
     expect(app.get('[data-test=version]').text()).toBe('0.4.6')
     expect(plain(app.text())).toContain('Der Systemhelfer ist in diesem Dienst nicht eingerichtet.')
     expect(app.find('[data-test=hotspot-state]').exists()).toBe(false)
+    expect(app.get('[data-test=update-problem]').text()).toBe(
+      'Kein Update möglich: Kein Systemhelfer.',
+    )
   })
 
   it('opens the description of the API in a window of its own', async () => {

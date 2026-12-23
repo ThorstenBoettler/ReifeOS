@@ -10,14 +10,22 @@
 # Umgebung: Es richtet alles für den ersten Start ein, startet aber nichts und lädt kein
 # Kernelmodul.
 #
+# Das Update (reifeos update, Schritt 5.2) ruft es in zwei Teilen auf: --prepare legt nur
+# die Python-Umgebung der neuen Version an, während die alte weiterläuft; --activate
+# richtet danach alles Übrige ein und schaltet auf die neue Version um, startet sie aber
+# nicht. Ohne diese Schalter macht es beides und startet den Dienst neu.
+#
 # Was passiert:
 #   - Systembenutzer "reifeos" ohne Login, nur in den Gruppen gpio, i2c, spi, dialout.
 #     Gibt es "reifeos" schon als normalen Login-Benutzer, bricht das Skript ab, ohne
 #     etwas zu ändern: Der Name ist für den Dienst reserviert.
 #   - Kernelmodul i2c-dev wird geladen, auch nach jedem Neustart (für /dev/i2c-3)
-#   - Python-Umgebung /opt/reifeos/venv mit den Abhängigkeiten aus requirements.txt
-#     (exakte, per Hash geprüfte Versionen aus uv.lock) und dem ReifeOS-Paket,
-#     der Befehl reifeos zusätzlich unter /usr/local/bin
+#   - Python-Umgebung /opt/reifeos/versions/<version> mit den Abhängigkeiten aus
+#     requirements.txt (exakte, per Hash geprüfte Versionen aus uv.lock) und dem
+#     ReifeOS-Paket. /opt/reifeos/current zeigt auf die Version, die läuft; die davor
+#     bleibt daneben liegen, ältere werden gelöscht. Der Befehl reifeos liegt zusätzlich
+#     unter /usr/local/bin. Die Umgebung /opt/reifeos/venv der Versionen vor 0.8.0 wird
+#     ein Verweis auf current.
 #   - Konfiguration /etc/reifeos/reifeos.toml (nur beim ersten Mal, wird nie überschrieben)
 #   - systemd-Unit reifeos.service, aktiviert und (neu) gestartet
 #   - reifeos-poweroff.path/.service: fährt den Pi herunter, wenn der Dienst es anfordert
@@ -36,7 +44,6 @@
 set -euo pipefail
 
 PREFIX=/opt/reifeos
-VENV="$PREFIX/venv"
 CONFIG_DIR=/etc/reifeos
 UNIT=/etc/systemd/system/reifeos.service
 SERVICE_USER=reifeos
@@ -48,6 +55,7 @@ MIN_PYTHON=3.13
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 start=1
 image=0
+mode=full
 wheel=""
 requirements=""
 
@@ -58,7 +66,9 @@ for arg in "$@"; do
     case "$arg" in
         --no-start) start=0 ;;
         --image) image=1; start=0 ;;
-        -h|--help) sed -n '3,31p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --prepare) mode=prepare; start=0 ;;
+        --activate) mode=activate; start=0 ;;
+        -h|--help) sed -n '3,41p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *.whl) wheel="$arg" ;;
         *.txt) requirements="$arg" ;;
         *) die "Unbekanntes Argument: $arg" ;;
@@ -68,6 +78,18 @@ done
 [[ $EUID -eq 0 ]] || die "bitte mit sudo ausführen"
 [[ -n "$wheel" && -f "$wheel" ]] || die "ReifeOS-Paket (.whl) fehlt"
 [[ -z "$requirements" || -f "$requirements" ]] || die "$requirements nicht gefunden"
+version="$(basename "$wheel")"
+version="${version#reifeos-}"
+version="${version%%-*}"
+[[ "$version" =~ ^[0-9][0-9A-Za-z.+_]*$ ]] || die "Keine Versionsnummer in $(basename "$wheel")"
+VENV="$PREFIX/versions/$version"
+# Each part checks and sets up only what it needs
+prepare=1
+activate=1
+case "$mode" in
+    prepare) activate=0 ;;
+    activate) prepare=0 ;;
+esac
 for file in reifeos.service reifeos-poweroff.path reifeos-poweroff.service \
     reifeos-helper.socket reifeos-helper.service reifeos-journald.conf \
     reifeos-watchdog.conf reifeos-portal-dnsmasq.conf reifeos-portal.nft \
@@ -101,15 +123,54 @@ if id "$SERVICE_USER" &> /dev/null; then
     fi
 fi
 
-"$python" -c "import venv, ensurepip" 2>/dev/null || {
-    info "Installiere python3-venv"
-    apt-get update -qq
-    apt-get install -y -qq python3-venv
-}
+if [[ $activate -eq 1 ]]; then
+    for group in "${HARDWARE_GROUPS[@]}"; do
+        getent group "$group" > /dev/null || die "Gruppe $group fehlt. Ist das Raspberry Pi OS?"
+    done
+fi
 
-for group in "${HARDWARE_GROUPS[@]}"; do
-    getent group "$group" > /dev/null || die "Gruppe $group fehlt. Ist das Raspberry Pi OS?"
-done
+if [[ $prepare -eq 1 ]]; then
+    "$python" -c "import venv, ensurepip" 2>/dev/null || {
+        info "Installiere python3-venv"
+        apt-get update -qq
+        apt-get install -y -qq python3-venv
+    }
+fi
+
+# --- Python-Umgebung -------------------------------------------------------------------
+
+if [[ $prepare -eq 1 ]]; then
+    running="$(readlink "$PREFIX/current" 2> /dev/null || true)"
+    if [[ -d "$VENV" && "$running" == "versions/$version" ]]; then
+        # deploy.sh again with the same number (a build during development): in place
+        info "ReifeOS $version läuft schon aus $VENV, installiere darüber"
+    elif [[ -e "$VENV" ]]; then
+        info "Lösche die unfertige oder alte Umgebung $VENV"
+        rm -rf "$VENV"
+    fi
+    if [[ ! -x "$VENV/bin/python" ]]; then
+        info "Lege Python-Umgebung $VENV an"
+        install -d -m 0755 "$PREFIX/versions"
+        "$python" -m venv "$VENV"
+    fi
+    info "Installiere $(basename "$wheel")"
+    pip=("$VENV/bin/pip" install --quiet --disable-pip-version-check --no-cache-dir)
+    if [[ -n "$requirements" ]]; then
+        "${pip[@]}" --require-hashes --requirement "$requirements"
+        # dev builds keep their version number, so force the new code in
+        "${pip[@]}" --no-deps --force-reinstall "$wheel"
+    else
+        "${pip[@]}" --force-reinstall "$wheel"
+    fi
+    "$VENV/bin/reifeos" --version
+    if [[ $activate -eq 0 ]]; then
+        info "ReifeOS $version liegt bereit in $VENV (noch nicht aktiv)"
+        exit 0
+    fi
+fi
+[[ -x "$VENV/bin/reifeos" ]] || die "ReifeOS $version ist nicht installiert ($VENV), zuerst --prepare"
+
+# --- Systempakete ----------------------------------------------------------------------
 
 # mount.nfs for the backup on a NFS share (step 3.5)
 if [[ ! -x /usr/sbin/mount.nfs && ! -x /sbin/mount.nfs ]]; then
@@ -186,26 +247,6 @@ else
     echo "Warnung: Kein Hardware-Wächter (/dev/watchdog0); ein hängender Pi startet nicht von selbst neu" >&2
 fi
 
-# --- Python-Umgebung -------------------------------------------------------------------
-
-if [[ ! -x "$VENV/bin/python" ]]; then
-    info "Lege Python-Umgebung $VENV an"
-    install -d -m 0755 "$PREFIX"
-    "$python" -m venv "$VENV"
-fi
-info "Installiere $(basename "$wheel")"
-if [[ -n "$requirements" ]]; then
-    "$VENV/bin/pip" install --quiet --disable-pip-version-check --require-hashes \
-        --requirement "$requirements"
-    # dev builds keep their version number, so force the new code in
-    "$VENV/bin/pip" install --quiet --disable-pip-version-check --no-deps --force-reinstall "$wheel"
-else
-    "$VENV/bin/pip" install --quiet --disable-pip-version-check --force-reinstall "$wheel"
-fi
-"$VENV/bin/reifeos" --version
-# so that "reifeos relay test" and friends work for the login user without a path
-ln -sfn "$VENV/bin/reifeos" /usr/local/bin/reifeos
-
 # --- Konfiguration und Dienst ----------------------------------------------------------
 
 install -d -m 0755 "$CONFIG_DIR"
@@ -217,6 +258,15 @@ else
 fi
 "$VENV/bin/reifeos" --config "$CONFIG_DIR/reifeos.toml" config > /dev/null \
     || die "$CONFIG_DIR/reifeos.toml ist ungültig"
+
+layout() { "$VENV/bin/python" -m reifeos.update.layout --prefix "$PREFIX" "$@"; }
+previous="$(layout current)"
+if [[ "$previous" != "$version" ]]; then
+    info "Schalte auf ReifeOS $version um${previous:+ (vorher $previous)}"
+    layout switch "$version"
+fi
+# so that "reifeos relay test" and friends work for the login user without a path
+ln -sfn "$PREFIX/current/bin/reifeos" /usr/local/bin/reifeos
 
 install -m 0644 "$here/reifeos.service" "$UNIT"
 install -m 0644 "$here/reifeos-poweroff.path" "$here/reifeos-poweroff.service" /etc/systemd/system/
@@ -269,5 +319,14 @@ if [[ $start -eq 1 ]]; then
         die "reifeos.service ist nicht gestartet"
     fi
 else
-    info "Installiert, nicht gestartet (--no-start)"
+    info "Installiert, nicht gestartet"
+fi
+
+# The update tidies up itself once the new version runs (reifeos update)
+if [[ "$mode" == full && $image -eq 0 ]]; then
+    layout prune "$version" ${previous:+"$previous"}
+    # only once the service runs from current: the old one may still run from venv
+    if [[ $start -eq 1 ]]; then
+        layout legacy
+    fi
 fi

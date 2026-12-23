@@ -50,6 +50,54 @@ Changelog dieselbe Nummer haben. Laufen zwei Pull Requests gleichzeitig, holt de
 zweiter gemergt wird, `main` herein und nimmt die nächste freie Nummer; sein Abschnitt
 kommt über den des anderen.
 
+## Release
+
+Eine Version kommt zu den Pis, wenn sie auf GitHub als Release erscheint. Das passiert nicht
+bei jedem Merge, sondern erst, wenn Thorsten es freigibt (das Repository ist öffentlich, ein
+Release ist sofort für alle sichtbar und jeder Pi bietet es zum Update an).
+
+1. Der Pull Request mit der neuen Nummer ist gemergt, `main` ist grün.
+2. Tag setzen und pushen (mit der Nummer aus `CHANGELOG.md`):
+
+   ```sh
+   git switch main && git pull
+   git tag -a v0.8.0 -m "ReifeOS 0.8.0"
+   git push origin v0.8.0
+   ```
+
+3. Der Workflow *Release* (`.github/workflows/release.yml`) prüft, dass Tag, `pyproject.toml`,
+   `package.json` und `CHANGELOG.md` dieselbe Nummer haben, baut die Update-Datei
+   `reifeos-0.8.0-update.tar.gz` und legt den Release mit dem Abschnitt aus dem Changelog an.
+   Danach baut er das SD-Karten-Image (etwa 10 Minuten) und legt es mit Prüfsumme und der Datei
+   für den Raspberry Pi Imager dazu. Die Imager-Datei zeigt auf den Download im Release, sie
+   funktioniert also nur, solange der Release besteht.
+4. Die Pis sehen den Release beim nächsten täglichen Nachsehen oder sofort mit „Nach Updates
+   suchen“.
+
+Ein Release lässt sich auf GitHub löschen, ein Pi, der schon aktualisiert hat, bleibt aber auf
+der Version. Einen Fehler behebt darum immer eine neue Nummer, nie ein neu gesetzter Tag.
+
+Ändert ein Pull Request `release.yml` oder das Format der Update-Datei, läuft der Workflow zur
+Probe mit und legt Update-Datei und Release-Text als Artefakt ab, ohne Release.
+
+### Was das Update von jeder neuen Version braucht
+
+Ein Update läuft mit dem Code der **alten** Version (`backend/src/reifeos/update/job.py`), die
+neue muss also zu dem passen, was ältere Versionen von ihr erwarten. Diese Stellen dürfen sich
+nur so ändern, dass ältere Versionen sie weiter benutzen können:
+
+- Die Update-Datei: `reifeos-<v>/manifest.json` (Format 1) mit Wheel, `requirements.txt` und
+  `deploy/` (`reifeos/update/bundle.py`).
+- `deploy/install.sh --prepare` (legt nur `/opt/reifeos/versions/<v>` an, der alte Dienst läuft
+  weiter) und `deploy/install.sh --activate` (Systemdateien, Konfiguration, schaltet
+  `/opt/reifeos/current` um, startet nichts).
+- `reifeos --version`, `reifeos config` (prüft die Konfiguration), `reifeos database backup`,
+  `reifeos database migrate` und `reifeos database restore`.
+- Der Dienst antwortet nach dem Start auf `GET /api/auth` mit 200.
+
+Neue Migrationen müssen auf einer Datenbank der Vorversion laufen. Zurück geht es nur mit der
+Sicherung, die das Update vorher anlegt (`<data_dir>/update/before-<v>.sqlite3`).
+
 ## Erst Simulation, dann Hardware
 
 Jede Funktion läuft zuerst gegen den simulierten Schrank am PC, danach auf dem
