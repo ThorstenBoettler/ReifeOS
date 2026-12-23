@@ -23,6 +23,8 @@ export const useAuthStore = defineStore('auth', () => {
   const nameNeeded = ref(false)
   const loggedIn = ref(false)
   const user = shallowRef<Account | null>(null)
+  /** The user is logging out and on the way to the login (useLogout). */
+  const leaving = ref(false)
   const known = computed(() => passwordSet.value !== null)
 
   /** Whether the role of the user is at least `needed`. */
@@ -78,6 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
     nameNeeded,
     loggedIn,
     user,
+    leaving,
     known,
     may,
     mayOperate,

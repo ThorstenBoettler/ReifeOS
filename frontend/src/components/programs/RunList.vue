@@ -38,7 +38,11 @@ const making = ref<number | null>(null)
 const made = ref<string | null>(null)
 const failed = ref<{ id: number; text: string } | null>(null)
 
+/** Counts the requests: an answer that a newer one has overtaken no longer counts. */
+let newest = 0
+
 async function load(before?: number): Promise<void> {
+  const turn = ++newest
   loading.value = true
   try {
     const page = unwrap(
@@ -46,25 +50,25 @@ async function load(before?: number): Promise<void> {
         params: { query: { limit: PAGE, ...(before && { before }) } },
       }),
     )
+    if (turn !== newest) return
     runs.value = before ? [...(runs.value ?? []), ...page] : page
     more.value = page.length === PAGE
     problem.value = null
   } catch (error) {
-    problem.value = describeError(error)
+    if (turn === newest) problem.value = describeError(error)
   } finally {
-    loading.value = false
+    if (turn === newest) loading.value = false
   }
 }
 onMounted(() => void load())
-// a program was started, went on to its next phase or ended while the list is open
+// A program was started, went on to its next phase or ended while the list is open. Also with
+// the first status: the list may be from before a start that this status already knows.
 const current = computed(() => {
   if (!live.status) return null // not connected yet
   const run = live.status.program
   return run ? `${run.id} ${run.running} ${run.phase}` : ''
 })
-watch(current, (_, before) => {
-  if (before !== null) void load()
-})
+watch(current, () => void load())
 
 function state(run: Run): string {
   return run.running ? 'running' : run.end_reason
