@@ -3,6 +3,13 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.5.1 (23.12.2026)
+
+### Behoben
+
+- Übersicht: Die Kästchen für die Waagen und den Kernfühler im Schrank stehen jetzt alle auf
+  gleicher Höhe.
+
 ## 0.5.0 (23.12.2026)
 
 ### Neu
