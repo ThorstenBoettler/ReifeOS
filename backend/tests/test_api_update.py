@@ -117,6 +117,33 @@ async def test_one_update_at_a_time(api: CabinetApi, tmp_path: Path) -> None:
     assert response.json()["detail"] == "Es läuft schon ein Update."
 
 
+async def test_a_started_update_runs_before_it_writes(
+    api: CabinetApi, system: RunningHelper, tmp_path: Path
+) -> None:
+    # Thorsten at the Test-Pi: after a test with a failure, the browser showed no steps
+    path = tmp_path / "update-status.json"
+    now = int(time.time())
+    write_status(
+        path,
+        UpdateStatus("1.2.3", "1.3.0", Stage.ROLLED_BACK, "Zurück auf 1.2.3", now - 600, now - 500),
+    )
+    response = await api.client.post("/api/system/update", json={"version": "1.3.0"})
+    assert response.status_code == 202, response.text
+    info = (await api.client.get("/api/system/update")).json()
+    assert info["running"] is True
+    assert info["last"] is None  # not the failure from before
+    response = await api.client.post("/api/system/update", json={"version": "1.3.0"})
+    assert response.status_code == 409
+    write_status(path, UpdateStatus("1.2.3", None, Stage.DOWNLOAD, "Lade", now, now))
+    info = (await api.client.get("/api/system/update")).json()
+    assert info["running"] is True
+    assert info["last"]["stage"] == "download"
+    write_status(path, UpdateStatus("1.2.3", None, Stage.FAILED, "Kein Netz", now, now + 1))
+    info = (await api.client.get("/api/system/update")).json()
+    assert info["running"] is False
+    assert info["last"]["stage"] == "failed"
+
+
 async def test_where_no_update_is_possible(api: CabinetApi, system: RunningHelper) -> None:
     watch_of(api).prefix = Path("/usr")
     info = (await api.client.get("/api/system/update")).json()

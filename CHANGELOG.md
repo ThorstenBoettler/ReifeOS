@@ -3,6 +3,18 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.8.2 (24.12.2026)
+
+### Behoben
+
+- Nach dem Klick auf „Auf … aktualisieren“ zeigt die Seite *System* gleich „Update startet …“
+  und danach die Schritte, der Knopf verschwindet. Bisher blieb der Knopf stehen und die
+  Schritte kamen erst, wenn man die Seite verlassen hatte und zurückkam. Das passierte, wenn
+  das letzte Update fehlgeschlagen war: Bis das neue Update seinen ersten Schritt meldet,
+  vergehen ein paar Sekunden, und so lange galt noch das alte Ergebnis.
+- Wirkt ab dem Update, das von 0.8.2 aus startet; beim Update auf 0.8.2 selbst zeigt die Seite
+  noch das alte Verhalten.
+
 ## 0.8.1 (23.12.2026)
 
 ### Behoben

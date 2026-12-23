@@ -112,7 +112,8 @@ async def _info(watch: UpdateWatch, ctx: Context) -> UpdateInfo:
         checked_at=watch.checked_at,
         check_error=watch.check_error,
         running=watch.running(last),
-        last=_status(last),
+        # just started: the status from before belongs to the last update
+        last=None if watch.waiting(last) else _status(last),
     )
 
 
@@ -160,7 +161,8 @@ class UpdateStarted(BaseModel):
 async def start_update(
     body: UpdateIn, watch: WatchDep, helper: HelperDep, ctx: Context
 ) -> UpdateStarted:
-    if watch.running(await watch.last()):
+    before = await watch.last()
+    if watch.running(before):
         raise problem(status.HTTP_409_CONFLICT, "Es läuft schon ein Update.")
     if not is_newer(body.version, ctx.version):
         raise problem(
@@ -170,7 +172,7 @@ async def start_update(
     if why := watch.problem():
         raise problem(status.HTTP_409_CONFLICT, f"Kein Update möglich: {why}.")
     await ask(helper, "update.start", {"version": body.version})
-    watch.started()
+    watch.started(before)
     await ctx.events.emit(
         "update_started",
         "info",

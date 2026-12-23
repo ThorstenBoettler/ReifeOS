@@ -103,7 +103,12 @@ async function install(): Promise<void> {
 const latest = computed(() => info.value?.latest ?? null)
 const notes = computed(() => parseChangelog(latest.value?.notes ?? ''))
 const canInstall = computed(
-  () => !!info.value && info.value.newer && !info.value.problem && !info.value.running,
+  () =>
+    !!info.value &&
+    info.value.newer &&
+    !info.value.problem &&
+    !info.value.running &&
+    !following.value,
 )
 const published = computed(() =>
   latest.value?.published_at ? format.date(Date.parse(latest.value.published_at) / 1000) : '',
