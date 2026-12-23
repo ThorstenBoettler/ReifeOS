@@ -3,6 +3,13 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.2.1 (23.12.2026)
+
+### Geändert
+
+- Der Stromsensor am Kompressor hat unter „Hardware“ seine eigene Kachel und steht nicht mehr
+  bei den Fleischfühlern. Sie zeigt auch, wie viel Strom er gerade misst.
+
 ## 0.2.0 (23.12.2026)
 
 ### Neu

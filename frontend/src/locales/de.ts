@@ -704,9 +704,15 @@ export default {
       about: 'Welcher Fühler an welchem Eingang steckt. Jeder Typ hat seine eigene Kennlinie.',
       channel: 'Eingang {n}',
       none: 'kein Fühler',
-      currentChannel: 'Eingang {n} (Stromsensor)',
       noInputs: 'Es sind keine Fleischfühler eingerichtet (meat_probes unter [hardware]).',
       now: 'misst gerade {value} °C',
+    },
+    current: {
+      title: 'Stromsensor am Kompressor',
+      about:
+        'Misst an Eingang {n}, wie viel Strom der Kompressor zieht. Daran erkennt ReifeOS, ob er wirklich läuft; die Prüfung dazu steht unter „Regelung“.',
+      type: 'Typ',
+      now: 'misst gerade {value} A',
     },
     switch: {
       title: 'Schalter',
