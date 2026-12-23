@@ -142,10 +142,13 @@ install_changed() {
 }
 
 # Raspberry Pi OS keeps the journal in memory only: after a crash nobody could see what
-# happened before. The drop-in sorts after the system's own ones and so wins.
+# happened before. The drop-in sorts after the system's own ones and so wins. After the
+# restart journald still writes to memory until it is told to flush: only then does this
+# boot's journal move to the SD card (otherwise it is lost at the next restart).
 if install_changed "$here/reifeos-journald.conf" /etc/systemd/journald.conf.d/90-reifeos.conf; then
     info "Protokoll bleibt ab jetzt über einen Neustart erhalten"
-    systemctl restart systemd-journald || echo "Warnung: journald ließ sich nicht neu starten" >&2
+    { systemctl restart systemd-journald && journalctl --flush; } \
+        || echo "Warnung: Das Protokoll landet erst nach einem Neustart auf der SD-Karte" >&2
 fi
 
 # A Pi that hangs as a whole leaves the relays as they are; the watchdog in the chip
@@ -200,7 +203,8 @@ systemctl enable reifeos.service
 systemctl enable --now reifeos-poweroff.path
 systemctl enable --now reifeos-helper.socket
 # A helper that is still running has the old code; the next request starts the new one.
-systemctl stop reifeos-helper.service || true
+# systemd points out that the socket stays active: that is the point, so keep it quiet.
+systemctl stop reifeos-helper.service 2> /dev/null || true
 
 # The service gets everything that needs root from the helper. A sudo entry is not needed
 # (and does not work anyway: the unit has NoNewPrivileges=yes).

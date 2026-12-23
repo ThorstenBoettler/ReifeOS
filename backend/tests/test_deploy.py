@@ -47,6 +47,9 @@ def test_the_journal_survives_a_restart_and_stays_small() -> None:
     install = (DEPLOY / "install.sh").read_text("utf-8")
     # sorts after the system's own drop-ins, so its Storage= wins
     assert "/etc/systemd/journald.conf.d/90-reifeos.conf" in install
+    # without the flush journald keeps writing to memory until the next restart, and this
+    # boot's journal is lost (cabinet, 23.12.2026)
+    assert re.search(r"systemctl restart systemd-journald && journalctl --flush", install)
 
 
 def test_the_watchdog_restarts_a_hanging_pi() -> None:
