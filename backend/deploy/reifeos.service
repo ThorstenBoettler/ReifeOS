@@ -14,7 +14,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=notify
 NotifyAccess=main
-ExecStart=/opt/reifeos/venv/bin/reifeos --config /etc/reifeos/reifeos.toml run
+ExecStart=/opt/reifeos/current/bin/reifeos --config /etc/reifeos/reifeos.toml run
 Restart=always
 RestartSec=5
 # Exit-Code 2 = Konfigurationsfehler: kein Neustart, bis die Konfiguration stimmt.

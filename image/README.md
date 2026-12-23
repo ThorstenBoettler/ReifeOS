@@ -6,8 +6,9 @@ Ein fertiges SD-Karten-Image: Raspberry Pi OS Lite (64 Bit) mit vorinstalliertem
 ## Wie es gebaut wird
 
 GitHub Actions baut das Image (`.github/workflows/image.yml`), von Hand über
-*Actions → Image → Run workflow*, bei jeder Änderung in `image/` und für jede Version
-(Tag `v*`). Ein Bau dauert etwa 10 Minuten.
+*Actions → Image → Run workflow*, bei jeder Änderung in `image/` und für jede Version: Der
+Workflow *Release* (`.github/workflows/release.yml`) ruft ihn zum Tag `v*` auf und legt das
+Image mit Prüfsumme und Imager-Datei zum Release. Ein Bau dauert etwa 10 Minuten.
 
 Statt eines eigenen Betriebssystem-Baus mit pi-gen nimmt `build.sh` das offizielle
 Raspberry Pi OS Lite und installiert ReifeOS hinein, genau wie `backend/deploy/install.sh`
@@ -42,17 +43,31 @@ sudo image/build.sh dist out
 
 ## SD-Karte beschreiben
 
-1. Bei GitHub unter *Actions → Image* den letzten Bau öffnen und unten bei *Artifacts*
-   `reifeos-image` laden, die ZIP-Datei auspacken. Darin liegen das Image
-   (`reifeos-<version>-raspios-arm64.img.xz`), seine Prüfsumme, die Datei für den
-   Raspberry Pi Imager (`.rpi-imager-manifest`) und `imager-manifest.py`.
-2. Im ausgepackten Ordner einmal `python3 imager-manifest.py` ausführen. Der Raspberry Pi
-   Imager (ab Version 2) bietet bei einem eigenen Image seine Einstellungen nur an, wenn
-   eine solche Datei mit dem vollen Pfad zum Image daneben liegt; das Skript trägt ihn
-   ein.
-3. Die `.rpi-imager-manifest`-Datei doppelklicken. Der Imager öffnet sich mit ReifeOS in
-   der Liste der Betriebssysteme.
-4. Gerät wählen (*Raspberry Pi Zero 2 W* im Schrank, *Raspberry Pi 4* als Test-Pi),
+Der Raspberry Pi Imager (ab Version 2) bietet bei einem eigenen Image seine Einstellungen
+(Benutzer, WLAN, SSH) nur an, wenn er es über eine `.rpi-imager-manifest`-Datei öffnet.
+
+**Aus einem Release (der normale Weg):**
+
+1. Bei GitHub unter *Releases* die gewünschte Version öffnen und bei *Assets* nur
+   `reifeos-<version>-raspios-arm64.rpi-imager-manifest` herunterladen.
+2. Die Datei doppelklicken. Der Imager öffnet sich mit ReifeOS in der Liste der
+   Betriebssysteme und lädt das Image beim Schreiben selbst aus dem Release (gut 550 MB),
+   samt Prüfsumme.
+
+Das Image (`.img.xz`) und seine Prüfsumme (`.img.xz.sha256`) liegen auch einzeln im Release,
+zum Archivieren oder für andere Programme.
+
+**Aus einem Bau ohne Release** (*Actions → Image*, zum Beispiel für einen Pull Request):
+
+1. Den Bau öffnen und unten bei *Artifacts* `reifeos-image` laden, die ZIP-Datei auspacken.
+   Darin liegen das Image, seine Prüfsumme, die Imager-Datei und `imager-manifest.py`.
+2. Im ausgepackten Ordner einmal `python3 imager-manifest.py` ausführen. Das Skript trägt
+   den vollen Pfad zum Image in die Imager-Datei ein, ohne ihn findet der Imager es nicht.
+3. Die `.rpi-imager-manifest`-Datei doppelklicken.
+
+**Dann, in beiden Fällen:**
+
+1. Gerät wählen (*Raspberry Pi Zero 2 W* im Schrank, *Raspberry Pi 4* als Test-Pi),
    ReifeOS und die SD-Karte. Bei den Einstellungen:
    - Hostname nach Wahl, ohne Angabe heißt der Pi `reifeos`
    - Benutzername und Passwort nach Wahl, aber **nicht** `reifeos`: Unter diesem Namen
@@ -63,7 +78,7 @@ sudo image/build.sh dist out
    - I2C, SPI und die serielle Schnittstelle **nicht** einschalten, falls der Imager sie
      anbietet: Das Image stellt die Busse selbst ein, und der Standard-I2C-Bus läge auf
      GPIO 3, der Heizung.
-5. Karte in den Pi, einschalten. Der erste Start dauert ein paar Minuten (die Karte wird
+2. Karte in den Pi, einschalten. Der erste Start dauert ein paar Minuten (die Karte wird
    auf volle Größe gebracht, Benutzer und WLAN eingerichtet), dann ist ReifeOS unter
    `http://<hostname>.local:8080` erreichbar und fragt nach dem Passwort für die
    Oberfläche.

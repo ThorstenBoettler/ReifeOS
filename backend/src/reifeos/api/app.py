@@ -24,6 +24,7 @@ from reifeos.api import (
     settings,
     system,
     timelapses,
+    update,
     users,
 )
 from reifeos.api.common import database_failed
@@ -91,6 +92,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
         system,
         network,
         backup,
+        update,
         display,
         camera,
         timelapses,

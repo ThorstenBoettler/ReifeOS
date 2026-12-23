@@ -28,6 +28,9 @@ writeFileSync(
         '[api]',
         'host = "127.0.0.1"',
         `port = ${port}`,
+        // no look on GitHub by itself (step 5.2); admin.spec.ts answers in its place
+        '[update]',
+        'check = false',
         '',
     ].join('\n'),
 )

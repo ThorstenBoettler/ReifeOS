@@ -14,7 +14,9 @@ On the PC, in the folder with the image (needs only Python 3):
 then double-click the .rpi-imager-manifest file, Imager opens with ReifeOS in its list.
 
 image/build.sh creates the manifest with --create from the entry of the base image in the
-official Raspberry Pi list: same devices, same way of customising.
+official Raspberry Pi list: same devices, same way of customising. For a GitHub release,
+--publish points it at the image on GitHub instead (step 5.2): then the manifest alone is
+enough, Imager downloads the image itself.
 """
 
 from __future__ import annotations
@@ -119,6 +121,14 @@ def localize(manifest: dict[str, Any], folder: pathlib.Path) -> list[pathlib.Pat
     return missing
 
 
+def publish(manifest: dict[str, Any], base_url: str) -> None:
+    """Points every entry at its image under `base_url` (the downloads of a release)."""
+    for entry in manifest["os_list"]:
+        url = urllib.parse.urlparse(entry["url"])
+        name = pathlib.PurePosixPath(url.path).name if url.scheme else entry["url"]
+        entry["url"] = f"{base_url.rstrip('/')}/{urllib.parse.quote(name)}"
+
+
 def write_json(path: pathlib.Path, data: dict[str, Any]) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -161,13 +171,34 @@ def run_localize(folder: pathlib.Path) -> int:
     return 0
 
 
+def run_publish(folder: pathlib.Path, base_url: str) -> int:
+    if not base_url.startswith("https://"):
+        print(f"Fehler: {base_url} ist keine https-Adresse", file=sys.stderr)
+        return 1
+    manifests = sorted(folder.glob(f"*{SUFFIX}"))
+    if not manifests:
+        print(f"Keine *{SUFFIX}-Datei in {folder}", file=sys.stderr)
+        return 1
+    for path in manifests:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        publish(manifest, base_url)
+        write_json(path, manifest)
+        print(f"{path.name}: " + ", ".join(entry["url"] for entry in manifest["os_list"]))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--create", metavar="IMAGE_XZ", help="Manifest anlegen (image/build.sh)")
     parser.add_argument("--base-url", help="Adresse des Raspberry-Pi-OS-Image (mit --create)")
     parser.add_argument("--version", help="ReifeOS-Version (mit --create)")
     parser.add_argument("--release-date", help="Datum JJJJ-MM-TT (mit --create)")
+    parser.add_argument(
+        "--publish", metavar="URL", help="auf das Image unter dieser Adresse zeigen (Release)"
+    )
     args = parser.parse_args(argv)
+    if args.publish:
+        return run_publish(pathlib.Path(__file__).resolve().parent, args.publish)
     if args.create:
         if not (args.base_url and args.version and args.release_date):
             parser.error("--create braucht --base-url, --version und --release-date")

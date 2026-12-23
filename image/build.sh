@@ -166,7 +166,7 @@ in_image bash "$stage/install.sh" --image "$stage/$(basename "$wheel")" "$stage/
 sed -i 's/^backend = "simulator"/backend = "raspberry_pi"/' "$root/etc/reifeos/reifeos.toml"
 grep -q '^backend = "raspberry_pi"' "$root/etc/reifeos/reifeos.toml" \
     || die "backend in reifeos.toml nicht umgestellt"
-in_image /opt/reifeos/venv/bin/reifeos --config /etc/reifeos/reifeos.toml config > /dev/null \
+in_image /opt/reifeos/current/bin/reifeos --config /etc/reifeos/reifeos.toml config > /dev/null \
     || die "reifeos.toml ist ungültig"
 
 info "config.txt: Busse wie Pi-Ager, serielle Konsole aus"

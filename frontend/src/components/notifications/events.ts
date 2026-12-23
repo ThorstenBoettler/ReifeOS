@@ -63,6 +63,10 @@ export const EVENT_GROUPS: { key: string; kinds: EventKind[] }[] = [
       'backup_finished',
       'backup_failed',
       'timelapse_failed',
+      'update_available',
+      'update_finished',
+      'update_failed',
+      'update_rolled_back',
     ],
   },
 ]

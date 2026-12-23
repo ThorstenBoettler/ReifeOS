@@ -99,6 +99,13 @@ session_days = 30      # so lange bleibt ein Browser angemeldet, gezählt ab dem
 # mit seinen WLANs.
 auto_hotspot = true
 
+[update]
+# Neue Versionen kommen als Release aus diesem GitHub-Repository. Einmal am Tag schaut
+# ReifeOS nach, ob es eine neuere gibt, und meldet sie; installiert wird sie erst, wenn
+# jemand es im Browser (System > Update) oder mit "sudo reifeos update install" anstößt.
+repository = "ThorstenBoettler/ReifeOS"
+check = true
+
 [core]
 measure_interval_s = 10.0       # alle Sensoren lesen, Sekunden
 store_interval_s = 60.0         # Messwert in die Datenbank schreiben, Sekunden

@@ -14,6 +14,7 @@ from reifeos.config import (
     HardwareSettings,
     Settings,
     SimulatorSettings,
+    UpdateSettings,
     bluetooth_address,
     load_settings,
     sensor_address,
@@ -104,6 +105,7 @@ def test_example_configs_are_valid() -> None:
     deployed = load_settings(backend / "deploy" / "reifeos.toml")
     assert deployed.data_dir == Path("/var/lib/reifeos")
     assert deployed.api == ApiSettings()
+    assert deployed.update == UpdateSettings()
     development = load_settings(backend / "reifeos.dev.toml")
     assert development.data_dir == backend.parent / "data"
     assert development.api.host == "127.0.0.1"
@@ -254,3 +256,10 @@ def test_real_mithermometer_needs_the_thermometer_as_external_sensor() -> None:
     )
     settings = Settings(hardware=hardware, simulator=SimulatorSettings(real_mithermometer=True))
     assert settings.simulator.real_mithermometer
+
+
+def test_update_repository_must_be_on_github(tmp_path: Path) -> None:
+    path = tmp_path / "reifeos.toml"
+    path.write_text('[update]\nrepository = "https://evil.example/x"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="besitzer/name"):
+        load_settings(path)

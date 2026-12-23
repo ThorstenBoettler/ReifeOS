@@ -76,3 +76,25 @@ def test_the_portal_points_to_the_hotspot_and_the_service() -> None:
     assert unit["Service"]["ExecStart"] == "/usr/sbin/nft -f /etc/reifeos/portal.nft"
     install = (DEPLOY / "install.sh").read_text("utf-8")
     assert '"$CONFIG_DIR/portal.nft"' in install
+
+
+def test_the_units_start_the_current_version() -> None:
+    """The update switches /opt/reifeos/current; the units follow it (step 5.2)."""
+    service = (DEPLOY / "reifeos.service").read_text("utf-8")  # keys repeat in both
+    assert "\nExecStart=/opt/reifeos/current/bin/reifeos --config " in service
+    helper = (DEPLOY / "reifeos-helper.service").read_text("utf-8")
+    assert "\nExecStart=/opt/reifeos/current/bin/reifeos-helper --user reifeos\n" in helper
+    install = (DEPLOY / "install.sh").read_text("utf-8")
+    assert 'ln -sfn "$PREFIX/current/bin/reifeos" /usr/local/bin/reifeos' in install
+    assert "/opt/reifeos/venv" not in install.replace("/opt/reifeos/venv der Versionen", "")
+
+
+def test_install_comes_in_two_parts_for_the_update() -> None:
+    install = (DEPLOY / "install.sh").read_text("utf-8")
+    assert "--prepare) mode=prepare; start=0 ;;" in install
+    assert "--activate) mode=activate; start=0 ;;" in install
+    assert 'VENV="$PREFIX/versions/$version"' in install
+    # the new environment is complete before anything else changes
+    prepared = install.index('info "ReifeOS $version liegt bereit in $VENV (noch nicht aktiv)"')
+    assert prepared < install.index("useradd") < install.index("layout switch")
+    assert install.index("layout switch") < install.index('install -m 0644 "$here/reifeos.service"')

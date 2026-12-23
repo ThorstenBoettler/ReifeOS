@@ -1142,6 +1142,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Laufende Version, neueste auf GitHub, letztes Update */
+        get: operations["get_update_api_system_update_get"];
+        put?: never;
+        /**
+         * Eine neue Version installieren
+         * @description Antwortet sofort; das Update läuft im Hintergrund und steht unter `last` in GET /api/system/update. Es lädt die Version von GitHub, installiert sie neben der laufenden, hält dann die Regelung für ein bis zwei Minuten an, sichert die Datenbank und schaltet um. Läuft die neue Version nicht, kommt die alte mit der Datenbank von vorher zurück. Ergebnis als Ereignis (`update_finished`, `update_failed` oder `update_rolled_back`).
+         */
+        post: operations["start_update_api_system_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jetzt auf GitHub nach einer neuen Version sehen
+         * @description Klappt das nicht, steht der Grund in `check_error`.
+         */
+        post: operations["check_update_api_system_update_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/timelapses": {
         parameters: {
             query?: never;
@@ -1704,7 +1745,7 @@ export interface components {
          * @description The events the buzzer can sound for and the messages can report (step 3.4).
          * @enum {string}
          */
-        EventKind: "temperature_low" | "temperature_high" | "humidifier_failure" | "ups_battery_low" | "ups_battery_ok" | "power_failed" | "power_restored" | "switch_closed" | "switch_opened" | "defrost_started" | "defrost_stopped" | "compressor_not_running" | "compressor_not_stopping" | "sensor_failed" | "safe_state_entered" | "program_phase" | "program_finished" | "sensor_recovered" | "safe_state_left" | "program_started" | "program_stopped" | "program_failed" | "control_started" | "control_stopped" | "task_crashed" | "backup_finished" | "backup_failed" | "timelapse_failed";
+        EventKind: "temperature_low" | "temperature_high" | "humidifier_failure" | "ups_battery_low" | "ups_battery_ok" | "power_failed" | "power_restored" | "switch_closed" | "switch_opened" | "defrost_started" | "defrost_stopped" | "compressor_not_running" | "compressor_not_stopping" | "sensor_failed" | "safe_state_entered" | "program_phase" | "program_finished" | "sensor_recovered" | "safe_state_left" | "program_started" | "program_stopped" | "program_failed" | "control_started" | "control_stopped" | "task_crashed" | "backup_finished" | "backup_failed" | "timelapse_failed" | "update_available" | "update_finished" | "update_failed" | "update_rolled_back";
         /** EventOut */
         EventOut: {
             /** Acknowledged At */
@@ -2375,6 +2416,21 @@ export interface components {
             /** Ts */
             ts: number[];
         };
+        /** ReleaseOut */
+        ReleaseOut: {
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string;
+            /** Published At */
+            published_at: string;
+            /** Size */
+            size: number | null;
+            /** Url */
+            url: string;
+            /** Version */
+            version: string;
+        };
         /**
          * Role
          * @enum {string}
@@ -2650,6 +2706,24 @@ export interface components {
             /** Weights */
             weights: (number | null)[];
         };
+        /** StatusOut */
+        StatusOut: {
+            /** From Version */
+            from_version: string;
+            /** Message */
+            message: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "download" | "install" | "test" | "switch" | "check" | "done" | "failed" | "rolled_back";
+            /** Started At */
+            started_at: number;
+            /** To Version */
+            to_version: string | null;
+            /** Updated At */
+            updated_at: number;
+        };
         /**
          * SwitchAction
          * @description When the switch acts on a light (Pi-Ager 0, 1, 2).
@@ -2821,6 +2895,38 @@ export interface components {
              * @default true
              */
             uv_enabled: boolean;
+        };
+        /** UpdateIn */
+        UpdateIn: {
+            /**
+             * Version
+             * @example 0.8.1
+             */
+            version: string;
+        };
+        /** UpdateInfo */
+        UpdateInfo: {
+            /** Auto Check */
+            auto_check: boolean;
+            /** Check Error */
+            check_error: string;
+            /** Checked At */
+            checked_at: number | null;
+            /** Current */
+            current: string;
+            last: components["schemas"]["StatusOut"] | null;
+            latest: components["schemas"]["ReleaseOut"] | null;
+            /** Newer */
+            newer: boolean;
+            /** Problem */
+            problem: string;
+            /** Running */
+            running: boolean;
+        };
+        /** UpdateStarted */
+        UpdateStarted: {
+            /** Version */
+            version: string;
         };
         /**
          * UserChange
@@ -6646,6 +6752,161 @@ export interface operations {
                 content: {
                     "application/json": string[];
                 };
+            };
+        };
+    };
+    get_update_api_system_update_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateInfo"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_update_api_system_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStarted"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es läuft schon ein Update, oder hier geht keines. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Version ist nicht neuer als die laufende. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_update_api_system_update_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateInfo"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

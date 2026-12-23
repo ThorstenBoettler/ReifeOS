@@ -138,6 +138,25 @@ def test_localize_without_manifest(tmp_path: Path) -> None:
     assert manifest.run_localize(tmp_path) == 1
 
 
+def test_publish_points_imager_at_the_release(image: Path) -> None:
+    """In a GitHub release the manifest alone is enough (step 5.2)."""
+    data = manifest.create_manifest(_official(), BASE_URL, image, "0.7.0", "2026-12-23")
+    path = image.with_name("reifeos-0.7.0-raspios-arm64.rpi-imager-manifest")
+    manifest.write_json(path, data)
+    base = "https://github.com/ThorstenBoettler/ReifeOS/releases/download/v0.7.0/"
+
+    assert manifest.run_publish(image.parent, base) == 0
+    [entry] = json.loads(path.read_text("utf-8"))["os_list"]
+    assert entry["url"] == base + image.name
+    # the downloaded manifest can still be pointed at an image on the PC
+    assert manifest.run_localize(image.parent) == 0
+    assert json.loads(path.read_text("utf-8"))["os_list"][0]["url"] == image.resolve().as_uri()
+
+
+def test_publish_wants_https(image: Path) -> None:
+    assert manifest.run_publish(image.parent, "http://example.org/") == 1
+
+
 def _config_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line and not line.startswith("#")]
 

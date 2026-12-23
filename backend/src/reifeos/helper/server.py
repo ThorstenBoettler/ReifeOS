@@ -43,6 +43,7 @@ from reifeos.helper.protocol import (
     encode,
 )
 from reifeos.helper.timedate import Clock
+from reifeos.helper.update import Updater
 
 logger = logging.getLogger("reifeos.helper")
 
@@ -71,6 +72,7 @@ def actions(
     backup: BackupStore,
     hardware: HardwareConfig,
     journal: Journal,
+    updater: Updater,
 ) -> dict[str, Action]:
     return {
         "ping": Action(lambda args, fds: Outcome({"version": __version__}), changes=False),
@@ -92,6 +94,7 @@ def actions(
         "hardware.status": Action(hardware.status, changes=False),
         "hardware.configure": Action(hardware.configure, changes=True),
         "log.read": Action(journal.read, changes=False),
+        "update.start": Action(updater.start, changes=True),
     }
 
 
@@ -320,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="reifeos-helper",
         description=(
             "ReifeOS-Systemhelfer: WLAN, Hotspot, Uhr, Neustart, Backup, verbaute Komponenten, "
-            "Protokoll (läuft als root)."
+            "Protokoll, Update (läuft als root)."
         ),
     )
     parser.add_argument(
@@ -349,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
         listener.bind(str(unnamed))
         listener.listen(8)
         unnamed.replace(path)
-    table = actions(Network(), Clock(), BackupStore(), HardwareConfig(), Journal())
+    table = actions(Network(), Clock(), BackupStore(), HardwareConfig(), Journal(), Updater())
     helper = Helper(table, allowed_uids=_allowed(args.user), idle_s=args.idle)
     logger.info("ReifeOS system helper %s ready", __version__)
     try:

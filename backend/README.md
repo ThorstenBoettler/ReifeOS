@@ -27,9 +27,12 @@ backend/deploy/deploy.sh <benutzer>@reifeos-test.local
 Das Skript baut das Paket, kopiert es mit [`deploy/install.sh`](deploy/install.sh) per SSH
 auf den Pi und führt dort die Installation aus. Beim ersten Mal legt sie den
 Systembenutzer `reifeos` an (kein Login, nur in den Gruppen `gpio`, `i2c`, `spi`,
-`dialout` und `video`), die Python-Umgebung unter `/opt/reifeos/venv`, die Konfiguration und den Dienst.
-Jedes weitere Mal aktualisiert sie Paket und Dienst; eine vorhandene Konfiguration bleibt
-unverändert. Ist `reifeos` auf dem Pi schon ein normaler Login-Benutzer, bricht sie ab,
+`dialout` und `video`), die Python-Umgebung unter `/opt/reifeos/versions/<Version>`, die
+Konfiguration und den Dienst. `/opt/reifeos/current` zeigt auf die laufende Version, Dienst
+und `/usr/local/bin/reifeos` gehen über diesen Verweis. Jedes weitere Mal legt sie die neue
+Version daneben, schaltet um und behält die vorige (für den Rückfall eines Updates); eine
+vorhandene Konfiguration bleibt unverändert. Die alte Umgebung `/opt/reifeos/venv` (bis 0.7.0)
+wird dabei zu einem Verweis auf `current`. Ist `reifeos` auf dem Pi schon ein normaler Login-Benutzer, bricht sie ab,
 ohne etwas zu ändern. Danach wird der Dienst neu gestartet und geprüft, ob er läuft. Die
 Abhängigkeiten kommen in genau den Versionen aus `uv.lock` (per Hash geprüft) von PyPI,
 der Pi braucht dafür Internet.
@@ -52,6 +55,50 @@ der Pi braucht dafür Internet.
   `journalctl -u reifeos-helper`. Für das Backup installiert `install.sh` das Paket
   `nfs-common`, falls es fehlt. Einen sudo-Eintrag für `reifeos` braucht es nicht; findet
   `install.sh` doch einen, warnt es.
+
+## Updates (ab 0.8.0)
+
+Neue Versionen kommen als Release von GitHub (wie einer entsteht:
+[Entwicklung, Release](../docs/entwicklung.md#release)), ohne neue SD-Karte. Im Browser
+unter „System“ > „Update“ oder auf dem Pi:
+
+```sh
+reifeos update status                    # was läuft, wie lief das letzte Update
+reifeos update check                     # neueste Version auf GitHub
+sudo reifeos update install              # die neueste einspielen und zusehen
+sudo reifeos update install 0.8.1        # eine bestimmte
+sudo reifeos update install --file reifeos-0.8.1-update.tar.gz   # ohne Internet
+sudo reifeos update install --simulate-failure   # zum Ausprobieren: scheitert nach dem
+                                                 # Umschalten, der Pi geht zurück
+```
+
+Das Update läuft als eigene systemd-Unit `reifeos-update` (Logs:
+`journalctl -u reifeos-update`), mit dem Code der laufenden Version:
+
+1. Update-Datei laden und Prüfsumme und Größe gegen GitHub prüfen.
+2. Die neue Version mit `install.sh --prepare` neben die alte legen
+   (`/opt/reifeos/versions/<neu>`); der Dienst regelt dabei weiter.
+3. Dienst anhalten (alle Relais aus), Datenbank nach `<data_dir>/update/before-<neu>.sqlite3`
+   sichern, mit der neuen Version die Migrationen ausführen, `install.sh --activate` schaltet
+   `/opt/reifeos/current` um.
+4. Dienst starten. Läuft er 30 s ohne Neustart und antwortet die API, ist das Update fertig;
+   die vorige Version bleibt liegen, ältere werden gelöscht.
+5. Sonst: Dienst anhalten, Datenbank aus der Sicherung zurück, Systemdateien zurück, auf die
+   alte Version zurückschalten und sie starten. Das Ereignis „Update zurückgenommen“ sagt warum.
+
+Der Stand steht in `/var/lib/reifeos-update/status.json`. Der Dienst sieht einmal am Tag auf
+GitHub nach (`[update]` in der Konfiguration, `check = false` schaltet das ab) und meldet eine
+neue Version einmal als Ereignis „Neue ReifeOS-Version“.
+
+Von Hand zurück auf die vorige Version (sie liegt noch unter `/opt/reifeos/versions/`), mit der
+Datenbank von vor dem Update:
+
+```sh
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos database restore /var/lib/reifeos/update/before-0.8.1.sqlite3
+sudo /opt/reifeos/versions/0.8.0/bin/python -m reifeos.update.layout switch 0.8.0
+sudo systemctl start reifeos
+```
 
 ## Relais von Hand schalten
 
@@ -1243,7 +1290,7 @@ uv run reifeos -c reifeos.dev.toml import-piager ~/ReifeOS-Daten/pi-ager-2026-12
 
 # auf dem Pi: Dienst vorher stoppen
 sudo systemctl stop reifeos
-sudo -u reifeos /opt/reifeos/venv/bin/reifeos -c /etc/reifeos/reifeos.toml import-piager kopie.sqlite3
+sudo -u reifeos reifeos -c /etc/reifeos/reifeos.toml import-piager kopie.sqlite3
 sudo systemctl start reifeos
 ```
 

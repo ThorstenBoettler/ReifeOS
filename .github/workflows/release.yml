@@ -1,0 +1,152 @@
+name: Release
+
+# Baut zu einem Versions-Tag (v0.8.0) den Release auf GitHub (Schritt 5.2): die Update-Datei,
+# mit der sich ein laufender Pi selbst aktualisiert, dazu das SD-Karten-Image mit Prüfsumme
+# und der Datei für den Raspberry Pi Imager. Wie ein Release entsteht: docs/entwicklung.md,
+# Abschnitt „Release“.
+#
+# Bei Pull Requests, die diesen Ablauf oder das Format der Update-Datei ändern, läuft er zur
+# Probe: Update-Datei und Release-Text als Artefakt, aber kein Release und kein Image.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - backend/src/reifeos/update/bundle.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update-Datei und Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Version prüfen
+        run: |
+          backend="$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')"
+          frontend="$(node -p 'require("./frontend/package.json").version')"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="${GITHUB_REF_NAME#v}"; else version="$backend"; fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$GITHUB_REF_NAME ist kein Versions-Tag (vX.Y.Z)"
+            exit 1
+          fi
+          if [[ "$version" != "$backend" || "$version" != "$frontend" ]]; then
+            echo "::error::$GITHUB_REF_NAME passt nicht zu backend ($backend) und frontend ($frontend)"
+            exit 1
+          fi
+          if ! grep -q "^## $version (" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md hat keinen Abschnitt für $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Oberfläche bauen
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Paket bauen
+        run: |
+          uv build --wheel --out-dir dist backend
+          uv export --project backend --frozen --no-dev --no-emit-project \
+            --format requirements.txt --output-file dist/requirements.txt
+
+      - name: Update-Datei bauen
+        run: |
+          uv run --project backend --frozen --no-dev python -m reifeos.update.bundle \
+            --version "$VERSION" --wheel "dist/reifeos-$VERSION-py3-none-any.whl" \
+            --requirements dist/requirements.txt --deploy backend/deploy --out release
+
+      - name: Release-Text
+        run: |
+          awk -v heading="## $VERSION (" '
+            index($0, heading) == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          cat >> notes.md <<EOF
+
+          ---
+
+          **Update eines laufenden ReifeOS (ab 0.8.0):** im Browser unter System > Update,
+          oder auf dem Pi \`sudo reifeos update install $VERSION\`.
+
+          **Neue SD-Karte:** die \`.rpi-imager-manifest\`-Datei herunterladen und doppelklicken,
+          der Raspberry Pi Imager lädt das Image dann selbst (Anleitung: image/README.md).
+          EOF
+          cat notes.md
+
+      - name: Zur Probe (Pull Request)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: reifeos-update-probe
+          path: |
+            release/
+            notes.md
+          retention-days: 7
+
+      - name: Release anlegen
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "release/reifeos-$VERSION-update.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" --title "ReifeOS $VERSION" --notes-file notes.md \
+            --verify-tag
+
+  image:
+    name: SD-Karten-Image
+    needs: update
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/image.yml
+
+  attach:
+    name: Image zum Release
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: reifeos-image
+          path: out
+
+      - name: Imager-Datei auf den Download zeigen lassen
+        run: |
+          python3 -I out/imager-manifest.py \
+            --publish "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+
+      - name: Hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # imager-manifest.py bleibt weg: die Imager-Datei zeigt schon auf den Download
+        run: |
+          gh release upload "$GITHUB_REF_NAME" out/*.img.xz out/*.img.xz.sha256 \
+            out/*.rpi-imager-manifest --repo "$GITHUB_REPOSITORY" --clobber
