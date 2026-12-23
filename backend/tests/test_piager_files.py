@@ -43,6 +43,8 @@ def test_look(tmp_path: Path, model: str) -> None:
     assert convert(source, target) == source.stat().st_size
     data = target.read_bytes()
     assert marker().encode() + b"\0" in data
+    assert b"Starting" in source.read_bytes()
+    assert b"Starting" not in data
     assert whole_checksum_fits(data)
 
 

@@ -1604,8 +1604,9 @@ Bei einem anderen Modell vorher bereitlegen, womit es sicher zurückgeht: eine m
 
 1. Im Browser „Hardware“ > „Display“: Dort stehen das Modell und „Firmware: Classic
    Pi-Ager“. „ReifeOS“ ausgewählt lassen, „Aufs Display spielen“. Eine Datei braucht es nicht.
-2. Das Display zeigt den Fortschritt, 5 bis 8 Minuten lang. Danach kommt kurz das Logo auf
-   Schwarz, dann die Startseite mit den großen Zahlen. Im Browser steht „Firmware: ReifeOS“.
+2. Das Display zeigt den Fortschritt, 5 bis 8 Minuten lang. Danach kommt kurz das Startbild:
+   auf Schwarz das Logo, darunter „ReifeOS“ und „startet“, ganz unten Punkte, alles mittig.
+   Dann kommt die Startseite mit den großen Zahlen. Im Browser steht „Firmware: ReifeOS“.
 3. Alle vier Seiten und das Licht antippen. Trifft jeder Tipp die Taste, auf die du drückst?
    Sind alle Farben richtig (Zahlen fast weiß, aktive Seite rötlich)? Baut sich eine Seite in
    weniger als einer Sekunde auf?

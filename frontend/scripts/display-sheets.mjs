@@ -220,10 +220,19 @@ async function images() {
 /** Pieces with a page behind them that is not the usual background. */
 const ON = { warning: C.alarm, dismiss: C.alarm }
 
-/** The hook of the browser icon (public/favicon.svg), like src/components/AppLogo.vue. */
-const HOOK = `<svg width="70" height="102" viewBox="0 0 13 19" fill="none"><path d="M6.5 1.5v6a5 5 0 1 1-5 5" stroke="${C.accent}" stroke-width="3" stroke-linecap="round"/></svg>`
-/** Shows while the display starts and until the service answers (on black, see display_firmware). */
-const SPLASH = `<div style="width:320px;height:240px;background:#000;position:relative"><div style="position:absolute;left:24px;top:58px">${HOOK}</div></div>`
+/**
+ * Shows while the display starts and until the service answers: the hook of the browser
+ * icon (public/favicon.svg, like src/components/AppLogo.vue). Below y = 200 the display adds
+ * dots, one after the other. It has to stay black there, and in the corner on the top right
+ * (START_FIELDS in reifeos.display_firmware).
+ */
+const SPLASH = [
+    `<div style="width:320px;height:240px;background:#000;text-align:center;line-height:1">`,
+    `<svg width="65" height="95" viewBox="0 0 13 19" fill="none" style="display:block;margin:22px auto 0"><path d="M6.5 1.5v6a5 5 0 1 1-5 5" stroke="${C.accent}" stroke-width="3" stroke-linecap="round"/></svg>`,
+    `<div style="margin-top:14px;font:700 32px/1 A;font-stretch:118%;letter-spacing:-0.01em;color:${C.ink}">ReifeOS</div>`,
+    `<div style="margin-top:6px;font:500 18px/1 A;color:${C.ink2}">startet</div>`,
+    '</div>',
+].join('')
 
 const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM || undefined,

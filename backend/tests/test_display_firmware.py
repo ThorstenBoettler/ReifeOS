@@ -9,6 +9,7 @@ import pytest
 
 from reifeos.display_firmware import (
     PICTURES,
+    START_FIELDS,
     Checksum,
     NotConvertibleError,
     convert,
@@ -73,15 +74,27 @@ def test_convert(tmp_path: Path) -> None:
 
     texts = data[-4 - len(TEXTS) : -4]
     assert marker().encode() + b"\0" in texts
-    assert b"ReifeOS startet\0" in texts
-    assert b"ReifeOS\r\nstartet\0" in texts
-    assert b"Pi-Ager" not in texts
+    for text in (b"Starting", b"Pi-Ager", b"v.1.2"):
+        assert text not in texts
+    assert struct.pack("<6H", 253, 3, 60, 30, 312, 32) in texts
+    assert struct.pack("<6H", 60, 201, 200, 30, 259, 230) in texts
     assert data == sealed(bytearray(data), len(data) - 4 - len(TEXTS))  # every checksum fits
     assert data[RESOURCES:TABLE] == before[RESOURCES:TABLE]
 
     again = tmp_path / "again.tft"
     assert convert(target, again) == len(data)
     assert again.read_bytes() == data
+
+
+def test_the_start_picture_is_black_where_the_display_draws() -> None:
+    """Its fields have a black background, which would cut a hole into the picture."""
+    points = struct.unpack(f"<{WIDTH * HEIGHT}H", pictures()[0])
+    assert any(points)
+    for _, (left, top, width, height) in START_FIELDS:
+        for y in range(top, top + height):
+            assert not any(points[y * WIDTH + left : y * WIDTH + left + width])
+    middle = [x for x in range(WIDTH) if any(points[x::WIDTH])]
+    assert abs(middle[0] - (WIDTH - 1 - middle[-1])) <= 2
 
 
 def broken(data: bytes, at: int) -> bytes:
