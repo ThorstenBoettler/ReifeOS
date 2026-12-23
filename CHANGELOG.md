@@ -20,7 +20,8 @@ Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.
   Firmware fürs Nextion-Display.
 - Eigene Firmware „ReifeOS“ für das Display am Schrank: große Zahlen, Programmtag, Regelung,
   QR-Code zur Oberfläche und Warnungen in Rot. Sie kommt unter „Hardware“ > „Display“ aufs
-  Gerät; mit „Classic Pi-Ager“ bleiben Pi-Agers Seiten.
+  Gerät; mit „Classic Pi-Ager“ bleiben Pi-Agers Seiten. Beide Firmwares sind für alle Modelle
+  dabei, die Pi-Ager kennt, eine Datei muss niemand suchen.
 - Benachrichtigungen per E-Mail, Pushover, Telegram, WhatsApp (OpenWA) und MQTT.
 - System: WLAN, Hotspot, Uhrzeit, Backup auf eine NFS-Freigabe, Passwort, Neustart.
 - Ereignisse zum Quittieren, als CSV-Datei, und das Protokoll des Dienstes ohne SSH.

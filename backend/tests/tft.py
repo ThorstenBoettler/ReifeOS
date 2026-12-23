@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """A made-up firmware file with the layout of Pi-Ager's ``pi-ager.tft``.
 
-Pi-Ager's own files hold the program of the display, which belongs to Nextion, so they
-are not in the repository. This one only has what :mod:`reifeos.display_firmware` looks
-at; the real ones were converted by hand (see the pull request).
+It is small, only has what :mod:`reifeos.display_firmware` looks at and can be broken in
+any way. The tests with Pi-Ager's real files are in ``test_piager_files.py``.
 """
 
 import struct

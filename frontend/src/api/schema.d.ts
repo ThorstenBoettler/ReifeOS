@@ -302,7 +302,7 @@ export interface paths {
         /** Display und Stand des Firmware-Uploads */
         get: operations["get_display_firmware_api_display_firmware_get"];
         /**
-         * Neue Firmware aufs Display spielen
+         * Eigene Firmware-Datei aufs Display spielen
          * @description Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine `.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, wie die `pi-ager.zip` von Pi-Ager, höchstens 16 MB. Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis (`display_firmware_finished` oder `display_firmware_failed`).
          *
          *     Mit `look=reifeos` („ReifeOS“) bekommt Pi-Agers `pi-ager.tft` vorher die Seiten von ReifeOS (Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe (`original`, „Classic Pi-Ager“) geht die Datei unverändert aufs Display.
@@ -310,7 +310,11 @@ export interface paths {
          *     Mit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`
          */
         put: operations["put_display_firmware_api_display_firmware_put"];
-        post?: never;
+        /**
+         * Passende Firmware aufs Display spielen
+         * @description Nimmt die Firmware, die ReifeOS für das Modell des Displays mitbringt: `look=reifeos` („ReifeOS“) mit den Seiten von ReifeOS, `look=original` („Classic Pi-Ager“) wie sie bei Pi-Ager ist. Was es für das Display gibt, steht unter `looks`. Fortschritt und Ergebnis wie bei einer eigenen Datei (`PUT`).
+         */
+        post: operations["post_display_firmware_api_display_firmware_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1472,6 +1476,8 @@ export interface components {
             firmware: string | null;
             last: components["schemas"]["LastUpload"] | null;
             look: components["schemas"]["Look"] | null;
+            /** Looks */
+            looks: components["schemas"]["NewLook"][];
             /** Model */
             model: string | null;
             /** Running */
@@ -3205,6 +3211,56 @@ export interface operations {
                 content?: never;
             };
             /** @description Keine brauchbare Datei (leer, ZIP ohne genau eine .tft, mit `look=reifeos` nicht die von Pi-Ager). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_display_firmware_api_display_firmware_post: {
+        parameters: {
+            query: {
+                look: "reifeos" | "original";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmwareOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kein Display verbunden oder es läuft schon ein Upload. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Für dieses Display gibt es die gewünschte Firmware nicht. */
             422: {
                 headers: {
                     [name: string]: unknown;

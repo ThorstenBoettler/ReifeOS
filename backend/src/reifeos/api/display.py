@@ -51,6 +51,8 @@ class FirmwareOut(BaseModel):
     look: Look | None
     """Whose pages the display shows: ReifeOS' own ones, or Pi-Ager's, because its firmware
     is Pi-Ager's or from another ReifeOS version (``outdated``)."""
+    looks: list[NewLook]
+    """What `POST` has for this display, without a file."""
     running: bool
     sent: int
     """Bytes the display confirmed so far."""
@@ -68,6 +70,7 @@ def _out(firmware: DisplayFirmware) -> FirmwareOut:
         model=info.model or None if info is not None else None,
         firmware=info.firmware or None if info is not None else None,
         look=look,
+        looks=firmware.looks,
         running=firmware.running,
         sent=firmware.sent,
         total=firmware.total,
@@ -80,10 +83,49 @@ async def get_display_firmware(firmware: FirmwareDep) -> FirmwareOut:
     return _out(firmware)
 
 
+@router.post(
+    "/firmware",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Passende Firmware aufs Display spielen",
+    description=(
+        "Nimmt die Firmware, die ReifeOS für das Modell des Displays mitbringt: "
+        "`look=reifeos` („ReifeOS“) mit den Seiten von ReifeOS, `look=original` („Classic "
+        "Pi-Ager“) wie sie bei Pi-Ager ist. Was es für das Display gibt, steht unter `looks`. "
+        "Fortschritt und Ergebnis wie bei einer eigenen Datei (`PUT`)."
+    ),
+    responses={
+        409: {"description": "Kein Display verbunden oder es läuft schon ein Upload."},
+        422: {"description": "Für dieses Display gibt es die gewünschte Firmware nicht."},
+    },
+)
+async def post_display_firmware(firmware: FirmwareDep, look: NewLook) -> FirmwareOut:
+    _check_ready(firmware)
+    try:
+        size = await firmware.take(look)
+    except FirmwareError as exc:
+        raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return _start(firmware, size)
+
+
+def _check_ready(firmware: DisplayFirmware) -> None:
+    try:
+        firmware.check_ready()
+    except FirmwareError as exc:
+        raise problem(status.HTTP_409_CONFLICT, str(exc)) from None
+
+
+def _start(firmware: DisplayFirmware, size: int) -> FirmwareOut:
+    try:
+        firmware.start(size)
+    except FirmwareError as exc:  # the display went away meanwhile
+        raise problem(status.HTTP_409_CONFLICT, str(exc)) from None
+    return _out(firmware)
+
+
 @router.put(
     "/firmware",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Neue Firmware aufs Display spielen",
+    summary="Eigene Firmware-Datei aufs Display spielen",
     description=(
         "Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine "
         "`.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, "
@@ -121,10 +163,7 @@ async def put_display_firmware(
         Query(description="`reifeos`: Seiten von ReifeOS einbauen, `original`: Datei wie sie ist"),
     ] = "original",
 ) -> FirmwareOut:
-    try:
-        firmware.check_ready()
-    except FirmwareError as exc:
-        raise problem(status.HTTP_409_CONFLICT, str(exc)) from None
+    _check_ready(firmware)
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > MAX_BYTES:
         raise problem(status.HTTP_413_CONTENT_TOO_LARGE, too_large())
@@ -136,8 +175,4 @@ async def put_display_firmware(
         raise problem(status.HTTP_400_BAD_REQUEST, "Die Übertragung brach ab.") from None
     except FirmwareError as exc:
         raise problem(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    try:
-        firmware.start(size)
-    except FirmwareError as exc:  # the display went away meanwhile
-        raise problem(status.HTTP_409_CONFLICT, str(exc)) from None
-    return _out(firmware)
+    return _start(firmware, size)

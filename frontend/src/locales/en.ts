@@ -734,7 +734,7 @@ export default {
       notConnected: 'does not answer',
       model: 'Model',
       version: 'Nextion version',
-      file: 'New firmware',
+      new: 'New firmware',
       look: 'Firmware',
       lookNow: {
         reifeos: 'ReifeOS',
@@ -743,17 +743,22 @@ export default {
         pi_ager: 'Classic Pi-Ager',
       },
       looks: { reifeos: 'ReifeOS', original: 'Classic Pi-Ager' },
-      convertHint:
-        "Take Pi-Ager's pi-ager.tft for your model. ReifeOS puts its own pages into it and then sends it. The same file with “Classic Pi-Ager” always brings the old one back.",
-      download: 'Download pi-ager.tft for {model}',
+      about: {
+        reifeos:
+          "ReifeOS' own pages with large numbers. “Classic Pi-Ager” always brings the old ones back.",
+        original: 'The pages you know from Pi-Ager.',
+      },
       notForF:
         'Only “Classic Pi-Ager” is available for {model}. The firmware “ReifeOS” needs a model with K or T in its name.',
-      fileHint:
-        "Take Pi-Ager's pi-ager.tft for your model or its pi-ager.zip. It goes onto the display unchanged.",
+      noneFor: 'ReifeOS has no firmware for {model}. You can put on a file of your own.',
+      own: 'Put on a file of your own',
+      ownHint:
+        'A .tft file for exactly this model or a .zip with one .tft. It goes onto the display unchanged.',
+      ownUpload: 'Put on the file',
       upload: 'Put on the display',
       confirmTitle: 'Put new firmware on the display?',
       confirmText:
-        '"{file}" goes onto the display. This takes a few minutes, during which it shows nothing. The control keeps running, you can leave the page.',
+        '"{name}" goes onto the display. This takes a few minutes, during which it shows nothing. The control keeps running, you can leave the page.',
       sending: 'Transferring … {percent} %',
       done: 'Firmware put on at {when}: {message}',
       failed: 'Firmware failed at {when}: {message}',

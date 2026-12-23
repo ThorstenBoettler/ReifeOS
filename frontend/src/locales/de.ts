@@ -735,7 +735,7 @@ export default {
       notConnected: 'antwortet nicht',
       model: 'Modell',
       version: 'Nextion-Version',
-      file: 'Neue Firmware',
+      new: 'Neue Firmware',
       look: 'Firmware',
       lookNow: {
         reifeos: 'ReifeOS',
@@ -744,17 +744,23 @@ export default {
         pi_ager: 'Classic Pi-Ager',
       },
       looks: { reifeos: 'ReifeOS', original: 'Classic Pi-Ager' },
-      convertHint:
-        'Nimm die pi-ager.tft von Pi-Ager für dein Modell. ReifeOS baut seine eigenen Seiten ein und spielt sie dann auf. Zurück geht es jederzeit mit derselben Datei und „Classic Pi-Ager“.',
-      download: 'pi-ager.tft für {model} herunterladen',
+      about: {
+        reifeos:
+          'Die eigenen Seiten von ReifeOS mit großen Zahlen. Zurück geht es jederzeit mit „Classic Pi-Ager“.',
+        original: 'Die Seiten, die du von Pi-Ager kennst.',
+      },
       notForF:
         'Für {model} gibt es nur „Classic Pi-Ager“. Die Firmware „ReifeOS“ braucht ein Modell mit K oder T im Namen.',
-      fileHint:
-        'Nimm die pi-ager.tft von Pi-Ager für dein Modell oder seine pi-ager.zip. Sie geht unverändert aufs Display.',
+      noneFor:
+        'Für {model} bringt ReifeOS keine Firmware mit. Du kannst eine eigene Datei aufspielen.',
+      own: 'Eigene Datei aufspielen',
+      ownHint:
+        'Eine .tft-Datei für genau dieses Modell oder eine .zip mit einer .tft. Sie geht unverändert aufs Display.',
+      ownUpload: 'Datei aufspielen',
       upload: 'Aufs Display spielen',
       confirmTitle: 'Neue Firmware aufs Display spielen?',
       confirmText:
-        '„{file}“ geht aufs Display. Das dauert einige Minuten, so lange zeigt es nichts an. Die Regelung läuft weiter, du kannst die Seite verlassen.',
+        '„{name}“ geht aufs Display. Das dauert einige Minuten, so lange zeigt es nichts an. Die Regelung läuft weiter, du kannst die Seite verlassen.',
       sending: 'Überträgt … {percent} %',
       done: 'Firmware am {when} aufgespielt: {message}',
       failed: 'Firmware am {when} gescheitert: {message}',

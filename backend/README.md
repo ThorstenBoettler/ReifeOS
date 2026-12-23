@@ -573,9 +573,8 @@ es bestätigt oder vorbei ist; danach bleibt es als rote Zeile auf der Startseit
 
 Die Tests zeichnen alle Seiten auf einem nachgebildeten Display (`tests/nextion_screen.py`)
 und prüfen, dass nach jeder Änderung genau das zu sehen ist, was ein Neuzeichnen ergäbe. Die
-Umwandlung ist mit Pi-Agers Dateien für NX3224K024, K028, T024 und T028 geprüft: Die
-nachgerechneten Prüfsummen der Originale stimmen. Die Dateien selbst liegen nicht im Repo,
-sie enthalten das Programm von Nextion.
+Umwandlung prüfen sie mit einer nachgebildeten Datei und mit Pi-Agers echten für NX3224K024,
+K028, T024 und T028 (`tests/test_piager_files.py`): Die nachgerechneten Prüfsummen stimmen.
 
 ## Webcam
 
@@ -946,16 +945,23 @@ Helfer (Aktion `log.read`). Der kennt nur diese beiden Units und feste Schalter 
 neuesten, die passen, mit `truncated: true`.
 
 **Display-Firmware** braucht keinen Helfer: Der Dienst besitzt die serielle Schnittstelle
-ohnehin. `PUT /api/display/firmware` nimmt die Datei als Inhalt der Anfrage, eine `.tft` für
-das Modell des Displays oder eine `.zip` mit genau einer `.tft` wie Pi-Agers `pi-ager.zip`
-(höchstens 16 MB; Pi-Agers Dateien liegen unter `var/www/nextion/<Modell>/`). Mit
-`?look=reifeos` baut der Dienst vorher die Seiten von ReifeOS ein, ohne geht die Datei
-unverändert aufs Display. Unter `look` steht, wessen Seiten es gerade zeigt. Die
-Übertragung ist die von Pi-Ager (`whmi-wri`, 115200 Baud, 4096 Bytes je Bestätigung); die
-Seiten des Displays warten so lange, danach sucht der Dienst das Display wieder und zeigt
-die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
-`display_firmware_finished` oder `display_firmware_failed`. Mit curl:
+ohnehin. `POST /api/display/firmware?look=reifeos` („ReifeOS“) oder `?look=original`
+(„Classic Pi-Ager“) spielt die Firmware auf, die zum Modell passt, das das Display meldet.
+ReifeOS bringt dafür Pi-Agers Dateien für alle sechs Modelle mit, gepackt in
+`display_data/pi-ager/` (Herkunft, Prüfsummen und Lizenz stehen dort im
+[README](src/reifeos/display_data/pi-ager/README.md)). Was es für das Display gibt, steht
+unter `looks`, wessen Seiten es gerade zeigt, unter `look`.
+
+Eine eigene Datei geht mit `PUT /api/display/firmware`: als Inhalt der Anfrage eine `.tft`
+für das Modell des Displays oder eine `.zip` mit genau einer `.tft` wie Pi-Agers
+`pi-ager.zip`, höchstens 16 MB. Sie geht unverändert aufs Display; mit `?look=reifeos` baut
+der Dienst vorher die Seiten von ReifeOS ein, wenn es Pi-Agers Datei ist. Mit curl:
 `curl -b cookies.txt -T pi-ager.tft http://reifeos-test.local:8080/api/display/firmware`.
+
+Die Übertragung ist die von Pi-Ager (`whmi-wri`, 115200 Baud, 4096 Bytes je Bestätigung);
+die Seiten des Displays warten so lange, danach sucht der Dienst das Display wieder und
+zeigt die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
+`display_firmware_finished` oder `display_firmware_failed`.
 
 ### Webcam (Schritt 3.6)
 
@@ -1058,7 +1064,8 @@ mitschickt.
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |
-| `firmware.py` | Display-Firmware aus dem Browser annehmen und aufspielen |
+| `firmware.py` | Display-Firmware aufspielen: die passende von ReifeOS oder eine aus dem Browser |
+| `piager_files.py` | Pi-Agers Display-Firmware für jedes Modell, aus `display_data/pi-ager/` |
 | `cabinet.py` | was Display und API vom Dienst sehen und ändern dürfen: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte, Einstellungen und Kalibrierungen im laufenden Betrieb |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
 | `piager_import.py` | `reifeos import-piager`: Übernahme aus einer Kopie der Pi-Ager-Datenbank |

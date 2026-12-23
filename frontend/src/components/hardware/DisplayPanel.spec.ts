@@ -11,6 +11,7 @@ const STATE = {
   model: 'NX3224K028_011R',
   firmware: '163',
   look: 'pi_ager',
+  looks: ['reifeos', 'original'],
   running: false,
   sent: 0,
   total: 0,
@@ -18,26 +19,31 @@ const STATE = {
 }
 
 let panel: VueWrapper
-let puts: { url: string; body: unknown }[]
+let sent: { method: string; url: string; body?: unknown }[]
 
 async function open(state: Partial<Record<keyof typeof STATE, unknown>> = {}): Promise<void> {
-  puts = []
+  sent = []
   vi.stubGlobal('fetch', (input: Request | string, init?: RequestInit) => {
-    if (typeof input === 'string') puts.push({ url: input, body: init?.body })
+    if (typeof input === 'string') {
+      sent.push({ method: init?.method ?? 'GET', url: input, body: init?.body })
+    } else if (input.method !== 'GET') {
+      const { pathname, search } = new URL(input.url)
+      sent.push({ method: input.method, url: pathname + search })
+    }
     return Promise.resolve(Response.json({ ...STATE, ...state }))
   })
   panel = mount(DisplayPanel, { attachTo: document.body, global: { plugins: [makeI18n('de')] } })
   await flushPromises()
 }
 
-async function upload(file: File): Promise<void> {
-  const input = panel.get('[data-test=display-file]')
-  Object.defineProperty(input.element, 'files', { value: [file] })
-  await input.trigger('change')
-  await panel.get('[data-test=display-upload]').trigger('click')
+/** Press the button, say yes; returns what the question says. */
+async function press(button: string): Promise<string> {
+  await panel.get(`[data-test=${button}]`).trigger('click')
   await flushPromises()
+  const question = document.querySelector('[role=alertdialog], [role=dialog]')?.textContent ?? ''
   document.querySelector<HTMLElement>('[data-test=display-confirm-confirm]')!.click()
   await flushPromises()
+  return question
 }
 
 afterEach(() => {
@@ -47,35 +53,47 @@ afterEach(() => {
 })
 
 describe('the display box', () => {
-  it("sends Pi-Ager's file with the look of ReifeOS", async () => {
+  it('puts the firmware of ReifeOS on without a file', async () => {
     await open()
     const choices = ['reifeos', 'original'].map((c) => panel.get(`[data-test=choice-${c}]`).text())
     expect(choices).toEqual(['ReifeOS', 'Classic Pi-Ager'])
     expect(panel.get('[data-test=display-look]').text()).toBe('Classic Pi-Ager')
-    expect(panel.get('[data-test=display-download]').attributes('href')).toMatch(
-      /^https:\/\/github\.com\/.*\/var\/www\/nextion\/NX3224K028\/pi-ager\.tft$/,
-    )
-    const file = new File(['tft'], 'pi-ager.tft')
-    await upload(file)
-    expect(puts).toEqual([{ url: '/api/display/firmware?look=reifeos', body: file }])
+    expect(await press('display-install')).toContain('„ReifeOS“ geht aufs Display.')
+    expect(sent).toEqual([{ method: 'POST', url: '/api/display/firmware?look=reifeos' }])
   })
 
-  it('sends a file as it is', async () => {
+  it("puts Pi-Ager's firmware back on", async () => {
     await open({ look: 'reifeos' })
     expect(panel.get('[data-test=display-look]').text()).toBe('ReifeOS')
     await panel.get('[data-test=choice-original]').trigger('click')
-    expect(panel.find('[data-test=display-download]').exists()).toBe(false)
-    expect(panel.get('[data-test=display-hint]').text()).toContain('pi-ager.zip')
-    await upload(new File(['tft'], 'pi-ager.tft'))
-    expect(puts.map((put) => put.url)).toEqual(['/api/display/firmware?look=original'])
+    expect(await press('display-install')).toContain('„Classic Pi-Ager“ geht aufs Display.')
+    expect(sent).toEqual([{ method: 'POST', url: '/api/display/firmware?look=original' }])
   })
 
-  it('says for which models the look is not available', async () => {
-    await open({ model: 'NX3224F028_011' })
+  it('sends a file of your own as it is', async () => {
+    await open()
+    const file = new File(['tft'], 'eigene.tft')
+    const input = panel.get('[data-test=display-file]')
+    Object.defineProperty(input.element, 'files', { value: [file] })
+    await input.trigger('change')
+    expect(await press('display-upload')).toContain('„eigene.tft“ geht aufs Display.')
+    expect(sent).toEqual([{ method: 'PUT', url: '/api/display/firmware', body: file }])
+  })
+
+  it('offers what there is for the model', async () => {
+    await open({ model: 'NX3224F028_011', looks: ['original'] })
     expect(panel.get('[data-test=display-hint]').text()).toContain(
       'Für NX3224F028 gibt es nur „Classic Pi-Ager“',
     )
-    expect(panel.find('[data-test=display-download]').exists()).toBe(false)
+    expect(panel.find('[data-test=choice-reifeos]').exists()).toBe(false)
+    await press('display-install')
+    expect(sent.map((request) => request.url)).toEqual(['/api/display/firmware?look=original'])
+    panel.unmount()
+
+    await open({ model: 'NX4832K035_011R', looks: [] })
+    expect(panel.get('[data-test=display-hint]').text()).toContain('Für NX4832K035 bringt ReifeOS')
+    expect(panel.find('[data-test=display-install]').exists()).toBe(false)
+    expect(panel.find('[data-test=display-file]').exists()).toBe(true)
   })
 
   it('asks for a new upload after an update with other pictures', async () => {

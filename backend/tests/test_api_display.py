@@ -17,6 +17,7 @@ from reifeos.db import Database
 from reifeos.display_firmware import Look, convert
 from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware.nextion import DisplayInfo, UploadFailedError
+from reifeos.piager_files import unpack
 from tft import pi_ager_tft
 
 TFT = bytes(range(256)) * 40
@@ -90,6 +91,7 @@ async def test_send_firmware(api: CabinetApi, screen: FakeDisplay, work: Path) -
         "model": "NX3224T024_011R",
         "firmware": "163",
         "look": "pi_ager",
+        "looks": ["reifeos", "original"],
         "running": False,
         "sent": 0,
         "total": 0,
@@ -102,9 +104,12 @@ async def test_send_firmware(api: CabinetApi, screen: FakeDisplay, work: Path) -
     await asyncio.sleep(0.05)
     state = (await api.client.get("/api/display/firmware")).json()
     assert (state["sent"], state["total"]) == (len(TFT) // 2, len(TFT))
-    response = await api.client.put("/api/display/firmware", content=TFT)
-    assert response.status_code == 409
-    assert response.json() == {"detail": "Es wird schon Firmware aufgespielt."}
+    for again in (
+        await api.client.put("/api/display/firmware", content=TFT),
+        await api.client.post("/api/display/firmware?look=reifeos"),
+    ):
+        assert again.status_code == 409
+        assert again.json() == {"detail": "Es wird schon Firmware aufgespielt."}
 
     screen.release.set()
     await finished(api)
@@ -120,6 +125,43 @@ async def test_send_firmware(api: CabinetApi, screen: FakeDisplay, work: Path) -
         "Display-Firmware wird aufgespielt (0,0 MB)."
     ]
     assert len(await api.events("display_firmware_finished")) == 1
+    assert leftovers(work) == []
+
+
+@pytest.mark.parametrize("look", ["reifeos", "original"])
+async def test_without_a_file(
+    api: CabinetApi, screen: FakeDisplay, work: Path, tmp_path: Path, look: str
+) -> None:
+    """ReifeOS brings the firmware for the display along."""
+    expected = tmp_path / "pi-ager.tft"
+    unpack("NX3224T024", expected)
+    if look == "reifeos":
+        convert(expected, tmp_path / "reifeos.tft")
+        expected = tmp_path / "reifeos.tft"
+    screen.release.set()
+    response = await api.client.post(f"/api/display/firmware?look={look}")
+    assert response.status_code == 202, response.text
+    assert response.json()["total"] == expected.stat().st_size
+    await finished(api)
+    assert screen.received == [expected.read_bytes()]
+    assert leftovers(work) == []
+
+
+@pytest.mark.parametrize(
+    ("model", "looks"), [("NX3224F028_011", ["original"]), ("NX4832K035_011R", []), (None, [])]
+)
+async def test_what_other_models_can_have(
+    api: CabinetApi, screen: FakeDisplay, work: Path, model: str | None, looks: list[str]
+) -> None:
+    screen.info = DisplayInfo(9600, model=model) if model is not None else None
+    state = (await api.client.get("/api/display/firmware")).json()
+    assert state["looks"] == looks
+    response = await api.client.post("/api/display/firmware?look=reifeos")
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Diese Firmware gibt es für das Modell dieses Displays nicht."
+    }
+    assert screen.received == []
     assert leftovers(work) == []
 
 

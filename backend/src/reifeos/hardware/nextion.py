@@ -206,6 +206,11 @@ class DisplayInfo:
     serial_number: str = ""
     flash_size: str = ""
 
+    @property
+    def model_name(self) -> str:
+        """``NX3224T024`` from ``NX3224T024_011R``, the name Pi-Ager uses."""
+        return self.model.partition("_")[0]
+
     @classmethod
     def from_reply(cls, baudrate: int, reply: bytes) -> "DisplayInfo":
         """From the answer to ``connect``: ``comok 1,30614-0,NX3224T024_011R,163,...``."""
