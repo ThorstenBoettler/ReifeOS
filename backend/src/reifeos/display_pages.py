@@ -73,7 +73,10 @@ SAVED_S: Final = 2.5
 """How long it shows that something was saved."""
 ROWS: Final = 5
 """So many values fit on one screen."""
-BRIGHTNESS_STEPS: Final = (100, 75, 50, 25)
+BRIGHT: Final = 100
+"""Percent, and the only level there is besides dark: with the backlight dimmed, the
+NX3224K028 in the cabinet reports no touches any more but for its right edge, so that nobody
+could make it bright again (23.12.2026)."""
 DARK_STEPS: Final = (60, 300, 900, 0)
 SEGMENTS_MAX: Final = 50
 """Programs with more days show their progress as one bar, not one piece per day."""
@@ -267,7 +270,7 @@ class ReifePages:
 
     async def show_offline(self) -> None:
         """The service stops: say so, and stay bright."""
-        await self._command(f"dim={self.options.brightness}")
+        await self._command(f"dim={BRIGHT}")
         await self.canvas.clear_all("bg")
         await self.canvas.text("strong", "ReifeOS ist beendet", 20, 92, 280, "center")
         await self.canvas.text("text", "Alle Geräte im Schrank sind aus.", 20, 118, 280, "center")
@@ -302,7 +305,7 @@ class ReifePages:
         await self._command(f"page {CANVAS_PAGE}")
         await self._command("tm0.en=0")  # it would load the page again every second
         await self._command("sendxy=1")
-        await self._command(f"dim={0 if self.dark else self.options.brightness}")
+        await self._command(f"dim={0 if self.dark else BRIGHT}")
         await self.canvas.clear_all("bg")
         self._layout = None
         self._open = True
@@ -326,7 +329,7 @@ class ReifePages:
         self._touched_at = self._now()
         if self.dark:
             self.dark = False
-            await self._command(f"dim={self.options.brightness}")
+            await self._command(f"dim={BRIGHT}")
 
     async def _look_for_problem(self) -> None:
         problem = self.cabinet.display_values().problem
@@ -487,18 +490,10 @@ class ReifePages:
             self._sure_until = None
             await self.cabinet.set_running(False)
 
-    async def _next_brightness(self) -> None:
-        brightness = next_step(BRIGHTNESS_STEPS, self.options.brightness)
-        await self._use(replace(self.options, brightness=brightness))
-
     async def _next_dark(self) -> None:
         dark = next_step(DARK_STEPS, self.options.dark_after_s)
-        await self._use(replace(self.options, dark_after_s=dark))
-
-    async def _use(self, options: DisplayOptions) -> None:
-        self.options = options
-        await self._command(f"dim={options.brightness}")
-        await self.cabinet.save_display_options(options)
+        self.options = replace(self.options, dark_after_s=dark)
+        await self.cabinet.save_display_options(self.options)
 
     # --- drawing ------------------------------------------------------------------------
 
@@ -730,14 +725,11 @@ class ReifePages:
         await c.text("text", "Version", left, 106, 156)
         await c.text("strong", f"ReifeOS {self.version}", left, 126, 156)
 
-        brightness, dark = self.options.brightness, self.options.dark_after_s
-        await c.sprite("half", 8, 150)
-        await c.text("text", f"Helligkeit {brightness} %", 14, 162, 136, "center")
-        self._areas.append(Area(4, 148, 154, 48, self._next_brightness))
-        await c.sprite("half", 164, 150)
+        dark = self.options.dark_after_s
+        await c.sprite("field", 8, 156)
         text = f"Dunkel nach {round(dark / 60)} min" if dark else "Immer an"
-        await c.text("text", text, 170, 162, 136, "center")
-        self._areas.append(Area(162, 148, 154, 48, self._next_dark))
+        await c.text("text", text, 14, 162, 292, "center")
+        self._areas.append(Area(4, 148, 312, 48, self._next_dark))
         if web:
             await self._draw_code(f"http://{web}")
 

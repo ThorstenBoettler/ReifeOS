@@ -164,13 +164,14 @@ async def test_display_shows_what_needs_attention(db: Database) -> None:
 
 async def test_display_options_are_stored(db: Database) -> None:
     cabinet = make_cabinet(db)
-    assert await cabinet.display_options() == DisplayOptions(100, 60)
-    await cabinet.save_display_options(DisplayOptions(50, 0))
-    assert await cabinet.display_options() == DisplayOptions(50, 0)
+    assert await cabinet.display_options() == DisplayOptions(60)
+    await cabinet.save_display_options(DisplayOptions(0))
+    assert await cabinet.display_options() == DisplayOptions(0)
     for stored, expected in (
-        ({"brightness": 0, "dark_after_s": -5}, DisplayOptions(10, 0)),
-        ({"brightness": 500, "dark_after_s": "bald"}, DisplayOptions(100, 60)),
-        ({"brightness": True}, DisplayOptions()),
+        ({"dark_after_s": -5}, DisplayOptions(0)),
+        ({"dark_after_s": "bald"}, DisplayOptions(60)),
+        ({"dark_after_s": True}, DisplayOptions(60)),
+        ({"brightness": 75, "dark_after_s": 300}, DisplayOptions(300)),
         ("hell", DisplayOptions()),
     ):
         await db.write(lambda conn, value=stored: settings.save(conn, {"display": value}))  # type: ignore[misc]
