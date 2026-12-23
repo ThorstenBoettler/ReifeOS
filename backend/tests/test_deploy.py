@@ -59,3 +59,20 @@ def test_the_watchdog_restarts_a_hanging_pi() -> None:
     assert _seconds(manager["RebootWatchdogSec"]) > runtime
     install = (DEPLOY / "install.sh").read_text("utf-8")
     assert "/etc/systemd/system.conf.d/90-reifeos-watchdog.conf" in install
+
+
+def test_the_portal_points_to_the_hotspot_and_the_service() -> None:
+    """In the hotspot every name is the Pi, and port 80 is the service (step 5.1)."""
+    from reifeos.config import ApiSettings
+    from reifeos.helper.network import HOTSPOT_ADDRESS
+
+    dnsmasq = (DEPLOY / "reifeos-portal-dnsmasq.conf").read_text("utf-8")
+    assert f"address=/#/{HOTSPOT_ADDRESS}\n" in dnsmasq
+    rule = (DEPLOY / "reifeos-portal.nft").read_text("utf-8")
+    port = ApiSettings().port
+    assert f"ip daddr {HOTSPOT_ADDRESS} tcp dport 80 redirect to :{port}\n" in rule
+    assert f"port = {port}\n" in (DEPLOY / "reifeos.toml").read_text("utf-8")
+    unit = _systemd_file("reifeos-portal.service")
+    assert unit["Service"]["ExecStart"] == "/usr/sbin/nft -f /etc/reifeos/portal.nft"
+    install = (DEPLOY / "install.sh").read_text("utf-8")
+    assert '"$CONFIG_DIR/portal.nft"' in install

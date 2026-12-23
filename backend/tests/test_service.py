@@ -6,12 +6,16 @@ import os
 import signal
 import socket
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 from fakeservers import FakeBroker
+from helpertest import DEVICES as HELPER_DEVICES
+from helpertest import STATUS as HELPER_STATUS
+from helpertest import running_helper
 from reifeos import timelapse
 from reifeos.config import CoreSettings, HardwareSettings, Settings, SimulatorSettings
 from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings, operation
@@ -571,3 +575,41 @@ async def test_unreadable_access_data_do_not_stop_the_service(tmp_path: Path) ->
     assert event.severity == "warning"
     assert "kein gültiges JSON" in event.message
     assert event.message.endswith("keine Benachrichtigungen.")
+
+
+async def test_the_service_watches_the_network_through_the_helper(
+    tmp_path: Path, socket_dir: Path, notify_socket: socket.socket
+) -> None:
+    """Without network the Pi opens its hotspot (step 5.1); the service asks the helper."""
+    (tmp_path / "helper").mkdir()
+    with running_helper(socket_dir, tmp_path / "helper") as system:
+        asked = threading.Event()
+        system.fake.on(*HELPER_STATUS, stdout=HELPER_DEVICES, effect=lambda command: asked.set())
+        stop = asyncio.Event()
+        service = asyncio.create_task(
+            run(Settings(data_dir=tmp_path / "data"), stop, helper=system.client)
+        )
+        assert (await receive(notify_socket)).startswith("READY=1")
+        assert await asyncio.to_thread(asked.wait, 5)
+        stop.set()
+        await asyncio.wait_for(service, timeout=10)
+
+
+async def test_the_hotspot_watch_can_be_switched_off(
+    tmp_path: Path,
+    socket_dir: Path,
+    notify_socket: socket.socket,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("REIFEOS_NETWORK__AUTO_HOTSPOT", "false")
+    (tmp_path / "helper").mkdir()
+    with running_helper(socket_dir, tmp_path / "helper") as system:
+        stop = asyncio.Event()
+        service = asyncio.create_task(
+            run(Settings(data_dir=tmp_path / "data"), stop, helper=system.client)
+        )
+        assert (await receive(notify_socket)).startswith("READY=1")
+        await asyncio.sleep(0.5)
+        assert not system.fake.ran(*HELPER_STATUS)
+        stop.set()
+        await asyncio.wait_for(service, timeout=10)

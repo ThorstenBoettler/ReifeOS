@@ -2466,3 +2466,60 @@ Karte des Test-Pi geht auch, seine bisherige Einrichtung ist danach weg.
    15 s. Bitte `MemoryCurrent` und die Zeile `Mem:` von `free -m` mitschicken.
 10. `sudo reboot`, danach wieder `http://reifeos-image.local:8080`. Erwartet: Anmeldung mit
     dem Passwort von eben, `journalctl --list-boots` zeigt zwei Starts.
+
+## Version 0.7.0: Einrichtungs-Hotspot und Assistent (5.1, Teil 2)
+
+Wieder am Test-Pi mit einer freien Karte, der Schrank bleibt unberührt. Das Image baut GitHub
+für diesen PR von selbst (*Actions → Image*, Lauf mit dem Namen des PR).
+
+**Ohne WLAN beschreiben**
+
+1. Image holen und `python3 imager-manifest.py` wie in Teil 1 (oben, Schritte 1 bis 3).
+2. Im Imager wie in Teil 1, aber **ohne WLAN**: Hostname `reifeos-image`, Benutzer `pi`,
+   Zeitzone, SSH mit deinem Schlüssel. Der Test-Pi bekommt auch kein Netzwerkkabel.
+
+**Einrichtungs-Hotspot**
+
+3. Einschalten und warten. Erwartet: Nach dem ersten Start (3 bis 5 Minuten) und weiteren
+   90 Sekunden zeigt das Handy das WLAN „ReifeOS-Einrichtung“ ohne Schloss.
+4. Mit dem Handy einwählen. Erwartet: Das Handy öffnet ReifeOS von selbst (iPhone: ein Fenster
+   „Anmelden“, Android: die Meldung „Im WLAN anmelden“ antippen). Kommt nichts, im Browser
+   `http://10.42.0.1` öffnen, das muss ohne `:8080` gehen.
+5. Passwort festlegen. Erwartet: der Assistent, „Schritt 1 von 3, Notfall-Hotspot“.
+6. Notfall-Hotspot einrichten, zum Beispiel Name `Reifeschrank-Notfall` und ein Passwort.
+   Erwartet: „Schritt 2 von 3, WLAN“ mit den WLANs aus der Umgebung, das stärkste oben.
+7. Dein WLAN antippen, Passwort eingeben, *Verbinden*. Erwartet: „Fast fertig“ mit der Adresse
+   `http://reifeos-image.local:8080`. Das Handy verliert den Hotspot, das ist richtig.
+8. Handy zurück in dein WLAN, die Adresse öffnen. Erwartet: Anmeldung mit dem Passwort von
+   eben, danach die Übersicht. Unter *Ereignisse* steht „Kein Netz: Einrichtungs-Hotspot …
+   gestartet“.
+
+Gern auch einmal in Schritt 7 ein falsches WLAN-Passwort eingeben. Erwartet: Nach etwa einer
+Minute ist „ReifeOS-Einrichtung“ wieder da, nach dem Einwählen (und eventuell der Anmeldung)
+wieder der Assistent.
+
+**Notfall-Hotspot**
+
+9. Per SSH das WLAN wegnehmen, als wäre der Router aus (die Verbindung bricht dabei ab):
+
+   ```sh
+   ssh pi@reifeos-image.local
+   sudo nmcli connection modify reifeos-wlan connection.autoconnect no
+   sudo nmcli connection down reifeos-wlan
+   ```
+
+10. 10 Minuten warten. Erwartet: Das Handy zeigt „Reifeschrank-Notfall“ mit Schloss, der offene
+    Hotspot kommt nicht. Einwählen mit dem Passwort aus Schritt 6, `http://10.42.0.1`.
+    Erwartet: die Anmeldung von ReifeOS (kein Assistent mehr).
+11. Handy aus dem Hotspot nehmen und 5 Minuten warten. Erwartet: Der Pi versucht sein WLAN
+    wieder und ist ohne Neustart zurück unter `http://reifeos-image.local:8080`. Dann per SSH
+    aufräumen und den Speicher ansehen:
+
+    ```sh
+    sudo nmcli connection modify reifeos-wlan connection.autoconnect yes
+    systemctl is-active reifeos-portal
+    journalctl -u reifeos --since -30min | grep -i hotspot
+    systemctl show -p MemoryCurrent reifeos
+    ```
+
+    Erwartet: `active` und die Hotspot-Zeilen. Bitte `MemoryCurrent` mitschicken.

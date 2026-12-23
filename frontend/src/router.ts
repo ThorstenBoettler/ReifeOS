@@ -13,6 +13,7 @@ import {
 
 import ControlBar from '@/components/overview/ControlBar.vue'
 import { PAGES, type Page, type PageName } from '@/navigation'
+import { setupPending } from '@/setup'
 import { useAuthStore, type Role } from '@/stores/auth'
 import OverviewView from '@/views/OverviewView.vue'
 
@@ -20,6 +21,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Reachable without login. */
     public?: boolean
+    /** Shown without the bars and the menu, like the login. */
+    plain?: boolean
     /** Key of the page's title in the translations. */
     title?: string
     /** The lowest role that may open it; without one everyone who is logged in. */
@@ -91,6 +94,12 @@ export function makeRouter(
         meta: { title: 'pages.account.title' },
       },
       {
+        path: '/setup',
+        name: 'setup',
+        component: () => import('@/views/SetupView.vue'),
+        meta: { title: 'setup.title', role: 'admin', plain: true },
+      },
+      {
         path: '/changelog',
         name: 'changelog',
         component: () => import('@/views/ChangelogView.vue'),
@@ -115,6 +124,9 @@ export function makeRouter(
     if (to.name === 'login') return auth.loggedIn ? safeNext(to.query.next) : true
     // a page of another role, e.g. from a bookmark
     if (auth.loggedIn && to.meta.role && !auth.may(to.meta.role)) return { path: '/' }
+    // back on the hotspot of the first start, e.g. after a WLAN that did not come
+    if (from === START_LOCATION && auth.loggedIn && to.name !== 'setup' && (await setupPending()))
+      return { name: 'setup' }
     if (to.meta.public || auth.loggedIn) return true
     return { name: 'login', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   })

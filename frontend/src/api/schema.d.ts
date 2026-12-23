@@ -958,7 +958,7 @@ export interface paths {
         put?: never;
         /**
          * Hotspot einschalten
-         * @description Der Pi verlässt dafür sein WLAN und ist unter 10.42.0.1 im Hotspot zu erreichen. Nach einem Neustart ist wieder das normale WLAN da. Antwortet sofort mit 202, umgeschaltet wird eine Sekunde später. Kommt das neue Netz nicht binnen 45 s, kommt das vorige zurück; das Ergebnis steht dann unter `last_change` in `GET /api/system/network`.
+         * @description Der Pi verlässt dafür sein WLAN und ist unter 10.42.0.1 im Hotspot zu erreichen. Nach einem Neustart ist wieder das normale WLAN da, ebenso, wenn 5 Minuten niemand im Hotspot ist und der Pi ein WLAN kennt. Antwortet sofort mit 202, umgeschaltet wird eine Sekunde später. Kommt das neue Netz nicht binnen 45 s, kommt das vorige zurück; das Ergebnis steht dann unter `last_change` in `GET /api/system/network`.
          */
         post: operations["start_hotspot_api_system_network_hotspot_start_post"];
         delete?: never;
@@ -998,7 +998,7 @@ export interface paths {
         put?: never;
         /**
          * Nach WLANs suchen
-         * @description Dauert einige Sekunden. Geht nicht, während der Hotspot läuft (409).
+         * @description Dauert einige Sekunden. Während der Hotspot läuft, kann der Pi nicht suchen: Dann kommt die letzte Suche von vorher, ohne eine gibt es 409.
          */
         post: operations["scan_api_system_network_scan_post"];
         delete?: never;
@@ -1840,8 +1840,18 @@ export interface components {
             active: boolean;
             /** Address */
             address: string;
+            /**
+             * Clients
+             * @default 0
+             */
+            clients: number | null;
             /** Configured */
             configured: boolean;
+            /**
+             * Open
+             * @default false
+             */
+            open: boolean;
             /** Ssid */
             ssid: string | null;
         };
@@ -2667,6 +2677,8 @@ export interface components {
         SystemInfo: {
             /** Hardware */
             hardware: string;
+            /** Hostname */
+            hostname: string;
             /** Started At */
             started_at: number;
             /** Version */

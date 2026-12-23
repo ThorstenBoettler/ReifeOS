@@ -2,6 +2,7 @@
 """What the service is, its parts, and the Pi's clock, restart and power off (3.5, 4.6)."""
 
 import asyncio
+import socket
 import time
 import zoneinfo
 from typing import Annotated, Any, Literal
@@ -30,6 +31,8 @@ class SystemInfo(BaseModel):
     """``simulator`` or ``raspberry_pi``."""
     started_at: int
     """When the service started, unix seconds."""
+    hostname: str
+    """The Pi's name in the network, e.g. ``reifeos`` (then ``reifeos.local``)."""
 
 
 @router.get(
@@ -38,7 +41,12 @@ class SystemInfo(BaseModel):
     responses={401: {"description": NOT_LOGGED_IN}},
 )
 async def get_system(ctx: Context) -> SystemInfo:
-    return SystemInfo(version=ctx.version, hardware=ctx.hardware, started_at=ctx.started_at)
+    return SystemInfo(
+        version=ctx.version,
+        hardware=ctx.hardware,
+        started_at=ctx.started_at,
+        hostname=socket.gethostname(),
+    )
 
 
 class SensorType(BaseModel):

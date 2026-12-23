@@ -3,6 +3,25 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.7.0 (23.12.2026)
+
+### Neu
+
+- Ohne Netz öffnet ReifeOS einen Hotspot. Beim ersten Start (noch kein Passwort) heißt er
+  „ReifeOS-Einrichtung“ und hat kein Passwort. Er kommt, wenn der Pi 90 Sekunden lang kein
+  Netz findet, zum Beispiel weil auf der SD-Karte noch kein WLAN steht.
+- Wer sich mit dem Handy in diesen Hotspot einwählt, landet von selbst bei ReifeOS, wie in einem
+  Hotel-WLAN. Dort legst du das Passwort fest, dann führt ein Assistent durch Notfall-Hotspot und
+  WLAN und nennt am Ende die Adresse, unter der ReifeOS im WLAN zu finden ist.
+- Ist ein Passwort gesetzt, kommt der offene Hotspot nicht wieder. Dann öffnet ReifeOS nach
+  10 Minuten ohne Netz den Notfall-Hotspot, den du im Assistenten oder unter „System“ einrichtest
+  (mit Passwort). Ohne eingerichteten Notfall-Hotspot wartet der Pi einfach auf sein WLAN.
+- Ist 5 Minuten lang niemand im Hotspot und kennt der Pi ein WLAN, versucht er es wieder. So kommt
+  er von selbst zurück, wenn nach einem Stromausfall der Router länger braucht als der Pi.
+- Im Hotspot führt jetzt auch http://10.42.0.1 (ohne :8080) zu ReifeOS.
+- Abschalten lässt sich das alles in `/etc/reifeos/reifeos.toml` mit `[network]`
+  `auto_hotspot = false`.
+
 ## 0.6.1 (23.12.2026)
 
 ### Behoben

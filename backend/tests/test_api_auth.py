@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Step 3.1: every endpoint needs a login, and the login itself."""
 
+import socket
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from functools import partial
@@ -194,7 +195,12 @@ async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
         "user": {"id": 1, "name": "admin", "role": "admin"},
     }
     system = await api.client.get("/api/system")
-    assert system.json() == {"version": "1.2.3", "hardware": "simulator", "started_at": START - 60}
+    assert system.json() == {
+        "version": "1.2.3",
+        "hardware": "simulator",
+        "started_at": START - 60,
+        "hostname": socket.gethostname(),
+    }
 
     stored = await api.password_hash()
     assert stored is not None

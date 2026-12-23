@@ -11,9 +11,11 @@ from fakesystem import FakeSystem
 from reifeos.helper.network import (
     CLIENT_PROFILE,
     HOTSPOT_PROFILE,
+    SETUP_PROFILE,
     Network,
     client_keyfile,
     hotspot_keyfile,
+    setup_keyfile,
     split_terse,
     unescape,
 )
@@ -23,6 +25,11 @@ DEVICES = (
     "wlan0:wifi:connected:preconfigured\neth0:ethernet:unavailable:\nlo:loopback:connected:lo\n"
 )
 HOTSPOT_DEVICES = "wlan0:wifi:connected:reifeos-hotspot\neth0:ethernet:connected:Wired\n"
+SETUP_DEVICES = "wlan0:wifi:connected:reifeos-setup\neth0:ethernet:unavailable:\n"
+OFFLINE_DEVICES = "wlan0:wifi:disconnected:\neth0:ethernet:unavailable:\n"
+STATIONS = (
+    "Station 3a:01:02:03:04:05 (on wlan0)\n\tinactive time:\t40 ms\nStation 4e:aa (on wlan0)\n"
+)
 PROFILES = (
     "preconfigured:u-pre:802-11-wireless:yes:0:wlan0\n"
     "reifeos-hotspot:u-hot:802-11-wireless:no:0:\n"
@@ -72,6 +79,7 @@ def network(fake: FakeSystem, tmp_path: Path) -> Network:
         fake,
         connections_dir=tmp_path / "nm",
         result_file=tmp_path / "run" / "change.json",
+        scan_file=tmp_path / "run" / "scan.json",
         country_codes=codes,
         clock=lambda: NOW,
         sleep=lambda seconds: None,
@@ -120,6 +128,8 @@ def test_status(network: Network) -> None:
         "active": False,
         "ssid": "ReifeOS",
         "address": "10.42.0.1",
+        "open": False,
+        "clients": 0,
     }
     assert status["ethernet"] == [{"device": "eth0", "state": "unavailable", "addresses": []}]
     assert status["saved"] == [
@@ -146,8 +156,11 @@ def test_status(network: Network) -> None:
 def test_status_while_the_hotspot_runs(network: Network, fake: FakeSystem) -> None:
     fake.on(*STATUS, stdout=HOTSPOT_DEVICES)
     fake.on(*LIST, "connection", "show", stdout=PROFILES.replace("no:0:\n", "no:0:wlan0\n", 1))
+    fake.on("iw", "dev", "wlan0", "station", "dump", stdout="")
     status = network.status({}, []).result
     assert status["hotspot"]["active"] is True
+    assert status["hotspot"]["open"] is False
+    assert status["hotspot"]["clients"] == 0
     assert status["wifi"]["connection"] == ""
     assert status["wifi"]["ssid"] == ""  # not asked: the Pi is the access point
     assert not fake.ran("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL")
@@ -392,3 +405,190 @@ def test_without_networkmanager(network: Network, fake: FakeSystem) -> None:
     fake.on("nmcli", missing=True)
     with pytest.raises(HelperError, match="NetworkManager installiert"):
         network.status({}, [])
+
+
+def test_setup_profile_is_an_open_hotspot() -> None:
+    text = setup_keyfile("u-1")
+    assert "id=reifeos-setup\n" in text
+    assert "mode=ap\n" in text
+    assert "autoconnect=false\n" in text
+    assert "method=shared\n" in text
+    assert "wifi-security" not in text and "psk" not in text
+    ssid = "".join(f"{byte};" for byte in b"ReifeOS-Einrichtung")
+    assert f"ssid={ssid}\n" in text
+
+
+def test_status_with_the_setup_hotspot(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=SETUP_DEVICES)
+    fake.on("iw", "dev", "wlan0", "station", "dump", stdout=STATIONS)
+    hotspot = network.status({}, []).result["hotspot"]
+    assert hotspot["active"] is True
+    assert hotspot["open"] is True
+    assert hotspot["clients"] == 2
+    assert hotspot["ssid"] == "ReifeOS"  # the one set up for later stays as it is
+
+
+def test_status_counts_no_clients_without_hotspot(network: Network, fake: FakeSystem) -> None:
+    hotspot = network.status({}, []).result["hotspot"]
+    assert hotspot == hotspot | {"active": False, "open": False, "clients": 0}
+    assert not fake.ran("iw")
+
+
+def test_clients_unknown_without_iw(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=HOTSPOT_DEVICES)
+    fake.on("iw", missing=True)
+    assert network.status({}, []).result["hotspot"]["clients"] is None
+
+
+def test_in_the_hotspot_the_last_search_stands_in(network: Network, fake: FakeSystem) -> None:
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout="*:Home:70:6:WPA2\n :Nachbar:40:1:WPA2\n")
+    before = network.scan({}, []).result
+    assert before[0] == {"ssid": "Home", "signal": 70, "channel": 6, "security": "WPA2",
+                         "in_use": True}  # fmt: skip
+    fake.on(*STATUS, stdout=SETUP_DEVICES)
+    fake.on(*WIFI_LIST, "--rescan", "yes", returncode=1, stderr="Error: not allowed in AP mode")
+    during = network.scan({}, []).result
+    assert [n["ssid"] for n in during] == ["Home", "Nachbar"]
+    assert not any(n["in_use"] for n in during)  # the Pi is not in any of them now
+
+
+def test_fallback_opens_the_setup_hotspot(
+    network: Network, fake: FakeSystem, tmp_path: Path
+) -> None:
+    fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+    fake.on("raspi-config", "nonint", "get_wifi_country", stdout="")
+    fake.on("iw", "reg", "get", stdout="global\ncountry 00: DFS-UNSET\n")
+    fake.on("raspi-config", "nonint", "do_wifi_country", "DE")
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout=" :Home:70:6:WPA2\n")
+    fake.on("nmcli", "--wait", "45", "connection", "up", "id", SETUP_PROFILE)
+
+    outcome = network.fallback_hotspot({"open": True}, [])
+
+    assert outcome.result == {"switching": True, "address": "10.42.0.1",
+                              "ssid": "ReifeOS-Einrichtung"}  # fmt: skip
+    assert fake.ran("raspi-config", "nonint", "do_wifi_country", "DE")  # switches WLAN on
+    path = tmp_path / "nm" / "reifeos-setup.nmconnection"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert path.read_text(encoding="utf-8") == setup_keyfile("uuid-new")
+    assert not fake.ran("nmcli", "--wait")  # switched only after the answer
+    assert outcome.after is not None
+    outcome.after()
+    assert fake.ran("nmcli", "--wait", "45", "connection", "up", "id", SETUP_PROFILE)
+    change = network.last_change()
+    assert change is not None
+    assert change["ok"] is True
+    # the search from before the switch is what the hotspot can show
+    fake.on(*STATUS, stdout=SETUP_DEVICES)
+    assert [n["ssid"] for n in network.scan({}, []).result] == ["Home"]
+
+
+def test_fallback_keeps_a_country_that_is_set(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout="")
+    network.fallback_hotspot({"open": True}, [])
+    assert not fake.ran("raspi-config", "nonint", "do_wifi_country")
+
+
+def test_emergency_hotspot_needs_one_set_up(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+    fake.on(*LIST, "connection", "show", stdout="preconfigured:u-pre:802-11-wireless:yes:0:\n")
+    with pytest.raises(HelperError, match="nicht eingerichtet") as error:
+        network.fallback_hotspot({"open": False}, [])
+    assert error.value.kind is Kind.CONFLICT
+
+
+def test_emergency_hotspot_is_the_one_set_up(
+    network: Network, fake: FakeSystem, tmp_path: Path
+) -> None:
+    fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout="")
+    fake.on("nmcli", "--wait", "45", "connection", "up", "id", HOTSPOT_PROFILE)
+    outcome = network.fallback_hotspot({}, [])
+    assert outcome.result["ssid"] == "ReifeOS"
+    assert not (tmp_path / "nm" / "reifeos-setup.nmconnection").exists()
+    assert outcome.after is not None
+    outcome.after()
+    assert fake.ran("nmcli", "--wait", "45", "connection", "up", "id", HOTSPOT_PROFILE)
+
+
+def test_no_fallback_while_a_hotspot_runs(network: Network, fake: FakeSystem) -> None:
+    for devices in (HOTSPOT_DEVICES, SETUP_DEVICES):
+        fake.on(*STATUS, stdout=devices)
+        outcome = network.fallback_hotspot({"open": True}, [])
+        assert outcome.result == {"switching": False, "address": "10.42.0.1"}
+        assert outcome.after is None
+
+
+def test_fallback_checks_its_argument(network: Network) -> None:
+    with pytest.raises(InvalidRequestError):
+        network.fallback_hotspot({"open": "ja"}, [])
+
+
+def test_stop_also_ends_the_setup_hotspot(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=SETUP_DEVICES)
+    fake.on("nmcli", "connection", "down", "id", SETUP_PROFILE)
+    stop = network.stop_hotspot({}, [])
+    assert stop.result == {"switching": True}
+    assert stop.after is not None
+    stop.after()
+    assert fake.ran("nmcli", "connection", "down", "id", SETUP_PROFILE)
+
+
+def test_retry_leaves_the_hotspot_for_a_known_wlan_in_reach(
+    network: Network, fake: FakeSystem
+) -> None:
+    fake.on(*STATUS, stdout=HOTSPOT_DEVICES)
+    outcome = network.retry_wifi({}, [])
+    assert outcome.result == {"switching": True}
+    assert not fake.ran("nmcli", "connection", "down")  # only after the answer
+
+    def down(command: list[str]) -> None:
+        fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+
+    fake.on("nmcli", "connection", "down", "id", HOTSPOT_PROFILE, effect=down)
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout=" :Alt:60:1:WPA2\n :Fremd:90:6:WPA2\n")
+    fake.on("nmcli", "--wait", "45", "connection", "up", "uuid", "u-alt")
+    assert outcome.after is not None
+    outcome.after()
+    assert fake.ran("nmcli", "connection", "down", "id", HOTSPOT_PROFILE)
+    assert fake.ran("nmcli", "--wait", "45", "connection", "up", "uuid", "u-alt")
+    assert not fake.ran(
+        "nmcli", "--wait", "45", "connection", "up", "uuid", "u-pre"
+    )  # not in reach
+    change = network.last_change()
+    assert change is not None
+    assert change["ok"] is True
+    assert change["message"] == "Verbunden mit „Alt“."
+
+
+def test_retry_tries_the_known_wlans_by_priority(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+    fake.on(
+        *LIST, "connection", "show",
+        stdout="preconfigured:u-pre:802-11-wireless:yes:0:\nAlt:u-alt:802-11-wireless:yes:5:\n",
+    )  # fmt: skip
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout=" :Alt:60:1:WPA2\n :Home\\:Net:50:6:WPA2\n")
+    fake.on("nmcli", "--wait", "45", "connection", "up", "uuid", "u-alt", returncode=4,
+            stderr="Error: Secrets were required")  # fmt: skip
+    fake.on("nmcli", "--wait", "45", "connection", "up", "uuid", "u-pre")
+    outcome = network.retry_wifi({}, [])
+    assert outcome.after is not None
+    outcome.after()
+    ups = [c[-3] for c in fake.ran("nmcli", "--wait", "45", "connection", "up", "uuid")]
+    assert ups == ["u-alt", "u-pre"]
+    assert not fake.ran("nmcli", "connection", "down")  # there was no hotspot
+    change = network.last_change()
+    assert change is not None
+    assert change["message"] == "Verbunden mit „Home:Net“."
+
+
+def test_retry_without_a_known_wlan_in_reach(network: Network, fake: FakeSystem) -> None:
+    fake.on(*STATUS, stdout=OFFLINE_DEVICES)
+    fake.on(*WIFI_LIST, "--rescan", "yes", stdout=" :Fremd:90:6:WPA2\n")
+    outcome = network.retry_wifi({}, [])
+    assert outcome.after is not None
+    outcome.after()
+    assert not fake.ran("nmcli", "--wait")
+    change = network.last_change()
+    assert change is not None
+    assert change == change | {"ok": False, "message": "Kein bekanntes WLAN in Reichweite."}

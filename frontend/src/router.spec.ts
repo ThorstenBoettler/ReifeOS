@@ -37,6 +37,36 @@ describe('router', () => {
     expect(await landing('/login?next=//evil.example')).toBe('/')
   })
 
+  it('brings an admin on the open hotspot back to the setup assistant', async () => {
+    const network = (open: boolean) => [
+      200,
+      { wifi: null, hotspot: { configured: false, active: true, address: '10.42.0.1', open } },
+    ]
+    let open = true
+    const { calls } = fakeApi({
+      'GET /api/auth': loggedInAs('admin'),
+      'GET /api/system/network': () => network(open) as [number, unknown],
+    })
+    // elsewhere it does not even ask
+    expect(await landing('/settings')).toBe('/settings')
+    expect(calls.map((call) => call.path)).toEqual(['/api/auth'])
+
+    const page = (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM
+    page.setURL('http://10.42.0.1:8080/')
+    try {
+      setActivePinia(createPinia())
+      expect(await landing('/settings')).toBe('/setup')
+      setActivePinia(createPinia())
+      open = false // the emergency hotspot: the assistant is done
+      expect(await landing('/settings')).toBe('/settings')
+      fakeApi({ 'GET /api/auth': loggedInAs('user') })
+      setActivePinia(createPinia())
+      expect(await landing('/')).toBe('/')
+    } finally {
+      page.setURL('http://reifeos.test/')
+    }
+  })
+
   it('keeps everyone on the pages of their role', async () => {
     const admin = ['/settings/hardware', '/settings/notifications', '/settings/system']
     for (const [role, open, shut] of [

@@ -81,6 +81,8 @@ def actions(
         "hotspot.configure": Action(network.configure_hotspot, changes=True),
         "hotspot.start": Action(network.start_hotspot, changes=True),
         "hotspot.stop": Action(network.stop_hotspot, changes=True),
+        "hotspot.fallback": Action(network.fallback_hotspot, changes=True),
+        "wifi.retry": Action(network.retry_wifi, changes=True),
         "time.status": Action(clock.status, changes=False),
         "time.set": Action(clock.set_time, changes=True),
         "time.zone": Action(clock.set_zone, changes=True),

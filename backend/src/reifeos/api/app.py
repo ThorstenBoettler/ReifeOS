@@ -28,6 +28,7 @@ from reifeos.api import (
 )
 from reifeos.api.common import database_failed
 from reifeos.api.context import ApiContext
+from reifeos.api.portal import PortalRedirect
 from reifeos.api.web import METHODS, PACKAGE_DIR, WebInterface
 
 DOCS_URL = "/api/docs"
@@ -73,6 +74,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
     )
     app.state.context = context
     app.add_exception_handler(sqlite3.Error, database_failed)
+    app.add_middleware(PortalRedirect)
     app.router.add_route(DOCS_URL, docs, include_in_schema=False)
     app.include_router(auth.public_router)
     app.include_router(live.router)  # checks the login itself: WebSockets have no 401

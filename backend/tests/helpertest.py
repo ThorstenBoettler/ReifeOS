@@ -110,6 +110,7 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
             fake,
             connections_dir=connections,
             result_file=tmp_path / "network-change.json",
+            scan_file=tmp_path / "wifi-scan.json",
             country_codes=codes,
             clock=lambda: NOW,
             sleep=lambda seconds: None,

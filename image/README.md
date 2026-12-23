@@ -57,7 +57,8 @@ sudo image/build.sh dist out
    - Hostname nach Wahl, ohne Angabe heißt der Pi `reifeos`
    - Benutzername und Passwort nach Wahl, aber **nicht** `reifeos`: Unter diesem Namen
      läuft der Dienst als Systembenutzer ohne Login.
-   - WLAN mit Land `DE`, Zeitzone `Europe/Berlin`
+   - WLAN mit Land `DE`, Zeitzone `Europe/Berlin`. Das WLAN darf auch fehlen, dann hilft
+     der Einrichtungs-Hotspot (unten).
    - SSH nach Bedarf
    - I2C, SPI und die serielle Schnittstelle **nicht** einschalten, falls der Imager sie
      anbietet: Das Image stellt die Busse selbst ein, und der Standard-I2C-Bus läge auf
@@ -67,9 +68,18 @@ sudo image/build.sh dist out
    `http://<hostname>.local:8080` erreichbar und fragt nach dem Passwort für die
    Oberfläche.
 
-Ohne die Einstellungen des Imager startet der Pi auch, kommt dann aber nicht ins WLAN.
-Den Einrichtungsassistenten für genau diesen Fall (eigener Hotspot, Passwort und WLAN im
-Browser) bringt der zweite Teil von Schritt 5.1.
+## Ohne WLAN: der Einrichtungs-Hotspot
+
+Findet der Pi 90 Sekunden lang kein Netz und hat ReifeOS noch kein Passwort, öffnet er den
+Hotspot „ReifeOS-Einrichtung“ ohne Passwort. Mit dem Handy einwählen: Es zeigt ReifeOS von
+selbst an (wie bei einem Hotel-WLAN), sonst `http://10.42.0.1` öffnen. Dort das Passwort
+festlegen, danach führt ein Assistent durch den Notfall-Hotspot (mit Passwort, kommt nach
+10 Minuten ohne Netz) und das WLAN. Klappt das WLAN nicht, ist der Einrichtungs-Hotspot nach
+etwa einer Minute wieder da.
+
+Ist das Passwort gesetzt, kommt der offene Hotspot nicht wieder, nur noch der Notfall-Hotspot.
+Abschalten lässt sich beides in `/etc/reifeos/reifeos.toml` mit `[network]`
+`auto_hotspot = false`.
 
 ## Eine feste Ausgabe von Raspberry Pi OS
 

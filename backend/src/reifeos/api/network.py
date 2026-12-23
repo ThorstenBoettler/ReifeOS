@@ -41,10 +41,17 @@ class WifiState(BaseModel):
 
 class HotspotState(BaseModel):
     configured: bool
+    """A hotspot with name and password is set up (``ssid``)."""
     active: bool
+    """A hotspot runs: the one set up, or the open one of the first start (``open``)."""
     ssid: str | None
+    """The name of the hotspot set up; ``null``: none."""
     address: str
     """Where the Pi is in its hotspot: ``10.42.0.1``."""
+    open: bool = False
+    """The open hotspot of the first start („ReifeOS-Einrichtung“) runs."""
+    clients: int | None = 0
+    """Phones and PCs in the hotspot; ``null``: unknown."""
 
 
 class EthernetState(BaseModel):
@@ -125,7 +132,10 @@ async def get_network(helper: HelperDep) -> NetworkStatus:
 @router.post(
     "/scan",
     summary="Nach WLANs suchen",
-    description="Dauert einige Sekunden. Geht nicht, während der Hotspot läuft (409).",
+    description=(
+        "Dauert einige Sekunden. Während der Hotspot läuft, kann der Pi nicht suchen: Dann "
+        "kommt die letzte Suche von vorher, ohne eine gibt es 409."
+    ),
 )
 async def scan(helper: HelperDep) -> list[WifiNetwork]:
     return [WifiNetwork.model_validate(n) for n in await ask(helper, "wifi.scan")]
@@ -187,7 +197,8 @@ async def put_hotspot(body: HotspotIn, helper: HelperDep, ctx: Context) -> Hotsp
     summary="Hotspot einschalten",
     description=(
         "Der Pi verlässt dafür sein WLAN und ist unter 10.42.0.1 im Hotspot zu erreichen. "
-        "Nach einem Neustart ist wieder das normale WLAN da. " + SWITCH_TEXT
+        "Nach einem Neustart ist wieder das normale WLAN da, ebenso, wenn 5 Minuten niemand "
+        "im Hotspot ist und der Pi ein WLAN kennt. " + SWITCH_TEXT
     ),
 )
 async def start_hotspot(helper: HelperDep, ctx: Context) -> Switching:

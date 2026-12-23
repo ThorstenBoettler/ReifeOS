@@ -9,6 +9,7 @@ import { ApiError } from '@/api/client'
 import AppLogo from '@/components/AppLogo.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { safeNext } from '@/router'
+import { setupPending } from '@/setup'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -26,8 +27,10 @@ const problem = ref<string | null>(null)
 const setupMode = computed(() => auth.passwordSet === false)
 const askName = computed(() => auth.nameNeeded && !setupMode.value)
 
-async function goOn(): Promise<void> {
-  await router.replace(safeNext(route.query.next))
+/** On the open hotspot of the first start the assistant goes on with the network. */
+async function goOn(firstStart = false): Promise<void> {
+  const setup = await setupPending(firstStart)
+  await router.replace(setup ? { name: 'setup' } : safeNext(route.query.next))
 }
 
 async function retry(): Promise<void> {
@@ -59,9 +62,10 @@ async function submit(): Promise<void> {
   }
   busy.value = true
   try {
-    if (setupMode.value) await auth.setup(password.value)
+    const firstStart = setupMode.value
+    if (firstStart) await auth.setup(password.value)
     else await auth.login(password.value, askName.value ? name.value.trim() : undefined)
-    await goOn()
+    await goOn(firstStart)
   } catch (error) {
     problem.value = describe(error)
     // 409: set up in another browser meanwhile, or no password yet; 422: there is a second

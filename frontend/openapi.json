@@ -1145,8 +1145,25 @@
             "title": "Address",
             "type": "string"
           },
+          "clients": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "title": "Clients"
+          },
           "configured": {
             "title": "Configured",
+            "type": "boolean"
+          },
+          "open": {
+            "default": false,
+            "title": "Open",
             "type": "boolean"
           },
           "ssid": {
@@ -3546,6 +3563,10 @@
             "title": "Hardware",
             "type": "string"
           },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
           "started_at": {
             "title": "Started At",
             "type": "integer"
@@ -3558,7 +3579,8 @@
         "required": [
           "version",
           "hardware",
-          "started_at"
+          "started_at",
+          "hostname"
         ],
         "title": "SystemInfo",
         "type": "object"
@@ -4182,7 +4204,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.6.1"
+    "version": "0.7.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7295,7 +7317,7 @@
     },
     "/api/system/network/hotspot/start": {
       "post": {
-        "description": "Der Pi verlässt dafür sein WLAN und ist unter 10.42.0.1 im Hotspot zu erreichen. Nach einem Neustart ist wieder das normale WLAN da. Antwortet sofort mit 202, umgeschaltet wird eine Sekunde später. Kommt das neue Netz nicht binnen 45 s, kommt das vorige zurück; das Ergebnis steht dann unter `last_change` in `GET /api/system/network`.",
+        "description": "Der Pi verlässt dafür sein WLAN und ist unter 10.42.0.1 im Hotspot zu erreichen. Nach einem Neustart ist wieder das normale WLAN da, ebenso, wenn 5 Minuten niemand im Hotspot ist und der Pi ein WLAN kennt. Antwortet sofort mit 202, umgeschaltet wird eine Sekunde später. Kommt das neue Netz nicht binnen 45 s, kommt das vorige zurück; das Ergebnis steht dann unter `last_change` in `GET /api/system/network`.",
         "operationId": "start_hotspot_api_system_network_hotspot_start_post",
         "responses": {
           "202": {
@@ -7379,7 +7401,7 @@
     },
     "/api/system/network/scan": {
       "post": {
-        "description": "Dauert einige Sekunden. Geht nicht, während der Hotspot läuft (409).",
+        "description": "Dauert einige Sekunden. Während der Hotspot läuft, kann der Pi nicht suchen: Dann kommt die letzte Suche von vorher, ohne eine gibt es 409.",
         "operationId": "scan_api_system_network_scan_post",
         "responses": {
           "200": {
