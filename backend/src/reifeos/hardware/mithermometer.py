@@ -17,7 +17,9 @@ memory:
 * :class:`MiThermometer` is the sensor the core reads (``ClimateSensor``). A packet
   counts for :data:`STALE_AFTER_S` (120 s, Pi-Ager's ``Mi_Timeout``); after that a read
   fails, so the core warns that the sensor failed and leaves its values empty, as
-  Pi-Ager does with ``Mi_Sensor_failed``. When packets come again, it recovers;
+  Pi-Ager does with ``Mi_Sensor_failed``. When packets come again, it recovers. Until
+  the first packet it counts as starting for :data:`STARTUP_GRACE_S`, unless Bluetooth
+  is out of order or the thermometer sends in another format;
 * :meth:`MiThermometer.run` keeps the scan going: if BlueZ is not running, Bluetooth is
   switched off or the adapter is missing, it tries again after 2 s, doubling up to
   60 s. If no packet came for :data:`RESCAN_AFTER_S`, it starts the scan anew, because
@@ -37,7 +39,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
-from reifeos.hardware.interfaces import ClimateReading, SensorError
+from reifeos.hardware.interfaces import ClimateReading, SensorError, SensorStartingError
 
 if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
@@ -55,6 +57,11 @@ STALE_AFTER_S: Final = 120.0
 """A packet counts this long, as Pi-Ager's ``Mi_Timeout``."""
 RESCAN_AFTER_S: Final = 60.0
 """Start the scan anew if no packet came for this long."""
+STARTUP_GRACE_S: Final = 120.0
+"""Without a first packet this long after the start, the thermometer counts as failed
+(not in Pi-Ager). Before that it is still starting: on the Pi Zero 2 W of the cabinet the
+first packet came only after about two minutes (23.12.2026), and every restart of the
+service sent "Sensor ausgefallen" to the phone."""
 CHECK_INTERVAL_S: Final = 5.0
 RETRY_MIN_S: Final = 2.0
 RETRY_MAX_S: Final = 60.0
@@ -232,6 +239,8 @@ class MiThermometer:
         self.address = address.upper()
         self._scanner_factory = scanner_factory
         self._clock = clock
+        self._started: float | None = None
+        """When the scan or the reading began: the start-up grace counts from here."""
         self._received: _Received | None = None
         self._heard_at: float | None = None
         """Last packet of the thermometer, also one in another format."""
@@ -261,7 +270,10 @@ class MiThermometer:
         problem = self.bluetooth_problem or self.format_problem
         hint = f" {problem}" if problem else ""
         if received is None:
-            raise SensorError(f"{self.name}: Noch keine Daten empfangen.{hint}")
+            message = f"{self.name}: Noch keine Daten empfangen.{hint}"
+            if problem is None and self._clock() - self._began() < STARTUP_GRACE_S:
+                raise SensorStartingError(message)
+            raise SensorError(message)
         age = self._clock() - received.at
         if age > STALE_AFTER_S:
             raise SensorError(
@@ -270,6 +282,11 @@ class MiThermometer:
             )
         packet = received.packet
         return ClimateReading(packet.temperature, packet.humidity, battery_v=packet.battery_v)
+
+    def _began(self) -> float:
+        if self._started is None:
+            self._started = self._clock()
+        return self._started
 
     def details(self) -> str:
         """Battery, signal and age of the last packet, e.g. for ``reifeos sensor``."""
@@ -310,6 +327,7 @@ class MiThermometer:
 
     async def run(self) -> None:
         """Listen for the thermometer until cancelled. Bluetooth problems never end it."""
+        self._began()
         delay = RETRY_MIN_S
         while True:
             try:

@@ -60,6 +60,7 @@ from reifeos.hardware import (
     InputReading,
     Relay,
     SensorError,
+    SensorStartingError,
 )
 
 logger = logging.getLogger(__name__)
@@ -193,6 +194,8 @@ class Core:
         self._tasks = list(tasks)
         """More tasks to keep running next to measure, control and store."""
         self._health: dict[str, SensorHealth] = {}
+        self._starting: set[str] = set()
+        """Sensors that reported they are still starting (logged once)."""
         self._measured = asyncio.Event()
         self._first_measurement = asyncio.Event()
         self._relay_lock = asyncio.Lock()
@@ -266,6 +269,11 @@ class Core:
         )
         try:
             value = await asyncio.wait_for(reading, timeout=self.settings.sensor_timeout_s)
+        except SensorStartingError as exc:
+            if sensor not in self._starting:
+                self._starting.add(sensor)
+                logger.info("Waiting for %s: %s", sensor, exc)
+            return None  # no failure yet
         except (SensorError, TimeoutError) as exc:
             reason = str(exc) or type(exc).__name__
             logger.warning("Reading %s failed: %s", sensor, reason)

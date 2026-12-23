@@ -105,7 +105,11 @@ vom echten Thermometer, zum Ausprobieren ohne andere Sensoren.
 Ein Paket gilt 120 Sekunden lang, wie Pi-Agers `Mi_Timeout`. Kommt so lange keins (außer
 Reichweite, Batterie leer, Bluetooth gestört), liefert der Sensor nichts mehr: Die Werte
 bleiben leer, und nach drei leeren Messungen meldet der Kern `sensor_failed` (Warnung),
-wie Pi-Ager `Mi_Sensor_failed`. Kommen wieder Pakete, folgt `sensor_recovered`. Der Scan
+wie Pi-Ager `Mi_Sensor_failed`. Kommen wieder Pakete, folgt `sensor_recovered`. Nach dem
+Start des Dienstes hat das Thermometer zwei Minuten Schonzeit: Bis zum ersten Paket bleiben
+die Werte leer, zählen aber nicht als Ausfall, außer Bluetooth ist gestört oder das
+Thermometer sendet in einem anderen Format. Am Pi Zero 2 W im Schrank kam das erste Paket
+erst nach etwa zwei Minuten, und jeder Neustart meldete sonst „Sensor ausgefallen“. Der Scan
 selbst gibt nie auf: Läuft BlueZ nicht, ist Bluetooth aus oder fehlt der Adapter,
 versucht er es nach 2 Sekunden wieder, dann nach immer längeren Pausen bis zu einer
 Minute. Kam 60 Sekunden lang kein Paket, startet er den Scan neu, weil BlueZ nicht
@@ -120,6 +124,7 @@ Pi-Ager:
 - bleak über BlueZ statt bluepy: Der Scan läuft im Dienst, nicht als eigener Prozess,
   und das letzte Paket bleibt im Speicher statt in der Tabelle `atc_data`. bleak wird
   nur geladen, wenn ein MiThermometer eingestellt ist (einige MB Speicher).
+- Die Schonzeit nach dem Start (siehe oben) gibt es in Pi-Ager nicht.
 - BlueZ scannt aktiv; passiv geht mit BlueZ nur mit dessen experimentellen Funktionen.
   Das Thermometer antwortet dann zusätzlich auf Anfragen des Pi, was seine Batterie kaum
   belastet.

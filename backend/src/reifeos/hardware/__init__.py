@@ -24,6 +24,7 @@ from reifeos.hardware.interfaces import (
     RelayBoard,
     Scale,
     SensorError,
+    SensorStartingError,
 )
 
 __all__ = [
@@ -48,5 +49,6 @@ __all__ = [
     "RelayBoard",
     "Scale",
     "SensorError",
+    "SensorStartingError",
     "create_hardware",
 ]
