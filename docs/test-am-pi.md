@@ -2628,3 +2628,27 @@ fehlschlagendes mit Rückfall. Dafür braucht es zwei Releases auf GitHub, darum
    Erwartet: „Aktiv: …/0.8.1“, „Daneben: 0.8.0“, die Sicherung `before-0.8.1.sqlite3`.
    Bitte die Dauer von Schritt 8 (Klick bis neu geladen), den Speicher und die Zeile `Mem:`
    mitschicken.
+
+## Version 0.8.1: Einrichtungs-Hotspot auf einer Karte ohne WLAN
+
+Auf der Karte aus 0.8.0 (ohne WLAN beschrieben) war das WLAN aus: `rfkill list` zeigte
+„Soft blocked: yes“, `nmcli radio` „WIFI disabled“. Als Notbehelf schaltet
+`sudo nmcli radio wifi on` es ein, danach kommt der Hotspot binnen 2 Minuten.
+
+**Update von 0.8.0** (das ist zugleich Teil 3 von „Version 0.8.0“): Auf einer Karte mit 0.8.0 und
+Netz, sobald der Release 0.8.1 da ist, wie dort in den Schritten 7 bis 9.
+
+**Die Korrektur selbst:**
+
+1. Eine Karte aus dem Release 0.8.1 beschreiben, **ohne WLAN** (nur die
+   `.rpi-imager-manifest`-Datei laden und doppelklicken, Einstellungen wie in 5.1, Teil 2).
+2. Ohne Netzwerkkabel einschalten und nichts eintippen. Erwartet: Nach dem ersten Start und
+   weiteren 90 Sekunden zeigt das Handy „ReifeOS-Einrichtung“.
+3. Weiter wie in „Version 0.7.0“ ab Schritt 4. Danach, wer mag, per SSH:
+
+   ```sh
+   sudo journalctl -b -u reifeos-helper -g "WLAN on|hotspot" --no-pager
+   ```
+
+   Erwartet: „Switching the WLAN on“ und „hotspot: ReifeOS-Einrichtung is up“.
+

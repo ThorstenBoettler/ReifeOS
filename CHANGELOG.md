@@ -3,6 +3,16 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.8.1 (23.12.2026)
+
+### Behoben
+
+- Der Einrichtungs-Hotspot kommt jetzt auch auf einer Karte, die ohne WLAN beschrieben wurde.
+  Raspberry Pi OS lässt das WLAN dort ausgeschaltet. ReifeOS hat es bisher nur eingeschaltet,
+  wenn noch kein WLAN-Land gesetzt war, und das setzt der Raspberry Pi Imager oft schon. Jetzt
+  schaltet ReifeOS das WLAN vor jedem Hotspot und jeder WLAN-Verbindung selbst ein, wenn es aus
+  ist.
+
 ## 0.8.0 (23.12.2026)
 
 ### Neu
