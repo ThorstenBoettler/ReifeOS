@@ -38,7 +38,15 @@ der Pi braucht dafür Internet.
 - Dienst: [`deploy/reifeos.service`](deploy/reifeos.service), läuft als Benutzer `reifeos`,
   wird nach einem Absturz und bei hängender Ereignisschleife (Watchdog, 30 s) neu gestartet
 - Logs: `journalctl -u reifeos` (nur Warnungen und Fehler: `journalctl -u reifeos -p warning`),
-  ohne SSH in der Oberfläche unter „Ereignisse“ → „Protokoll“
+  ohne SSH in der Oberfläche unter „Ereignisse“ → „Protokoll“. Raspberry Pi OS hält das
+  Journal sonst nur im Speicher; `install.sh` legt es auf die SD-Karte (höchstens 64 MB,
+  [`deploy/reifeos-journald.conf`](deploy/reifeos-journald.conf)), damit nach einem
+  Absturz oder Stromausfall noch zu sehen ist, was davor war (`journalctl -b -1`).
+- Hardware-Wächter: Hängt der ganze Pi, bleiben die Relais so stehen, wie sie gerade sind.
+  `install.sh` lässt systemd deshalb den Wächter im Chip bedienen
+  ([`deploy/reifeos-watchdog.conf`](deploy/reifeos-watchdog.conf)): Bleibt systemd 15 s
+  stumm, startet der Pi neu, und `config.txt` hält die Relais aus, bis der Dienst wieder
+  regelt.
 - Systemhelfer: [`deploy/reifeos-helper.socket`](deploy/reifeos-helper.socket) und
   [`deploy/reifeos-helper.service`](deploy/reifeos-helper.service), Logs mit
   `journalctl -u reifeos-helper`. Für das Backup installiert `install.sh` das Paket

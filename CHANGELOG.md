@@ -42,6 +42,8 @@ Die erste Version von ReifeOS, gebaut auf der Logik von Pi-Ager 4.1.3.
 - Ein Dienst in Python statt PHP und mehrerer Skripte; die Datenbank wird nur von ihm
   geschrieben, Einstellungen gehen nicht mehr verloren.
 - Ein Systemhelfer erledigt das wenige, das root braucht, statt sudo für den Webserver.
+- Das Protokoll übersteht einen Neustart, und hängt der ganze Pi, startet ihn der
+  Hardware-Wächter nach 15 Sekunden neu.
 - Import der Pi-Ager-Datenbank mit Verlauf, Programmen und Einstellungen.
 - Läuft auch hinter einem Reverse-Proxy mit HTTPS (etwa Nginx Proxy Manager); Login-Sperre
   und Live-Werte funktionieren dort wie im Heimnetz.
