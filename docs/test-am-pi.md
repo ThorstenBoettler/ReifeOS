@@ -2397,5 +2397,5 @@ ssh -t pi@reifeos-test.local sudo -u reifeos reifeos password          # nennt d
 ssh -t pi@reifeos-test.local sudo -u reifeos reifeos password admin    # fragt das neue ab
 ```
 
-**Zurück auf 0.5.0** geht nur mit einem Backup der Datenbank von vorher: Die ältere Version
+**Zurück auf 0.5.1** geht nur mit einem Backup der Datenbank von vorher: Die ältere Version
 kennt die Benutzer nicht und lehnt die neue Datenbank beim Start ab.

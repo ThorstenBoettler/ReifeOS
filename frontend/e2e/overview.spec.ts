@@ -32,6 +32,12 @@ test('the cabinet with live values, stop and start', async ({ page }) => {
   await expect(cabinet.locator('[data-test=scale-1]')).toContainText(/\d g/)
   await expect(cabinet.locator('[data-test=scale-2]')).toContainText(/\d g/)
   await expect(cabinet.locator('[data-test=probe-1]')).toContainText('°C')
+  // the measured values below the meat stand in one row
+  const tops = await cabinet
+    .locator('.tag')
+    .evaluateAll((tags) => tags.map((tag) => Math.round(tag.getBoundingClientRect().top)))
+  expect(tops).toHaveLength(3)
+  expect(new Set(tops).size).toBe(1)
   await expect(page.locator('[data-test=outside]').first()).toContainText('Außenfühler')
 
   // a new setpoint arrives over the WebSocket, without reloading the page

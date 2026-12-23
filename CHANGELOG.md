@@ -23,6 +23,13 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 - Das eigene Passwort änderst du jetzt unter „Mein Konto“ statt unter „System“. Dorthin kommst du
   über deinen Namen unten in der Seitenleiste, am Handy unter „Mehr“.
 
+## 0.5.1 (23.12.2026)
+
+### Behoben
+
+- Übersicht: Die Kästchen für die Waagen und den Kernfühler im Schrank stehen jetzt alle auf
+  gleicher Höhe.
+
 ## 0.5.0 (23.12.2026)
 
 ### Neu
