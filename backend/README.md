@@ -550,9 +550,10 @@ Auf dem Display ist dann nur eine leere Seite zu sehen, und den Rest macht der D
 - Er stellt auf 115200 Baud, dieselbe Geschwindigkeit wie beim Aufspielen. Eine Seite
   braucht etwa 100 Befehle.
 
-Ob die Firmware von ReifeOS ist, erkennt der Dienst an einem Text darin
-(`values.theme.txt`). Passt die Version der Bilder nicht zum Dienst, zeigt er Pi-Agers
-Seiten und die Oberfläche bittet, neu aufzuspielen.
+In der Oberfläche heißen die beiden „ReifeOS“ und „Classic Pi-Ager“. Welche im Display
+steckt, erkennt der Dienst an einem Text darin (`values.theme.txt`). Passt die Version der
+Bilder nicht zum Dienst, zeigt er Pi-Agers Seiten und die Oberfläche bittet, neu
+aufzuspielen.
 
 | Seite | Inhalt |
 | --- | --- |
@@ -939,7 +940,7 @@ neuesten, die passen, mit `truncated: true`.
 ohnehin. `PUT /api/display/firmware` nimmt die Datei als Inhalt der Anfrage, eine `.tft` für
 das Modell des Displays oder eine `.zip` mit genau einer `.tft` wie Pi-Agers `pi-ager.zip`
 (höchstens 16 MB; Pi-Agers Dateien liegen unter `var/www/nextion/<Modell>/`). Mit
-`?look=reifeos` baut der Dienst vorher das Aussehen von ReifeOS ein, ohne geht die Datei
+`?look=reifeos` baut der Dienst vorher die Seiten von ReifeOS ein, ohne geht die Datei
 unverändert aufs Display. Unter `look` steht, wessen Seiten es gerade zeigt. Die
 Übertragung ist die von Pi-Ager (`whmi-wri`, 115200 Baud, 4096 Bytes je Bestätigung); die
 Seiten des Displays warten so lange, danach sucht der Dienst das Display wieder und zeigt

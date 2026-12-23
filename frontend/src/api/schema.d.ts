@@ -305,7 +305,7 @@ export interface paths {
          * Neue Firmware aufs Display spielen
          * @description Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine `.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, wie die `pi-ager.zip` von Pi-Ager, höchstens 16 MB. Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis (`display_firmware_finished` oder `display_firmware_failed`).
          *
-         *     Mit `look=reifeos` bekommt Pi-Agers `pi-ager.tft` vorher das Aussehen von ReifeOS (Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe geht die Datei unverändert aufs Display.
+         *     Mit `look=reifeos` („ReifeOS“) bekommt Pi-Agers `pi-ager.tft` vorher die Seiten von ReifeOS (Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe (`original`, „Classic Pi-Ager“) geht die Datei unverändert aufs Display.
          *
          *     Mit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`
          */
@@ -3161,7 +3161,7 @@ export interface operations {
     put_display_firmware_api_display_firmware_put: {
         parameters: {
             query?: {
-                /** @description `reifeos`: Aussehen von ReifeOS einbauen, `original`: Datei wie sie ist */
+                /** @description `reifeos`: Seiten von ReifeOS einbauen, `original`: Datei wie sie ist */
                 look?: components["schemas"]["NewLook"];
             };
             header?: never;

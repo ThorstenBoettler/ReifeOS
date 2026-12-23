@@ -734,21 +734,23 @@ export default {
       connected: 'verbunden',
       notConnected: 'antwortet nicht',
       model: 'Modell',
-      firmware: 'Firmware',
+      version: 'Nextion-Version',
       file: 'Neue Firmware',
-      look: 'Aussehen',
+      look: 'Firmware',
       lookNow: {
         reifeos: 'ReifeOS',
-        outdated: 'Pi-Ager, das von ReifeOS ist aus einer anderen Version. Spiele es neu auf.',
-        pi_ager: 'Pi-Ager',
+        outdated:
+          'ReifeOS, aber aus einer anderen Version. Spiele sie neu auf, bis dahin zeigt das Display die Seiten von Classic Pi-Ager.',
+        pi_ager: 'Classic Pi-Ager',
       },
-      looks: { reifeos: 'Aussehen von ReifeOS', original: 'Datei unverändert' },
+      looks: { reifeos: 'ReifeOS', original: 'Classic Pi-Ager' },
       convertHint:
-        'Nimm die pi-ager.tft von Pi-Ager für dein Modell. ReifeOS baut sein eigenes Aussehen ein und spielt sie dann auf. Zurück geht es jederzeit mit derselben Datei unverändert.',
+        'Nimm die pi-ager.tft von Pi-Ager für dein Modell. ReifeOS baut seine eigenen Seiten ein und spielt sie dann auf. Zurück geht es jederzeit mit derselben Datei und „Classic Pi-Ager“.',
       download: 'pi-ager.tft für {model} herunterladen',
       notForF:
-        'Für {model} gibt es das Aussehen von ReifeOS nicht, nur für Modelle mit K oder T im Namen. Pi-Agers Datei geht unverändert.',
-      fileHint: 'Eine .tft-Datei für dieses Modell oder die pi-ager.zip von Pi-Ager.',
+        'Für {model} gibt es nur „Classic Pi-Ager“. Die Firmware „ReifeOS“ braucht ein Modell mit K oder T im Namen.',
+      fileHint:
+        'Nimm die pi-ager.tft von Pi-Ager für dein Modell oder seine pi-ager.zip. Sie geht unverändert aufs Display.',
       upload: 'Aufs Display spielen',
       confirmTitle: 'Neue Firmware aufs Display spielen?',
       confirmText:

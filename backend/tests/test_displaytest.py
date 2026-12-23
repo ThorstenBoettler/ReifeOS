@@ -105,10 +105,10 @@ async def test_shows_what_the_display_tells() -> None:
     assert out.getvalue().splitlines() == [
         "Display an /dev/serial0, 9600 Baud",
         "  Modell:        NX3224T024_011R",
-        "  Firmware:      163",
+        "  Version:       163",
         "  Seriennummer:  D264B8204F0E1828",
         "  Speicher:      4194304 Byte",
-        "  Aussehen:      Pi-Ager",
+        "  Firmware:      Classic Pi-Ager",
         "  Seite:         9 (main_steak)",
     ]
     assert clients[0].closed
@@ -123,7 +123,7 @@ async def test_reifeos_own_firmware() -> None:
     out = io.StringIO()
     assert await show("/dev/serial0", 9600, watch=False, out=out, connection_factory=factory)
     assert out.getvalue().splitlines()[-2:] == [
-        "  Aussehen:      ReifeOS",
+        "  Firmware:      ReifeOS",
         "  Seite:         16 (leer, dort zeichnet ReifeOS)",
     ]
     touch = TouchCoordinate(100, 20, 1)

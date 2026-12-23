@@ -155,13 +155,13 @@ const last = computed(() => {
             <dt>{{ t('hardware.display.model') }}</dt>
             <dd>{{ state.model }}</dd>
           </template>
-          <template v-if="state.firmware">
-            <dt>{{ t('hardware.display.firmware') }}</dt>
-            <dd>{{ state.firmware }}</dd>
-          </template>
           <template v-if="state.look">
             <dt>{{ t('hardware.display.look') }}</dt>
             <dd data-test="display-look">{{ t(`hardware.display.lookNow.${state.look}`) }}</dd>
+          </template>
+          <template v-if="state.firmware">
+            <dt>{{ t('hardware.display.version') }}</dt>
+            <dd>{{ state.firmware }}</dd>
           </template>
         </dl>
         <div v-if="state.running" class="progress" role="status">

@@ -960,9 +960,10 @@ Erwartet (Zahlen als Beispiel):
 ```text
 Display an /dev/serial0, 9600 Baud
   Modell:        NX3224T024_011R
-  Firmware:      163
+  Version:       163
   Seriennummer:  D264B8204F0E1828
   Speicher:      4194304 Byte
+  Firmware:      Classic Pi-Ager
   Seite:         0 (boot_fridge)
 ```
 
@@ -1589,18 +1590,18 @@ die Firmware-Nummer des Displays; die Pi-Ager-Datei für das Modell mit
 `curl -b cookies.txt -T pi-ager.tft …` schicken, das Display ist dann je nach Modell 5 bis
 8 Minuten beschäftigt und zeigt danach die Hauptseite.
 
-### Eigenes Aussehen für das Display
+### Firmware „ReifeOS“ für das Display
 
 Geht nur mit einem echten Display (Modell mit K oder T im Namen, zum Beispiel NX3224K028).
 Der Weg ist am PC geprüft, aber noch auf keinem echten Display. Deshalb vorher bereitlegen,
 womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unveränderter
 `pi-ager.tft` für das Modell (siehe 2.10).
 
-1. Im Browser „Hardware“ > „Display“: Modell und „Aussehen: Pi-Ager“. Den Link
-   „pi-ager.tft für … herunterladen“ nehmen, die Datei auswählen, „Aussehen von ReifeOS“
+1. Im Browser „Hardware“ > „Display“: Modell und „Firmware: Classic Pi-Ager“. Den
+   Link „pi-ager.tft für … herunterladen“ nehmen, die Datei auswählen, „ReifeOS“ ausgewählt
    lassen, „Aufs Display spielen“.
 2. Das Display zeigt den Fortschritt, 5 bis 8 Minuten lang. Danach kommt kurz das Logo auf
-   Schwarz, dann die Startseite mit den großen Zahlen. Im Browser steht „Aussehen: ReifeOS“.
+   Schwarz, dann die Startseite mit den großen Zahlen. Im Browser steht „Firmware: ReifeOS“.
 3. Alle vier Seiten und das Licht antippen. Trifft jeder Tipp die Taste, auf die du drückst?
    Sind alle Farben richtig (Zahlen fast weiß, aktive Seite rötlich)? Baut sich eine Seite in
    weniger als einer Sekunde auf?
@@ -1611,7 +1612,7 @@ womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unverä
 7. Dem Display kurz den Strom nehmen: Spätestens 10 Sekunden später ist die Seite wieder da.
 8. `sudo systemctl stop reifeos`: „ReifeOS ist beendet“. Danach wieder starten.
 
-Zurück zu Pi-Agers Aussehen: dieselbe Datei noch einmal, diesmal mit „Datei unverändert“.
+Zurück zu Pi-Agers Seiten: dieselbe Datei noch einmal, diesmal mit „Classic Pi-Ager“.
 Zeigt das Display nach dem Aufspielen einen Fehler oder gar nichts, die vorbereitete
 microSD-Karte ins Display stecken und den Strom einmal aus- und einschalten.
 
