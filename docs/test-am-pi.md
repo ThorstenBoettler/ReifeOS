@@ -1986,10 +1986,10 @@ Die Datenbank aus 4.4 (mit den Pi-Ager-Programmen) passt dafür gut.
 1. Eine Phase des laufenden Programms aufklappen, die Feuchte ändern, „Speichern“.
    Erwartet: „Gespeichert: Phase …, Luftfeuchte von … auf …“. Ist es die laufende
    Phase, stellt die Regelung den Wert sofort um (Übersicht).
-2. „Als CSV exportieren“ und die Datei mit einem Texteditor ansehen. Erwartet: dieselben
+2. „Exportieren“ → „CSV für Pi-Ager“ und die Datei mit einem Texteditor ansehen. Erwartet: dieselben
    Spalten wie Pi-Agers Export, beginnend mit `modus,setpoint_humidity,…`. (Pi-Ager
    selbst bleibt dafür unberührt.)
-3. Dieselbe Datei umbenennen und mit „CSV importieren“ wieder einlesen. Erwartet: ein
+3. Dieselbe Datei umbenennen und mit „Importieren“ wieder einlesen. Erwartet: ein
    neues Programm mit dem Dateinamen als Namen. Noch einmal importieren: „Es gibt schon
    ein Reifeprogramm …“.
 4. „Neues Programm“, Namen eingeben, eine Phase hinzufügen, speichern. „Duplizieren“,
@@ -2314,3 +2314,19 @@ rm /tmp/reifeos.txt /tmp/protokoll.pdf
 ```
 
 Erwartet: einige Sekunden, unter 300 kB, und danach höchstens ein paar MB mehr als vorher.
+
+## Version 0.4.0: ReifeOS-Datei für Reifeprogramme
+
+1. „Reifeprogramme“ öffnen, ein Programm mit Beschreibung wählen (oder eine eintragen und
+   speichern), „Exportieren“ → „ReifeOS-Datei“. Erwartet: Der Browser speichert
+   `<Name>.json`.
+2. „Importieren“ und diese Datei wählen. Erwartet: ein neues Programm „<Name> (importiert)“
+   mit derselben Beschreibung und denselben Phasen.
+3. Die Datei in einem Texteditor öffnen, bei einer Phase `"humidity"` auf `120` setzen,
+   speichern und importieren. Erwartet: „Phase …, Feld „humidity“: erlaubt ist eine Zahl von 0
+   bis 95.“, und es entsteht kein Programm.
+4. „Exportieren“ → „CSV für Pi-Ager“ und die Datei umbenannt wieder importieren. Erwartet: wie
+   bisher, der Name kommt aus dem Dateinamen.
+5. Schritte 1 und 2 auf dem iPhone in der App vom Home-Bildschirm. Erwartet: Die Datei lässt
+   sich sichern und beim Importieren auswählen.
+6. Das importierte Programm wieder löschen.

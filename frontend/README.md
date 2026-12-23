@@ -183,9 +183,13 @@ den gespeicherten Stand und den Entwurf und baut daraus den JSON-Merge-Patch.
 - **Reifeprotokolle** (`RunList.vue`, seit 0.3.0, `/programs?tab=reports`): alle Läufe, der
   neueste oben, jeder mit einem Knopf für sein PDF vom Dienst. Der Pi braucht dafür einige
   Sekunden, so lange steht „Wird erstellt …“ am Knopf. Den Dateinamen gibt der Dienst vor.
-- **CSV** (`csv.ts`): Import und Export im Format von Pi-Agers Reifetabelle (Lüfterzeiten
-  in Minuten, Kommentar in einfachen Anführungszeichen, Name aus dem Dateinamen), damit
-  Dateien in beide Richtungen gehen.
+- **Dateien:** Exportiert wird als ReifeOS-Datei (`json.ts`, seit 0.4.0, mit allem, was zum
+  Programm gehört, beschrieben in
+  [`docs/reifeprogramm-datei.md`](../docs/reifeprogramm-datei.md)) oder als CSV (`csv.ts`) im
+  Format von Pi-Agers Reifetabelle (Lüfterzeiten in Minuten, Kommentar in einfachen
+  Anführungszeichen, Name aus dem Dateinamen). „Importieren“ nimmt beides und unterscheidet
+  nach dem Inhalt. Beide Formate liest und schreibt der Browser; der Dienst bekommt das
+  Programm über `POST /api/programs` wie aus dem Editor.
 
 Bewusst weggelassen: das Diagramm der Programm-Sollwerte aus Mockup 2.
 
@@ -302,7 +306,7 @@ Logo nötig).
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
 | `src/components/hardware/`      | Verbaute Komponenten, Display-Firmware, Entwurf der Hardware-Seite   |
 | `src/components/events/`        | Ereignisliste, Protokoll, Dateien speichern                          |
-| `src/components/programs/`      | Programme mit Editor und CSV, Reifeprotokolle                        |
+| `src/components/programs/`      | Programme mit Editor, Import und Export, Reifeprotokolle             |
 | `src/views/`                    | die Seiten, eine Datei je Seite                                      |
 | `src/styles/base.css`           | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
 | `public/theme.js`               | Hell oder Dunkel vor dem ersten Zeichnen                             |

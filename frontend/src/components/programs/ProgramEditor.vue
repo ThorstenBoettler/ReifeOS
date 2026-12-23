@@ -5,7 +5,7 @@
   for its current phase and from their start for later ones (step 4.5, see the service).
 -->
 <script setup lang="ts">
-import { Copy, Download, Info, Square, Trash2 } from '@lucide/vue'
+import { ChevronDown, Copy, Download, Info, Square, Trash2 } from '@lucide/vue'
 import {
   AlertDialogAction,
   AlertDialogCancel,
@@ -15,11 +15,17 @@ import {
   AlertDialogPortal,
   AlertDialogRoot,
   AlertDialogTitle,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
 } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, unwrap } from '@/api/client'
+import { save as saveFile } from '@/components/events/download'
 import type { Outcome } from '@/components/form/outcome'
 import UnsavedBar from '@/components/form/UnsavedBar.vue'
 import { useDraft } from '@/composables/useDraft'
@@ -27,7 +33,9 @@ import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 import type { Status } from '@/stores/live'
 
+import { createProgram } from './create'
 import { toCsv } from './csv'
+import { toJson } from './json'
 import PhaseTable from './PhaseTable.vue'
 import { usePhaseText, type Program, type ProgramDraft } from './phases'
 import StartDialog from './StartDialog.vue'
@@ -149,35 +157,27 @@ function drop(): void {
 async function copy(): Promise<void> {
   if (!props.program) return
   problem.value = null
-  const { name, description, phases } = props.program
-  for (let n = 1; n < 20; n++) {
-    const copyName =
-      n === 1 ? t('programs.copyName', { name }) : `${t('programs.copyName', { name })} ${n}`
-    try {
-      const copied = unwrap(
-        await api.POST('/api/programs', {
-          body: { name: copyName.slice(0, 100), description, phases },
-        }),
-      )
-      emit('copied', copied)
-      return
-    } catch (error) {
-      if ((error as { status?: number }).status !== 409) {
-        problem.value = describeError(error)
-        return
-      }
-    }
+  const ending = t('programs.copyName', { name: '' })
+  try {
+    emit(
+      'copied',
+      await createProgram(fromProgram(props.program), (n) => (n === 1 ? ending : `${ending} ${n}`)),
+    )
+  } catch (error) {
+    problem.value = describeError(error)
   }
+}
+
+function exportJson(): void {
+  if (!props.program) return
+  const blob = new Blob([toJson(props.program)], { type: 'application/json' })
+  saveFile(blob, `${props.program.name}.json`)
 }
 
 function exportCsv(): void {
   if (!props.program) return
   const blob = new Blob([toCsv(props.program.phases)], { type: 'text/csv;charset=utf-8' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = `${props.program.name}.csv`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  saveFile(blob, `${props.program.name}.csv`)
 }
 
 async function remove(): Promise<void> {
@@ -260,9 +260,33 @@ async function stop(): Promise<void> {
         <button type="button" class="btn" data-test="copy-program" @click="copy">
           <Copy aria-hidden="true" />{{ t('programs.copy') }}
         </button>
-        <button type="button" class="btn" data-test="export-csv" @click="exportCsv">
-          <Download aria-hidden="true" />{{ t('programs.export') }}
-        </button>
+        <DropdownMenuRoot>
+          <DropdownMenuTrigger class="btn" data-test="export-program">
+            <Download aria-hidden="true" />{{ t('programs.export') }}
+            <ChevronDown aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent
+              class="menu panel"
+              align="start"
+              :side-offset="4"
+              :collision-padding="8"
+            >
+              <DropdownMenuItem class="item" @select="exportJson">
+                <span>
+                  {{ t('programs.exportJson') }}
+                  <span class="hint">{{ t('programs.exportJsonHint') }}</span>
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuItem class="item" @select="exportCsv">
+                <span>
+                  {{ t('programs.exportCsv') }}
+                  <span class="hint">{{ t('programs.exportCsvHint') }}</span>
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
         <button
           type="button"
           class="btn ghost"

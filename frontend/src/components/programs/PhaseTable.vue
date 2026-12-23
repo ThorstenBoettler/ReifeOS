@@ -283,42 +283,6 @@ li.open {
   margin-top: 8px;
 }
 
-.menu {
-  z-index: 30;
-  min-width: 190px;
-  padding: 6px;
-  box-shadow: var(--shadow);
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-size: 14px;
-  cursor: pointer;
-  outline: none;
-}
-
-.item[data-highlighted] {
-  background: var(--surface-2);
-}
-
-.item[data-disabled] {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.item.danger {
-  color: var(--danger);
-}
-
-.item .lucide {
-  width: 16px;
-  height: 16px;
-}
-
 .compact {
   display: none;
 }

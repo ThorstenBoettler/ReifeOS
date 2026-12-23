@@ -213,7 +213,7 @@ describe('aging programs', () => {
       },
     })
     await open('/programs')
-    const input = app.get<HTMLInputElement>('[data-test=csv-file]')
+    const input = app.get<HTMLInputElement>('[data-test=program-file]')
     Object.defineProperty(input.element, 'files', {
       value: [new File([`${CSV_HEAD}\n4,93,20,10,60,,,24,'Angären'\n`], 'Bresaola.csv')],
       configurable: true,
@@ -233,7 +233,7 @@ describe('aging programs', () => {
     const csv =
       'modus,setpoint_humidity,setpoint_temperature,circulation_air_duration,circulation_air_period,exhaust_air_duration,exhaust_air_period,hours,comment\n' +
       "4,93,20,10,60,,,24,'Angären'\n"
-    const input = app.get<HTMLInputElement>('[data-test=csv-file]')
+    const input = app.get<HTMLInputElement>('[data-test=program-file]')
     Object.defineProperty(input.element, 'files', {
       value: [new File([csv], 'Bresaola.csv', { type: 'text/csv' })],
       configurable: true,
@@ -265,7 +265,87 @@ describe('aging programs', () => {
     })
     await input.trigger('change')
     await flushPromises()
-    expect(text('.list [role=alert]')).toContain('Die Datei ist keine Reifetabelle aus Pi-Ager')
+    expect(text('.list [role=alert]')).toContain('Die Datei ist weder ein Reifeprogramm aus')
+  })
+
+  /** Picks a file with the import button's file input. */
+  async function pickFile(name: string, content: string) {
+    const input = app.get<HTMLInputElement>('[data-test=program-file]')
+    Object.defineProperty(input.element, 'files', {
+      value: [new File([content], name)],
+      configurable: true,
+    })
+    await input.trigger('change')
+    await flushPromises()
+  }
+
+  it('exports a ReifeOS file and imports it next to the program', async () => {
+    const taken = ['Salami Milano', 'Salami Milano (importiert)']
+    serve({
+      'POST /api/programs': (_request, body) => {
+        const { name } = body as { name: string }
+        return taken.includes(name)
+          ? [409, { detail: `Es gibt schon ein Reifeprogramm „${name}“.` }]
+          : [201, { ...(body as object), id: 9, hours: 360 }]
+      },
+    })
+    const blobs: Blob[] = []
+    const names: string[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob)
+      return 'blob:test'
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download)
+    })
+    await open()
+    await app.get('[data-test=export-program]').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    const items = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    expect(items.map((item) => plain(item.textContent ?? '').trim())).toEqual([
+      'ReifeOS-Datei Mit allem, was zum Programm gehört',
+      'CSV für Pi-Ager Ohne Beschreibung',
+    ])
+    items[0]!.click()
+    await flushPromises()
+    vi.restoreAllMocks()
+    expect(names).toEqual(['Salami Milano.json'])
+
+    await pickFile('download (3).json', await blobs[0]!.text())
+    const { name, description, phases } = PROGRAMS[0]!
+    expect(sent('POST').map((call) => (call.body as { name: string }).name)).toEqual([
+      ...taken,
+      'Salami Milano (importiert) 2',
+    ])
+    expect(sent('POST').at(-1)!.body).toEqual({
+      name: `${name} (importiert) 2`,
+      description,
+      phases,
+    })
+    expect(router.currentRoute.value.query).toEqual({ id: '9' })
+  })
+
+  it('says what does not fit in a ReifeOS file', async () => {
+    serve()
+    await open('/programs')
+    const file = (program: object, version = 1) =>
+      JSON.stringify({ format: 'reifeos-reifeprogramm', version, program })
+    const complaint = async (content: string) => {
+      await pickFile('Salami.json', content)
+      return text('.list [role=alert]')
+    }
+    const phases = [{ duration_hours: 24 }, { duration_hours: 24, humidity: 120 }]
+    expect(await complaint(file({ name: 'Salami', phases }))).toBe(
+      'Phase 2, Feld „humidity“: erlaubt ist eine Zahl von 0 bis 95.',
+    )
+    expect(await complaint(file({ name: 'Salami', autor: 'Rudi', phases }))).toBe(
+      'Programm: Das Feld „autor“ kennt ReifeOS nicht.',
+    )
+    expect(await complaint(file({}, 2))).toContain('aus einer neueren Version von ReifeOS')
+    expect(await complaint('{"format": ')).toContain('beschädigt oder unvollständig')
+    expect(sent('POST')).toEqual([])
   })
 
   it('starts a program from a later phase, ending the one that runs', async () => {
