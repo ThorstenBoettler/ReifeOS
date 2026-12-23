@@ -6,6 +6,10 @@
 #
 #   sudo bash install.sh [--no-start] reifeos-<version>.whl [requirements.txt]
 #
+# Mit --image läuft es beim Bau des SD-Karten-Images (image/build.sh) in einer chroot-
+# Umgebung: Es richtet alles für den ersten Start ein, startet aber nichts und lädt kein
+# Kernelmodul.
+#
 # Was passiert:
 #   - Systembenutzer "reifeos" ohne Login, nur in den Gruppen gpio, i2c, spi, dialout.
 #     Gibt es "reifeos" schon als normalen Login-Benutzer, bricht das Skript ab, ohne
@@ -40,6 +44,7 @@ MIN_PYTHON=3.13
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 start=1
+image=0
 wheel=""
 requirements=""
 
@@ -49,7 +54,8 @@ info() { echo "==> $*"; }
 for arg in "$@"; do
     case "$arg" in
         --no-start) start=0 ;;
-        -h|--help) sed -n '3,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --image) image=1; start=0 ;;
+        -h|--help) sed -n '3,31p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *.whl) wheel="$arg" ;;
         *.txt) requirements="$arg" ;;
         *) die "Unbekanntes Argument: $arg" ;;
@@ -129,7 +135,9 @@ usermod --groups "$(IFS=,; echo "${groups[*]}")" "$SERVICE_USER"
 # would load it, but I2C is deliberately not switched on there (see docs/einrichtung.md).
 install -d -m 0755 /etc/modules-load.d
 printf '%s\n' "# ReifeOS: /dev/i2c-N für die Klimasensoren" i2c-dev > /etc/modules-load.d/reifeos.conf
-modprobe i2c-dev || echo "Warnung: Kernelmodul i2c-dev ließ sich nicht laden" >&2
+if [[ $image -eq 0 ]]; then
+    modprobe i2c-dev || echo "Warnung: Kernelmodul i2c-dev ließ sich nicht laden" >&2
+fi
 
 # --- Protokoll und Hardware-Wächter ----------------------------------------------------
 
@@ -145,7 +153,8 @@ install_changed() {
 # happened before. The drop-in sorts after the system's own ones and so wins. After the
 # restart journald still writes to memory until it is told to flush: only then does this
 # boot's journal move to the SD card (otherwise it is lost at the next restart).
-if install_changed "$here/reifeos-journald.conf" /etc/systemd/journald.conf.d/90-reifeos.conf; then
+if install_changed "$here/reifeos-journald.conf" /etc/systemd/journald.conf.d/90-reifeos.conf \
+    && [[ $image -eq 0 ]]; then
     info "Protokoll bleibt ab jetzt über einen Neustart erhalten"
     { systemctl restart systemd-journald && journalctl --flush; } \
         || echo "Warnung: Das Protokoll landet erst nach einem Neustart auf der SD-Karte" >&2
@@ -154,7 +163,10 @@ fi
 # A Pi that hangs as a whole leaves the relays as they are; the watchdog in the chip
 # restarts it, and config.txt keeps the relays off until the service runs again.
 watchdog_conf=/etc/systemd/system.conf.d/90-reifeos-watchdog.conf
-if [[ -e /dev/watchdog0 ]]; then
+if [[ $image -eq 1 ]]; then
+    # every Raspberry Pi has the watchdog; the chroot on the build machine does not
+    install_changed "$here/reifeos-watchdog.conf" "$watchdog_conf" || true
+elif [[ -e /dev/watchdog0 ]]; then
     if install_changed "$here/reifeos-watchdog.conf" "$watchdog_conf"; then
         info "Hardware-Wächter: Hängt der Pi 15 s lang, startet er neu"
         systemctl daemon-reexec || echo "Warnung: systemd übernimmt den Wächter erst nach einem Neustart" >&2
@@ -199,9 +211,13 @@ install -m 0644 "$here/reifeos.service" "$UNIT"
 install -m 0644 "$here/reifeos-poweroff.path" "$here/reifeos-poweroff.service" /etc/systemd/system/
 install -m 0644 "$here/reifeos-helper.socket" "$here/reifeos-helper.service" /etc/systemd/system/
 systemctl daemon-reload || true
+now=(--now)
+if [[ $image -eq 1 ]]; then
+    now=()  # nothing runs in the chroot; systemd starts everything at the first boot
+fi
 systemctl enable reifeos.service
-systemctl enable --now reifeos-poweroff.path
-systemctl enable --now reifeos-helper.socket
+systemctl enable "${now[@]}" reifeos-poweroff.path
+systemctl enable "${now[@]}" reifeos-helper.socket
 # A helper that is still running has the old code; the next request starts the new one.
 # systemd points out that the socket stays active: that is the point, so keep it quiet.
 systemctl stop reifeos-helper.service 2> /dev/null || true

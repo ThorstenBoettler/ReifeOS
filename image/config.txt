@@ -1,0 +1,9 @@
+
+[all]
+# ReifeOS: gleiche Busse wie Pi-Ager (image/build.sh hängt diesen Block an config.txt an)
+dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=17,i2c_gpio_scl=27
+dtoverlay=spi1-1cs,cs0_pin=16
+enable_uart=1
+dtoverlay=miniuart-bt
+# Relais schon beim Einschalten aus
+gpio=3,4,7,8,18,23,24,25=op,dh
