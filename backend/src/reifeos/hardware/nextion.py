@@ -70,6 +70,14 @@ WAKE_UP_TEXT: Final = "DRAKJHSUYDGBNCJHGJKSHBDN"
 """Ends the "active protocol reparse" mode, Pi-Ager sends it before ``connect``."""
 CONNECT_MESSAGES: Final = (b"connect", b"\xff\xffconnect")
 """The usual ``connect``, then the same to the broadcast address 65535."""
+CONNECT_READS: Final = 3
+"""Answers looked at per connect message: a late one to an earlier instruction can come
+first (not in Pi-Ager, which goes on to the next message after one wrong answer). After
+such a one the display gets :data:`IO_TIMEOUT` for each further answer."""
+QUIET_S: Final = IO_TIMEOUT
+"""Late answers are over once the display said nothing for this long."""
+QUIET_MAX: Final = 6
+"""At most this many late answers are thrown away in one go."""
 UPLOAD_BAUDRATE: Final = 115200
 """Speed of a firmware upload (Pi-Ager ``piager_upload_firmware.py --upload_baud``)."""
 UPLOAD_CHUNK: Final = 4096
@@ -341,6 +349,8 @@ class NextionClient:
         self._responses: asyncio.Queue[bytes] = asyncio.Queue()
         self._command_lock = asyncio.Lock()
         self._sleeping = True
+        self._late_answers = False
+        """Set when connecting did not go straight: answers may still be on their way."""
         self._background: set[asyncio.Task[None]] = set()
         self._raw: RawReader | None = None
         """Set while a firmware upload runs: what arrives goes here unparsed."""
@@ -366,6 +376,8 @@ class NextionClient:
             baudrate,
         )
         try:
+            if self._late_answers:
+                await self._wait_for_quiet()
             await self._confirm_every_instruction()
             await self._update_sleep_status()
         except BaseException:
@@ -377,9 +389,9 @@ class NextionClient:
     async def _confirm_every_instruction(self) -> None:
         """``bkcmd=3`` like Pi-Ager, with one more try after a wrong answer (not in Pi-Ager).
 
-        On the cabinet the display answered it once with 0x1A right after ``connect``:
-        an answer left over, or the rest of a half instruction in front of it. An end of
-        instruction closes such a rest, then the answers so far are thrown away.
+        The cabinet's display (23.12.2026) answered the wake-up text so late that every
+        answer came one instruction too late, and ``bkcmd=3`` got the answer to the second
+        connect message (0x1A). A wrong answer here is most likely such a late one.
         """
         for attempt in (1, 2):
             try:
@@ -391,9 +403,16 @@ class NextionClient:
                 if attempt == 2:
                     raise ConnectionFailedError(f"The display refuses bkcmd=3 ({exc})") from exc
                 logger.info("Display answered %s, trying once more", exc)
-                self.write_command(b"")
-                await asyncio.sleep(connect_delay(self.baudrate or BAUDRATES[0]))
-                self.flush_read_buffer()
+                await self._wait_for_quiet()
+
+    async def _wait_for_quiet(self) -> None:
+        """Throw late answers away until the display says nothing for :data:`QUIET_S`."""
+        for _ in range(QUIET_MAX):
+            try:
+                late = await self.read_packet(wait_s=QUIET_S)
+            except TimeoutError:
+                return
+            logger.info("Late answer from the display thrown away: %r", late)
 
     async def reconnect(self) -> None:
         self.close()
@@ -459,6 +478,7 @@ class NextionClient:
     def _open(self, baudrate: int) -> None:
         self._reader = PacketReader()
         self._responses = asyncio.Queue()
+        self._late_answers = False
         self._port = self._open_port(self.path, baudrate, self._data_received)
 
     async def _connect_at_baud(self, baudrate: int) -> bytes | None:
@@ -485,13 +505,18 @@ class NextionClient:
     async def _attempt_connect_messages(self, delay: float) -> bytes | None:
         for message in CONNECT_MESSAGES:
             self.write_command(message)
-            try:
-                reply = await self.read_packet(wait_s=delay)
-            except TimeoutError:
-                continue  # try the next way
-            if reply[:6] == b"comok ":
-                return reply
-            logger.warning("Wrong reply %r to connect attempt", reply)
+            wait_s = delay
+            for _ in range(CONNECT_READS):
+                try:
+                    reply = await self.read_packet(wait_s=wait_s)
+                except TimeoutError:
+                    break  # try the next way
+                if reply[:6] == b"comok ":
+                    return reply
+                logger.warning("Wrong reply %r to connect attempt", reply)
+                wait_s = max(delay, IO_TIMEOUT)  # it answers, but slowly
+            # whatever comes now belongs to what was sent before
+            self._late_answers = True
         return None
 
     # --- receiving ----------------------------------------------------------------------

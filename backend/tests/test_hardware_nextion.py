@@ -17,7 +17,7 @@ import types
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Final
 
 import pytest
 
@@ -75,6 +75,13 @@ class FakeNextion:
     unsupported: set[int] = field(default_factory=set)
     plain_connect: bool = True
     """Answers ``connect``; without it only the broadcast ``connect``."""
+    broadcast_connect: bool = True
+    """Answers the broadcast ``connect``; without it 0x1A, like the cabinet's display."""
+    wake_up_s: float = 0.0
+    """Answers nothing for this long after the first instruction, then all in turn."""
+    lag_s: float = 0.0
+    """Every answer comes this much later (the answers stay in order)."""
+    _due: float = 0.0
     keeps_speed: bool = False
     """Ignores ``baud=...``."""
     chunks: random.Random | None = None
@@ -111,6 +118,9 @@ class FakeNextion:
             return
         if baudrate != self.baudrate:
             return  # garbage at the wrong speed
+        if self.wake_up_s:
+            self._due = max(self._due, asyncio.get_running_loop().time() + self.wake_up_s)
+            self.wake_up_s = 0.0
         for instruction in data.split(EOL)[:-1]:
             text = instruction.decode("latin-1")
             if text.startswith("whmi-wri "):
@@ -147,6 +157,8 @@ class FakeNextion:
             return None
         if text == "connect" and not self.plain_connect:
             return None
+        if text.startswith("\xff") and not self.broadcast_connect:
+            return b"\x1a" + EOL
         if text.lstrip("\xff") == "connect":
             return COMOK + EOL
         if text in self.errors_once:
@@ -187,6 +199,12 @@ class FakeNextion:
         if self.chunks is not None and len(data) > 1:
             cuts = sorted(self.chunks.sample(range(1, len(data)), self.chunks.randint(0, 2)))
             pieces = [data[a:b] for a, b in zip([0, *cuts], [*cuts, len(data)], strict=True)]
+        if self._due or self.lag_s:
+            # one after the other, never overtaking an answer that is still on its way
+            self._due = max(self._due + 1e-6, loop.time() + self.lag_s)
+            for piece in pieces:
+                loop.call_at(self._due, self._deliver, piece)
+            return
         for piece in pieces:
             loop.call_soon(self._deliver, piece)
 
@@ -413,17 +431,54 @@ def test_a_display_that_does_not_say_if_it_sleeps_is_not_connected(
     assert session.results[1][:2] == ("error", "CommandTimeoutError")
 
 
+WAKE_TEXT: Final = "DRAKJHSUYDGBNCJHGJKSHBDN"
+WAKE: Final = WAKE_TEXT.encode() + EOL
+
+
+def cabinet_display() -> FakeNextion:
+    """Like the cabinet's display (23.12.2026): its first answer comes late, it wakes up."""
+    return FakeNextion(wake_up_s=0.2, broadcast_connect=False, errors={WAKE_TEXT: 0x1A})
+
+
+def test_piager_gives_up_on_the_cabinet_display(virtual_time: VirtualTime) -> None:
+    """Every answer comes one instruction late: bkcmd=3 gets 0x1A, as in the journal."""
+    piager = virtual_time.run(run_piager(cabinet_display(), [("connect",)]))
+    assert piager.results == [
+        ("error", "CommandFailedError", "Variable name invalid for command: bkcmd=3")
+    ]
+
+
+@pytest.mark.parametrize(
+    "device",
+    [
+        cabinet_display(),
+        # so slow that only the second connect message finds the first one's answer
+        FakeNextion(wake_up_s=0.45, broadcast_connect=False, errors={WAKE_TEXT: 0x1A}),
+        FakeNextion(lag_s=0.3, broadcast_connect=False, errors={WAKE_TEXT: 0x1A}),
+    ],
+    ids=["waking-up", "waking-up-slowly", "busy"],
+)
+def test_late_answers_while_connecting(virtual_time: VirtualTime, device: FakeNextion) -> None:
+    """Different from Pi-Ager: a wrong answer to connect does not end the connect message,
+    and answers still on their way are waited for before bkcmd=3."""
+    session, client = virtual_time.run(run_reifeos(device, [("connect",), ("get", "sleep")]))
+    assert session.results == [("ok", None), ("ok", 0)]
+    assert client.info is not None
+    sent = [data for _, data in session.log]
+    assert sent[-3:] == [b"bkcmd=3" + EOL, b"get sleep" + EOL, b"get sleep" + EOL]
+    assert sent.count(b"bkcmd=3" + EOL) == 1
+    assert device.bkcmd == 3
+
+
 def test_a_wrong_answer_to_bkcmd_gets_one_more_try(virtual_time: VirtualTime) -> None:
-    """Different from Pi-Ager: on the cabinet the display once answered bkcmd=3 with 0x1A."""
     device = FakeNextion(errors_once={"bkcmd=3": 0x1A})
     session, client = virtual_time.run(run_reifeos(device, [("connect",), ("get", "sleep")]))
     assert session.results == [("ok", None), ("ok", 0)]
     sent = [data for _, data in session.log]
     assert sent == [
-        b"DRAKJHSUYDGBNCJHGJKSHBDN" + EOL,
+        WAKE,
         b"connect" + EOL,
         b"bkcmd=3" + EOL,
-        EOL,  # ends a half instruction the display may still hold
         b"bkcmd=3" + EOL,
         b"get sleep" + EOL,
         b"get sleep" + EOL,

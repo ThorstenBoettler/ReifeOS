@@ -4,7 +4,8 @@
 Pi-Ager calls ``fswebcam --fps 30 -r 640x480 -S 20`` through sudo. ReifeOS talks to the
 camera itself, with the kernel's camera interface V4L2 and nothing but ``fcntl``,
 ``mmap`` and ``ctypes``: open ``/dev/videoN``, ask the camera for JPEG pictures (MJPEG,
-which nearly every USB webcam delivers), let it run for :data:`SKIP_FRAMES` pictures like
+which nearly every USB webcam delivers) at :data:`FRAMES_PER_S` pictures a second like
+fswebcam, let it run for :data:`SKIP_FRAMES` pictures like
 ``fswebcam -S 20`` so that exposure and white balance settle, keep the next one, close.
 The camera thus only runs while a picture is taken, and no picture has to be encoded on
 the Pi.
@@ -41,8 +42,10 @@ SKIP_FRAMES: Final = 20
 SKIP_MAX_S: Final = 5.0
 """Throw pictures away for at most this long: a webcam in the dark can get slow."""
 BUFFERS: Final = 4
-FRAME_TIMEOUT_S: Final = 5.0
-"""At most this long for one picture."""
+FRAMES_PER_S: Final = 30
+"""Asked for like ``fswebcam --fps 30``; in the dark a webcam gets slower by itself."""
+FRAME_TIMEOUT_S: Final = 10.0
+"""At most this long for one picture (fswebcam: 10 s)."""
 BAD_FRAMES_MAX: Final = 10
 """Damaged pictures in a row before giving up."""
 
@@ -130,6 +133,29 @@ class Format(ctypes.Structure):
     _fields_ = (("type", ctypes.c_uint32), ("fmt", _FormatUnion))
 
 
+class Fraction(ctypes.Structure):
+    _fields_ = (("numerator", ctypes.c_uint32), ("denominator", ctypes.c_uint32))
+
+
+class CaptureParameters(ctypes.Structure):
+    _fields_ = (
+        ("capability", ctypes.c_uint32),
+        ("capturemode", ctypes.c_uint32),
+        ("timeperframe", Fraction),
+        ("extendedmode", ctypes.c_uint32),
+        ("readbuffers", ctypes.c_uint32),
+        ("reserved", ctypes.c_uint32 * 4),
+    )
+
+
+class _StreamParameterUnion(ctypes.Union):
+    _fields_ = (("capture", CaptureParameters), ("raw_data", ctypes.c_uint8 * 200))
+
+
+class StreamParameters(ctypes.Structure):
+    _fields_ = (("type", ctypes.c_uint32), ("parm", _StreamParameterUnion))
+
+
 class RequestBuffers(ctypes.Structure):
     _fields_ = (
         ("count", ctypes.c_uint32),
@@ -191,6 +217,7 @@ VIDIOC_REQBUFS: Final = _ioc(_IOC_READ | _IOC_WRITE, 8, ctypes.sizeof(RequestBuf
 VIDIOC_QUERYBUF: Final = _ioc(_IOC_READ | _IOC_WRITE, 9, ctypes.sizeof(Buffer))
 VIDIOC_QBUF: Final = _ioc(_IOC_READ | _IOC_WRITE, 15, ctypes.sizeof(Buffer))
 VIDIOC_DQBUF: Final = _ioc(_IOC_READ | _IOC_WRITE, 17, ctypes.sizeof(Buffer))
+VIDIOC_S_PARM: Final = _ioc(_IOC_READ | _IOC_WRITE, 22, ctypes.sizeof(StreamParameters))
 VIDIOC_STREAMON: Final = _ioc(_IOC_WRITE, 18, ctypes.sizeof(ctypes.c_int))
 VIDIOC_STREAMOFF: Final = _ioc(_IOC_WRITE, 19, ctypes.sizeof(ctypes.c_int))
 
@@ -330,6 +357,7 @@ class VideoDevice:
                 "ReifeOS braucht eine Webcam mit MJPEG (das können fast alle USB-Webcams)."
             )
         self._set_format(code, width, height)
+        self._set_frame_rate(FRAMES_PER_S)
         self._start()
         try:
             until = time.monotonic() + SKIP_MAX_S
@@ -350,6 +378,13 @@ class VideoDevice:
         self._ioctl(VIDIOC_S_FMT, wanted, "einstellen")
         if wanted.fmt.pix.pixelformat != code:
             raise CameraError(f"Die Webcam unter {self.path} lässt sich nicht auf JPEG stellen.")
+
+    def _set_frame_rate(self, per_s: int) -> None:
+        """Like ``fswebcam --fps``; a webcam that cannot be asked keeps its own rate."""
+        wanted = StreamParameters(type=BUF_TYPE_VIDEO_CAPTURE)
+        wanted.parm.capture.timeperframe = Fraction(1, per_s)
+        with contextlib.suppress(OSError):
+            self.system.ioctl(self.fd, VIDIOC_S_PARM, wanted)
 
     def _start(self) -> None:
         request = RequestBuffers(count=BUFFERS, type=BUF_TYPE_VIDEO_CAPTURE, memory=MEMORY_MMAP)
