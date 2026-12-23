@@ -4,7 +4,7 @@
   mockup, on the phone a bar at the top and the five tabs at the bottom.
 -->
 <script setup lang="ts">
-import { Bell, Cpu, LayoutGrid, LogOut, Tag } from '@lucide/vue'
+import { Bell, CircleUser, Cpu, LayoutGrid, LogOut, Tag } from '@lucide/vue'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
@@ -14,23 +14,26 @@ import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
 import { useHardwareName } from '@/composables/useHardwareName'
 import { useLogout } from '@/composables/useLogout'
-import { PAGES } from '@/navigation'
+import { pagesFor } from '@/navigation'
+import { useAuthStore } from '@/stores/auth'
 import { useSystemStore } from '@/stores/system'
 
 const route = useRoute()
 const { t } = useI18n()
 const system = useSystemStore()
+const auth = useAuthStore()
 const hardware = useHardwareName()
 const logout = useLogout()
 
-const main = PAGES.filter((page) => page.group === 'main')
-const settings = PAGES.filter((page) => page.group === 'settings')
-const tabs = PAGES.filter((page) => page.tab)
+const pages = computed(() => pagesFor(auth.may))
+const main = computed(() => pages.value.filter((page) => page.group === 'main'))
+const settings = computed(() => pages.value.filter((page) => page.group === 'settings'))
+const tabs = computed(() => pages.value.filter((page) => page.tab))
 
 const title = computed(() => (route.meta.title ? t(route.meta.title) : ''))
 const onOverview = computed(() => route.name === 'overview')
 /** "Mehr" is the active tab for every page that has no tab of its own. */
-const underMore = computed(() => !tabs.some((page) => page.name === route.name))
+const underMore = computed(() => !tabs.value.some((page) => page.name === route.name))
 
 onMounted(() => void system.load())
 </script>
@@ -52,8 +55,8 @@ onMounted(() => void system.load())
           </RouterLink>
         </li>
       </ul>
-      <p id="nav-settings" class="group">{{ t('shell.settings') }}</p>
-      <ul aria-labelledby="nav-settings">
+      <p v-if="settings.length" id="nav-settings" class="group">{{ t('shell.settings') }}</p>
+      <ul v-if="settings.length" aria-labelledby="nav-settings">
         <li v-for="page in settings" :key="page.name">
           <RouterLink :to="page.path" class="link" exact-active-class="active">
             <component :is="page.icon" aria-hidden="true" />
@@ -66,6 +69,17 @@ onMounted(() => void system.load())
           <ThemeSwitch />
           <LanguageSwitch />
         </div>
+        <RouterLink
+          v-if="auth.user"
+          to="/account"
+          class="row account"
+          data-test="account-line"
+          :title="t('pages.account.title')"
+        >
+          <CircleUser aria-hidden="true" />
+          <span class="who">{{ auth.user.name }}</span>
+          <span>{{ t(`roles.${auth.user.role}.name`) }}</span>
+        </RouterLink>
         <template v-if="system.info">
           <p class="row" data-test="hardware-name">
             <Cpu aria-hidden="true" />
@@ -248,13 +262,23 @@ onMounted(() => void system.load())
   gap: 6px;
 }
 
-.version {
+.version,
+.account {
   color: inherit;
   text-decoration: none;
 }
 
-.version:hover span {
+.version:hover span,
+.account:hover .who {
   text-decoration: underline;
+}
+
+.who {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .foot .row .lucide {

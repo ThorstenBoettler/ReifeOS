@@ -7,7 +7,7 @@ import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Call } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Call } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 
 let sockets: typeof FakeSocket
@@ -23,11 +23,13 @@ const PHASES = [
 ]
 
 async function open() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
   const router = makeRouter(createMemoryHistory())
   await router.push('/')
   app = mount(App, {
     attachTo: document.body,
-    global: { plugins: [createPinia(), router, makeI18n('de')] },
+    global: { plugins: [pinia, router, makeI18n('de')] },
   })
   await flushPromises()
 }
@@ -46,7 +48,7 @@ describe('overview', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }))
     sockets = fakeSocket()
     ;({ calls } = fakeApi({
-      'GET /api/auth': [200, { password_set: true, logged_in: true }],
+      'GET /api/auth': loggedInAs('admin'),
       'GET /api/system': [200, { version: '0.3.0', hardware: 'simulator', started_at: 0 }],
       'PUT /api/control': (_request, body) => [200, body],
     }))

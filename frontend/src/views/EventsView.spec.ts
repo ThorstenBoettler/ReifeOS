@@ -7,7 +7,7 @@ import { createMemoryHistory, type Router } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Answer, type Call } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Answer, type Call } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 
 let sockets: typeof FakeSocket
@@ -37,7 +37,7 @@ beforeEach(() => {
   sockets = fakeSocket()
   page = [event(3, 'alarm'), event(2, 'warning'), event(1, 'info', true)]
   ;({ calls } = fakeApi({
-    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/auth': loggedInAs('admin'),
     'GET /api/events': (request): Answer => {
       const query = new URL(request.url).searchParams
       if (query.get('before')) return [200, [event(1, 'info', true)]]

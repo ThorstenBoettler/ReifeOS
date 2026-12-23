@@ -28,11 +28,19 @@ MAX_CLIENTS = 1000
 """Addresses remembered at most, so the memory stays bounded."""
 
 
+type AccountKey = int | str
+"""Whose password was tried: the id of the user, or the name if there is none."""
+
+
 @dataclass(slots=True)
 class _Failures:
-    count: int
     last: float
     blocked_until: float
+    accounts: dict[AccountKey, int] = field(default_factory=dict)
+
+    @property
+    def count(self) -> int:
+        return sum(self.accounts.values())
 
 
 class LoginThrottle:
@@ -40,7 +48,9 @@ class LoginThrottle:
 
     After :data:`FREE_FAILURES` wrong passwords in a row an address has to wait
     :data:`BLOCK_S`, after each further one twice as long, up to :data:`MAX_BLOCK_S`. A
-    correct password clears it. The state lives only in memory: after a restart of the
+    correct password clears what was wrong for the same user, not for the others: whoever
+    has a login of their own could otherwise guess the admin's password without end, with
+    a correct login of their own in between. The state lives only in memory: after a restart of the
     service every address starts afresh, which is fine for a brake.
     """
 
@@ -64,16 +74,17 @@ class LoginThrottle:
         failures = self._clients.get(client)
         return 0.0 if failures is None else max(failures.blocked_until - now, 0.0)
 
-    def failed(self, client: str, now: float) -> float:
+    def failed(self, client: str, account: AccountKey, now: float) -> float:
         """Note a wrong password; returns the wait it starts, 0 if none."""
         failures = self._clients.pop(client, None)
         if failures is None or now - failures.last > self.forget_s:
-            failures = _Failures(0, now, now)
-        failures.count += 1
+            failures = _Failures(now, now)
+        failures.accounts[account] = failures.accounts.get(account, 0) + 1
         failures.last = now
         block = 0.0
-        if failures.count >= self.free_failures:
-            block = min(self.block_s * 2 ** (failures.count - self.free_failures), self.max_block_s)
+        too_many = failures.count - self.free_failures
+        if too_many >= 0:
+            block = min(self.block_s * 2**too_many, self.max_block_s)
             failures.blocked_until = now + block
         self._clients[client] = failures  # the most recent last
         while len(self._clients) > self.max_clients:
@@ -84,8 +95,13 @@ class LoginThrottle:
         failures = self._clients.get(client)
         return 0 if failures is None else failures.count
 
-    def succeeded(self, client: str) -> None:
-        self._clients.pop(client, None)
+    def succeeded(self, client: str, account: AccountKey) -> None:
+        failures = self._clients.get(client)
+        if failures is None:
+            return
+        failures.accounts.pop(account, None)
+        if not failures.accounts:
+            del self._clients[client]
 
 
 @dataclass(slots=True)
@@ -119,6 +135,15 @@ class ApiContext:
     """The ``[hardware]`` part of the configuration the service runs with (step 4.6)."""
     config_file: Path | None = None
     """The configuration file it came from, ``None`` without one."""
+    login_changes: int = 0
+    """Counts what :meth:`logins_changed` was told."""
+
+    def logins_changed(self) -> None:
+        """A session ended or a user changed: every live connection checks its session at
+        once, instead of within the next minute."""
+        self.login_changes += 1
+        if self.cabinet is not None:
+            self.cabinet.core.feed.status_changed()  # wakes them; an equal status is not sent
 
     @property
     def session_s(self) -> int:

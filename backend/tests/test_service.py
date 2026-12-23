@@ -506,7 +506,7 @@ async def test_the_service_serves_the_api(
                     break
                 except httpx.ConnectError:
                     await asyncio.sleep(0.05)
-        assert response.json() == {"password_set": False, "logged_in": False}
+        assert response.json()["password_set"] is False
         assert (await client.get("/api/system")).status_code == 401
         setup = await client.post("/api/auth/setup", json={"password": "Schinken123"})
         assert setup.status_code == 204

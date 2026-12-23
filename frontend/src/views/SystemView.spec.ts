@@ -7,7 +7,7 @@ import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Answer, type Call } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Answer, type Call } from '@/testing/fakeApi'
 import { fakeSocket } from '@/testing/fakeSocket'
 
 let calls: Call[]
@@ -44,7 +44,7 @@ const NETWORK = {
 
 function serve(helper: boolean) {
   ;({ calls } = fakeApi({
-    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/auth': loggedInAs('admin'),
     'GET /api/system': [
       200,
       { version: '0.4.6', hardware: 'simulator', started_at: 1_765_900_000 },
@@ -72,7 +72,6 @@ function serve(helper: boolean) {
           },
         ]
       : NO_HELPER,
-    'PUT /api/auth/password': [204],
   }))
 }
 
@@ -109,24 +108,12 @@ async function type(id: string, value: string) {
 }
 
 describe('the page "System"', () => {
-  it('says that the system helper is missing, and still changes the password', async () => {
+  it('says that the system helper is missing', async () => {
     serve(false)
     await open()
     expect(app.get('[data-test=version]').text()).toBe('0.4.6')
     expect(plain(app.text())).toContain('Der Systemhelfer ist in diesem Dienst nicht eingerichtet.')
     expect(app.find('[data-test=hotspot-state]').exists()).toBe(false)
-
-    await type('password-current', 'Schinken123')
-    await type('password-new', 'kurz')
-    expect(plain(app.text())).toContain('Mindestens 8 Zeichen')
-    await type('password-new', 'Salami2026')
-    await type('password-repeat', 'Salami2026')
-    await app.get('[data-test=password-change]').trigger('click')
-    await flushPromises()
-    const put = calls.find((call) => call.path === '/api/auth/password')
-    expect(put?.body).toEqual({ current_password: 'Schinken123', new_password: 'Salami2026' })
-    expect(plain(app.text())).toContain('Passwort geändert.')
-    expect((document.getElementById('password-new') as HTMLInputElement).value).toBe('')
   })
 
   it('finds a WLAN and connects to it', async () => {

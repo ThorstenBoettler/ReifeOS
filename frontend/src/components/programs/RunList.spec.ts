@@ -8,7 +8,7 @@ import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 
 type Run = components['schemas']['RunSummary']
@@ -45,7 +45,7 @@ let saved: { name: string; url: string }[]
 
 function serve(routes: Record<string, Answer | Handler> = {}) {
   ;({ calls } = fakeApi({
-    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/auth': loggedInAs('admin'),
     'GET /api/programs': [200, []],
     'GET /api/program-runs': [200, RUNS],
     ...routes,
@@ -53,11 +53,13 @@ function serve(routes: Record<string, Answer | Handler> = {}) {
 }
 
 async function open(path = '/programs?tab=reports') {
+  const pinia = createPinia()
+  setActivePinia(pinia)
   router = makeRouter(createMemoryHistory())
   await router.push(path)
   app = mount(App, {
     attachTo: document.body,
-    global: { plugins: [createPinia(), router, makeI18n('de')] },
+    global: { plugins: [pinia, router, makeI18n('de')] },
   })
   await flushPromises()
 }

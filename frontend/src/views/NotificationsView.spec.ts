@@ -7,7 +7,7 @@ import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Call } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Call } from '@/testing/fakeApi'
 import { fakeSocket } from '@/testing/fakeSocket'
 import { makeSettings } from '@/testing/settings'
 
@@ -48,7 +48,7 @@ beforeEach(() => {
     mqtt: null,
   }
   ;({ calls } = fakeApi({
-    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/auth': loggedInAs('admin'),
     'GET /api/notifications': () => [
       200,
       { channels, names: {}, events: EVENTS, mqtt_connected: null },

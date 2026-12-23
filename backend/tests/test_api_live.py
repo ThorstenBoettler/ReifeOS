@@ -308,14 +308,42 @@ async def test_a_program_without_origin_needs_the_cookie_only(live_api: Live) ->
         await client.message("status")
 
 
-async def test_logging_out_ends_the_connection(
-    live_api: Live, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(live, "SESSION_CHECK_S", 0.05)
+async def test_logging_out_ends_the_connection_at_once(live_api: Live) -> None:
     async with live_api.connect() as client:
         await client.message("status")
         assert (await live_api.api.client.post("/api/auth/logout")).status_code == 204
+        async with asyncio.timeout(live.SESSION_CHECK_S / 10):
+            closed = await client.close_reason()
+    assert closed == Closed(live.NOT_LOGGED_IN_CODE, NOT_LOGGED_IN)
+
+
+async def test_a_session_ended_elsewhere_ends_the_connection(
+    live_api: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``reifeos password`` on the Pi is another process, it cannot tell the service."""
+    monkeypatch.setattr(live, "SESSION_CHECK_S", 0.05)
+    async with live_api.connect() as client:
+        await client.message("status")
+        await live_api.api.db.write(lambda c: auth.delete_sessions(c, user_id=1))
         closed = await client.close_reason()
+    assert closed == Closed(live.NOT_LOGGED_IN_CODE, NOT_LOGGED_IN)
+
+
+async def test_a_viewer_watches_and_learns_a_new_role_at_once(live_api: Live) -> None:
+    api = live_api.api
+    async with (
+        api.login_as("viewer") as viewer,
+        connect(live_api.port, f"{COOKIE}={viewer.cookies[COOKIE]}") as client,
+    ):
+        await client.message("status")
+        async with asyncio.timeout(live.SESSION_CHECK_S / 10):
+            changed = await api.client.patch("/api/users/2", json={"role": "user"})
+            assert changed.status_code == 200, changed.text
+            account = await client.message("account")
+            assert account == {"id": 2, "name": "viewer", "role": "user"}
+            # and is out as soon as the user is gone
+            assert (await api.client.delete("/api/users/2")).status_code == 204
+            closed = await client.close_reason()
     assert closed == Closed(live.NOT_LOGGED_IN_CODE, NOT_LOGGED_IN)
 
 

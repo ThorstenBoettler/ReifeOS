@@ -51,7 +51,7 @@ async def test_serves_on_a_port_and_closes_it_when_cancelled(db: Database) -> No
         port = await wait_for_port(server)
         async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}") as client:
             response = await client.get("/api/auth")
-            assert response.json() == {"password_set": False, "logged_in": False}
+            assert response.json()["password_set"] is False
             assert "server" not in response.headers
             assert (await client.get("/api/system")).status_code == 401
         task.cancel()

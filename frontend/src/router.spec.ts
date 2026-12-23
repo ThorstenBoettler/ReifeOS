@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, type RouteRecordRaw } from 'vue-router'
 
 import { makeRouter, safeNext } from '@/router'
-import { fakeApi, offline } from '@/testing/fakeApi'
+import { useAuthStore } from '@/stores/auth'
+import { LOGGED_OUT, loggedInAs, fakeApi, offline } from '@/testing/fakeApi'
 
 const PAGES: RouteRecordRaw[] = ['/settings', '/elsewhere'].map((path) => ({
   path,
@@ -21,19 +22,54 @@ describe('router', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
   it('sends a browser without login to the login, and back afterwards', async () => {
-    fakeApi({ 'GET /api/auth': [200, { password_set: true, logged_in: false }] })
+    fakeApi({ 'GET /api/auth': LOGGED_OUT })
     expect(await landing('/')).toBe('/login')
     setActivePinia(createPinia())
     expect(await landing('/settings?tab=2')).toBe('/login?next=/settings?tab=2')
   })
 
   it('lets a logged-in browser in and away from the login', async () => {
-    fakeApi({ 'GET /api/auth': [200, { password_set: true, logged_in: true }] })
+    fakeApi({ 'GET /api/auth': loggedInAs('admin') })
     expect(await landing('/')).toBe('/')
     setActivePinia(createPinia())
     expect(await landing('/login?next=/elsewhere')).toBe('/elsewhere')
     setActivePinia(createPinia())
     expect(await landing('/login?next=//evil.example')).toBe('/')
+  })
+
+  it('keeps everyone on the pages of their role', async () => {
+    const admin = ['/settings/hardware', '/settings/notifications', '/settings/system']
+    for (const [role, open, shut] of [
+      ['viewer', ['/programs', '/webcam', '/account'], ['/settings/control', ...admin]],
+      ['user', ['/settings/control', '/account'], ['/settings/users', ...admin]],
+      ['admin', ['/settings/users', '/settings/control', ...admin], []],
+    ] as const) {
+      fakeApi({ 'GET /api/auth': loggedInAs(role) })
+      setActivePinia(createPinia())
+      for (const path of open) expect(await landing(path)).toBe(path)
+      for (const path of shut) expect(await landing(path)).toBe('/')
+    }
+  })
+
+  it('asks again on the way to the login, whether it needs the name', async () => {
+    let users = 1
+    let inside = true
+    fakeApi({
+      'GET /api/auth': () =>
+        inside
+          ? loggedInAs('admin')
+          : [200, { password_set: true, name_needed: users > 1, logged_in: false, user: null }],
+    })
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/')
+    const auth = useAuthStore()
+    expect(auth.nameNeeded).toBe(false)
+    users = 2 // added since, then logged out
+    inside = false
+    auth.sessionLost()
+    await router.push('/login')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(auth.nameNeeded).toBe(true)
   })
 
   it('shows the login when the service does not answer', async () => {

@@ -18,12 +18,14 @@ import { FileError, fromJson, looksLikeJson } from '@/components/programs/json'
 import ProgramEditor from '@/components/programs/ProgramEditor.vue'
 import { newPhase, type Program, type ProgramDraft } from '@/components/programs/phases'
 import { useErrorText } from '@/composables/useErrorText'
+import { useAuthStore } from '@/stores/auth'
 import { useLive } from '@/stores/live'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const live = useLive()
+const auth = useAuthStore()
 const describeError = useErrorText()
 
 const programs = ref<Program[] | null>(null)
@@ -51,7 +53,11 @@ async function load(): Promise<void> {
 onMounted(load)
 
 /** `?id=3`, `?id=new` or nothing (wide screens then show the running or first one). */
-const chosen = computed(() => (typeof route.query.id === 'string' ? route.query.id : null))
+const chosen = computed(() => {
+  const id = route.query.id
+  if (typeof id !== 'string' || (id === 'new' && !auth.mayOperate)) return null
+  return id
+})
 const creating = computed(() => chosen.value === 'new')
 const program = computed(() => {
   const list = programs.value ?? []
@@ -164,7 +170,7 @@ watch(runningId, () => void load())
 <template>
   <div class="programs" :class="{ picked: chosen !== null }">
     <aside class="list">
-      <div class="tools">
+      <div v-if="auth.mayOperate" class="tools">
         <button type="button" class="btn primary" data-test="new-program" @click="pick('new')">
           <Plus aria-hidden="true" />{{ t('programs.new') }}
         </button>
@@ -212,7 +218,11 @@ watch(runningId, () => void load())
           </li>
         </ul>
         <p v-if="programs && !shown.length" class="hint empty">
-          {{ search ? t('programs.noMatch') : t('programs.none') }}
+          {{
+            search
+              ? t('programs.noMatch')
+              : t(auth.mayOperate ? 'programs.none' : 'programs.noneYet')
+          }}
         </p>
       </nav>
     </aside>

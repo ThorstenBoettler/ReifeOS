@@ -20,12 +20,14 @@ import ReadoutCard from '@/components/overview/ReadoutCard.vue'
 import RelayTiles from '@/components/overview/RelayTiles.vue'
 import SetpointDialog from '@/components/overview/SetpointDialog.vue'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import { useLive } from '@/stores/live'
 
 // the charts (uPlot) load after the rest of the page
 const HistoryCharts = defineAsyncComponent(() => import('@/components/history/HistoryCharts.vue'))
 
 const live = useLive()
+const auth = useAuthStore()
 const { t } = useI18n()
 const format = useFormat()
 
@@ -51,7 +53,7 @@ const measured = computed(() => {
 
       <div class="side">
         <ReadoutCard class="phone-only" :status="live.status" :stale="stale" />
-        <div v-if="live.state === 'open'" class="phone-only setpoint-button">
+        <div v-if="live.state === 'open' && auth.mayOperate" class="phone-only setpoint-button">
           <SetpointDialog />
         </div>
         <ProgramPanel class="wide-only" :status="live.status" />

@@ -17,12 +17,14 @@ const router = useRouter()
 const { t } = useI18n()
 const describe = useErrorText()
 
+const name = ref('')
 const password = ref('')
 const repeat = ref('')
 const visible = ref(false)
 const busy = ref(false)
 const problem = ref<string | null>(null)
 const setupMode = computed(() => auth.passwordSet === false)
+const askName = computed(() => auth.nameNeeded && !setupMode.value)
 
 async function goOn(): Promise<void> {
   await router.replace(safeNext(route.query.next))
@@ -43,6 +45,10 @@ async function retry(): Promise<void> {
 
 async function submit(): Promise<void> {
   problem.value = null
+  if (askName.value && !name.value.trim()) {
+    problem.value = t('login.nameEmpty')
+    return
+  }
   if (!password.value) {
     problem.value = t('login.empty')
     return
@@ -54,12 +60,14 @@ async function submit(): Promise<void> {
   busy.value = true
   try {
     if (setupMode.value) await auth.setup(password.value)
-    else await auth.login(password.value)
+    else await auth.login(password.value, askName.value ? name.value.trim() : undefined)
     await goOn()
   } catch (error) {
     problem.value = describe(error)
-    // 409: set up in another browser meanwhile, or no password yet
-    if (error instanceof ApiError && error.status === 409) await auth.refresh().catch(() => {})
+    // 409: set up in another browser meanwhile, or no password yet; 422: there is a second
+    // user meanwhile, so it takes the name too
+    if (error instanceof ApiError && [409, 422].includes(error.status))
+      await auth.refresh().catch(() => {})
   } finally {
     busy.value = false
   }
@@ -82,6 +90,21 @@ onMounted(() => {
         <h1>{{ setupMode ? t('login.setupTitle') : t('login.title') }}</h1>
         <p v-if="setupMode" class="hint">{{ t('login.setupHint') }}</p>
 
+        <template v-if="askName">
+          <label for="name" class="label">{{ t('login.name') }}</label>
+          <input
+            id="name"
+            v-model="name"
+            class="input"
+            type="text"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            autofocus
+            required
+          />
+        </template>
+
         <label for="password" class="label">{{ t('login.password') }}</label>
         <div class="field">
           <input
@@ -90,7 +113,7 @@ onMounted(() => {
             class="input"
             :type="visible ? 'text' : 'password'"
             :autocomplete="setupMode ? 'new-password' : 'current-password'"
-            autofocus
+            :autofocus="!askName"
             required
           />
           <button
@@ -134,7 +157,8 @@ onMounted(() => {
       </button>
 
       <p v-if="auth.known && !setupMode" class="hint small">
-        {{ t('login.forgotten') }} <code>sudo -u reifeos reifeos password</code>
+        {{ t(askName ? 'login.forgottenAsk' : 'login.forgotten') }}
+        <code>sudo -u reifeos reifeos password</code>
       </p>
     </form>
   </main>

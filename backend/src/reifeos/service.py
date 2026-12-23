@@ -26,7 +26,7 @@ from reifeos.control.monitoring_settings import (
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
 from reifeos.core.events import EventLog
-from reifeos.db import Database, auth, calibrations, history
+from reifeos.db import Database, calibrations, history, users
 from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware import Camera, create_hardware
 from reifeos.helper.client import HelperClient
@@ -292,7 +292,7 @@ async def _add_api(
     )
     server = ApiServer(create_app(context), settings.api, events)
     cabinet.core.add_task(TaskSpec("api", server.run))
-    if await db.read(auth.password_hash) is None:
+    if await db.read(users.count) == 0:
         logger.warning(
             "No password is set yet, the API only allows setting it: POST /api/auth/setup "
             "(see /api/docs) or on the Pi: sudo -u reifeos reifeos password"

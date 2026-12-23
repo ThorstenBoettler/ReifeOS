@@ -2,24 +2,30 @@
 <!-- "Mehr" on the phone: the pages without a tab, the light or dark switch and the logout. -->
 <script setup lang="ts">
 import { ChevronRight, LogOut } from '@lucide/vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
 import { useLogout } from '@/composables/useLogout'
-import { PAGES } from '@/navigation'
+import { pagesFor } from '@/navigation'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const logout = useLogout()
-const groups = [
-  { key: 'main', title: null, pages: PAGES.filter((page) => page.group === 'main' && !page.tab) },
-  {
-    key: 'settings',
-    title: 'shell.settings',
-    pages: PAGES.filter((page) => page.group === 'settings'),
-  },
-] as const
+const auth = useAuthStore()
+const groups = computed(() => {
+  const pages = pagesFor(auth.may)
+  return [
+    { key: 'main', title: '', pages: pages.filter((page) => page.group === 'main' && !page.tab) },
+    {
+      key: 'settings',
+      title: 'shell.settings',
+      pages: pages.filter((page) => page.group === 'settings'),
+    },
+  ].filter((group) => group.pages.length > 0)
+})
 </script>
 
 <template>
@@ -49,6 +55,16 @@ const groups = [
 
     <RouterLink to="/changelog" class="panel news" data-test="more-changelog">
       <span>{{ t('pages.changelog.title') }}</span>
+      <ChevronRight class="chevron" aria-hidden="true" />
+    </RouterLink>
+
+    <RouterLink v-if="auth.user" to="/account" class="panel news" data-test="more-account">
+      <span>
+        {{ t('pages.account.title') }}
+        <span class="hint who">
+          {{ auth.user.name }}, {{ t(`roles.${auth.user.role}.name`) }}
+        </span>
+      </span>
       <ChevronRight class="chevron" aria-hidden="true" />
     </RouterLink>
 
@@ -117,8 +133,17 @@ const groups = [
   text-decoration: none;
 }
 
-.news span {
+.news > span {
   flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.who {
+  display: block;
+  overflow: hidden;
+  font-weight: 450;
+  text-overflow: ellipsis;
 }
 
 .news .lucide {

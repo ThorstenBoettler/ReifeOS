@@ -19,9 +19,11 @@ import { useI18n } from 'vue-i18n'
 import PhaseEditor from './PhaseEditor.vue'
 import { newPhase, usePhaseText, type Phase } from './phases'
 
-defineProps<{
+const props = defineProps<{
   /** The phase (from 0) the program is in while it runs. */
   current?: number | null
+  /** Only to look at: the line has every value already, so none opens. */
+  readonly?: boolean
 }>()
 const phases = defineModel<Phase[]>({ required: true })
 const { t } = useI18n()
@@ -29,6 +31,7 @@ const text = usePhaseText()
 const open = ref<number | null>(null)
 
 function toggle(index: number): void {
+  if (props.readonly) return
   open.value = open.value === index ? null : index
 }
 
@@ -88,10 +91,15 @@ function add(): void {
       >
         <div class="line">
           <span class="n" aria-hidden="true">{{ index + 1 }}</span>
-          <button type="button" class="name" :aria-expanded="open === index" @click="toggle(index)">
+          <component
+            :is="readonly ? 'span' : 'button'"
+            class="name"
+            v-bind="readonly ? {} : { type: 'button', 'aria-expanded': open === index }"
+            @click="toggle(index)"
+          >
             {{ text.name(phase, index) }}
             <span v-if="index === current" class="badge">{{ t('programs.running') }}</span>
-          </button>
+          </component>
           <span class="v l"
             ><span class="visually-hidden">{{ t('programs.columns.duration_hours') }}: </span>
             {{ text.duration(phase.duration_hours) }}
@@ -131,7 +139,7 @@ function add(): void {
               {{ text.fan(phase.exhaust_duration_s, phase.exhaust_period_s) }}
             </span>
           </span>
-          <DropdownMenuRoot>
+          <DropdownMenuRoot v-if="!readonly">
             <DropdownMenuTrigger
               class="btn ghost sm more"
               :aria-label="t('programs.phaseMenu', { n: index + 1 })"
@@ -176,7 +184,7 @@ function add(): void {
         />
       </li>
     </ol>
-    <button type="button" class="btn ghost add" data-test="add-phase" @click="add">
+    <button v-if="!readonly" type="button" class="btn ghost add" data-test="add-phase" @click="add">
       <Plus aria-hidden="true" />{{ t('programs.addPhase') }}
     </button>
   </div>
@@ -256,6 +264,9 @@ li.open {
   font: inherit;
   font-weight: 550;
   text-align: left;
+}
+
+button.name {
   cursor: pointer;
 }
 

@@ -15,6 +15,8 @@ from typing import Any
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from reifeos.api import permissions
+from reifeos.api.auth import CurrentSession, forbidden
 from reifeos.api.common import RESPONSES, CabinetDep, problem
 from reifeos.control import edit, program_commands
 from reifeos.control import settings as control_settings
@@ -30,6 +32,7 @@ from reifeos.control.settings import (
     DefrostSettings,
     TimerSettings,
 )
+from reifeos.db.users import Role
 
 router = APIRouter(prefix="/api/settings", tags=["Einstellungen"], responses=RESPONSES)
 
@@ -124,12 +127,20 @@ async def get_settings(cabinet: CabinetDep) -> SettingsOut:
     summary="Einstellungen ändern",
     description=(
         "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer "
-        "Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort."
+        "Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `switch`, "
+        "`buzzer` und `notifications` darf nur ein Admin ändern."
     ),
-    responses={422: {"description": "Ein Wert ist ungültig; nichts wurde gespeichert."}},
+    responses={
+        403: {"description": "Die Rolle reicht für diese Einstellungen nicht."},
+        422: {"description": "Ein Wert ist ungültig; nichts wurde gespeichert."},
+    },
 )
-async def change_settings(body: SettingsChange, cabinet: CabinetDep) -> SettingsChanged:
+async def change_settings(
+    body: SettingsChange, session: CurrentSession, cabinet: CabinetDep
+) -> SettingsChanged:
     changes = body.model_dump(exclude_none=True, exclude={"program_phase"})
+    if changes.keys() & permissions.ADMIN_SETTINGS and not session.user.role.includes(Role.ADMIN):
+        raise forbidden(Role.ADMIN)
     try:
         result = await cabinet.change_settings(changes, program_phase=body.program_phase)
     except edit.EditError as exc:

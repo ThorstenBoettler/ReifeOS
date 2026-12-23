@@ -68,6 +68,19 @@ class CabinetApi:
     def db(self) -> Database:
         return self.cabinet.db
 
+    @contextlib.asynccontextmanager
+    async def login_as(self, role: str, name: str = "") -> AsyncIterator[httpx.AsyncClient]:
+        """Another browser, logged in as a new user of ``role``, named like it by default."""
+        name = name or role
+        new = {"name": name, "role": role, "password": PASSWORD}
+        added = await self.client.post("/api/users", json=new)
+        assert added.status_code == 201, added.text
+        transport = httpx.ASGITransport(app=self.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://reifeos.test") as other:
+            login = await other.post("/api/auth/login", json={"name": name, "password": PASSWORD})
+            assert login.status_code == 204, login.text
+            yield other
+
     async def events(self, kind: str) -> list[history.Event]:
         """Events of one kind, oldest first."""
         events = await self.db.read(lambda c: history.events(c, limit=1000))

@@ -9,6 +9,7 @@ import { api, unwrap } from '@/api/client'
 import ConfirmDialog from '@/components/form/ConfirmDialog.vue'
 import { useAction } from '@/components/form/useAction'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 
 import { pictureUrl, type Timelapse, type Timelapses } from './timelapse'
 
@@ -16,6 +17,7 @@ defineProps<{ state: Timelapses }>()
 const emit = defineEmits<{ changed: [state: Timelapses]; watch: [timelapse: Timelapse] }>()
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const format = useFormat()
 
 function when(timelapse: Timelapse): string {
@@ -63,7 +65,7 @@ async function remove(): Promise<void> {
       {{ t('timelapse.listAbout', { free: format.size(state.free_bytes) }) }}
     </p>
     <p v-if="!state.timelapses.length" class="hint empty" data-test="timelapses-none">
-      {{ t('timelapse.none') }}
+      {{ auth.mayOperate ? t('timelapse.none') : t('timelapse.noneYet') }}
     </p>
     <ul data-test="timelapses">
       <li v-for="timelapse in state.timelapses" :key="timelapse.id" data-test="timelapse">
@@ -101,6 +103,7 @@ async function remove(): Promise<void> {
             <Play aria-hidden="true" /><span class="word">{{ t('timelapse.watch') }}</span>
           </button>
           <button
+            v-if="auth.mayOperate"
             type="button"
             class="btn ghost"
             :disabled="timelapse.ended_at === null"

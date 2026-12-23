@@ -30,10 +30,16 @@ export class OfflineError extends Error {
 
 type Listener = () => void
 let sessionLost: Listener = () => {}
+let forbidden: Listener = () => {}
 
 /** Called when a request answers 401 although the user was logged in. */
 export function onSessionLost(listener: Listener): void {
   sessionLost = listener
+}
+
+/** Called when the role of the user was not enough: it has probably just changed. */
+export function onForbidden(listener: Listener): void {
+  forbidden = listener
 }
 
 /** The session ended outside a request: the live connection was closed for it. */
@@ -50,6 +56,8 @@ export const api = createClient<paths>({
 api.use({
   onResponse({ request, response }) {
     if (response.status === 401 && !request.url.includes('/api/auth/login')) sessionLost()
+    // 403 there: the current password was wrong
+    if (response.status === 403 && !request.url.includes('/api/auth/password')) forbidden()
   },
   onError() {
     return new OfflineError()

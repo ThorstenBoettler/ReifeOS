@@ -236,7 +236,7 @@ Erwartet:
   Abtauen         alle 6 h bis 11,0 °C: Kühlung aus, Heizung an, Umluft an
   ```
 
-Jetzt das Passwort setzen und den Dienst für den nächsten Start einschalten:
+Jetzt das Passwort für den Benutzer „admin“ setzen und den Dienst für den nächsten Start einschalten:
 
 ```sh
 sudo -u reifeos reifeos password

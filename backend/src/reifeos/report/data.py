@@ -65,6 +65,9 @@ UNRELATED_EVENTS: Final = frozenset(
     {
         "login_blocked",
         "password_set",
+        "user_added",
+        "user_changed",
+        "user_removed",
         "api_unavailable",
         "network_changed",
         "backup_started",

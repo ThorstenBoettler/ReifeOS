@@ -2365,3 +2365,37 @@ Erwartet: Speicher wie vorher (etwa 61 bis 70 MB) und keine Fehler.
 Am Schrank mit der echten Webcam zusätzlich ansehen, ob die Bilder gut belichtet sind. Sind sie
 zu hell oder zu dunkel, braucht die Webcam nach dem Einschalten des Lichts mehr Zeit als die
 zwei Sekunden, die sie jetzt bekommt.
+
+## Version 0.6.0: Benutzer mit Rollen
+
+Vor dem Aufspielen im Browser angemeldet bleiben. Für den Test braucht es einen zweiten
+Browser, am einfachsten ein privates Fenster oder das Handy.
+
+1. Nach dem Aufspielen die Seite neu laden. Erwartet: Du bist noch angemeldet, unten in der
+   Seitenleiste steht „admin“ mit der Rolle „Admin“, und unter „Einstellungen“ gibt es „Benutzer“.
+2. Im zweiten Browser anmelden. Erwartet: Es fragt nur nach dem Passwort, und das bisherige geht.
+   Dort wieder abmelden.
+3. „Benutzer“ → „Benutzer anlegen“: Name „Test“, Rolle „Viewer“, ein Passwort. Erwartet: „Test“
+   steht in der Liste mit „Noch nie angemeldet“.
+4. Im zweiten Browser die Anmeldung neu laden. Erwartet: Sie fragt jetzt auch nach dem
+   Benutzernamen. Als „Test“ anmelden. Erwartet: Die Werte laufen live mit, es gibt keine Knöpfe
+   zum Ändern und in der Seitenleiste keine Einstellungen.
+5. Den zweiten Browser auf der Übersicht lassen und „Test“ zum „User“ machen. Erwartet:
+   „Sollwerte ändern“, „Anhalten“ und die Seite „Regelung“ erscheinen dort ohne Neuladen,
+   „System“, „Hardware“ und „Benachrichtigungen“ nicht.
+6. Als „Test“ das Licht schalten und einen Sollwert ändern. Erwartet: Beides wirkt.
+7. „Test“ löschen. Erwartet: Der zweite Browser landet sofort bei der Anmeldung, und sie fragt
+   wieder nur nach dem Passwort.
+8. Am Display Start/Stopp, Licht und die Sollwerte bedienen, während ein zweiter Benutzer
+   angelegt ist. Erwartet: alles wie bisher.
+9. „Ereignisse“ ansehen. Erwartet: Anlegen, Ändern und Löschen stehen dort mit deinem Namen.
+
+Passwort vergessen, mit mehreren Benutzern:
+
+```sh
+ssh -t pi@reifeos-test.local sudo -u reifeos reifeos password          # nennt die Benutzer
+ssh -t pi@reifeos-test.local sudo -u reifeos reifeos password admin    # fragt das neue ab
+```
+
+**Zurück auf 0.5.1** geht nur mit einem Backup der Datenbank von vorher: Die ältere Version
+kennt die Benutzer nicht und lehnt die neue Datenbank beim Start ab.

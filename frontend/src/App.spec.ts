@@ -8,7 +8,7 @@ import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { PAGES } from '@/navigation'
 import { makeRouter } from '@/router'
-import { fakeApi } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, LOGGED_OUT } from '@/testing/fakeApi'
 import { fakeSocket } from '@/testing/fakeSocket'
 
 let pinia: Pinia
@@ -23,13 +23,16 @@ async function open(path: string) {
 }
 
 describe('frame around the pages', () => {
+  let loggedIn: boolean
+
   beforeEach(() => {
+    loggedIn = true
     pinia = createPinia()
     setActivePinia(pinia)
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }))
     fakeSocket()
     fakeApi({
-      'GET /api/auth': [200, { password_set: true, logged_in: true }],
+      'GET /api/auth': () => (loggedIn ? loggedInAs('admin') : LOGGED_OUT),
       'GET /api/system': [200, { version: '0.2.0', hardware: 'simulator', started_at: 0 }],
       'POST /api/auth/logout': [204],
     })
@@ -74,6 +77,7 @@ describe('frame around the pages', () => {
 
   it('logs out', async () => {
     const app = await open('/webcam')
+    loggedIn = false
     await app.get('button.logout').trigger('click')
     // the login page loads on demand
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))

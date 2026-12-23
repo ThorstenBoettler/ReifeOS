@@ -14,6 +14,7 @@ const PAGES = [
   ['Regelung', '/settings/control'],
   ['Hardware', '/settings/hardware'],
   ['Benachrichtigungen', '/settings/notifications'],
+  ['Benutzer', '/settings/users'],
   ['System', '/settings/system'],
 ] as const
 
@@ -114,6 +115,8 @@ test.describe('on the phone', () => {
       '/settings/hardware',
       '/settings/notifications',
       '/settings/system',
+      '/settings/users',
+      '/account',
     ]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
