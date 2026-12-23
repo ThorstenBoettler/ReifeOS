@@ -124,11 +124,19 @@ Die Diagramme (`src/components/history/`, Seite `src/views/HistoryView.vue`) zei
 [uPlot](https://github.com/leeoniya/uPlot) (MIT) auf Canvas. Es wird nur mit der Seite
 „Verlauf“ und dem Verlaufsfeld der Übersicht nachgeladen (66 kB, gepackt 28 kB).
 
-- **Seite „Verlauf“:** Temperatur und Feuchte mit Sollwert (gestrichelt), Außenfühler
-  (dünn) und Abtauen (grau hinterlegt), Gewicht je Waage, Fleischfühler, darunter die
-  Relais als Streifen (je dunkler, desto länger waren sie im Abschnitt an). Links der
-  neueste Wert, unter dem Mauszeiger der Wert dort. Alle Diagramme zeigen denselben
-  Zeitraum und folgen derselben Maus.
+- **Seite „Verlauf“:** Temperatur und Feuchte mit Sollwert, Außenfühler und Abtauen (grau
+  hinterlegt), Gewicht je Waage, Fleischfühler, darunter die Relais als Streifen (je
+  dunkler, desto länger waren sie im Abschnitt an). Links der neueste Wert, unter dem
+  Mauszeiger der Wert dort. Alle Diagramme zeigen denselben Zeitraum und folgen derselben
+  Maus.
+- **Farben:** Alle Linien sind durchgezogen, jeder Messwert hat seine eigene Farbe
+  (`--temp`, `--temp-outside`, `--probe-1` … in `src/styles/base.css`, hell und dunkel);
+  der Sollwert ist schwarz, im dunklen Design weiß. Die Farben eines Diagramms sind auch
+  bei Rot-Grün-Schwäche zu unterscheiden, bei neuen darauf achten.
+- **Ein- und ausblenden:** Neben jedem Diagramm steht je Messwert ein Kästchen in der Farbe
+  seiner Linie. Ohne Haken verschwindet die Linie, und die Achse passt sich den übrigen an;
+  sind alle aus, bleibt nur die Liste. Der Browser merkt sich die Auswahl
+  (`src/stores/hiddenSeries.ts`), sie gilt auch für die Übersicht.
 - **Übersicht** (ab 900 Pixel): Temperatur, Feuchte und Relais der letzten 24 Stunden.
 - **Zeitraum** 1 Std, 24 Std, 7 Tage, 30 Tage. Der Pi mittelt in der Datenbank auf etwa
   einen Wert je Pixel, auch bei 30 Tagen kommen nur so viele Werte, wie das Diagramm breit

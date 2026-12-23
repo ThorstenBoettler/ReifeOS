@@ -2,7 +2,7 @@
 import type uPlot from 'uplot'
 import { describe, expect, it } from 'vitest'
 
-import { clampWindow, lonelyPoints, MIN_WINDOW_S, timeLabels } from './chart'
+import { axisFont, clampWindow, lonelyPoints, MIN_WINDOW_S, timeLabels } from './chart'
 
 const NOW = 1_766_400_000
 
@@ -33,6 +33,11 @@ describe('chart helpers', () => {
       ],
     } as unknown as uPlot
     expect(lonelyPoints(full, 1)).toBeNull()
+  })
+
+  it('has a font uPlot can scale to a sharp screen', () => {
+    // it multiplies /(\d+)px/ with the pixel ratio: of 11.5px only the 5
+    expect(axisFont()).toMatch(/^\d+px /)
   })
 
   it('labels hours for two days, days for longer', () => {
