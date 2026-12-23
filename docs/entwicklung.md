@@ -92,8 +92,10 @@ Die Schrift im Reifeprotokoll (PDF) schneidet `npm run report-fonts` im Ordner `
 aus der Schrift der Oberfläche zu, nach `backend/src/reifeos/report/fonts/`. Das ist nur
 nötig, wenn Archivo neuer wird oder ein Zeichen fehlt.
 
-Wer die Skripte in `backend/deploy/` ändert, prüft sie zusätzlich mit
-`shellcheck backend/deploy/*.sh` (am Mac: `brew install shellcheck`).
+Wer die Skripte in `backend/deploy/` oder `image/` ändert, prüft sie zusätzlich mit
+`shellcheck -x backend/deploy/*.sh image/*.sh` (am Mac: `brew install shellcheck`), und
+im Ordner `backend/` mit `uv run ruff format ../image` und `uv run ruff check ../image`
+(mypy und pytest nehmen `image/` von selbst mit).
 
 ## Code aus Pi-Ager übernehmen
 

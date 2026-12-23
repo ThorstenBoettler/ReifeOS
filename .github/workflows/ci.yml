@@ -35,10 +35,10 @@ jobs:
         run: uv sync --locked
 
       - name: ruff format
-        run: uv run --no-sync ruff format --check
+        run: uv run --no-sync ruff format --check . ../image
 
       - name: ruff check
-        run: uv run --no-sync ruff check --output-format=github
+        run: uv run --no-sync ruff check --output-format=github . ../image
 
       - name: mypy
         run: uv run --no-sync mypy
@@ -104,4 +104,4 @@ jobs:
           persist-credentials: false
 
       - name: shellcheck
-        run: shellcheck --version && shellcheck backend/deploy/*.sh
+        run: shellcheck --version && shellcheck -x backend/deploy/*.sh image/*.sh

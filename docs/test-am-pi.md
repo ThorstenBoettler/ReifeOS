@@ -2407,3 +2407,62 @@ kennt die Benutzer nicht und lehnt die neue Datenbank beim Start ab.
 2. Nach unten blättern. Erwartet: „Zurück zu ReifeOS“ bleibt oben stehen.
 3. Darauf tippen. Erwartet: Du bist wieder in ReifeOS auf der Seite „System“ und noch angemeldet.
 4. Dasselbe im Browser am Mac. Erwartet: ein neuer Tab, „Zurück zu ReifeOS“ schließt ihn wieder.
+
+## 5.1 Fertiges Image (Teil 1): SD-Karte aus GitHub
+
+Der Schrank bleibt dabei unberührt, getestet wird am Test-Pi mit einer freien SD-Karte. Die
+Karte des Test-Pi geht auch, seine bisherige Einrichtung ist danach weg.
+
+**Image holen**
+
+1. Bei GitHub *Actions → Image*, den neuesten grünen Lauf öffnen, unten bei *Artifacts*
+   `reifeos-image` laden (gut 550 MB) und die ZIP-Datei auspacken.
+2. Im Terminal in den ausgepackten Ordner wechseln und einmal
+
+   ```sh
+   python3 imager-manifest.py
+   ```
+
+   ausführen. Erwartet: „Fertig. Jetzt reifeos-…-raspios-arm64.rpi-imager-manifest
+   doppelklicken …“.
+3. Die `.rpi-imager-manifest`-Datei doppelklicken. Erwartet: Der Raspberry Pi Imager öffnet
+   sich, unter den Betriebssystemen steht „ReifeOS 0.x.y“. Der Imager muss Version 2 oder
+   neuer sein (`brew upgrade --cask raspberry-pi-imager`).
+
+**Karte beschreiben**
+
+4. Gerät *Raspberry Pi 4*, Betriebssystem *ReifeOS*, die SD-Karte. Erwartet: Der Imager
+   fragt nach seinen Einstellungen.
+5. Einstellungen: Hostname `reifeos-image` (damit er sich nicht mit `reifeos-test` und
+   `reifeos-schrank` vertut), Benutzer `pi` mit Passwort, WLAN mit Land `DE`, Zeitzone
+   `Europe/Berlin`, SSH mit deinem Schlüssel. I2C, SPI oder die serielle Schnittstelle bietet
+   der Imager hier nicht an, das ist Absicht.
+6. Wer den Speicher wie am Zero 2 W haben will: Nach dem Schreiben die Karte noch einmal
+   einstecken und auf `bootfs` in `config.txt` ganz unten `total_mem=512` ergänzen.
+
+**Erster Start**
+
+7. Karte in den Test-Pi, einschalten, 3 bis 5 Minuten warten (die Karte wird vergrößert,
+   Benutzer und WLAN eingerichtet).
+8. Im Browser `http://reifeos-image.local:8080`. Erwartet: ReifeOS fragt nach einem neuen
+   Passwort. Setzen. Erwartet: die Übersicht. Fehlende Sensoren melden sich als Alarm, das ist
+   am Test-Pi ohne Teile richtig.
+9. Per SSH nachsehen:
+
+   ```sh
+   ssh pi@reifeos-image.local
+   cat /etc/reifeos/image                     # Version und welches Raspberry Pi OS
+   systemctl is-active reifeos reifeos-helper.socket reifeos-poweroff.path
+   grep -E '^(dtoverlay|enable_uart|gpio)' /boot/firmware/config.txt
+   cat /boot/firmware/cmdline.txt             # ohne console=serial0
+   ls /dev/i2c-3 /dev/spidev1.0
+   systemctl show -p RuntimeWatchdogUSec      # 15s
+   journalctl --list-boots                    # nach einem Neustart zwei Zeilen
+   systemctl show -p MemoryCurrent reifeos
+   free -m
+   ```
+
+   Erwartet: drei Mal `active`, die Busse wie im Schrank, beide Geräte da, der Wächter auf
+   15 s. Bitte `MemoryCurrent` und die Zeile `Mem:` von `free -m` mitschicken.
+10. `sudo reboot`, danach wieder `http://reifeos-image.local:8080`. Erwartet: Anmeldung mit
+    dem Passwort von eben, `journalctl --list-boots` zeigt zwei Starts.

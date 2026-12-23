@@ -43,7 +43,7 @@ kommerziell ein.
 | ----------- | ------------------------------------------------------------ |
 | `backend/`  | Kerndienst in Python 3.13 (asyncio, FastAPI)                 |
 | `frontend/` | Weboberfläche mit Vue 3 und TypeScript                       |
-| `image/`    | Bau des fertigen SD-Karten-Images (ab Schritt 5.1)           |
+| `image/`    | Fertiges SD-Karten-Image ([image/README.md](image/README.md)) |
 | `docs/`     | Einrichtung, Entwicklung und Bedienung                       |
 
 ## Entwicklung
