@@ -188,7 +188,35 @@ describe('curing reports', () => {
       await flushPromises()
       times.push(asked('/api/program-runs').length)
     }
-    expect(times).toEqual([1, 1, 2, 3, 3])
+    // once more with the first status: what happened before it, nobody else tells
+    expect(times).toEqual([2, 2, 3, 4, 4])
+  })
+
+  it('shows a program that started before the first status came', async () => {
+    let runs = [run(1)]
+    serve({ 'GET /api/program-runs': (): Answer => [200, runs] })
+    await open()
+    expect(rows()).toHaveLength(1)
+    runs = [RUNS[0]!, run(1)]
+    const program = { id: 3, running: true, phase: 2 }
+    sockets.last.send('status', makeStatus({ program } as never))
+    await flushPromises()
+    expect(plain(rows()[0]!.text())).toContain('Salami 3 läuft')
+  })
+
+  it('keeps the newest list when an older answer comes late', async () => {
+    const answers: ((value: Answer) => void)[] = []
+    serve({
+      'GET /api/program-runs': () => new Promise<Answer>((resolve) => answers.push(resolve)),
+    })
+    await open()
+    sockets.last.send('status', makeStatus())
+    await flushPromises()
+    answers[1]!([200, RUNS])
+    await flushPromises()
+    answers[0]!([200, [run(1)]])
+    await flushPromises()
+    expect(rows()).toHaveLength(3)
   })
 
   it('explains the empty list', async () => {

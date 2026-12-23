@@ -6,10 +6,10 @@ an aging program runs belongs to that run and ends with it; with the setting
 ``with_program`` the recorder starts one for every program by itself.
 
 The pictures come at even intervals from the start (every hour, say), the first one at
-once. For each the recorder turns the light on, waits a moment, takes a fresh picture and
-gives the light back: it stays on if the timer, the light button or the switch want it on.
-The webcam delivers finished JPEG pictures, so the Pi has nothing to compute; taking one
-happens in a thread, and the control goes on meanwhile.
+once. For each the recorder turns the light on, waits a moment, takes and stores a fresh
+picture and gives the light back: it stays on if the timer, the light button or the switch
+want it on. The webcam delivers finished JPEG pictures, so the Pi has nothing to compute;
+taking one happens in a thread, and the control goes on meanwhile.
 
 Without light there is no picture: in the safe state the recorder waits. If the webcam
 delivers none, it tries again up to :data:`ATTEMPTS` times and then waits for the next
@@ -60,7 +60,7 @@ LIGHT_LEAD_S: Final = 2.0
 """From turning the light on to the webcam: a relay and a lamp need a moment. The webcam
 then takes some seconds more to settle (:data:`reifeos.hardware.v4l2.SKIP_FRAMES`)."""
 PICTURE_TIMEOUT_S: Final = 60.0
-"""The light is never on longer than this for a picture."""
+"""The webcam gets no longer than this for a picture, then the light goes off again."""
 ATTEMPTS: Final = 3
 RETRY_S: Final = 60.0
 TICK_S: Final = 60.0
@@ -402,14 +402,19 @@ class TimelapseRecorder:
                 self.problem = SAFE_STATE
                 return self.tick_s
             await self._store(active, picture, int(now))
+            self._fresh_start()
+            return 0.0  # with this picture stored, see when the next one is due
         except (CameraError, OSError) as exc:
             await self._failed(active, config, now, str(exc))
             return min(self.retry_s, self.tick_s)
-        self._fresh_start()
-        return 0.0  # with this picture stored, see when the next one is due
+        finally:
+            # Last of all: when the light goes off, the page loads the timelapse again, so
+            # the picture has to be there by then, or the reason why there is none.
+            await self.core.set_camera_light(False)
 
     async def _take_picture(self, camera: Camera) -> bytes | None:
-        """A picture with the light on; ``None`` if a fault turned it off meanwhile."""
+        """A picture with the light on, which the caller gives back; ``None`` if a fault
+        turned it off meanwhile."""
         core = self.core
         lit = core.status.relays[Relay.LIGHT]
         try:
@@ -421,8 +426,6 @@ class TimelapseRecorder:
             return None if core.status.safe_state else picture
         except TimeoutError:
             raise CameraError("Die Webcam antwortet nicht.") from None
-        finally:
-            await core.set_camera_light(False)
 
     async def _store(self, timelapse: Timelapse, picture: bytes, taken_at: int) -> None:
         number = timelapse.last_number + 1

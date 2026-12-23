@@ -30,6 +30,24 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
   die laufende. Die bisherige Version bleibt für den Rückfall liegen. Das erste Aufspielen von
   0.8.0 stellt das von selbst um.
 
+## 0.7.2 (23.12.2026)
+
+### Behoben
+
+- Ein neues Bild der Timelapse steht sofort auf der Seite, wenn die Aufnahme fertig ist. Bisher
+  konnte es bis zu einer Minute dauern, weil das Licht schon ausging, bevor das Bild gespeichert
+  war. Auch der Grund, wenn ein Bild nicht geklappt hat, erscheint jetzt gleich.
+
+## 0.7.1 (23.12.2026)
+
+### Behoben
+
+- Die Liste unter „Reifeprogramme“ > „Reifeprotokolle“ zeigt ein Programm auch dann sofort, wenn
+  es genau beim Öffnen der Seite startet. Bisher fehlte es manchmal, bis du die Seite neu geladen
+  hast.
+- „Abmelden“ führt immer zur normalen Anmeldung. Gelegentlich merkte sich ReifeOS dabei die
+  letzte Seite und öffnete sie nach dem nächsten Anmelden wieder.
+
 ## 0.7.0 (23.12.2026)
 
 ### Neu
