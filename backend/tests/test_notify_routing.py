@@ -13,7 +13,7 @@ from reifeos.control import settings as control_settings
 from reifeos.control.monitoring_settings import EventKind, NotificationSettings
 from reifeos.db import Database
 from reifeos.db._common import JsonValue
-from reifeos.notify.channels import MessageChannel
+from reifeos.notify.channels import Channel, MessageChannel
 from reifeos.notify.routing import (
     EVENT_TITLES,
     MAX_TEXT,
@@ -165,7 +165,7 @@ def test_message_text() -> None:
 
 
 def test_probe_message() -> None:
-    message = probe_message("reifeschrank")
+    message = probe_message(Channel.EMAIL, "reifeschrank")
     assert isinstance(message, Message)
     assert message.subject == "ReifeOS reifeschrank: Testnachricht"
     assert "zum Test" in message.body

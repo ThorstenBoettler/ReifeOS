@@ -12,8 +12,19 @@ export type Channel = components['schemas']['Channel']
 export type MessageChannel = components['schemas']['MessageChannel']
 export type NotificationsOut = components['schemas']['NotificationsOut']
 
-export const CHANNELS: readonly Channel[] = ['email', 'pushover', 'telegram', 'openwa', 'mqtt']
+/** Browser push has no form: each browser switches itself on (PushDialog.vue, push.ts). */
+export type FormChannel = Exclude<Channel, 'webpush'>
+
+export const CHANNELS: readonly Channel[] = [
+  'webpush',
+  'email',
+  'pushover',
+  'telegram',
+  'openwa',
+  'mqtt',
+]
 export const MESSAGE_CHANNELS: readonly MessageChannel[] = [
+  'webpush',
   'email',
   'pushover',
   'telegram',
@@ -38,7 +49,7 @@ export type ChannelField = Base &
     | { kind: 'list'; max: number }
   )
 
-export const CHANNEL_FIELDS: Record<Channel, ChannelField[]> = {
+export const CHANNEL_FIELDS: Record<FormChannel, ChannelField[]> = {
   email: [
     { key: 'host', kind: 'text', required: true, placeholder: 'smtp.example.org' },
     { key: 'port', kind: 'number', min: 1, max: 65535, fallback: 587 },
@@ -84,7 +95,7 @@ export const CHANNEL_FIELDS: Record<Channel, ChannelField[]> = {
 export type Form = Record<string, string | number | boolean | null>
 
 /** The boxes for a channel, from what is stored (`null`: not set up yet). */
-export function formFrom(channel: Channel, stored: Record<string, unknown> | null): Form {
+export function formFrom(channel: FormChannel, stored: Record<string, unknown> | null): Form {
   const form: Form = {}
   for (const field of CHANNEL_FIELDS[channel]) {
     const value = stored?.[field.key]
@@ -112,7 +123,10 @@ export function formFrom(channel: Channel, stored: Record<string, unknown> | nul
 }
 
 /** The secrets that are stored: their boxes may stay empty. */
-export function storedSecrets(channel: Channel, stored: Record<string, unknown> | null): string[] {
+export function storedSecrets(
+  channel: FormChannel,
+  stored: Record<string, unknown> | null,
+): string[] {
   return CHANNEL_FIELDS[channel]
     .filter((field) => field.kind === 'secret' && stored?.[field.key] === MASK)
     .map((field) => field.key)
@@ -127,7 +141,11 @@ export function listOf(text: string): string[] {
 }
 
 /** The body for the service; an empty box of a stored secret keeps it. */
-export function bodyFrom(channel: Channel, form: Form, kept: string[]): Record<string, unknown> {
+export function bodyFrom(
+  channel: FormChannel,
+  form: Form,
+  kept: string[],
+): Record<string, unknown> {
   const body: Record<string, unknown> = {}
   for (const field of CHANNEL_FIELDS[channel]) {
     const value = form[field.key]
@@ -158,7 +176,7 @@ export function bodyFrom(channel: Channel, form: Form, kept: string[]): Record<s
 }
 
 /** Required boxes that are still empty (a stored secret counts as filled). */
-export function missing(channel: Channel, form: Form, kept: string[]): string[] {
+export function missing(channel: FormChannel, form: Form, kept: string[]): string[] {
   return CHANNEL_FIELDS[channel]
     .filter((field) => field.required)
     .filter((field) => {
@@ -182,6 +200,7 @@ export function describeChannel(channel: Channel, stored: Record<string, unknown
     case 'pushover':
       return text('user_key') ? `${text('user_key').slice(0, 4)}…` : ''
     case 'telegram':
+    case 'webpush': // the list counts the devices
       return ''
     case 'openwa':
       return [text('url'), text('session')].filter(Boolean).join(' · ')

@@ -67,6 +67,13 @@ async function reloadChannels(): Promise<void> {
 const configured = computed<MessageChannel[]>(() =>
   MESSAGE_CHANNELS.filter((channel) => state.value?.channels[channel]),
 )
+/** Nobody hears from a channel without an event; new ones start like that. */
+const unused = computed<MessageChannel[]>(() => {
+  const events = saved.value?.notifications.events
+  if (!events) return []
+  const used = new Set(Object.values(events).flat())
+  return configured.value.filter((channel) => !used.has(channel))
+})
 const routable = computed(() => Object.keys(state.value?.events ?? {}))
 const summary = computed(() => text.summary(saved.value, draft.value))
 
@@ -112,7 +119,7 @@ function drop(): void {
         <h2 id="channels-title">{{ t('notifications.channels') }}</h2>
       </div>
       <p class="about">{{ t('notifications.channelsAbout') }}</p>
-      <ChannelList v-if="state" :state="state" @changed="reloadChannels" />
+      <ChannelList v-if="state" :state="state" :unused="unused" @changed="reloadChannels" />
     </section>
 
     <template v-if="draft && state">

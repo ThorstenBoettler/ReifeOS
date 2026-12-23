@@ -18,12 +18,12 @@ import {
   formFrom,
   missing,
   storedSecrets,
-  type Channel,
   type ChannelField,
   type Form,
+  type FormChannel,
 } from './channels'
 
-const props = defineProps<{ channel: Channel; stored: Record<string, unknown> | null }>()
+const props = defineProps<{ channel: FormChannel; stored: Record<string, unknown> | null }>()
 const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const i18n = useI18n()

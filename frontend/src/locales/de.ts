@@ -80,7 +80,7 @@ export default {
       title: 'Benachrichtigungen',
       short: 'Benachrichtigungen',
       about:
-        'E-Mail, Pushover, Telegram, WhatsApp über OpenWA und MQTT, und welches Ereignis wohin geht.',
+        'Browser-Push, E-Mail, Pushover, Telegram, WhatsApp über OpenWA und MQTT, und welches Ereignis wohin geht.',
     },
     system: {
       title: 'System',
@@ -776,15 +776,24 @@ export default {
       pushover: 'Pushover',
       telegram: 'Telegram',
       openwa: 'WhatsApp über OpenWA',
+      webpush: 'Browser-Push',
       mqtt: 'MQTT',
     },
-    shortNames: { email: 'E-Mail', pushover: 'Pushover', telegram: 'Telegram', openwa: 'WhatsApp' },
+    shortNames: {
+      email: 'E-Mail',
+      pushover: 'Pushover',
+      telegram: 'Telegram',
+      openwa: 'WhatsApp',
+      webpush: 'Browser',
+    },
     about: {
       email:
         'Der Postausgangsserver deines Mail-Anbieters. Jeder Empfänger bekommt eine eigene Mail.',
       pushover: 'User Key und API-Token stehen auf pushover.net.',
       telegram: "Der Token deines Bots (von {'@'}BotFather) und der Chat, in den er schreibt.",
       openwa: 'Dein eigener OpenWA-Server, mit denselben Angaben wie im ioBroker-Adapter.',
+      webpush:
+        'Nachrichten direkt auf dieses Gerät, auch wenn ReifeOS dort gerade zu ist. Ein Konto braucht es nicht; jedes Gerät schaltest du einmal selbst ein.',
       mqtt: 'Ein Broker, der alle Messwerte und Ereignisse bekommt, mit den Topics von Pi-Ager.',
     },
     setUp: 'eingerichtet',
@@ -804,6 +813,29 @@ export default {
     removed: '{name} entfernt.',
     removeTitle: '{name} entfernen?',
     removeText: 'Die Zugangsdaten werden gelöscht. Danach geht keine Nachricht mehr über {name}.',
+    unused: 'Bekommt noch nichts: unten bei „Welche Ereignisse wohin“ Ereignisse ankreuzen.',
+    push: {
+      switchOn: 'Hier einschalten',
+      switchOff: '{name} ausschalten',
+      isOn: 'Browser-Push ist auf „{name}“ eingeschaltet.',
+      name: 'Name dieses Geräts',
+      nameHint: 'So steht es in der Liste.',
+      devices: 'Geräte',
+      own: 'dieses Gerät',
+      since: 'über {service}, seit {day}',
+      close: 'Schließen',
+      removeText: 'Danach bekommt kein Gerät mehr Nachrichten über Browser-Push.',
+      refused: 'Ohne deine Erlaubnis im Browser geht es nicht. Bitte „Erlauben“ wählen.',
+      serviceFailed: 'Der Browser hat bei seinem Push-Dienst keine Adresse bekommen: {message}',
+      ready: '',
+      insecure:
+        'Browser erlauben Push nur über HTTPS. Öffne ReifeOS über deine https-Adresse (Reverse-Proxy) und schalte es dort ein.',
+      install:
+        'Auf iPhone und iPad geht es nur in der App: in Safari „Teilen“ > „Zum Home-Bildschirm“, dann ReifeOS vom Home-Bildschirm öffnen und hier einschalten.',
+      denied:
+        'Mitteilungen von ReifeOS sind auf diesem Gerät gesperrt. Erlaube sie in den Einstellungen des Browsers für diese Seite, am iPhone unter Einstellungen > Mitteilungen > ReifeOS.',
+      unsupported: 'Dieser Browser kann kein Push.',
+    },
     secretKept: 'Gespeichert. Leer lassen, um es zu behalten.',
     required: '* Pflichtfeld',
     missing: 'Bitte ausfüllen: {fields}.',

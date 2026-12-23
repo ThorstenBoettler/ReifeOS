@@ -65,7 +65,7 @@ test('what is new, and English', async ({ page }) => {
   await page.goto('/settings/system')
   await page.getByRole('link', { name: 'Was ist neu' }).click()
   await expect(page.getByRole('heading', { name: 'Was ist neu', level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(/^0\.1\.0/)
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(/^\d+\.\d+\.\d+ \(/)
 
   await page.getByRole('radio', { name: 'English' }).click()
   await expect(page.getByRole('heading', { name: "What's new", level: 1 })).toBeVisible()

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Sending one message on one channel: e-mail, Pushover, Telegram, WhatsApp (step 3.4).
+Browser push has its own module, :mod:`reifeos.notify.webpush`.
 
 Origin: the mail part follows Pi-Ager's ``messenger/pi_ager_cl_send_email.py``
 (Tronje-the-Falconer/Pi-Ager, commit 9caf293, GPL-3.0): SSL on port 465, STARTTLS on
@@ -53,10 +54,11 @@ class SendError(Exception):
 # --- HTTP ----------------------------------------------------------------------------------
 
 
-def _request(
+def request(
     url: str,
     *,
     method: str = "POST",
+    data: bytes | None = None,
     json_body: Mapping[str, Any] | None = None,
     form: Mapping[str, str] | None = None,
     headers: Mapping[str, str] | None = None,
@@ -68,7 +70,6 @@ def _request(
     import urllib.request
 
     all_headers = {"User-Agent": f"ReifeOS/{__version__}", "Accept": "application/json"}
-    data = None
     if json_body is not None:
         data = json.dumps(json_body).encode()
         all_headers["Content-Type"] = "application/json"
@@ -76,9 +77,9 @@ def _request(
         data = urllib.parse.urlencode(form).encode()
         all_headers["Content-Type"] = "application/x-www-form-urlencoded"
     all_headers.update(headers or {})
-    request = urllib.request.Request(url, data=data, headers=all_headers, method=method)
+    prepared = urllib.request.Request(url, data=data, headers=all_headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+        with urllib.request.urlopen(prepared, timeout=TIMEOUT_S) as response:
             status, raw = response.status, response.read(MAX_ANSWER)
     except urllib.error.HTTPError as exc:
         status, raw = exc.code, exc.read(MAX_ANSWER)
@@ -113,7 +114,7 @@ def _text(value: object) -> str:
     return str(value)
 
 
-def _shorten(text: str, limit: int) -> str:
+def shorten(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
@@ -194,13 +195,13 @@ def _smtp_text(exc: "smtplib.SMTPException") -> str:
 
 
 def _send_pushover(config: PushoverChannel, message: Message) -> None:
-    status, answer = _request(
+    status, answer = request(
         PUSHOVER_URL,
         form={
             "token": config.api_token,
             "user": config.user_key,
-            "title": _shorten(message.subject, 250),
-            "message": _shorten(message.body, 1024),
+            "title": shorten(message.subject, 250),
+            "message": shorten(message.body, 1024),
             "priority": "1" if message.severity == "alarm" else "0",
             "timestamp": str(int(message.time)),
         },
@@ -218,11 +219,11 @@ def _send_pushover(config: PushoverChannel, message: Message) -> None:
 
 
 def _send_telegram(config: TelegramChannel, message: Message) -> None:
-    status, answer = _request(
+    status, answer = request(
         f"{TELEGRAM_URL}/bot{config.bot_token}/sendMessage",
         json_body={
             "chat_id": config.chat_id,
-            "text": _shorten(message.full_text, CHAT_LIMIT),
+            "text": shorten(message.full_text, CHAT_LIMIT),
             "disable_web_page_preview": True,
         },
         what="Telegram",
@@ -248,7 +249,7 @@ def _openwa_error(status: int, answer: Any) -> str:
 def _openwa_session_id(config: OpenWaChannel) -> str | None:
     """The id of the session named ``config.session``, if there is exactly one."""
     query = urllib.parse.urlencode({"name": config.session})
-    status, answer = _request(
+    status, answer = request(
         f"{config.url}/api/sessions?{query}",
         method="GET",
         headers={"x-api-key": config.api_key},
@@ -263,12 +264,12 @@ def _openwa_session_id(config: OpenWaChannel) -> str | None:
 
 
 def _send_openwa(config: OpenWaChannel, message: Message) -> None:
-    body = {"chatId": config.chat, "text": _shorten(message.full_text, CHAT_LIMIT)}
+    body = {"chatId": config.chat, "text": shorten(message.full_text, CHAT_LIMIT)}
     headers = {"x-api-key": config.api_key, "Idempotency-Key": message.key}
 
     def send(session: str) -> tuple[int, Any]:
         quoted = urllib.parse.quote(session, safe="")
-        return _request(
+        return request(
             f"{config.url}/api/sessions/{quoted}/messages/send-text",
             json_body=body,
             headers=headers,

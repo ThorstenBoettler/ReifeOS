@@ -8,12 +8,19 @@ file of their own that only the service can read (:mod:`reifeos.notify.credentia
 copy of the database holds no access data. OpenWA (WhatsApp through a self-hosted
 gateway) is new in ReifeOS.
 
+Browser push is new too: messages straight to the browsers that asked for them, without an
+account anywhere (:mod:`reifeos.notify.webpush`).
+
 Fields marked as secret are never shown again: the API answers :data:`MASK` for them.
 """
 
+import base64
+import binascii
+import hashlib
 import re
 from enum import StrEnum
 from typing import Annotated, ClassVar, Final, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import (
     BaseModel,
@@ -33,6 +40,7 @@ class Channel(StrEnum):
     PUSHOVER = "pushover"
     TELEGRAM = "telegram"
     OPENWA = "openwa"
+    WEBPUSH = "webpush"
     MQTT = "mqtt"
 
 
@@ -43,6 +51,7 @@ class MessageChannel(StrEnum):
     PUSHOVER = "pushover"
     TELEGRAM = "telegram"
     OPENWA = "openwa"
+    WEBPUSH = "webpush"
 
 
 CHANNEL_NAMES: Final = {
@@ -50,6 +59,7 @@ CHANNEL_NAMES: Final = {
     Channel.PUSHOVER: "Pushover",
     Channel.TELEGRAM: "Telegram",
     Channel.OPENWA: "WhatsApp (OpenWA)",
+    Channel.WEBPUSH: "Browser-Push",
     Channel.MQTT: "MQTT",
 }
 
@@ -233,6 +243,114 @@ def openwa_chat_id(raw: str, *, group: bool = False) -> str:
     return f"{number}@c.us"
 
 
+# --- browser push ----------------------------------------------------------------------------
+
+MAX_DEVICES: Final = 20
+PUSH_SERVICES: Final = {
+    "push.apple.com": "Apple",
+    "googleapis.com": "Google",
+    "mozilla.com": "Mozilla",
+    "windows.com": "Microsoft",
+}
+"""Who passes the messages on to the browser, by the end of the endpoint's host."""
+
+
+def _key_bytes(text: str) -> bytes:
+    try:
+        return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    except (binascii.Error, ValueError):
+        return b""
+
+
+PushDeviceName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)
+]
+"""What the list calls a browser, like ``iPhone (App)``."""
+Origin = Annotated[
+    str, StringConstraints(max_length=300, pattern=r"^https?://[A-Za-z0-9.:\-\[\]]+$")
+]
+"""Where a browser has ReifeOS (``https://reifeos.example.org``): a click on a message
+opens it, and the push service gets it as the sender's contact."""
+
+
+class PushSubscription(BaseModel):
+    """What a browser got from its push service when it asked for messages."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    endpoint: Annotated[str, StringConstraints(max_length=2000, pattern=r"^https://[^\s/]+/\S+$")]
+    """Where the messages for this browser go, at the push service of its maker. Whoever
+    knows it can bother the browser, so it is a secret."""
+    p256dh: Annotated[str, StringConstraints(max_length=200)]
+    """The browser's public key: only this browser can read the messages."""
+    auth: Annotated[str, StringConstraints(max_length=100)]
+    """A secret between the browser and ReifeOS, part of the encryption."""
+
+    @field_validator("p256dh")
+    @classmethod
+    def _check_p256dh(cls, key: str) -> str:
+        raw = _key_bytes(key)
+        if len(raw) != 65 or raw[0] != 4:
+            raise ValueError("kein öffentlicher P-256-Schlüssel")
+        return key
+
+    @field_validator("auth")
+    @classmethod
+    def _check_auth(cls, auth: str) -> str:
+        if len(_key_bytes(auth)) != 16:
+            raise ValueError("kein Geheimnis mit 16 Bytes")
+        return auth
+
+    @property
+    def id(self) -> str:
+        """Names the subscription without giving it away; the browser computes the same."""
+        return hashlib.sha256(self.endpoint.encode()).hexdigest()[:16]
+
+    @property
+    def service(self) -> str:
+        """Who passes the messages on: ``Apple``, ``Google`` ..."""
+        host = urlsplit(self.endpoint).hostname or ""
+        for end, name in PUSH_SERVICES.items():
+            if host == end or host.endswith(f".{end}"):
+                return name
+        return host
+
+
+class PushDevice(PushSubscription):
+    """One browser that gets messages."""
+
+    name: PushDeviceName
+    origin: Origin
+    added: float = 0.0
+    """When it was switched on (Unix time)."""
+
+
+class WebPushChannel(ChannelConfig):
+    """Messages straight to browsers (Web Push, RFC 8030): the key pair that says who
+    sends (VAPID) and the browsers that asked for messages."""
+
+    private_key: Secret
+    public_key: Annotated[str, StringConstraints(max_length=200)]
+    devices: Annotated[list[PushDevice], Field(max_length=MAX_DEVICES)] = []
+
+    def masked(self) -> dict[str, object]:
+        """Only the list of the browsers, without what is needed to send to them."""
+        return {
+            "devices": [
+                {
+                    "id": device.id,
+                    "name": device.name,
+                    "service": device.service,
+                    "added": device.added,
+                }
+                for device in self.devices
+            ]
+        }
+
+    def device(self, device_id: str) -> PushDevice | None:
+        return next((device for device in self.devices if device.id == device_id), None)
+
+
 class MqttChannel(ChannelConfig):
     """A broker that gets the values and the events (Pi-Ager: ``pi_ager_cl_mqtt.py``)."""
 
@@ -267,6 +385,7 @@ CHANNEL_MODELS: Final[dict[Channel, type[ChannelConfig]]] = {
     Channel.PUSHOVER: PushoverChannel,
     Channel.TELEGRAM: TelegramChannel,
     Channel.OPENWA: OpenWaChannel,
+    Channel.WEBPUSH: WebPushChannel,
     Channel.MQTT: MqttChannel,
 }
 
@@ -280,10 +399,14 @@ class Channels(BaseModel):
     pushover: PushoverChannel | None = None
     telegram: TelegramChannel | None = None
     openwa: OpenWaChannel | None = None
+    webpush: WebPushChannel | None = None
     mqtt: MqttChannel | None = None
 
     def get(self, channel: Channel) -> ChannelConfig | None:
+        """The channel if it is set up; browser push is, once a browser is on the list."""
         found: ChannelConfig | None = getattr(self, channel.value)
+        if isinstance(found, WebPushChannel) and not found.devices:
+            return None
         return found
 
     def with_channel(self, channel: Channel, config: ChannelConfig | None) -> "Channels":

@@ -39,7 +39,14 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }))
   fakeSocket()
-  channels = { email: null, pushover: null, telegram: null, openwa: null, mqtt: null }
+  channels = {
+    email: null,
+    pushover: null,
+    telegram: null,
+    openwa: null,
+    webpush: null,
+    mqtt: null,
+  }
   ;({ calls } = fakeApi({
     'GET /api/auth': [200, { password_set: true, logged_in: true }],
     'GET /api/notifications': () => [
@@ -156,6 +163,15 @@ describe('the page "Benachrichtigungen"', () => {
     await click(dialog().querySelector('[data-test=channel-dialog-email-confirm]'))
     const put = calls.find((call) => call.method === 'PUT')
     expect(put?.body).toMatchObject({ host: 'mail.example.org', password: '***', security: 'ssl' })
+  })
+
+  it('says when a channel is set up but hears of nothing yet', async () => {
+    channels.email = { host: 'smtp.example.org', port: 587, password: '***', recipients: ['a'] }
+    channels.telegram = { bot_token: '***', chat_id: '42' }
+    await open()
+    expect(app.get('[data-test=channel-email]').text()).not.toContain('Bekommt noch nichts')
+    expect(app.get('[data-test=channel-telegram]').text()).toContain('Bekommt noch nichts')
+    expect(app.get('[data-test=channel-pushover]').text()).not.toContain('Bekommt noch nichts')
   })
 
   it('saves which events go where, with the beep', async () => {

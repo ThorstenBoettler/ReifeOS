@@ -37,6 +37,14 @@ export default defineConfig({
       dependencies: ['login'],
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      // the whole Chromium: the small headless one Playwright takes otherwise has no
+      // notifications
+      name: 'push',
+      testMatch: 'push.spec.ts',
+      dependencies: ['login'],
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
+    },
   ],
   webServer: {
     command: 'node e2e/serve.mjs',

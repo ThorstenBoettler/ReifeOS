@@ -2,21 +2,30 @@
 """Access data and test messages over the API (step 3.4)."""
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from apitest import CabinetApi, open_api
+from fakebrowser import APPLE, ORIGIN, FakeBrowser
 from reifeos.control import settings as control_settings
 from reifeos.control.monitoring_settings import EventKind, NotificationSettings
 from reifeos.db import Database
-from reifeos.notify.channels import MASK, Channels, MessageChannel, MqttChannel
+from reifeos.notify.channels import (
+    MASK,
+    Channels,
+    MessageChannel,
+    MqttChannel,
+    PushDevice,
+    WebPushChannel,
+)
 from reifeos.notify.credentials import CredentialStore
 from reifeos.notify.notifier import Notifier
 from reifeos.notify.routing import Message
 from reifeos.notify.send import SendError
+from reifeos.notify.webpush import PushResult
 
 EMAIL = {
     "host": "smtp.example.org",
@@ -51,12 +60,20 @@ class Api:
         self.notifier = notifier
         self.senders = senders
         self.probed: list[MqttChannel] = []
+        self.pushed: list[tuple[Sequence[PushDevice], Message]] = []
 
 
 @pytest.fixture
 async def api(db: Database, tmp_path: Path) -> AsyncIterator[Api]:
     async with open_api(db) as cabinet_api:
         senders = {channel: Sender() for channel in MessageChannel}
+
+        async def push(
+            config: WebPushChannel, message: Message, devices: Sequence[PushDevice]
+        ) -> PushResult:
+            wrapper.pushed.append((devices, message))
+            return PushResult(delivered={device.id for device in devices})
+
         notifier = Notifier(
             CredentialStore(tmp_path / "credentials.json"),
             Channels(),
@@ -64,6 +81,7 @@ async def api(db: Database, tmp_path: Path) -> AsyncIterator[Api]:
             events=cabinet_api.cabinet.core.events,
             host="schrank",
             senders=senders,
+            push=push,
             probe_mqtt=lambda config, host, message: wrapper.probed.append(config),
         )
         cabinet_api.cabinet.notifier = notifier
@@ -73,7 +91,9 @@ async def api(db: Database, tmp_path: Path) -> AsyncIterator[Api]:
 
 async def test_nothing_set_up(api: Api) -> None:
     body = (await api.client.get("/api/notifications")).json()
-    assert body["channels"] == dict.fromkeys(["email", "pushover", "telegram", "openwa", "mqtt"])
+    assert body["channels"] == dict.fromkeys(
+        ["email", "pushover", "telegram", "openwa", "webpush", "mqtt"]
+    )
     assert body["names"]["openwa"] == "WhatsApp (OpenWA)"
     assert body["events"]["power_failed"] == "Stromausfall"
     assert body["mqtt_connected"] is None
@@ -160,6 +180,59 @@ async def test_test_message_answers(api: Api) -> None:
     assert api.probed == [MqttChannel(host="192.168.1.5")]
     response = await api.client.post("/api/notifications/fax/test")
     assert response.status_code == 422
+
+
+async def test_browser_push_from_the_key_to_the_message(api: Api, tmp_path: Path) -> None:
+    browser = FakeBrowser()
+    body = browser.subscription() | {"name": browser.name, "origin": ORIGIN}
+    response = await api.client.post("/api/notifications/webpush/devices", json=body)
+    assert response.status_code == 409
+    assert "keinen Schlüssel" in response.json()["detail"]
+    key = (await api.client.post("/api/notifications/webpush/key")).json()["public_key"]
+    assert len(key) == 87
+    channels = (await api.client.get("/api/notifications")).json()["channels"]
+    assert channels["webpush"] is None  # not set up until a browser is on the list
+
+    response = await api.client.post("/api/notifications/webpush/devices", json=body)
+    assert response.status_code == 201, response.text
+    device = response.json()
+    assert (device["name"], device["service"]) == ("iPhone (App)", "Apple")
+    shown = (await api.client.get("/api/notifications")).json()["channels"]["webpush"]
+    assert shown == {"devices": [device]}
+    stored = json.loads((tmp_path / "credentials.json").read_text())["channels"]["webpush"]
+    assert stored["public_key"] == key and stored["devices"][0]["endpoint"] == APPLE + "/abc"
+
+    response = await api.client.post("/api/notifications/webpush/test")
+    assert response.status_code == 204, response.text
+    [(devices, message)] = api.pushed
+    assert [d.id for d in devices] == [device["id"]]
+    assert "auf diesem Gerät" in message.text
+
+    new = browser.subscription("/neu")
+    path = f"/api/notifications/webpush/devices/{device['id']}"
+    response = await api.client.put(path, json=new)
+    assert response.status_code == 200, response.text
+    assert response.json()["name"] == "iPhone (App)" and response.json()["id"] != device["id"]
+    for method in ("PUT", "DELETE"):
+        response = await api.client.request(method, path, json=new)
+        assert (response.status_code, response.json()["detail"]) == (
+            404,
+            "Dieses Gerät ist nicht in der Liste.",
+        )
+    [now] = (await api.client.get("/api/notifications")).json()["channels"]["webpush"]["devices"]
+    response = await api.client.delete(f"/api/notifications/webpush/devices/{now['id']}")
+    assert response.status_code == 204
+    assert (await api.client.get("/api/notifications")).json()["channels"]["webpush"] is None
+
+
+async def test_browser_push_takes_only_whole_subscriptions(api: Api) -> None:
+    await api.client.post("/api/notifications/webpush/key")
+    good = FakeBrowser().subscription() | {"name": "iPhone", "origin": ORIGIN}
+    for change in ({"endpoint": "http://10.0.0.1/x"}, {"auth": ""}, {"name": ""}, {"added": 1}):
+        response = await api.client.post("/api/notifications/webpush/devices", json=good | change)
+        assert response.status_code == 422, response.text
+    response = await api.client.put("/api/notifications/webpush", json={})
+    assert response.status_code in (404, 405)  # nothing to type in here
 
 
 async def test_which_events_go_where_is_a_setting(api: Api) -> None:
