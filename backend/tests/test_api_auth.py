@@ -13,6 +13,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from reifeos import passwords
 from reifeos.api import ApiContext, LoginThrottle, create_app
+from reifeos.api.app import OPENAPI_URL
 from reifeos.api.auth import COOKIE, MAX_SESSIONS, NOT_LOGGED_IN, PUBLIC_PATHS, TOUCH_INTERVAL_S
 from reifeos.config import ApiSettings
 from reifeos.core.events import EventLog
@@ -152,7 +153,14 @@ async def test_the_openapi_page_lists_every_endpoint(api: Api) -> None:
 
     page = await api.client.get("/api/docs")
     assert page.status_code == 200
-    assert "/api/openapi.json" in page.text
+    assert f'url: "{OPENAPI_URL}"' in page.text
+
+
+async def test_the_description_of_the_api_leads_back_into_the_app(api: Api) -> None:
+    page = (await api.client.get("/api/docs")).text
+    back = page.index('href="/settings/system"')
+    # before anything from the internet, which may be missing (hotspot in the cellar)
+    assert back < page.index("https://")
 
 
 async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:

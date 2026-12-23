@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The description of the API with Swagger UI, as FastAPI's own page has it, plus a way
+  back: the app on a phone's home screen has no browser bar to leave the page with. The
+  bar comes before everything from the internet, so it is there without internet too.
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReifeOS: Beschreibung der API</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  body { margin: 0; background: #fff; }
+  .back { position: sticky; top: 0; z-index: 10; background: #f8faf6; border-bottom: 1px solid #d2dad3; }
+  .back a { display: inline-block; padding: 14px 20px; color: #8a2e3b;
+    font: 600 16px/1.25 system-ui, -apple-system, sans-serif; text-decoration: none; }
+  .back a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<nav class="back"><a id="back" href="/settings/system">← Zurück zu ReifeOS</a></nav>
+<script>
+"use strict";
+// In a window of its own, opened by the app: closing it leads back to the app. In the same
+// window, or where the browser does not let the page close it, the link does.
+document.getElementById("back").addEventListener("click", (event) => {
+  if (!window.opener || window.opener.closed) return;
+  event.preventDefault();
+  const { href } = event.currentTarget;
+  window.close();
+  setTimeout(() => location.assign(href), 300);
+});
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+<div id="swagger-ui"></div>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>
+SwaggerUIBundle({
+  url: "/api/openapi.json",
+  dom_id: "#swagger-ui",
+  layout: "BaseLayout",
+  deepLinking: true,
+  showExtensions: true,
+  showCommonExtensions: true,
+  presets: [SwaggerUIBundle.presets.apis, SwaggerUIBundle.SwaggerUIStandalonePreset],
+});
+</script>
+</body>
+</html>

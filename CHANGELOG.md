@@ -3,6 +3,14 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.6.1 (23.12.2026)
+
+### Behoben
+
+- „System“ > „Beschreibung der API“ öffnet sich jetzt in einem eigenen Fenster. Oben auf der
+  Seite steht „Zurück zu ReifeOS“, damit du auch in der App vom Home-Bildschirm wieder
+  zurückkommst.
+
 ## 0.6.0 (23.12.2026)
 
 ### Neu

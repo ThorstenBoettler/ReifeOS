@@ -2399,3 +2399,11 @@ ssh -t pi@reifeos-test.local sudo -u reifeos reifeos password admin    # fragt d
 
 **Zurück auf 0.5.1** geht nur mit einem Backup der Datenbank von vorher: Die ältere Version
 kennt die Benutzer nicht und lehnt die neue Datenbank beim Start ab.
+
+## Version 0.6.1: Beschreibung der API im eigenen Fenster
+
+1. Am Handy die App vom Home-Bildschirm öffnen, „System“ → „Beschreibung der API“. Erwartet: Die
+   Seite geht in einem eigenen Fenster auf, oben steht „Zurück zu ReifeOS“.
+2. Nach unten blättern. Erwartet: „Zurück zu ReifeOS“ bleibt oben stehen.
+3. Darauf tippen. Erwartet: Du bist wieder in ReifeOS auf der Seite „System“ und noch angemeldet.
+4. Dasselbe im Browser am Mac. Erwartet: ein neuer Tab, „Zurück zu ReifeOS“ schließt ihn wieder.

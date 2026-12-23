@@ -2,8 +2,11 @@
 """The FastAPI application of the service."""
 
 import sqlite3
+from importlib import resources
 
 from fastapi import APIRouter, Depends, FastAPI
+from starlette.requests import Request
+from starlette.responses import HTMLResponse
 
 from reifeos.api import (
     auth,
@@ -52,19 +55,25 @@ sofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.
 """
 
 
+async def docs(_request: Request) -> HTMLResponse:
+    """Swagger UI with a way back into the app; FastAPI's own page has none."""
+    page = resources.files("reifeos.api").joinpath("docs.html").read_text(encoding="utf-8")
+    return HTMLResponse(page)
+
+
 def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
     """The API; with ``web`` also the web interface on every other path."""
     app = FastAPI(
         title="ReifeOS",
         version=context.version,
         description=DESCRIPTION,
-        docs_url=DOCS_URL,
+        docs_url=None,
         redoc_url=None,
-        swagger_ui_oauth2_redirect_url=None,
         openapi_url=OPENAPI_URL,
     )
     app.state.context = context
     app.add_exception_handler(sqlite3.Error, database_failed)
+    app.router.add_route(DOCS_URL, docs, include_in_schema=False)
     app.include_router(auth.public_router)
     app.include_router(live.router)  # checks the login itself: WebSockets have no 401
     protected = APIRouter(dependencies=[Depends(auth.require_role)])
