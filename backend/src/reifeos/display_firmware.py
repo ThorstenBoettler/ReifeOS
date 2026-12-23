@@ -194,7 +194,7 @@ class _Firmware:
         fits = fits and room[1][2] == room[0][2] + room_bytes
         if not fits:
             raise NotConvertibleError(
-                "In dieser Firmware ist kein Platz für das Aussehen von ReifeOS. Nimm Pi-Agers "
+                "In dieser Firmware ist kein Platz für die Seiten von ReifeOS. Nimm Pi-Agers "
                 "unveränderte pi-ager.tft."
             )
 

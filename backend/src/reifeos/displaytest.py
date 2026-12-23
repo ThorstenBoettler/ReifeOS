@@ -47,7 +47,7 @@ ACTIONS = {
 LOOKS: dict[Look, str] = {
     "reifeos": "ReifeOS",
     "outdated": "ReifeOS (andere Version, bitte neu aufspielen)",
-    "pi_ager": "Pi-Ager",
+    "pi_ager": "Classic Pi-Ager",
 }
 
 
@@ -136,11 +136,11 @@ async def show(
             return False
         print(f"Display an {port}, {info.baudrate} Baud", file=out)
         print(f"  Modell:        {info.model or '-'}", file=out)
-        print(f"  Firmware:      {info.firmware or '-'}", file=out)
+        print(f"  Version:       {info.firmware or '-'}", file=out)
         print(f"  Seriennummer:  {info.serial_number or '-'}", file=out)
         print(f"  Speicher:      {info.flash_size or '-'} Byte", file=out)
         try:
-            print(f"  Aussehen:      {LOOKS[await firmware_look(client)]}", file=out)
+            print(f"  Firmware:      {LOOKS[await firmware_look(client)]}", file=out)
             page = await client.get("dp")
             print(f"  Seite:         {page_text(page)}", file=out)
         except NextionError as exc:

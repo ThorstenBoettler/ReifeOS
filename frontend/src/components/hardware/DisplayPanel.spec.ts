@@ -49,7 +49,9 @@ afterEach(() => {
 describe('the display box', () => {
   it("sends Pi-Ager's file with the look of ReifeOS", async () => {
     await open()
-    expect(panel.get('[data-test=display-look]').text()).toBe('Pi-Ager')
+    const choices = ['reifeos', 'original'].map((c) => panel.get(`[data-test=choice-${c}]`).text())
+    expect(choices).toEqual(['ReifeOS', 'Classic Pi-Ager'])
+    expect(panel.get('[data-test=display-look]').text()).toBe('Classic Pi-Ager')
     expect(panel.get('[data-test=display-download]').attributes('href')).toMatch(
       /^https:\/\/github\.com\/.*\/var\/www\/nextion\/NX3224K028\/pi-ager\.tft$/,
     )
@@ -70,12 +72,14 @@ describe('the display box', () => {
 
   it('says for which models the look is not available', async () => {
     await open({ model: 'NX3224F028_011' })
-    expect(panel.get('[data-test=display-hint]').text()).toContain('Für NX3224F028 gibt es')
+    expect(panel.get('[data-test=display-hint]').text()).toContain(
+      'Für NX3224F028 gibt es nur „Classic Pi-Ager“',
+    )
     expect(panel.find('[data-test=display-download]').exists()).toBe(false)
   })
 
   it('asks for a new upload after an update with other pictures', async () => {
     await open({ look: 'outdated' })
-    expect(panel.get('[data-test=display-look]').text()).toContain('Spiele es neu auf.')
+    expect(panel.get('[data-test=display-look]').text()).toContain('Spiele sie neu auf')
   })
 })

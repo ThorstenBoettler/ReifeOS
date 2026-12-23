@@ -91,9 +91,9 @@ async def get_display_firmware(firmware: FirmwareDep) -> FirmwareOut:
         "Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. "
         "Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis "
         "(`display_firmware_finished` oder `display_firmware_failed`).\n\n"
-        "Mit `look=reifeos` bekommt Pi-Agers `pi-ager.tft` vorher das Aussehen von ReifeOS "
-        "(Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe geht die "
-        "Datei unverändert aufs Display.\n\n"
+        "Mit `look=reifeos` („ReifeOS“) bekommt Pi-Agers `pi-ager.tft` vorher die Seiten von "
+        "ReifeOS (Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe "
+        "(`original`, „Classic Pi-Ager“) geht die Datei unverändert aufs Display.\n\n"
         "Mit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`"
     ),
     responses={
@@ -118,9 +118,7 @@ async def put_display_firmware(
     firmware: FirmwareDep,
     look: Annotated[
         NewLook,
-        Query(
-            description="`reifeos`: Aussehen von ReifeOS einbauen, `original`: Datei wie sie ist"
-        ),
+        Query(description="`reifeos`: Seiten von ReifeOS einbauen, `original`: Datei wie sie ist"),
     ] = "original",
 ) -> FirmwareOut:
     try:

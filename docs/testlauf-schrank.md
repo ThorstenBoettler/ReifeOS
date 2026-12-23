@@ -378,7 +378,7 @@ kurzes Reifeprogramm starten und Phasenwechsel, Sollwerte und Befeuchter beobach
 dahin bleibt es beim Kühlbetrieb.
 
 Dann kann auch das Display sein neues Aussehen bekommen, wenn du willst:
-[Eigenes Aussehen für das Display](test-am-pi.md#eigenes-aussehen-für-das-display). Im
+[Firmware „ReifeOS“ für das Display](test-am-pi.md#firmware-reifeos-für-das-display). Im
 Testlauf bleibt es besser bei Pi-Agers Seiten.
 
 ## Was ich danach brauche
