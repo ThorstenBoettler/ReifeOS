@@ -24,6 +24,7 @@ import contextlib
 import ctypes
 import errno
 import fcntl
+import logging
 import mmap
 import os
 import select
@@ -34,6 +35,8 @@ from pathlib import Path
 from typing import Any, Final, Protocol
 
 from reifeos.hardware.interfaces import CameraError
+
+logger = logging.getLogger(__name__)
 
 DEVICE_GLOB: Final = "video*"
 DEVICE_DIR: Final = Path("/dev")
@@ -48,6 +51,9 @@ FRAME_TIMEOUT_S: Final = 10.0
 """At most this long for one picture (fswebcam: 10 s)."""
 BAD_FRAMES_MAX: Final = 10
 """Damaged pictures in a row before giving up."""
+BUSY_TRIES: Final = 10
+BUSY_RETRY_S: Final = 0.5
+"""A webcam that is busy is asked again this often, this far apart (5 s in all)."""
 
 
 # --- the kernel interface (linux/videodev2.h) ----------------------------------------------
@@ -258,7 +264,8 @@ class LinuxSystem:
         fcntl.ioctl(fd, request, arg)
 
     def map(self, fd: int, length: int, offset: int) -> Mapped:
-        return mmap.mmap(fd, length, mmap.MAP_SHARED, mmap.PROT_READ, offset=offset)
+        # trackfd=False: no copy of the descriptor that could keep the webcam open
+        return mmap.mmap(fd, length, mmap.MAP_SHARED, mmap.PROT_READ, offset=offset, trackfd=False)
 
     def wait(self, fd: int, timeout_s: float) -> bool:
         readable, _, _ = select.select([fd], [], [], timeout_s)
@@ -291,17 +298,26 @@ class VideoDevice:
         try:
             self.fd = system.open(path)
         except OSError as exc:
-            raise CameraError(_open_problem(path, exc)) from exc
+            raise _open_error(path, exc) from exc
         self._maps: list[Mapped] = []
+        self._requested = False
         self._streaming = False
 
     def close(self) -> None:
-        with contextlib.suppress(OSError):
-            self._stop()
-        for mapped in self._maps:
-            mapped.close()
-        self._maps.clear()
-        self.system.close(self.fd)
+        """Stop, unmap and free the buffers, then close: the next picture finds it free."""
+        try:
+            with contextlib.suppress(OSError):
+                self._stop()
+            maps, self._maps = self._maps, []
+            for mapped in maps:
+                mapped.close()
+            if self._requested:
+                self._requested = False
+                free = RequestBuffers(count=0, type=BUF_TYPE_VIDEO_CAPTURE, memory=MEMORY_MMAP)
+                with contextlib.suppress(OSError):
+                    self.system.ioctl(self.fd, VIDIOC_REQBUFS, free)
+        finally:
+            self.system.close(self.fd)
 
     def __enter__(self) -> "VideoDevice":
         return self
@@ -313,7 +329,7 @@ class VideoDevice:
         try:
             self.system.ioctl(self.fd, request, arg)
         except OSError as exc:
-            raise CameraError(_ioctl_problem(self.path, doing, exc)) from exc
+            raise _ioctl_error(self.path, doing, exc) from exc
 
     # --- what it is ------------------------------------------------------------------
 
@@ -340,7 +356,7 @@ class VideoDevice:
             except OSError as exc:
                 if exc.errno == errno.EINVAL:
                     return  # no more formats
-                raise CameraError(_ioctl_problem(self.path, "abfragen", exc)) from exc
+                raise _ioctl_error(self.path, "abfragen", exc) from exc
             yield description.pixelformat
 
     # --- a picture -------------------------------------------------------------------
@@ -389,6 +405,7 @@ class VideoDevice:
     def _start(self) -> None:
         request = RequestBuffers(count=BUFFERS, type=BUF_TYPE_VIDEO_CAPTURE, memory=MEMORY_MMAP)
         self._ioctl(VIDIOC_REQBUFS, request, "vorbereiten")
+        self._requested = True
         if request.count < 1:
             raise CameraError(f"Die Webcam unter {self.path} gibt keinen Bildspeicher.")
         for index in range(request.count):
@@ -397,7 +414,7 @@ class VideoDevice:
             try:
                 mapped = self.system.map(self.fd, buffer.length, buffer.m.offset)
             except OSError as exc:
-                raise CameraError(_ioctl_problem(self.path, "vorbereiten", exc)) from exc
+                raise _ioctl_error(self.path, "vorbereiten", exc) from exc
             self._maps.append(mapped)
             self._ioctl(VIDIOC_QBUF, buffer, "vorbereiten")
         self._ioctl(VIDIOC_STREAMON, ctypes.c_int(BUF_TYPE_VIDEO_CAPTURE), "starten")
@@ -423,7 +440,7 @@ class VideoDevice:
             except BlockingIOError:
                 continue
             except OSError as exc:
-                raise CameraError(_ioctl_problem(self.path, "auslesen", exc)) from exc
+                raise _ioctl_error(self.path, "auslesen", exc) from exc
             index, used = int(buffer.index), int(buffer.bytesused)
             data = self._maps[index][0:used] if index < len(self._maps) else b""
             self._ioctl(VIDIOC_QBUF, buffer, "auslesen")
@@ -432,24 +449,34 @@ class VideoDevice:
         raise CameraError(f"Die Webcam unter {self.path} liefert nur kaputte Bilder.")
 
 
-def _open_problem(path: str, exc: OSError) -> str:
+class CameraBusyError(CameraError):
+    """Another program has the webcam (or a picture before is not quite finished)."""
+
+
+def _busy(path: str) -> CameraBusyError:
+    return CameraBusyError(
+        f"Die Webcam unter {path} wird gerade von einem anderen Programm benutzt."
+    )
+
+
+def _open_error(path: str, exc: OSError) -> CameraError:
     match exc.errno:
         case errno.ENOENT | errno.ENODEV | errno.ENXIO:
-            return f"Keine Webcam unter {path} (eingesteckt?)."
+            return CameraError(f"Keine Webcam unter {path} (eingesteckt?).")
         case errno.EACCES | errno.EPERM:
-            return f"Kein Zugriff auf {path}: Der Dienst braucht die Gruppe video."
+            return CameraError(f"Kein Zugriff auf {path}: Der Dienst braucht die Gruppe video.")
         case errno.EBUSY:
-            return f"Die Webcam unter {path} wird gerade von einem anderen Programm benutzt."
-    return f"Die Webcam unter {path} lässt sich nicht öffnen: {exc.strerror or exc}."
+            return _busy(path)
+    return CameraError(f"Die Webcam unter {path} lässt sich nicht öffnen: {exc.strerror or exc}.")
 
 
-def _ioctl_problem(path: str, doing: str, exc: OSError) -> str:
+def _ioctl_error(path: str, doing: str, exc: OSError) -> CameraError:
     match exc.errno:
         case errno.EBUSY:
-            return f"Die Webcam unter {path} wird gerade von einem anderen Programm benutzt."
+            return _busy(path)
         case errno.ENODEV | errno.ENXIO | errno.EIO:
-            return f"Die Webcam unter {path} ist nicht mehr da (abgezogen?)."
-    return f"Die Webcam unter {path} lässt sich nicht {doing}: {exc.strerror or exc}."
+            return CameraError(f"Die Webcam unter {path} ist nicht mehr da (abgezogen?).")
+    return CameraError(f"Die Webcam unter {path} lässt sich nicht {doing}: {exc.strerror or exc}.")
 
 
 # --- finding the camera -------------------------------------------------------------------
@@ -478,13 +505,21 @@ def list_cameras(paths: Sequence[str], system: System) -> list[CameraInfo | Came
 
 
 def find_camera(paths: Sequence[str], system: System) -> str:
-    """The first device that delivers JPEG pictures; :class:`CameraError` without one."""
+    """The first device that delivers JPEG pictures; :class:`CameraError` without one.
+
+    Devices after it stay closed: the Pi's own (codec, ISP) set up the graphics chip on
+    every open.
+    """
     problems: list[str] = []
-    for entry in list_cameras(paths, system):
-        if isinstance(entry, CameraError):
-            problems.append(str(entry))
-        elif entry.jpeg:
-            return entry.path
+    for path in paths:
+        try:
+            with VideoDevice(path, system) as device:
+                info = device.info()
+        except CameraError as exc:
+            problems.append(str(exc))
+            continue
+        if info.jpeg:
+            return path
     if not paths:
         raise CameraError("Keine Webcam gefunden (kein Gerät /dev/video*). Eingesteckt?")
     detail = f" {problems[0]}" if problems else ""
@@ -499,12 +534,25 @@ def take_picture(
     system: System | None = None,
     paths: Callable[[], list[str]] = device_paths,
     skip: int = SKIP_FRAMES,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[str, bytes]:
-    """One picture from ``path`` (``None``: the first camera found) and where it came from."""
+    """One picture from ``path`` (``None``: the first camera found) and where it came from.
+
+    Busy is tried again for a few seconds: at the cabinet (23.12.2026) a second picture
+    right after the first one found the webcam busy, a little later it was free again.
+    """
     system = system or LinuxSystem()
     device = path or find_camera(paths(), system)
-    with VideoDevice(device, system) as camera:
-        return device, camera.snapshot(width, height, skip)
+    for attempt in range(1, BUSY_TRIES + 1):
+        try:
+            with VideoDevice(device, system) as camera:
+                return device, camera.snapshot(width, height, skip)
+        except CameraBusyError:
+            if attempt == BUSY_TRIES:
+                raise
+            logger.info("Webcam %s busy, trying again in %.1f s", device, BUSY_RETRY_S)
+            sleep(BUSY_RETRY_S)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 # --- JPEG ---------------------------------------------------------------------------------

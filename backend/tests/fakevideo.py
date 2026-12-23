@@ -72,6 +72,8 @@ class FakeVideo:
     open_error: int | None = None
     streamon_error: int | None = None
     dqbuf_error: int | None = None
+    busy: int = 0
+    """So often ``VIDIOC_S_FMT`` fails with EBUSY first (another program has it)."""
     silent: bool = False
     size: tuple[int, int] = (640, 480)
     asked: tuple[int, int, int] | None = None
@@ -80,6 +82,9 @@ class FakeVideo:
     parm_error: int | None = None
     streaming: bool = False
     stops: int = 0
+    freed: list[bool] = field(default_factory=list)
+    """Each ``VIDIOC_REQBUFS`` with 0 buffers: were all buffers unmapped by then?"""
+    opens: int = 0
     queued: list[int] = field(default_factory=list)
     maps: dict[int, bytearray] = field(default_factory=dict)
     delivered: int = 0
@@ -111,6 +116,7 @@ class FakeKernel:
         if video.open_error is not None:
             raise OSError(video.open_error, "error", path)
         self._next += 1
+        video.opens += 1
         self.open_fds[self._next] = video
         return self._next
 
@@ -141,6 +147,9 @@ class FakeKernel:
             arg.pixelformat = video.formats[arg.index]
         elif request == v4l2.VIDIOC_S_FMT:
             assert isinstance(arg, Format)
+            if video.busy:
+                video.busy -= 1
+                raise OSError(errno.EBUSY, "Device or resource busy")
             pix = arg.fmt.pix
             video.asked = (pix.width, pix.height, pix.pixelformat)
             pix.width, pix.height = video.size
@@ -153,6 +162,10 @@ class FakeKernel:
             video.frame_rate = (per_frame.numerator, per_frame.denominator)
         elif request == v4l2.VIDIOC_REQBUFS:
             assert isinstance(arg, RequestBuffers)
+            if arg.count == 0:
+                assert not video.streaming
+                video.freed.append(all(mapped.closed for mapped in self.mapped))
+                return
             arg.count = min(arg.count, 3)
         elif request == v4l2.VIDIOC_QUERYBUF:
             assert isinstance(arg, Buffer)

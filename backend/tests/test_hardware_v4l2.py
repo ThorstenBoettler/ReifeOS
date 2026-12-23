@@ -19,6 +19,7 @@ from reifeos.hardware.v4l2 import (
     SOS,
     STANDARD_TABLES,
     Buffer,
+    CameraBusyError,
     Capability,
     Format,
     FormatDescription,
@@ -108,6 +109,28 @@ def test_the_picture_after_twenty_thrown_away() -> None:
     assert system.open_fds == {}  # closed again
     assert all(mapped.closed for mapped in system.mapped)
     assert len(system.mapped) == 3
+    assert video.freed == [True]  # buffers given back after unmapping, before closing
+
+
+def test_a_busy_webcam_is_asked_again(caplog: pytest.LogCaptureFixture) -> None:
+    """At the cabinet a second picture right after the first found the webcam busy."""
+    caplog.set_level(logging.INFO, "reifeos.hardware.v4l2")
+    video, sleeps = FakeVideo(busy=3), list[float]()
+    system = kernel(video0=video)
+    _, picture = take_picture("/dev/video0", 640, 480, system=system, sleep=sleeps.append)
+    assert picture == complete_jpeg(frame(21))
+    assert sleeps == [v4l2.BUSY_RETRY_S] * 3
+    assert video.opens == 4
+    assert system.open_fds == {}
+    assert caplog.text.count("Webcam /dev/video0 busy, trying again") == 3
+
+
+def test_a_webcam_that_stays_busy() -> None:
+    video, sleeps = FakeVideo(busy=100), list[float]()
+    with pytest.raises(CameraBusyError, match="anderen Programm"):
+        take_picture("/dev/video0", 640, 480, system=kernel(video0=video), sleep=sleeps.append)
+    assert len(sleeps) == v4l2.BUSY_TRIES - 1
+    assert sum(sleeps) == pytest.approx(4.5)
 
 
 def test_a_webcam_without_frame_rate_setting_keeps_its_own() -> None:
@@ -154,9 +177,11 @@ def test_damaged_pictures_are_skipped() -> None:
 def test_problems(video: FakeVideo, message: str) -> None:
     system = kernel(video0=video)
     with pytest.raises(CameraError, match=message):
-        take_picture("/dev/video0", 640, 480, system=system)
+        take_picture("/dev/video0", 640, 480, system=system, sleep=lambda s: None)
     assert system.open_fds == {}
     assert not video.streaming
+    assert all(mapped.closed for mapped in system.mapped)
+    assert all(video.freed)  # each try gave its buffers back
 
 
 def test_a_missing_device() -> None:
@@ -168,8 +193,9 @@ def test_a_missing_device() -> None:
 
 
 def test_the_pis_own_devices_are_passed_over() -> None:
+    codec = FakeVideo(driver="bcm2835-codec", caps=0x8000 | CAP_STREAMING, formats=())
     system = kernel(
-        video10=FakeVideo(driver="bcm2835-codec", caps=0x8000 | CAP_STREAMING, formats=()),
+        video10=codec,
         video13=FakeVideo(driver="bcm2835-isp", formats=(fourcc("YU12"),)),
         video0=FakeVideo(caps=0x00800000 | CAP_STREAMING, formats=()),  # UVC metadata
         video1=FakeVideo(open_error=errno.EACCES),
@@ -177,6 +203,7 @@ def test_the_pis_own_devices_are_passed_over() -> None:
     )
     paths = ["/dev/video0", "/dev/video1", "/dev/video2", "/dev/video10", "/dev/video13"]
     assert find_camera(paths, system) == "/dev/video2"
+    assert codec.opens == 0  # devices after the webcam stay closed
     entries = list_cameras(paths, system)
     assert isinstance(entries[1], CameraError)
     info = entries[2]

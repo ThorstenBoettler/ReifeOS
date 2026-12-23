@@ -580,8 +580,10 @@ ReifeOS spricht die Webcam selbst über die Kamera-Schnittstelle von Linux (V4L2
 weiteres Programm und ohne Bild auf der Karte: Bei jeder Anfrage öffnet es die Webcam,
 stellt wie fswebcam 30 Bilder pro Sekunde ein (im Dunkeln wird sie von selbst langsamer),
 lässt sie wie Pi-Ager 20 Bilder lang Licht und Farbe einstellen (höchstens 5 Sekunden),
-nimmt das nächste und schließt sie wieder. Auf ein Bild wartet es wie fswebcam höchstens
-10 Sekunden. Das Bild kommt als JPEG direkt von der Webcam
+nimmt das nächste und schließt sie wieder, nachdem es ihr den Bildspeicher zurückgegeben
+hat. Auf ein Bild wartet es wie fswebcam höchstens 10 Sekunden. Ist die Webcam gerade belegt,
+fragt es 5 Sekunden lang alle halbe Sekunde wieder: Am Schrank meldete ein zweites Bild gleich
+nach dem ersten „belegt“, kurz danach ging es wieder. Das Bild kommt als JPEG direkt von der Webcam
 (MJPEG, das können fast alle USB-Webcams), der Pi muss nichts umrechnen. Fehlen darin die
 Huffman-Tabellen, wie bei vielen Webcams, setzt ReifeOS die Standardtabellen ein, damit
 jedes Programm das Bild zeigt. Fragen mehrere Browser gleichzeitig, bekommen alle dasselbe
@@ -596,7 +598,8 @@ camera = true
 ```
 
 Ohne `camera_device` nimmt der Dienst das erste Videogerät, das JPEG liefert; die eigenen
-Videogeräte des Pi (Codec, ISP, Kameraanschluss) tun das nicht. Bei mehreren Webcams hilft
+Videogeräte des Pi (Codec, ISP, Kameraanschluss) tun das nicht. Die Geräte danach öffnet er
+gar nicht erst. Bei mehreren Webcams hilft
 ein fester Name aus `/dev/v4l/by-id/`. Der Dienst braucht die Gruppe `video` (macht
 `install.sh`).
 
@@ -605,8 +608,9 @@ reifeos camera --list      # Videogeräte mit ihren Bildformaten
 reifeos camera bild.jpg    # ein Bild mit den Werten aus [hardware] aufnehmen und speichern
 ```
 
-`reifeos camera` geht auch, während der Dienst läuft, nur nicht im selben Augenblick wie
-ein Bild für den Browser ("wird gerade von einem anderen Programm benutzt"). Mit
+`reifeos camera` geht auch, während der Dienst läuft. Trifft es den Augenblick, in dem er
+ein Bild für den Browser aufnimmt, wartet es bis zu 5 Sekunden, danach meldet es "wird
+gerade von einem anderen Programm benutzt". Mit
 `[simulator] real_camera = true` kommen die Bilder im Simulator von der echten Webcam,
 sonst zeigt er ein festes Bild. Eine Kamera am Kameraanschluss des Pi (Flachbandkabel)
 geht so nicht, Pi-Ager unterstützt sie ebenfalls nicht.
