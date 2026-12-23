@@ -216,6 +216,14 @@ def events(
     return [_event(row) for row in rows]
 
 
+def events_between(conn: sqlite3.Connection, start: int, end: int) -> list[Event]:
+    """All events with ``start <= ts < end``, oldest first."""
+    rows = conn.execute(
+        "SELECT * FROM events WHERE ts >= ? AND ts < ? ORDER BY ts, id", (start, end)
+    )
+    return [_event(row) for row in rows]
+
+
 def event_page(
     conn: sqlite3.Connection,
     limit: int = 100,

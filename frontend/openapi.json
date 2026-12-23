@@ -2630,6 +2630,81 @@
         "title": "RunOut",
         "type": "object"
       },
+      "RunSummary": {
+        "description": "A run in the list: what ran and when.",
+        "properties": {
+          "end_reason": {
+            "title": "End Reason",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "phases": {
+            "title": "Phases",
+            "type": "integer"
+          },
+          "program_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program Id"
+          },
+          "program_name": {
+            "title": "Program Name",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "program_id",
+          "program_name",
+          "started_at",
+          "running",
+          "ended_at",
+          "end_reason",
+          "phase",
+          "phases"
+        ],
+        "title": "RunSummary",
+        "type": "object"
+      },
       "Running": {
         "additionalProperties": false,
         "properties": {
@@ -3709,7 +3784,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.2.1"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5687,6 +5762,154 @@
           }
         ],
         "summary": "Reifeprogramm starten",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      }
+    },
+    "/api/program-runs": {
+      "get": {
+        "description": "Jeder Lauf eines Reifeprogramms, auch der laufende.",
+        "operationId": "list_runs_api_program_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Nur Reifeprozesse vor dieser Nummer",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nur Reifeprozesse vor dieser Nummer",
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummary"
+                  },
+                  "title": "Response List Runs Api Program Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Reifeprozesse, der neueste zuerst",
+        "tags": [
+          "Reifeprogramme"
+        ]
+      }
+    },
+    "/api/program-runs/{run_id}/report": {
+      "get": {
+        "description": "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.",
+        "operationId": "get_report_api_program_runs__run_id__report_get",
+        "parameters": [
+          {
+            "description": "Nummer des Reifeprozesses",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer des Reifeprozesses",
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Jede einzelne Schaltung als Anhang, das können viele Seiten sein",
+            "in": "query",
+            "name": "switchings",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Jede einzelne Schaltung als Anhang, das können viele Seiten sein",
+              "title": "Switchings",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Die Datei"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Einen Reifeprozess mit der Nummer {id} gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Reifeprotokoll als PDF",
         "tags": [
           "Reifeprogramme"
         ]

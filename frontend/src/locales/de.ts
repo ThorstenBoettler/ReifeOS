@@ -49,7 +49,8 @@ export default {
     programs: {
       title: 'Reifeprogramme',
       short: 'Programme',
-      about: 'Reifeprogramme anlegen, bearbeiten und starten, Phase für Phase.',
+      about:
+        'Reifeprogramme anlegen, bearbeiten und starten, dazu das Protokoll jedes Reifeprozesses.',
     },
     scales: {
       title: 'Waagen',
@@ -424,6 +425,29 @@ export default {
         'Die Datei ist keine Reifetabelle aus Pi-Ager: die erste Zeile muss die Spalten modus, setpoint_humidity, setpoint_temperature, circulation_air_duration, circulation_air_period, exhaust_air_duration, exhaust_air_period, hours und comment nennen.',
       empty: 'Die Datei enthält keine Phase.',
       value: 'Zeile {line}, Spalte {column}: das ist keine Zahl.',
+    },
+  },
+  /** Everything that ran, with its report. */
+  reports: {
+    title: 'Reifeprotokolle',
+    about:
+      'Zu jedem Reifeprozess gibt es ein Protokoll als PDF: Beginn und Ende, Phasen mit Soll- und Istwerten, Verlauf, Gewicht, Schaltungen und Ereignisse. Läuft er noch, ist es ein Zwischenstand.',
+    switchings: 'Jede einzelne Schaltung anhängen',
+    switchingsHint: 'Mit Uhrzeit und Dauer. Das können viele Seiten werden.',
+    none: 'Noch ist kein Reifeprogramm gelaufen. Sobald du eines startest, steht es hier.',
+    download: 'PDF',
+    downloadOf: 'Protokoll von „{name}“ als PDF',
+    making: 'Wird erstellt …',
+    made: 'Das Protokoll von „{name}“ ist fertig.',
+    span: '{from} bis {to}',
+    since: 'seit {from}',
+    reached: 'Phase {n} von {count}',
+    older: 'Ältere laden',
+    states: {
+      running: 'läuft',
+      finished: 'fertig',
+      stopped: 'angehalten',
+      failed: 'abgebrochen',
     },
   },
   form: {

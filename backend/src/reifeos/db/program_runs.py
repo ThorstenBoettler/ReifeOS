@@ -153,6 +153,17 @@ def latest(conn: sqlite3.Connection) -> ProgramRun | None:
     return None if row is None else _run(row)
 
 
+def page(
+    conn: sqlite3.Connection, limit: int = 50, before_id: int | None = None
+) -> list[ProgramRun]:
+    """The runs, the one started last first; with ``before_id`` those started before it."""
+    rows = conn.execute(
+        "SELECT * FROM program_runs WHERE ? IS NULL OR id < ? ORDER BY id DESC LIMIT ?",
+        (before_id, before_id, limit),
+    )
+    return [_run(row) for row in rows]
+
+
 def save_progress(
     conn: sqlite3.Connection, run_id: int, phase: int, elapsed_s: float, ts: int | None = None
 ) -> bool:

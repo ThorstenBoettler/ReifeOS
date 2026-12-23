@@ -174,12 +174,15 @@ den gespeicherten Stand und den Entwurf und baut daraus den JSON-Merge-Patch.
   umstellt, und bietet „Auch in Phase X von „Name“ speichern“ an. Das schickt
   `program_phase: true` mit; der Dienst schreibt die Werte dann in einem Zug auch in die
   laufende Phase und ins Programm.
-- **Reifeprogramme** (`ProgramsView.vue`, Teile in `src/components/programs/`): Liste
-  mit Suche, rechts das Programm mit seinen Phasen (am Handy nacheinander, `?id=`). Eine
+- **Reifeprogramme** (`ProgramsView.vue`, Teile in `src/components/programs/`): zwei Tabs.
+  „Programme“ (`ProgramsPanel.vue`) ist die Liste mit Suche, rechts das Programm mit seinen Phasen (am Handy nacheinander, `?id=`). Eine
   Phase klappt zum Bearbeiten auf; das Menü am Zeilenende verschiebt, dupliziert oder
   entfernt sie. Leere Werte heißen „wie davor“. Starten ab Phase und Stunde (ein
   laufendes Programm wird dafür beendet), Beenden, Duplizieren, Löschen mit Rückfrage.
   Änderungen am laufenden Programm übernimmt der Dienst sofort für die laufende Phase.
+- **Reifeprotokolle** (`RunList.vue`, seit 0.3.0, `/programs?tab=reports`): alle Läufe, der
+  neueste oben, jeder mit einem Knopf für sein PDF vom Dienst. Der Pi braucht dafür einige
+  Sekunden, so lange steht „Wird erstellt …“ am Knopf. Den Dateinamen gibt der Dienst vor.
 - **CSV** (`csv.ts`): Import und Export im Format von Pi-Agers Reifetabelle (Lüfterzeiten
   in Minuten, Kommentar in einfachen Anführungszeichen, Name aus dem Dateinamen), damit
   Dateien in beide Richtungen gehen.
@@ -244,7 +247,7 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   (`LogPanel.vue`) zeigt die letzten Zeilen aus dem Journal des Dienstes oder des
   Systemhelfers, auf Wunsch nur Warnungen und Fehler, und speichert sie als Textdatei. Das
   ersetzt Pi-Agers Seite „Logs“ und den Blick per SSH. Der Tab steht in der Adresse
-  (`/events?tab=log`).
+  (`/events?tab=log`, `src/components/PageTabs.vue`).
 - **Webcam** (`WebcamView.vue`): ein Bild auf Knopfdruck oder alle 30 Sekunden (nur,
   solange die Seite sichtbar ist), speichern als JPEG, und daneben das Licht im Schrank wie
   auf Pi-Agers Webcam-Seite: von Hand an oder zurück zur Zeitsteuerung. Ohne Webcam verweist
@@ -299,6 +302,7 @@ Logo nötig).
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
 | `src/components/hardware/`      | Verbaute Komponenten, Display-Firmware, Entwurf der Hardware-Seite   |
 | `src/components/events/`        | Ereignisliste, Protokoll, Dateien speichern                          |
+| `src/components/programs/`      | Programme mit Editor und CSV, Reifeprotokolle                        |
 | `src/views/`                    | die Seiten, eine Datei je Seite                                      |
 | `src/styles/base.css`           | Farben hell und dunkel, Schrift, Knöpfe, Felder, Flächen             |
 | `public/theme.js`               | Hell oder Dunkel vor dem ersten Zeichnen                             |
@@ -306,6 +310,7 @@ Logo nötig).
 | `scripts/icons.mjs`             | Symbole der App aus dem Logo                                         |
 | `scripts/compress.mjs`          | gzip-Kopien nach dem Bau                                             |
 | `scripts/display-sheets.mjs`    | Buchstaben und Symbole fürs Display (`npm run display`)              |
+| `scripts/report-fonts.py`       | Schrift fürs Reifeprotokoll als PDF (`npm run report-fonts`)         |
 | `src/testing/`                  | Ersatz für API, WebSocket und uPlot in den Vitest-Tests              |
 | `e2e/`                          | Playwright-Tests, der Start des Dienstes und 30 Tage Testverlauf     |
 
@@ -314,7 +319,7 @@ Verbindungen nur vom Pi selbst. Was davon abweicht, meldet der Browser in den
 Playwright-Tests als Fehler. Die Playwright-Tests laufen in zwei Gruppen: erst die
 Anmeldung (sie legt das Passwort fest, `login.spec.ts`), dann die Seiten (`pages.spec.ts`,
 `overview.spec.ts`, `history.spec.ts`, `settings.spec.ts`, `programs.spec.ts`,
-`admin.spec.ts`, `more.spec.ts`). Den Systemhelfer gibt es dort nicht; `admin.spec.ts` und
+`reports.spec.ts`, `admin.spec.ts`, `more.spec.ts`). Den Systemhelfer gibt es dort nicht; `admin.spec.ts` und
 `more.spec.ts` ersetzen seine Antworten mit `page.route`. Service Worker sind in den
 Browsertests aus, sonst läge zwischen Test und Dienst ein Zwischenspeicher. Vor dem Start legt `e2e/seed-history.py` 30 Tage
 erfundenen Verlauf an (ein Wert je Minute, Abtauen alle acht Stunden, eine Pause von zwei

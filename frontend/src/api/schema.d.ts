@@ -686,6 +686,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/program-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle Reifeprozesse, der neueste zuerst
+         * @description Jeder Lauf eines Reifeprogramms, auch der laufende.
+         */
+        get: operations["list_runs_api_program_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/program-runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reifeprotokoll als PDF
+         * @description Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.
+         */
+        get: operations["get_report_api_program_runs__run_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/programs": {
         parameters: {
             query?: never;
@@ -2152,6 +2192,30 @@ export interface components {
             start_hour: number;
             /** Start Phase */
             start_phase: number;
+            /** Started At */
+            started_at: number;
+        };
+        /**
+         * RunSummary
+         * @description A run in the list: what ran and when.
+         */
+        RunSummary: {
+            /** End Reason */
+            end_reason: string;
+            /** Ended At */
+            ended_at: number | null;
+            /** Id */
+            id: number;
+            /** Phase */
+            phase: number | null;
+            /** Phases */
+            phases: number;
+            /** Program Id */
+            program_id: number | null;
+            /** Program Name */
+            program_name: string;
+            /** Running */
+            running: boolean;
             /** Started At */
             started_at: number;
         };
@@ -4361,6 +4425,109 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_runs_api_program_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Nur Reifeprozesse vor dieser Nummer */
+                before?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_report_api_program_runs__run_id__report_get: {
+        parameters: {
+            query?: {
+                /** @description Jede einzelne Schaltung als Anhang, das können viele Seiten sein */
+                switchings?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Nummer des Reifeprozesses */
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die Datei */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Einen Reifeprozess mit der Nummer {id} gibt es nicht. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {

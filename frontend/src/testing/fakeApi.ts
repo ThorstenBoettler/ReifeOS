@@ -27,6 +27,7 @@ export function fakeApi(routes: Record<string, Handler | Answer>) {
     if (route === undefined) return json(404, { detail: 'Not Found' })
     const [status, answer] = typeof route === 'function' ? await route(request, body) : route
     if (status === 204) return new Response(null, { status })
+    if (answer instanceof Response) return answer
     if (answer instanceof Blob) {
       return new Response(answer, { status, headers: { 'content-type': answer.type } })
     }

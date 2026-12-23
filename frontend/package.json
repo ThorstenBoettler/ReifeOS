@@ -1,7 +1,7 @@
 {
   "name": "reifeos-frontend",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {
@@ -17,6 +17,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "display": "node scripts/display-sheets.mjs",
+    "report-fonts": "uv run --script scripts/report-fonts.py",
     "api": "uv run --project ../backend python -m reifeos.api.openapi > openapi.json && npm run api:types",
     "api:types": "openapi-typescript openapi.json --output src/api/schema.d.ts"
   },
