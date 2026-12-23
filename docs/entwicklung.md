@@ -13,6 +13,43 @@ gelten für jeden Schritt.
 - Commit-Nachrichten und Pull Requests auf Deutsch, Code, Kommentare und Bezeichner
   auf Englisch.
 
+## Versionen
+
+Seit 0.1.0 (23.12.2026, alle Grundfunktionen drin) bekommt jede Änderung, die man am Pi
+sieht oder merkt, eine eigene Versionsnummer. Der Dienst meldet sie beim Start, die
+Oberfläche zeigt sie in der Seitenleiste und unter „Was ist neu“.
+
+- **Fehlerbehebung:** die letzte Stelle hoch, 0.1.0 → 0.1.1.
+- **Neue Funktion:** die mittlere Stelle hoch und die letzte auf 0, 0.1.3 → 0.2.0.
+- **1.0.0** kommt mit der Inbetriebnahme nach dem Testlauf (Phase 5).
+- Nur Tests, Doku, CI oder Werkzeuge für die Entwicklung: keine neue Nummer.
+
+Der Pull Request setzt die Nummer selbst und schreibt ganz oben in
+[`CHANGELOG.md`](../CHANGELOG.md) einen Abschnitt mit Datum. Er ist für den Betreiber
+geschrieben, nicht für Entwickler: was er merkt, in einfachen Worten.
+
+```markdown
+## 0.1.1 (24.12.2026)
+
+### Behoben
+
+- Die Webcam liefert auch beim zweiten Bild gleich hintereinander ein Bild.
+```
+
+Die Abschnitte heißen je nach Inhalt „Neu“, „Geändert“ und „Behoben“. Die Nummer steht an
+drei Stellen, die diese Befehle setzen (mit der neuen Nummer):
+
+```sh
+cd backend && uv version 0.1.1                             # pyproject.toml und uv.lock
+cd ../frontend && npm version 0.1.1 --no-git-tag-version   # package.json und package-lock.json
+npm run api                                                # openapi.json
+```
+
+`backend/tests/test_version.py` prüft, dass alle Stellen und der neueste Abschnitt im
+Changelog dieselbe Nummer haben. Laufen zwei Pull Requests gleichzeitig, holt der, der als
+zweiter gemergt wird, `main` herein und nimmt die nächste freie Nummer; sein Abschnitt
+kommt über den des anderen.
+
 ## Erst Simulation, dann Hardware
 
 Jede Funktion läuft zuerst gegen den simulierten Schrank am PC, danach auf dem
