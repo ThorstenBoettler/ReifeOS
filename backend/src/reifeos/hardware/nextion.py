@@ -365,15 +365,35 @@ class NextionClient:
             info.address,
             baudrate,
         )
-        with contextlib.suppress(CommandTimeoutError):  # it is fine
-            await self._command("bkcmd=3", attempts=1)
         try:
+            await self._confirm_every_instruction()
             await self._update_sleep_status()
-        except ConnectionFailedError:
-            self.close()
+        except BaseException:
+            self.close()  # or the next try finds the port taken by this one
             raise
         logger.debug("Successfully connected to the display")
         return info
+
+    async def _confirm_every_instruction(self) -> None:
+        """``bkcmd=3`` like Pi-Ager, with one more try after a wrong answer (not in Pi-Ager).
+
+        On the cabinet the display answered it once with 0x1A right after ``connect``:
+        an answer left over, or the rest of a half instruction in front of it. An end of
+        instruction closes such a rest, then the answers so far are thrown away.
+        """
+        for attempt in (1, 2):
+            try:
+                await self._command("bkcmd=3", attempts=1)
+                return
+            except CommandTimeoutError:
+                return  # it is fine
+            except CommandFailedError as exc:
+                if attempt == 2:
+                    raise ConnectionFailedError(f"The display refuses bkcmd=3 ({exc})") from exc
+                logger.info("Display answered %s, trying once more", exc)
+                self.write_command(b"")
+                await asyncio.sleep(connect_delay(self.baudrate or BAUDRATES[0]))
+                self.flush_read_buffer()
 
     async def reconnect(self) -> None:
         self.close()

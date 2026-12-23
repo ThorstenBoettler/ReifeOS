@@ -67,6 +67,8 @@ class FakeNextion:
     """Instructions it does not answer."""
     silent_once: set[str] = field(default_factory=set)
     errors: dict[str, int] = field(default_factory=dict)
+    errors_once: dict[str, int] = field(default_factory=dict)
+    """Like :attr:`errors`, but only the first time."""
     missing: bool = False
     open_error: int | None = None
     """``errno`` when opening the port fails at every speed (ReifeOS only)."""
@@ -147,6 +149,8 @@ class FakeNextion:
             return None
         if text.lstrip("\xff") == "connect":
             return COMOK + EOL
+        if text in self.errors_once:
+            return bytes([self.errors_once.pop(text)]) + EOL
         if text in self.errors:
             return bytes([self.errors[text]]) + EOL
         ok = b"\x01" + EOL if self.bkcmd in (1, 3) else None
@@ -407,6 +411,32 @@ def test_a_display_that_does_not_say_if_it_sleeps_is_not_connected(
     )
     assert session.results[0][:2] == ("error", "ConnectionFailedError")
     assert session.results[1][:2] == ("error", "CommandTimeoutError")
+
+
+def test_a_wrong_answer_to_bkcmd_gets_one_more_try(virtual_time: VirtualTime) -> None:
+    """Different from Pi-Ager: on the cabinet the display once answered bkcmd=3 with 0x1A."""
+    device = FakeNextion(errors_once={"bkcmd=3": 0x1A})
+    session, client = virtual_time.run(run_reifeos(device, [("connect",), ("get", "sleep")]))
+    assert session.results == [("ok", None), ("ok", 0)]
+    sent = [data for _, data in session.log]
+    assert sent == [
+        b"DRAKJHSUYDGBNCJHGJKSHBDN" + EOL,
+        b"connect" + EOL,
+        b"bkcmd=3" + EOL,
+        EOL,  # ends a half instruction the display may still hold
+        b"bkcmd=3" + EOL,
+        b"get sleep" + EOL,
+        b"get sleep" + EOL,
+    ]
+    assert client.info is not None
+
+
+def test_a_display_that_keeps_refusing_bkcmd_is_let_go(virtual_time: VirtualTime) -> None:
+    device = FakeNextion(errors={"bkcmd=3": 0x1A})
+    session, _ = virtual_time.run(run_reifeos(device, [("connect",)]))
+    assert session.results[0][:2] == ("error", "ConnectionFailedError")
+    assert "bkcmd=3" in session.results[0][2]
+    assert device.baud_open is None  # the port is closed, the next try can open it
 
 
 def test_wrong_answer_to_connect_counts_as_none(virtual_time: VirtualTime) -> None:
