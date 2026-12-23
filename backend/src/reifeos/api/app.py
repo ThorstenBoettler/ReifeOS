@@ -17,6 +17,7 @@ from reifeos.api import (
     notifications,
     operation,
     programs,
+    reports,
     settings,
     system,
 )
@@ -65,6 +66,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
         operation,
         settings,
         programs,
+        reports,
         calibrations,
         history,
         notifications,

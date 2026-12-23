@@ -279,6 +279,24 @@ Phase jetzt kürzer, als sie schon läuft, beginnt die nächste. Weniger Phasen 
 der es gerade ist, lehnt die API ab (409). Wird ein Programm gelöscht, läuft sein Lauf mit
 der Kopie weiter.
 
+**Reifeprotokoll** (seit 0.3.0): `GET /api/program-runs/{id}/report` macht aus einem Lauf
+ein PDF: Kennzahlen, Phasen mit Soll und Ist, Diagramme, Laufzeiten der Relais, Messwerte und
+Schaltungen je Tag, Ereignisse. Eine eigene Tabelle gibt es dafür nicht, alles kommt aus
+Messwerten, Relaiswechseln und Ereignissen; wann eine Phase begann, sagen `program_started`
+und `program_phase`. Damit die Regelung davon nichts merkt:
+
+- Die Datenbank rechnet, in kurzen Schritten von höchstens einem Tag; dazwischen kommen
+  Programm und Browser an die Reihe. Gezeichnet wird in einem Thread, immer nur ein
+  Protokoll zur gleichen Zeit.
+- Das PDF schreibt ReifeOS selbst (`report/pdf.py`), ohne zusätzliche Bibliothek. 55 Tage aus
+  einem echten Pi-Ager-Verlauf (66.000 Messwerte) brauchen auf dem PC 0,3 s und werden 82 kB
+  groß, mit allen 3.800 Schaltungen 0,4 s und 183 kB.
+- Relais zählen bei einem Neustart des Dienstes als aus, nach einem Stromausfall ab dem
+  letzten Messwert davor. Das Gewicht ist der mittlere Wert einer Stunde, damit ein kurz
+  abgenommenes Stück nicht stört.
+- „Soll“ in der Tabelle der Phasen ist der Wert des Programms, außer jemand hat ihn während
+  der Phase verstellt: Dann steht dort, was wirklich eingestellt war.
+
 Der Dienst speichert die Phase und die Stunden darin, wenn eine Stunde voll ist, und
 genau, wenn er stoppt. Nach einem Neustart läuft das Programm dort weiter. Die Zeit, in
 der der Dienst nicht lief, zählt wie bei Pi-Ager nicht mit; nach einem Stromausfall
@@ -689,6 +707,8 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
 | `GET`, `POST /api/programs` | Reifeprogramme auflisten, anlegen |
 | `GET`, `PUT`, `DELETE /api/programs/{id}` | ein Programm lesen, ändern, löschen |
 | `GET`, `POST`, `DELETE /api/program-run` | laufendes (oder letztes) Programm mit Phase und Restzeit, starten, anhalten |
+| `GET /api/program-runs` | alle Läufe, der neueste zuerst, seitenweise (`before`) |
+| `GET /api/program-runs/{id}/report` | Reifeprotokoll des Laufs als PDF, mit `switchings=true` samt jeder einzelnen Schaltung (0.3.0) |
 | `GET /api/calibrations` | Feuchte-Korrekturen, Fühlertypen, Waagen |
 | `GET /api/calibrations/probe-types` | die Fühlertypen wie Pi-Ager |
 | `PUT /api/calibrations/humidity/{sensor}` | Feuchte von `climate` oder `climate_external` korrigieren |
@@ -1101,7 +1121,7 @@ mitschickt.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |
@@ -1109,6 +1129,7 @@ mitschickt.
 | `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), Browser-Push (`webpush.py`, verschlüsselt in einem eigenen Prozess: `webpush_crypto.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
 | `display.py` | Display: Verbindung, welche Seiten zur Firmware passen; Seiten und Tasten wie Pi-Ager |
 | `display_pages.py` | eigene Seiten auf dem Display; `display_canvas.py` zeichnet sie, `qr.py` den QR-Code |
+| `report/` | Reifeprotokoll: Inhalt aus der Datenbank (`data.py`), Aufbau der Seiten (`layout.py`), PDF schreiben (`pdf.py`), Schrift Archivo mit Lizenz (`fonts/`) |
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |

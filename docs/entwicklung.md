@@ -88,6 +88,10 @@ Dann in `frontend/scripts/display-sheets.mjs` auch `VERSION` erhöhen: Die Bilde
 der Firmware des Displays und müssen neu aufgespielt werden. Alles andere am Aussehen
 (`display_pages.py`) braucht keine neue Firmware.
 
+Die Schrift im Reifeprotokoll (PDF) schneidet `npm run report-fonts` im Ordner `frontend/`
+aus der Schrift der Oberfläche zu, nach `backend/src/reifeos/report/fonts/`. Das ist nur
+nötig, wenn Archivo neuer wird oder ein Zeichen fehlt.
+
 Wer die Skripte in `backend/deploy/` ändert, prüft sie zusätzlich mit
 `shellcheck backend/deploy/*.sh` (am Mac: `brew install shellcheck`).
 

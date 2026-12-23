@@ -51,7 +51,7 @@ export default {
     programs: {
       title: 'Curing programs',
       short: 'Programs',
-      about: 'Create, edit and start curing programs, phase by phase.',
+      about: 'Create, edit and start curing programs, plus the report of every run.',
     },
     scales: {
       title: 'Scales',
@@ -423,6 +423,28 @@ export default {
         'The file is no aging table from Pi-Ager: its first line must name the columns modus, setpoint_humidity, setpoint_temperature, circulation_air_duration, circulation_air_period, exhaust_air_duration, exhaust_air_period, hours and comment.',
       empty: 'The file holds no phase.',
       value: 'Line {line}, column {column}: this is no number.',
+    },
+  },
+  reports: {
+    title: 'Curing reports',
+    about:
+      'Every curing run has a report as a PDF (in German): start and end, phases with set and measured values, charts, weight, switchings and events. While it runs, the report shows the state so far.',
+    switchings: 'Append every single switching',
+    switchingsHint: 'With time and duration. This can be many pages.',
+    none: 'No curing program has run yet. Once you start one, it is listed here.',
+    download: 'PDF',
+    downloadOf: 'Report of “{name}” as a PDF',
+    making: 'Being made …',
+    made: 'The report of “{name}” is ready.',
+    span: '{from} to {to}',
+    since: 'since {from}',
+    reached: 'Phase {n} of {count}',
+    older: 'Load older',
+    states: {
+      running: 'running',
+      finished: 'finished',
+      stopped: 'stopped',
+      failed: 'aborted',
     },
   },
   form: {

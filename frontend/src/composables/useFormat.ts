@@ -30,6 +30,7 @@ export function useFormat() {
         hour: '2-digit',
         minute: '2-digit',
       }),
+      date: new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }),
     }
   })
 
@@ -52,5 +53,7 @@ export function useFormat() {
     time: (seconds: number) => formats.value.time.format(seconds * 1000),
     /** 27. Dez., 14:00 */
     dayTime: (seconds: number) => formats.value.dayTime.format(seconds * 1000),
+    /** 27.12.2026 */
+    date: (seconds: number) => formats.value.date.format(seconds * 1000),
   }
 }

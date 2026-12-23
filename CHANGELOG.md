@@ -3,6 +3,19 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.3.0 (23.12.2026)
+
+### Neu
+
+- Reifeprotokoll als PDF: Zu jedem Reifeprozess gibt es unter „Reifeprogramme“ >
+  „Reifeprotokolle“ eine Datei zum Speichern oder Ausdrucken. Darin stehen Beginn und Ende,
+  alle Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Gewicht und Verlust, wie oft
+  und wie lange jedes Gerät lief, und die Ereignisse.
+- Läuft das Programm noch, ist das Protokoll ein Zwischenstand. Auf Wunsch hängt ReifeOS jede
+  einzelne Schaltung mit Uhrzeit an.
+- Protokolle gibt es für alle Programme, die mit ReifeOS gelaufen sind. Pi-Ager hat nicht
+  gespeichert, wann ein Programm lief.
+
 ## 0.2.1 (23.12.2026)
 
 ### Geändert

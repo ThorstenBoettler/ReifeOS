@@ -2281,3 +2281,36 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
 Erwartet: wie bisher etwa 61 bis 70 MB, auch nach dem Senden.
+
+## Version 0.3.0: Reifeprotokoll als PDF
+
+Protokolle gibt es für Programme, die mit ReifeOS gelaufen sind. Läuft gerade eins, geht es
+auch damit, dann ist es ein Zwischenstand. Gibt es noch gar keinen Lauf: ein Programm
+starten, ein paar Minuten laufen lassen und wieder beenden.
+
+1. „Reifeprogramme“ → „Reifeprotokolle“ öffnen. Erwartet: alle Läufe, der neueste oben, mit
+   „läuft“, „fertig“, „angehalten“ oder „abgebrochen“.
+2. Beim obersten Lauf auf „PDF“ tippen. Erwartet: Der Knopf zeigt einige Sekunden „Wird
+   erstellt …“, dann speichert der Browser `Reifeprotokoll <Name> <Datum>.pdf`.
+3. Die Datei öffnen. Erwartet: Beginn, Ende und Phasen stimmen, die Diagramme passen zur
+   Seite „Verlauf“, Umlaute und °C sind richtig.
+4. „Jede einzelne Schaltung anhängen“ einschalten und noch einmal auf „PDF“ tippen.
+   Erwartet: am Ende zusätzlich „Alle Schaltungen“ mit Uhrzeit und Dauer.
+5. Auf dem iPhone in der App vom Home-Bildschirm wiederholen. Erwartet: iOS zeigt das PDF
+   oder bietet an, es zu sichern.
+
+Dauer und Speicher am Pi, vom Mac aus. Die Nummer des Laufs steht in der ersten Ausgabe unter
+`id`, im letzten `curl` statt der `1` einsetzen:
+
+```sh
+PI=http://reifeos-test.local:8080
+curl -s -c /tmp/reifeos.txt -H 'Content-Type: application/json' \
+  -d '{"password": "DEIN-PASSWORT"}' $PI/api/auth/login
+curl -s -b /tmp/reifeos.txt "$PI/api/program-runs?limit=3"; echo
+curl -s -b /tmp/reifeos.txt -o /tmp/protokoll.pdf \
+  -w '%{http_code}: %{time_total} s, %{size_download} Byte\n' $PI/api/program-runs/1/report
+ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
+rm /tmp/reifeos.txt /tmp/protokoll.pdf
+```
+
+Erwartet: einige Sekunden, unter 300 kB, und danach höchstens ein paar MB mehr als vorher.

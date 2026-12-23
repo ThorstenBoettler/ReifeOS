@@ -31,6 +31,7 @@ export default defineConfig({
         'history.spec.ts',
         'settings.spec.ts',
         'programs.spec.ts',
+        'reports.spec.ts',
         'admin.spec.ts',
         'more.spec.ts',
       ],

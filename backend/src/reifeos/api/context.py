@@ -108,6 +108,8 @@ class ApiContext:
     backup: Backup | None = None
     firmware: DisplayFirmware | None = None
     """New firmware for the Nextion display (step 3.5); ``None`` without one."""
+    reports: asyncio.Lock = field(default_factory=asyncio.Lock)
+    """One report at a time: each takes the processor for some seconds."""
     camera: Camera | None = None
     """The webcam (step 3.6); ``None`` without one."""
     hardware_settings: HardwareSettings = field(default_factory=HardwareSettings)

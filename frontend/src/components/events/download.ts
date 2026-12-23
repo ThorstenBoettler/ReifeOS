@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** Files the browser saves: made here (the log) or fetched (a webcam picture). */
+/** Files the browser saves: made here (the log) or fetched (a webcam picture, a report). */
 
 /** 2026-12-22-2130, for file names. */
 export function stamp(date: Date = new Date()): string {
@@ -8,6 +8,13 @@ export function stamp(date: Date = new Date()): string {
     `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}-` +
     `${two(date.getHours())}${two(date.getMinutes())}`
   )
+}
+
+/** The name the service gave a file (`Content-Disposition`), if there is one. */
+export function nameFrom(response: Response): string | null {
+  const header = response.headers.get('content-disposition') ?? ''
+  const name = /filename\*=UTF-8''([^;]+)/.exec(header)?.[1]
+  return name ? decodeURIComponent(name) : null
 }
 
 /** Lets the browser save `blob` as `name`, as a click on a download link would. */
