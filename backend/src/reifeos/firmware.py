@@ -10,10 +10,12 @@ through sudo; the progress goes into the database table ``nextion``. In ReifeOS 
 service itself owns the serial port (group ``dialout``), so no root and no helper are
 needed:
 
-* :meth:`DisplayFirmware.receive` stores the uploaded file in the data folder while it
-  arrives (nothing of it stays in memory). A ``.tft`` file is taken as it is, a ``.zip``
-  must hold exactly one ``.tft`` (Pi-Ager's ``pi-ager.zip`` does), at most
-  :data:`MAX_BYTES` either way.
+* :meth:`DisplayFirmware.take` takes Pi-Ager's firmware for the model the display reports;
+  ReifeOS brings it along (:mod:`reifeos.piager_files`), so nobody has to pick a file.
+* :meth:`DisplayFirmware.receive` takes a file of one's own instead. It stores the
+  uploaded file in the data folder while it arrives (nothing of it stays in memory). A
+  ``.tft`` file is taken as it is, a ``.zip`` must hold exactly one ``.tft`` (Pi-Ager's
+  ``pi-ager.zip`` does), at most :data:`MAX_BYTES` either way.
 * :meth:`DisplayFirmware.start` sends it in the background
   (:meth:`reifeos.display.NextionDisplay.upload_firmware`); :attr:`DisplayFirmware.sent`
   shows how far it got, the result is the event ``display_firmware_finished`` or
@@ -21,12 +23,11 @@ needed:
 
 With the look "reifeos" Pi-Ager's file first gets ReifeOS' own look
 (:mod:`reifeos.display_firmware`), on the Pi, before it goes to the display. So nobody
-needs the Nextion Editor, and ReifeOS need not bring the display's own program along,
-which belongs to Nextion.
+needs the Nextion Editor.
 
-Unlike Pi-Ager the file need not have a certain name and the firmware is not kept on the
-Pi afterwards. Which file fits which display stays the person's choice, as in Pi-Ager:
-the ``.tft`` does not say for which model it is built.
+Unlike Pi-Ager an uploaded file need not have a certain name and is not kept on the Pi
+afterwards. Whether it fits the display stays the person's choice, as in Pi-Ager: the
+``.tft`` does not say for which model it is built.
 """
 
 import asyncio
@@ -38,6 +39,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, Final, Literal, Protocol, runtime_checkable
 
+from reifeos import piager_files
 from reifeos.backup import megabytes
 from reifeos.core.events import EventLog
 from reifeos.display_firmware import Look, NotConvertibleError, convert
@@ -48,7 +50,7 @@ logger = logging.getLogger(__name__)
 MAX_BYTES: Final = 16 * 1024 * 1024
 """Pi-Ager's firmware files have up to 5 MB; 16 MB leaves room without filling the card."""
 UPLOAD_NAME: Final = ".display-firmware.upload"
-"""What arrives from the browser, in the data folder."""
+"""What arrives from the browser or comes with ReifeOS, in the data folder."""
 FIRMWARE_NAME: Final = ".display-firmware.tft"
 """The firmware ready to go to the display."""
 ORIGINAL_NAME: Final = ".display-firmware.original"
@@ -199,12 +201,36 @@ class DisplayFirmware:
     def running(self) -> bool:
         return self._task is not None and not self._task.done()
 
+    @property
+    def looks(self) -> list[NewLook]:
+        """What :meth:`take` has for this display."""
+        info = self.target.info
+        convertible = piager_files.MODELS.get(info.model_name) if info is not None else None
+        if convertible is None:
+            return []
+        return ["reifeos", "original"] if convertible else ["original"]
+
     def check_ready(self) -> None:
         """:class:`FirmwareError` if no firmware can be taken now."""
         if self.running or self._receiving:
             raise FirmwareError("Es wird schon Firmware aufgespielt.")
         if not self.target.connected:
             raise FirmwareError("Es ist kein Display verbunden.")
+
+    async def take(self, look: NewLook) -> int:
+        """Pi-Ager's firmware for this display as the one to send; returns its size in bytes."""
+        self.check_ready()
+        info = self.target.info
+        if info is None or look not in self.looks:
+            raise FirmwareError("Diese Firmware gibt es für das Modell dieses Displays nicht.")
+        self._receiving = True
+        upload = self.work_dir / UPLOAD_NAME
+        try:
+            await asyncio.to_thread(piager_files.unpack, info.model_name, upload)
+            return await asyncio.to_thread(prepare, upload, self.work_dir, look)
+        finally:
+            self._receiving = False
+            await asyncio.to_thread(upload.unlink, missing_ok=True)
 
     async def receive(self, chunks: AsyncIterable[bytes], look: NewLook = "original") -> int:
         """Store what arrives as the firmware to send; returns its size in bytes."""
@@ -230,7 +256,7 @@ class DisplayFirmware:
             await asyncio.to_thread(upload.unlink, missing_ok=True)
 
     def start(self, size: int) -> None:
-        """Send the received firmware in the background."""
+        """Send the firmware from :meth:`take` or :meth:`receive` in the background."""
         self.check_ready()
         self.sent, self.total = 0, size
         self._task = asyncio.create_task(self.run(size), name="display_firmware")

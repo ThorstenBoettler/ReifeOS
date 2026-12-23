@@ -28,6 +28,10 @@ Jede Datei, die Code aus Pi-Ager enthält, nennt im Dateikopf die Herkunft
 ReifeOS steht wie Pi-Ager unter der
 [GNU General Public License v3](LICENSE) (`GPL-3.0-only`).
 
+Ausnahme: Pi-Agers Firmware-Dateien für das Nextion-Display enthalten auch das Programm des
+Herstellers. Was vor einer Veröffentlichung zu klären ist, steht
+[bei den Dateien](backend/src/reifeos/display_data/pi-ager/README.md).
+
 **Bitte beachten:** Die Pi-Ager-Autoren wünschen ausdrücklich, dass die Software
 nicht in fertigen Kühlschränken zum Verkauf oder anderweitig kommerziell
 eingesetzt wird. ReifeOS übernimmt diesen Wunsch: Bitte setze auch ReifeOS nicht

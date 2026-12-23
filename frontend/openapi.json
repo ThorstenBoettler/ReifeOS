@@ -785,6 +785,13 @@
               }
             ]
           },
+          "looks": {
+            "items": {
+              "$ref": "#/components/schemas/NewLook"
+            },
+            "title": "Looks",
+            "type": "array"
+          },
           "model": {
             "anyOf": [
               {
@@ -814,6 +821,7 @@
           "model",
           "firmware",
           "look",
+          "looks",
           "running",
           "sent",
           "total",
@@ -4335,6 +4343,58 @@
           "Display"
         ]
       },
+      "post": {
+        "description": "Nimmt die Firmware, die ReifeOS für das Modell des Displays mitbringt: `look=reifeos` („ReifeOS“) mit den Seiten von ReifeOS, `look=original` („Classic Pi-Ager“) wie sie bei Pi-Ager ist. Was es für das Display gibt, steht unter `looks`. Fortschritt und Ergebnis wie bei einer eigenen Datei (`PUT`).",
+        "operationId": "post_display_firmware_api_display_firmware_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "look",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reifeos",
+                "original"
+              ],
+              "title": "Look",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Kein Display verbunden oder es läuft schon ein Upload."
+          },
+          "422": {
+            "description": "Für dieses Display gibt es die gewünschte Firmware nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Passende Firmware aufs Display spielen",
+        "tags": [
+          "Display"
+        ]
+      },
       "put": {
         "description": "Die Datei kommt als Inhalt der Anfrage (`application/octet-stream`): eine `.tft`-Datei für das Modell des Displays oder eine `.zip` mit genau einer `.tft`, wie die `pi-ager.zip` von Pi-Ager, höchstens 16 MB. Antwortet, sobald die Datei angekommen ist; das Display zeigt so lange nichts an. Fortschritt unter `sent`/`total`, das Ergebnis unter `last` und als Ereignis (`display_firmware_finished` oder `display_firmware_failed`).\n\nMit `look=reifeos` („ReifeOS“) bekommt Pi-Agers `pi-ager.tft` vorher die Seiten von ReifeOS (Displays mit K oder T im Namen, zum Beispiel NX3224K028); ohne Angabe (`original`, „Classic Pi-Ager“) geht die Datei unverändert aufs Display.\n\nMit curl: `curl -b cookies.txt -T pi-ager.tft http://<pi>:8080/api/display/firmware`",
         "operationId": "put_display_firmware_api_display_firmware_put",
@@ -4394,7 +4454,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Neue Firmware aufs Display spielen",
+        "summary": "Eigene Firmware-Datei aufs Display spielen",
         "tags": [
           "Display"
         ]

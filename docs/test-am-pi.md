@@ -941,10 +941,15 @@ ls -l /dev/serial0       # muss auf ttyAMA0 zeigen
 ```
 
 Das Display braucht Pi-Agers Firmware. Ein Display aus einem Pi-Ager-Schrank hat sie.
-Ein neues Display bekommt sie über eine microSD-Karte (FAT32): die Datei `pi-ager.tft`
-aus Pi-Ager, Ordner `var/www/nextion/<Modell>/` (das Modell steht hinten auf dem
-Display, z. B. `NX3224T024`), als einzige Datei auf die Karte, Karte ins Display, Strom
-an, warten bis "Update successed" dasteht, Strom aus, Karte raus.
+Ein neues Display bekommt sie über eine microSD-Karte (FAT32). Die Datei liegt gepackt im
+Repo, je Modell eine (das Modell steht hinten auf dem Display, z. B. `NX3224T024`):
+
+```sh
+gunzip -c backend/src/reifeos/display_data/pi-ager/NX3224T024.tft.gz > pi-ager.tft
+```
+
+`pi-ager.tft` als einzige Datei auf die Karte, Karte ins Display, Strom an, warten bis
+"Update successed" dasteht, Strom aus, Karte raus.
 
 ### Display finden
 
@@ -1586,9 +1591,9 @@ Strom einmal weg war.
 
 Ohne Display am Test-Pi antwortet `GET /api/display/firmware` mit 503 „Es ist kein
 Nextion-Display eingerichtet.“ Mit Display (später, wie bei 2.10): `connected: true` und
-die Firmware-Nummer des Displays; die Pi-Ager-Datei für das Modell mit
-`curl -b cookies.txt -T pi-ager.tft …` schicken, das Display ist dann je nach Modell 5 bis
-8 Minuten beschäftigt und zeigt danach die Hauptseite.
+die Firmware-Nummer des Displays. Aufspielen geht am einfachsten im Browser, siehe nächster
+Abschnitt. Das Display ist dann je nach Modell 5 bis 8 Minuten beschäftigt und zeigt danach
+die Hauptseite.
 
 ### Firmware „ReifeOS“ für das Display
 
@@ -1597,9 +1602,8 @@ Der Weg ist am PC geprüft, aber noch auf keinem echten Display. Deshalb vorher 
 womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unveränderter
 `pi-ager.tft` für das Modell (siehe 2.10).
 
-1. Im Browser „Hardware“ > „Display“: Modell und „Firmware: Classic Pi-Ager“. Den
-   Link „pi-ager.tft für … herunterladen“ nehmen, die Datei auswählen, „ReifeOS“ ausgewählt
-   lassen, „Aufs Display spielen“.
+1. Im Browser „Hardware“ > „Display“: Dort stehen das Modell und „Firmware: Classic
+   Pi-Ager“. „ReifeOS“ ausgewählt lassen, „Aufs Display spielen“. Eine Datei braucht es nicht.
 2. Das Display zeigt den Fortschritt, 5 bis 8 Minuten lang. Danach kommt kurz das Logo auf
    Schwarz, dann die Startseite mit den großen Zahlen. Im Browser steht „Firmware: ReifeOS“.
 3. Alle vier Seiten und das Licht antippen. Trifft jeder Tipp die Taste, auf die du drückst?
@@ -1612,9 +1616,9 @@ womit es sicher zurückgeht: eine microSD-Karte (FAT32) mit nur Pi-Agers unverä
 7. Dem Display kurz den Strom nehmen: Spätestens 10 Sekunden später ist die Seite wieder da.
 8. `sudo systemctl stop reifeos`: „ReifeOS ist beendet“. Danach wieder starten.
 
-Zurück zu Pi-Agers Seiten: dieselbe Datei noch einmal, diesmal mit „Classic Pi-Ager“.
-Zeigt das Display nach dem Aufspielen einen Fehler oder gar nichts, die vorbereitete
-microSD-Karte ins Display stecken und den Strom einmal aus- und einschalten.
+Zurück zu Pi-Agers Seiten geht es genauso, mit „Classic Pi-Ager“. Zeigt das
+Display nach dem Aufspielen einen Fehler oder gar nichts, die vorbereitete microSD-Karte ins
+Display stecken und den Strom einmal aus- und einschalten.
 
 ### Speicher
 

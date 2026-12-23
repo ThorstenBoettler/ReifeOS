@@ -812,7 +812,7 @@ class NextionDisplay:
             self.pages = DisplayPages(
                 client,
                 cabinet,
-                model=_model_name(client),
+                model=client.info.model_name if client.info is not None else "",
                 version=self.version,
                 system=self.system,
             )
@@ -917,9 +917,3 @@ class NextionDisplay:
                     logger.info("Display answers again")
                 failing = False
             await asyncio.sleep(REFRESH_S)
-
-
-def _model_name(client: Connection) -> str:
-    """``NX3224T024`` from ``NX3224T024_011R``, the name Pi-Ager shows."""
-    model = client.info.model if client.info is not None else ""
-    return model.partition("_")[0]
