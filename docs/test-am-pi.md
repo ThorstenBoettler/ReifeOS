@@ -2531,3 +2531,10 @@ wieder der Assistent.
    Programm wieder anhalten. Erwartet: Die Liste zeigt „angehalten“.
 2. Auf einer beliebigen Seite „Abmelden“. Erwartet: Die Adresse endet auf `/login`, ohne
    `?next=…` dahinter, und nach dem Anmelden erscheint die Übersicht.
+
+## Version 0.7.2: Timelapse-Bilder ohne Verzögerung
+
+1. „Webcam“ → „Timelapse“, „Aufnahme starten“ und auf der Seite bleiben. Erwartet: Sobald „Nimmt
+   gerade ein Bild auf …“ verschwindet, steht dort „1 Bild“ und das Bild ist zu sehen, ohne neu
+   zu laden. Das Licht geht im selben Moment aus.
+2. „Aufnahme beenden“ und die Timelapse löschen.

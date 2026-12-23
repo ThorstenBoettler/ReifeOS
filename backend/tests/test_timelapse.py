@@ -210,6 +210,31 @@ async def test_the_light_goes_off_even_if_the_webcam_hangs(
     assert rig.problem() == "Die Webcam antwortet nicht."
 
 
+async def test_everything_is_stored_when_the_light_goes_off(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page loads the timelapse again at that moment, and then not for a minute."""
+    seen: list[tuple[int, str | None]] = []
+    switch = rig.core.set_camera_light
+
+    async def set_camera_light(on: bool) -> None:
+        if not on:
+            seen.append((len(await rig.pictures()), rig.problem()))
+        await switch(on)
+
+    monkeypatch.setattr(rig.core, "set_camera_light", set_camera_light)
+    monkeypatch.setattr(rig.recorder, "retry_s", 30)
+    await rig.recorder.start("Coppa")
+    await rig.at(0)
+    rig.camera.problem = "Belegt."
+    await rig.at(1)
+    monkeypatch.setattr(rig.recorder, "retry_s", 0)
+    rig.recorder._retry_at = 0
+    rig.camera.problem = None
+    await rig.at(1.1)
+    assert seen == [(1, None), (1, "Belegt."), (2, None)]
+
+
 async def test_no_picture_in_the_dark_of_the_safe_state(rig: Rig) -> None:
     await rig.recorder.start("Coppa")
     rig.core.status.safe_state_reasons.add("climate_sensor_failed")
