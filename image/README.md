@@ -7,7 +7,7 @@ Ein fertiges SD-Karten-Image: Raspberry Pi OS Lite (64 Bit) mit vorinstalliertem
 
 GitHub Actions baut das Image (`.github/workflows/image.yml`), von Hand über
 *Actions → Image → Run workflow*, bei jeder Änderung in `image/` und für jede Version
-(Tag `v*`). Ein Bau dauert etwa 20 Minuten.
+(Tag `v*`). Ein Bau dauert etwa 10 Minuten.
 
 Statt eines eigenen Betriebssystem-Baus mit pi-gen nimmt `build.sh` das offizielle
 Raspberry Pi OS Lite und installiert ReifeOS hinein, genau wie `backend/deploy/install.sh`
