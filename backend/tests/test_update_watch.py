@@ -56,6 +56,7 @@ def watch(
     **kwargs: Any,
 ) -> UpdateWatch:
     layout = installed(tmp_path / "opt", version)
+    kwargs.setdefault("clock", lambda: NOW)
     return UpdateWatch(
         db,
         events,
@@ -65,7 +66,6 @@ def watch(
         releases=Releases(REPO, opener=github(**{LATEST: answer or release()})),
         layout=layout,
         prefix=layout.version_dir(version),
-        clock=lambda: NOW,
         **kwargs,
     )
 
@@ -169,12 +169,33 @@ async def test_a_started_update_is_followed_before_it_writes(db: Database, tmp_p
     updates = watch(db, tmp_path, events, first_check_s=3600, poll_s=0.01)
     task = asyncio.create_task(updates.run())
     await asyncio.sleep(0.02)
-    updates.started()
+    updates.started(None)
     await asyncio.sleep(0.02)
     write_status(tmp_path / "status.json", status(Stage.FAILED, started_at=int(NOW)))
     await asyncio.sleep(0.1)
     task.cancel()
     assert events.kinds() == ["update_failed"]
+
+
+async def test_until_a_started_update_writes_it_counts_as_running(
+    db: Database, tmp_path: Path
+) -> None:
+    clock = [NOW]
+    updates = watch(db, tmp_path, Events(), clock=lambda: clock[0])
+    before = status(Stage.ROLLED_BACK)  # the last update, e.g. a test with a failure
+    assert not updates.running(before)
+    updates.started(before)
+    assert updates.waiting(before)
+    assert updates.running(before)
+    # the new update writes, also when it ends at once
+    new = status(Stage.FAILED, started_at=int(NOW))
+    assert not updates.waiting(new)
+    assert not updates.running(new)
+    assert updates.running(status(Stage.DOWNLOAD, started_at=int(NOW)))
+    # it never writes: after a minute, the status from before counts again
+    clock[0] = NOW + 61
+    assert not updates.waiting(before)
+    assert not updates.running(before)
 
 
 async def test_the_daily_look(db: Database, tmp_path: Path) -> None:

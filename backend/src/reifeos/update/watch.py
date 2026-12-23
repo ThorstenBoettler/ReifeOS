@@ -100,6 +100,7 @@ class UpdateWatch:
         self.check_error = ""
         self._wake = asyncio.Event()
         self._follow_until = 0.0
+        self._before: UpdateStatus | None = None
 
     def problem(self) -> str:
         """Why no update can be installed here, ``""`` if one can."""
@@ -110,15 +111,27 @@ class UpdateWatch:
         return await asyncio.to_thread(read_status, self.status_file)
 
     def running(self, status: UpdateStatus | None) -> bool:
+        """Whether an update runs: its status says so, or it was started here a moment
+        ago and has not written its own status yet."""
+        if self.waiting(status):
+            return True
         return (
             status is not None
             and not status.stage.final
             and self.clock() - status.updated_at < STALE_S
         )
 
-    def started(self) -> None:
-        """An update was just started: follow it from now on."""
+    def waiting(self, status: UpdateStatus | None) -> bool:
+        """Started here a moment ago, and *status* is still the one from before the start
+        (the update needs a few seconds before it writes its own)."""
+        return self.clock() < self._follow_until and status == self._before
+
+    def started(self, before: UpdateStatus | None) -> None:
+        """An update was just started: follow it from now on. *before* is the status from
+        before the start, e.g. of the last update; until the new one replaces it, the
+        update counts as running."""
         self._follow_until = self.clock() + FOLLOW_S
+        self._before = before
         self._wake.set()
 
     async def check(self) -> Release | None:

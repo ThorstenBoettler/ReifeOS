@@ -2652,3 +2652,17 @@ Netz, sobald der Release 0.8.1 da ist, wie dort in den Schritten 7 bis 9.
 
    Erwartet: „Switching the WLAN on“ und „hotspot: ReifeOS-Einrichtung is up“.
 
+## Version 0.8.2: Schritte gleich nach dem Klick auf Update
+
+Behebt: Nach *Auf … aktualisieren* blieb der Knopf stehen, die Schritte kamen erst nach einem
+Seitenwechsel (nach einem absichtlich fehlgeschlagenen Update mit `--simulate-failure`).
+
+Das Update auf 0.8.2 läuft noch mit der Seite und dem Update-Programm von 0.8.1, zeigt also noch
+das alte Verhalten. Prüfen lässt sich die Korrektur beim nächsten Update von 0.8.2 aus:
+
+1. Auf einer Karte mit 0.8.2 einmal `sudo reifeos update install --simulate-failure` (mit der
+   dann neuesten Version), damit das letzte Ergebnis „zurückgerollt“ ist.
+2. Unter *System* auf *Auf … aktualisieren* klicken und bestätigen. Erwartet: Der Knopf ist
+   sofort weg, darunter „Update startet …“ und nach ein paar Sekunden die einzelnen Schritte,
+   ohne die Seite zu verlassen. Am Ende lädt die Seite neu.
+

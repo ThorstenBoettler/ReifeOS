@@ -186,6 +186,25 @@ describe('the update box', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('shows the steps right after the start, also after a failed update', async () => {
+    // Thorsten at the Test-Pi: after a test with a failure, the button stayed and no steps came
+    const before = status('rolled_back', 'Update auf 0.8.1 fehlgeschlagen: Test.')
+    serve({ last: before })
+    await open()
+    // until the update writes its own status, the service says: running, nothing yet
+    answers = [
+      [200, { ...INFO, running: true, last: null }],
+      [200, { ...INFO, running: true, last: status('download', 'Lade ReifeOS 0.8.1 …') }],
+    ]
+    await install()
+    expect(panel.find('[data-test=update-install]').exists()).toBe(false)
+    expect(panel.get('[data-test=update-running]').text()).toBe('Update startet …')
+    expect(plain(panel.text())).not.toContain('fehlgeschlagen')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(panel.get('[data-test=update-running]').text()).toBe('Lade ReifeOS 0.8.1 …')
+    expect(panel.find('[data-test=update-install]').exists()).toBe(false)
+  })
+
   it('stays on the page when the update was taken back', async () => {
     serve()
     await open()
