@@ -9,7 +9,7 @@ sudo, keeps it as the only file in ``/var/www/images/webcam/`` and shows it. Her
 :class:`V4l2Camera` takes it with :mod:`reifeos.hardware.v4l2` in a worker thread and
 hands it over directly; nothing is stored on the card. Requests that come while a
 picture is being taken get that same picture, so several browsers do not queue up at
-the camera.
+the camera. The timelapse, which turns the light on first, asks for a fresh one.
 """
 
 import asyncio
@@ -42,8 +42,13 @@ class V4l2Camera:
         self._found: str | None = None
         self._pending: asyncio.Task[bytes] | None = None
 
-    async def snapshot(self) -> bytes:
-        """A current picture as JPEG; raises :class:`reifeos.hardware.CameraError`."""
+    async def snapshot(self, *, fresh: bool = False) -> bytes:
+        """A current picture as JPEG; raises :class:`reifeos.hardware.CameraError`.
+
+        With ``fresh`` not the one that is being taken already, but the next.
+        """
+        if fresh and self._pending is not None:
+            await asyncio.wait({self._pending})
         task = self._pending
         if task is None or task.done():
             task = self._pending = asyncio.create_task(asyncio.to_thread(self._picture))

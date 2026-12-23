@@ -42,6 +42,7 @@ EVENT_TITLES: Final[dict[str, str]] = {
     EventKind.TASK_CRASHED: "Interner Fehler im Dienst",
     EventKind.BACKUP_FINISHED: "Backup gespeichert",
     EventKind.BACKUP_FAILED: "Backup gescheitert",
+    EventKind.TIMELAPSE_FAILED: "Timelapse ohne neues Bild",
 }
 """The subject of a message per event, in German."""
 TEST_KIND: Final = "test"

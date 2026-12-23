@@ -239,8 +239,12 @@ class Display(Protocol):
 
 
 class Camera(Protocol):
-    async def snapshot(self) -> bytes:
-        """A current picture as JPEG; raises :class:`CameraError`."""
+    async def snapshot(self, *, fresh: bool = False) -> bytes:
+        """A current picture as JPEG; raises :class:`CameraError`.
+
+        It may be one that another caller is waiting for already, begun a moment ago; with
+        ``fresh`` it is begun now, for instance because the light was just turned on.
+        """
         ...
 
 

@@ -20,6 +20,7 @@ from reifeos.api import (
     reports,
     settings,
     system,
+    timelapses,
 )
 from reifeos.api.common import database_failed
 from reifeos.api.context import ApiContext
@@ -76,6 +77,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
         backup,
         display,
         camera,
+        timelapses,
     ):
         protected.include_router(module.router)
     protected.include_router(live.view_router)

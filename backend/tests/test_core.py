@@ -601,6 +601,39 @@ async def test_the_light_button_holds_the_light_on(tmp_path: Path, db: Database)
     ]
 
 
+async def test_the_light_for_a_picture_goes_back_to_what_it_was(
+    tmp_path: Path, db: Database
+) -> None:
+    cabinet, hardware = quiet_hardware(tmp_path)
+    core = make_core(hardware, db, strategy=LightsStrategy())  # asks for the light off
+    await core.measure_once()
+    await core.control_once()
+    await core.set_camera_light(True)
+    assert cabinet.relays[Relay.LIGHT]
+    await core.control_once()
+    assert cabinet.relays[Relay.LIGHT]  # the strategy does not turn it off meanwhile
+    await core.set_camera_light(False)
+    assert not cabinet.relays[Relay.LIGHT]
+
+    await core.set_manual_light(True)
+    before = await relay_reasons(db)
+    await core.set_camera_light(True)
+    await core.set_camera_light(False)
+    assert cabinet.relays[Relay.LIGHT]  # someone wants it on: it stays, without a click
+    assert await relay_reasons(db) == before
+    assert before[-3:] == [
+        ("light", True, "timelapse"),
+        ("light", False, "timelapse"),
+        ("light", True, "light_button"),
+    ]
+
+    await core.set_camera_light(True)
+    await core.set_manual_light(False)
+    assert cabinet.relays[Relay.LIGHT]  # not in the middle of a picture
+    await core.set_camera_light(False)
+    assert not cabinet.relays[Relay.LIGHT]
+
+
 async def test_while_stopped_the_switch_still_turns_the_light_on(
     tmp_path: Path, db: Database
 ) -> None:

@@ -34,6 +34,7 @@ from reifeos.notify.channels import Channels
 from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import mqtt_values
 from reifeos.notify.notifier import Notifier
+from reifeos.timelapse import TimelapseRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +154,10 @@ async def run(
             display = hardware.display
             if display is not None:
                 core.add_task(TaskSpec("display", lambda: display.run(cabinet)))
+            timelapse = TimelapseRecorder(db, settings.timelapse_dir, core, events, hardware.camera)
+            await timelapse.prepare()
+            if hardware.camera is not None:
+                core.add_task(TaskSpec("timelapse", timelapse.run))
             for name, job in hardware.jobs.items():
                 core.add_task(TaskSpec(name, job))
             if settings.api.enabled:
@@ -180,6 +185,7 @@ async def run(
                     firmware,
                     hardware.camera,
                     config_file,
+                    timelapse,
                 )
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
@@ -266,6 +272,7 @@ async def _add_api(
     firmware: DisplayFirmware | None,
     camera: Camera | None = None,
     config_file: Path | None = None,
+    timelapse: TimelapseRecorder | None = None,
 ) -> None:
     context = ApiContext(
         db=db,
@@ -279,6 +286,7 @@ async def _add_api(
         backup=backup,
         firmware=firmware,
         camera=camera,
+        timelapse=timelapse,
         hardware_settings=settings.hardware,
         config_file=config_file,
     )

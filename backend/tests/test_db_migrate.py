@@ -19,6 +19,8 @@ TABLES = {
     "program_runs",
     "credentials",
     "sessions",
+    "timelapses",
+    "timelapse_pictures",
 }
 
 

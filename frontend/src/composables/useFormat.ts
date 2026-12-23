@@ -3,6 +3,12 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+const SIZES = [
+  { unit: 'gigabyte', bytes: 1e9 },
+  { unit: 'megabyte', bytes: 1e6 },
+  { unit: 'kilobyte', bytes: 1e3 },
+] as const
+
 export function useFormat() {
   const { locale } = useI18n()
   const formats = computed(() => {
@@ -31,6 +37,14 @@ export function useFormat() {
         minute: '2-digit',
       }),
       date: new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }),
+      size: SIZES.map(({ unit, bytes }) => ({
+        bytes,
+        format: new Intl.NumberFormat(locale.value, {
+          style: 'unit',
+          unit,
+          maximumFractionDigits: 1,
+        }),
+      })),
     }
   })
 
@@ -53,6 +67,12 @@ export function useFormat() {
     time: (seconds: number) => formats.value.time.format(seconds * 1000),
     /** 27. Dez., 14:00 */
     dayTime: (seconds: number) => formats.value.dayTime.format(seconds * 1000),
+    /** 23,4 MB */
+    size: (bytes: number) => {
+      const sizes = formats.value.size
+      const size = sizes.find((s) => bytes >= s.bytes) ?? sizes.at(-1)!
+      return size.format.format(bytes / size.bytes)
+    },
     /** 27.12.2026 */
     date: (seconds: number) => formats.value.date.format(seconds * 1000),
   }

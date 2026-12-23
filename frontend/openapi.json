@@ -660,7 +660,8 @@
           "control_stopped",
           "task_crashed",
           "backup_finished",
-          "backup_failed"
+          "backup_failed",
+          "timelapse_failed"
         ],
         "title": "EventKind",
         "type": "string"
@@ -1869,6 +1870,19 @@
         ],
         "type": "string"
       },
+      "NewTimelapse": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "NewTimelapse",
+        "type": "object"
+      },
       "NotificationSettings": {
         "additionalProperties": false,
         "description": "Which events go to which channels (none in a new Pi-Ager); MQTT gets them all.",
@@ -2135,6 +2149,24 @@
           "duration_hours"
         ],
         "title": "PhaseModel",
+        "type": "object"
+      },
+      "PictureOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "taken_at": {
+            "title": "Taken At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "taken_at"
+        ],
+        "title": "PictureOut",
         "type": "object"
       },
       "PowerOut": {
@@ -3181,6 +3213,10 @@
       },
       "Status": {
         "properties": {
+          "camera_light": {
+            "title": "Camera Light",
+            "type": "boolean"
+          },
           "climate": {
             "anyOf": [
               {
@@ -3334,6 +3370,7 @@
           "running",
           "safe_state",
           "manual_light",
+          "camera_light",
           "measured_at",
           "climate",
           "climate_mean",
@@ -3513,6 +3550,181 @@
           "synchronized"
         ],
         "title": "TimeStatus",
+        "type": "object"
+      },
+      "TimelapseOut": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "last_number": {
+            "title": "Last Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pictures": {
+            "title": "Pictures",
+            "type": "integer"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "run_id",
+          "started_at",
+          "ended_at",
+          "pictures",
+          "bytes",
+          "first_at",
+          "last_at",
+          "last_number"
+        ],
+        "title": "TimelapseOut",
+        "type": "object"
+      },
+      "TimelapseSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "interval_min": {
+            "default": 60,
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Interval Min",
+            "type": "integer"
+          },
+          "with_program": {
+            "default": false,
+            "title": "With Program",
+            "type": "boolean"
+          }
+        },
+        "title": "TimelapseSettings",
+        "type": "object"
+      },
+      "TimelapsesOut": {
+        "properties": {
+          "camera": {
+            "title": "Camera",
+            "type": "boolean"
+          },
+          "free_bytes": {
+            "title": "Free Bytes",
+            "type": "integer"
+          },
+          "min_free_bytes": {
+            "title": "Min Free Bytes",
+            "type": "integer"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelapseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/TimelapseSettings"
+          },
+          "timelapses": {
+            "items": {
+              "$ref": "#/components/schemas/TimelapseOut"
+            },
+            "title": "Timelapses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settings",
+          "camera",
+          "recording",
+          "next_at",
+          "problem",
+          "timelapses",
+          "free_bytes",
+          "min_free_bytes"
+        ],
+        "title": "TimelapsesOut",
         "type": "object"
       },
       "TimerSettings": {
@@ -3784,7 +3996,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7237,6 +7449,403 @@
         "summary": "Die Zeitzonen, die der Pi kennt",
         "tags": [
           "System"
+        ]
+      }
+    },
+    "/api/timelapses": {
+      "get": {
+        "operationId": "get_timelapses_api_timelapses_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelapsesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Timelapses, die laufende Aufnahme und die Einstellungen",
+        "tags": [
+          "Webcam"
+        ]
+      },
+      "post": {
+        "description": "Das erste Bild kommt sofort. Läuft ein Reifeprogramm, gehört die Timelapse dazu und endet mit ihm, sonst läuft sie, bis man sie beendet. Vor jedem Bild geht kurz das Licht an.",
+        "operationId": "start_timelapse_api_timelapses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTimelapse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelapsesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "409": {
+            "description": "Es läuft schon eine."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "503": {
+            "description": "Es ist keine Webcam eingerichtet."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Timelapse jetzt beginnen",
+        "tags": [
+          "Webcam"
+        ]
+      }
+    },
+    "/api/timelapses/settings": {
+      "put": {
+        "description": "`interval_min`: Minuten von Bild zu Bild, gilt auch für die laufende Aufnahme. `with_program`: Mit jedem Reifeprogramm beginnt und endet eine Timelapse von selbst, auch mit dem, das gerade läuft.",
+        "operationId": "put_settings_api_timelapses_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelapseSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelapsesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Abstand der Bilder und Aufnahme mit jedem Reifeprogramm",
+        "tags": [
+          "Webcam"
+        ]
+      }
+    },
+    "/api/timelapses/{timelapse_id}": {
+      "delete": {
+        "operationId": "delete_timelapse_api_timelapses__timelapse_id__delete",
+        "parameters": [
+          {
+            "description": "Nummer der Timelapse",
+            "in": "path",
+            "name": "timelapse_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer der Timelapse",
+              "minimum": 1,
+              "title": "Timelapse Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelapsesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Eine Timelapse mit der Nummer {id} gibt es nicht."
+          },
+          "409": {
+            "description": "Wird noch aufgenommen."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Timelapse mit allen Bildern löschen",
+        "tags": [
+          "Webcam"
+        ]
+      }
+    },
+    "/api/timelapses/{timelapse_id}/pictures": {
+      "get": {
+        "operationId": "get_pictures_api_timelapses__timelapse_id__pictures_get",
+        "parameters": [
+          {
+            "description": "Nummer der Timelapse",
+            "in": "path",
+            "name": "timelapse_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer der Timelapse",
+              "minimum": 1,
+              "title": "Timelapse Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PictureOut"
+                  },
+                  "title": "Response Get Pictures Api Timelapses  Timelapse Id  Pictures Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Eine Timelapse mit der Nummer {id} gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Wann die Bilder einer Timelapse entstanden sind, das älteste zuerst",
+        "tags": [
+          "Webcam"
+        ]
+      }
+    },
+    "/api/timelapses/{timelapse_id}/pictures/{number}": {
+      "get": {
+        "operationId": "get_picture_api_timelapses__timelapse_id__pictures__number__get",
+        "parameters": [
+          {
+            "description": "Nummer der Timelapse",
+            "in": "path",
+            "name": "timelapse_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer der Timelapse",
+              "minimum": 1,
+              "title": "Timelapse Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Nummer des Bildes, ab 1",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Nummer des Bildes, ab 1",
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Das Bild"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Dieses Bild gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ein Bild einer Timelapse (JPEG)",
+        "tags": [
+          "Webcam"
+        ]
+      }
+    },
+    "/api/timelapses/{timelapse_id}/stop": {
+      "post": {
+        "description": "Die Bilder bleiben. Ohne ein einziges Bild verschwindet die Timelapse.",
+        "operationId": "stop_timelapse_api_timelapses__timelapse_id__stop_post",
+        "parameters": [
+          {
+            "description": "Nummer der Timelapse",
+            "in": "path",
+            "name": "timelapse_id",
+            "required": true,
+            "schema": {
+              "description": "Nummer der Timelapse",
+              "minimum": 1,
+              "title": "Timelapse Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelapsesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "404": {
+            "description": "Eine Timelapse mit der Nummer {id} gibt es nicht."
+          },
+          "409": {
+            "description": "Schon beendet."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Aufnahme beenden",
+        "tags": [
+          "Webcam"
         ]
       }
     }

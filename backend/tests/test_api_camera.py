@@ -19,7 +19,7 @@ class FakeCamera:
         self.problem: str | None = None
         self.calls = 0
 
-    async def snapshot(self) -> bytes:
+    async def snapshot(self, *, fresh: bool = False) -> bytes:
         self.calls += 1
         await asyncio.sleep(0)
         if self.problem is not None:

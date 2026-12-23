@@ -34,6 +34,7 @@ export default defineConfig({
         'reports.spec.ts',
         'admin.spec.ts',
         'more.spec.ts',
+        'timelapse.spec.ts',
       ],
       dependencies: ['login'],
       use: { ...devices['Desktop Chrome'] },

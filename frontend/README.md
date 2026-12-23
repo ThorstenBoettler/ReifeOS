@@ -252,10 +252,11 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   Systemhelfers, auf Wunsch nur Warnungen und Fehler, und speichert sie als Textdatei. Das
   ersetzt Pi-Agers Seite „Logs“ und den Blick per SSH. Der Tab steht in der Adresse
   (`/events?tab=log`, `src/components/PageTabs.vue`).
-- **Webcam** (`WebcamView.vue`): ein Bild auf Knopfdruck oder alle 30 Sekunden (nur,
+- **Webcam** (`WebcamView.vue`): zwei Tabs. „Livebild“ (`src/components/webcam/LivePanel.vue`)
+  zeigt ein Bild auf Knopfdruck oder alle 30 Sekunden (nur,
   solange die Seite sichtbar ist), speichern als JPEG, und daneben das Licht im Schrank wie
   auf Pi-Agers Webcam-Seite: von Hand an oder zurück zur Zeitsteuerung. Ohne Webcam verweist
-  die Seite auf „Hardware“.
+  die Seite auf „Hardware“. „Timelapse“ steht im nächsten Abschnitt.
 - **Was ist neu** (`ChangelogView.vue`, `src/components/changelog.ts`): die `CHANGELOG.md`
   aus dem Repository, beim Bau eingebaut. Gelesen werden nur Überschriften, Absätze, Listen,
   `Code` und **fett**; HTML aus der Datei kommt nicht auf die Seite. Zu erreichen über die
@@ -265,6 +266,27 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   Browser (`localStorage`). Pi-Agers gettext-Übersetzungen gehören zu seinen PHP-Seiten und
   passen nicht zu den neuen; die Texte sind darum neu geschrieben, Deutsch und Englisch in
   `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben.
+
+## Timelapse
+
+Seit 0.5.0 gibt es auf der Seite „Webcam“ den Tab „Timelapse“ (`/webcam?tab=timelapse`, Teile
+in `src/components/timelapse/`). Die Bilder nimmt der Dienst auf (siehe `backend/README.md`),
+hier lässt sich die Aufnahme starten und beenden, der Abstand einstellen, und jede Timelapse
+ansehen, als Video speichern oder löschen.
+
+Das Video entsteht im Browser (`video.ts`), damit der Pi Zero 2 W seine Zeit für die Regelung
+behält. Dafür gibt es zwei Wege:
+
+| Adresse                      | Weg                                                                                                                                                               | Dauer                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `https://…` oder `localhost` | WebCodecs, H.264 in MP4; die Datei schreibt [Mediabunny](https://mediabunny.dev) (MPL-2.0), das erst beim ersten Video geladen wird                               | so schnell die Bilder kommen  |
+| `http://…`                   | Browser verstecken WebCodecs hier. Die Bilder laufen darum über ein Canvas, das `MediaRecorder` aufnimmt, als MP4 oder, wenn der Browser das nicht kann, als WebM | so lange, wie das Video läuft |
+
+`frames.ts` holt die Bilder: 12 voraus, 3 zur gleichen Zeit, und gibt sie gleich wieder frei,
+denn entpackt braucht jedes über 1 MB. Fehlt eins oder ist es kaputt, wird es ausgelassen;
+eine kurze Lücke im WLAN bricht das Video nicht ab. Der Player im Fenster malt dasselbe wie
+später das Video, mit Tag und Uhrzeit in der Ecke, wenn gewünscht. Das letzte Bild bleibt 1,5
+Sekunden stehen. „Teilen“ (Fotos, WhatsApp) gibt es am Handy nur über HTTPS.
 
 ## App auf dem Handy
 

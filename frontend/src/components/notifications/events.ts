@@ -62,6 +62,7 @@ export const EVENT_GROUPS: { key: string; kinds: EventKind[] }[] = [
       'defrost_stopped',
       'backup_finished',
       'backup_failed',
+      'timelapse_failed',
     ],
   },
 ]

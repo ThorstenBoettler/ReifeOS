@@ -29,6 +29,8 @@ class CabinetStatus:
     except what the switch and the light button turn on."""
     manual_light: bool = False
     """The light button of the display holds the light on."""
+    camera_light: bool = False
+    """A picture for the timelapse is being taken, the light is on for it."""
 
     @property
     def safe_state(self) -> bool:

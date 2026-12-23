@@ -61,6 +61,7 @@ def content_security_policy(host: str) -> str:
             "script-src 'self'",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
+            "media-src 'self' blob:",
             "font-src 'self'",
             f"connect-src 'self' ws://{host} wss://{host}",
             "object-src 'none'",

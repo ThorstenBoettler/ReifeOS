@@ -256,6 +256,31 @@ def test_requests_at_the_same_time_share_one_picture(caplog: pytest.LogCaptureFi
     assert caplog.text.count("Webcam on /dev/video2") == 1
 
 
+def test_a_fresh_picture_is_not_the_one_already_being_taken() -> None:
+    """The timelapse turns the light on first: a picture begun before that is dark."""
+    begun: list[int] = []
+    release = threading.Event()
+
+    def take(device: str | None, width: int, height: int) -> tuple[str, bytes]:
+        begun.append(len(begun) + 1)
+        number = begun[-1]
+        release.wait(5)
+        return "/dev/video0", b"%d" % number
+
+    camera = V4l2Camera("/dev/video0", take=take)
+
+    async def run() -> list[bytes]:
+        browser = asyncio.create_task(camera.snapshot())
+        await asyncio.sleep(0.05)
+        fresh = asyncio.create_task(camera.snapshot(fresh=True))
+        await asyncio.sleep(0.05)
+        assert begun == [1]  # one after the other, the webcam can do only one
+        release.set()
+        return [await browser, await fresh, await camera.snapshot(fresh=True)]
+
+    assert asyncio.run(run()) == [b"1", b"2", b"3"]
+
+
 def test_a_failure_reaches_every_caller() -> None:
     def take(device: str | None, width: int, height: int) -> tuple[str, bytes]:
         raise CameraError("Keine Webcam unter /dev/video0 (eingesteckt?).")
