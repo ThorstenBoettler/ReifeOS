@@ -14,7 +14,13 @@ RESOURCES = 0x10000
 TABLE = RESOURCES + 0x200
 COUNT = 56
 KEY = b"\x5a\xc3\x11\xe7"
-TEXTS = b"..steak\0\0\0\0\0..Starting Pi-Ager\0..Starting\r\nPi-Ager...\0..more texts.."
+TEXTS = (
+    b"..steak\0\0\0\0\0..Starting Pi-Ager\0..Starting\r\nPi-Ager...\0..v.1.2\0..more texts.."
+    + struct.pack("<6H", 112, 41, 200, 64, 311, 104)
+    + b".."
+    + struct.pack("<6H", 112, 201, 200, 30, 311, 230)
+    + b".."
+)
 
 
 def checksum(data: bytes | bytearray) -> bytes:

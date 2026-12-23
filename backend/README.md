@@ -546,7 +546,7 @@ Berührungen. Bewusst anders als bei Pi-Ager:
 Ein Nextion-Display führt nur aus, was in seiner Firmware (`.tft`) steht, und das Programm,
 das solche Dateien baut, gibt es nur für Windows. ReifeOS kommt ohne aus: Es nimmt Pi-Agers
 `pi-ager.tft`, tauscht darin zwei große, unbenutzte Bilder gegen fünf eigene mit allen
-Buchstaben, Symbolen und Tasten (`display_data/`), dazu Startbild und Starttext, und rechnet
+Buchstaben, Symbolen und Tasten (`display_data/`), dazu das Startbild, und rechnet
 die Prüfsummen neu (`display_firmware.py`, das Format steht dort). Alles andere bleibt, auch
 Pi-Agers Seiten: Das Display geht mit dieser Datei weiter an einem Pi-Ager. Das klappt für
 die Modelle mit K (Enhanced) und T (Basic) im Namen; bei F (Discovery) sind die Bilder

@@ -9,7 +9,9 @@ uses. So :func:`convert` takes Pi-Ager's ``pi-ager.tft`` and
 
 * puts the sheets where the two unused pictures (26 and 27, 512 x 512) are, and lets the
   picture numbers in :data:`PICTURES`, which no page uses either, point at them;
-* changes the start picture and its text from "Pi-Ager" to "ReifeOS";
+* changes the start picture; "ReifeOS startet" is part of it, because the display only has
+  coarse letters, so its own texts there become empty (:data:`START_TEXTS`) and its fields
+  move (:data:`START_FIELDS`);
 * writes :func:`marker` into a text no page uses, so the service recognizes the file
   (:class:`reifeos.display.NextionDisplay`);
 * calculates the checksums anew.
@@ -71,10 +73,15 @@ PICTURE: Final = struct.Struct("<IIIHHII")
 CHUNK: Final = 64 * 1024
 OLD_MARKER: Final = b"steak"
 MARKER_ROOM: Final = 10
-START_TEXTS: Final = (
-    (b"Starting Pi-Ager\0", b"ReifeOS startet"),
-    (b"Starting\r\nPi-Ager...\0", b"ReifeOS\r\nstartet"),
+START_TEXTS: Final = (b"Starting Pi-Ager\0", b"Starting\r\nPi-Ager...\0", b"v.1.2\0")
+"""What Pi-Ager's start page writes; the last one is the version of Pi-Ager's pages."""
+START_FIELDS: Final = (
+    ((112, 41, 200, 64), (253, 3, 60, 30)),
+    ((112, 201, 200, 30), (60, 201, 200, 30)),
 )
+"""Fields of the start page (left, top, width, height), before and after: the text goes to
+where the version is, because it draws a black field again and again although it is empty,
+and the dots that show the time passing go to the middle."""
 REVERSED: Final = bytes(int(f"{byte:08b}"[::-1], 2) for byte in range(256))
 
 
@@ -205,8 +212,12 @@ class _Firmware:
     def _write_texts(self) -> None:
         data = self._texts()
         old = OLD_MARKER.ljust(MARKER_ROOM, b"\0")
-        texts = [(old, marker().encode()), *START_TEXTS]
-        for before, after in texts:
+        changes = [
+            (old, marker().encode()),
+            *((text, b"") for text in START_TEXTS),
+            *((_field(*before), _field(*after)) for before, after in START_FIELDS),
+        ]
+        for before, after in changes:
             at = data.find(before)
             if at < 0 or data.find(before, at + 1) >= 0 or len(after) > len(before):
                 raise NotConvertibleError(
@@ -250,6 +261,11 @@ class _Chunks:
         data = self.file.read(min(CHUNK, self.end - self.at))
         self.at += len(data)
         return data
+
+
+def _field(left: int, top: int, width: int, height: int) -> bytes:
+    """Where something is on a page: also with its last column and row."""
+    return struct.pack("<6H", left, top, width, height, left + width - 1, top + height - 1)
 
 
 def _checksum(data: bytes) -> int:
