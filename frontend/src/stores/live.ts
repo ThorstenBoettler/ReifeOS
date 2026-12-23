@@ -9,6 +9,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 import { reportSessionLost } from '@/api/client'
 import type { components } from '@/api/schema'
+import { useAuthStore, type Account } from '@/stores/auth'
 
 export type Status = components['schemas']['Status']
 /** A stored measurement as the service sends it after every save (``measurement``). */
@@ -88,6 +89,7 @@ export const useLiveStore = defineStore('live', () => {
     }
     if (message.type === 'measurement') measurement.value = message.data as LiveMeasurement
     if (message.type === 'event') event.value = message.data as LiveEvent
+    if (message.type === 'account') useAuthStore().accountChanged(message.data as Account)
   }
 
   function disconnect(): void {

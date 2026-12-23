@@ -3,6 +3,26 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.6.0 (23.12.2026)
+
+### Neu
+
+- Mehrere Benutzer mit drei Rollen: Ein Viewer sieht nur zu, ein User bedient den Schrank
+  (Regelung, Sollwerte, Programme, Licht, Tara, Timelapse), ein Admin darf zusätzlich System,
+  Hardware, Benachrichtigungen und Benutzer verwalten. Anlegen, ändern und löschen kann sie ein
+  Admin unter „Benutzer“.
+- Dein bisheriges Passwort gilt weiter. Es gehört jetzt zum Benutzer „admin“, den du umbenennen
+  kannst. Solange es nur diesen einen gibt, fragt die Anmeldung wie bisher nur nach dem
+  Passwort. Ab dem zweiten fragt sie auch nach dem Benutzernamen.
+- Eine neue Rolle gilt sofort, auch wenn der Benutzer gerade angemeldet ist. Wer gelöscht wird
+  oder von einem Admin ein neues Passwort bekommt, ist sofort überall abgemeldet.
+- Das Display am Schrank hat mit den Benutzern nichts zu tun und lässt sich bedienen wie bisher.
+
+### Geändert
+
+- Das eigene Passwort änderst du jetzt unter „Mein Konto“ statt unter „System“. Dorthin kommst du
+  über deinen Namen unten in der Seitenleiste, am Handy unter „Mehr“.
+
 ## 0.5.0 (23.12.2026)
 
 ### Neu

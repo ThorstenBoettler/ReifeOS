@@ -6,7 +6,7 @@ import { createMemoryHistory, type RouteRecordRaw, type Router } from 'vue-route
 
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Handler } from '@/testing/fakeApi'
+import { fakeApi, loggedInAs, LOGGED_OUT, NO_PASSWORD, type Handler } from '@/testing/fakeApi'
 import LoginView from '@/views/LoginView.vue'
 
 const PAGES: RouteRecordRaw[] = ['/settings', '/elsewhere'].map((path) => ({
@@ -32,9 +32,13 @@ describe('login page', () => {
   })
 
   it('sets the password on the first start', async () => {
+    let set = false
     const { calls } = fakeApi({
-      'GET /api/auth': [200, { password_set: false, logged_in: false }],
-      'POST /api/auth/setup': [204],
+      'GET /api/auth': () => (set ? loggedInAs('admin') : NO_PASSWORD),
+      'POST /api/auth/setup': () => {
+        set = true
+        return [204]
+      },
     })
     const view = await open()
     expect(view.get('h1').text()).toBe('Passwort festlegen')
@@ -47,7 +51,7 @@ describe('login page', () => {
     await view.get('#repeat').setValue('Schinken123')
     await view.get('form').trigger('submit')
     await flushPromises()
-    expect(calls.at(-1)).toEqual({
+    expect(calls[1]).toEqual({
       method: 'POST',
       path: '/api/auth/setup',
       body: { password: 'Schinken123' },
@@ -59,12 +63,14 @@ describe('login page', () => {
     let wrong = true
     const login: Handler = () => (wrong ? [401, { detail: 'Das Passwort ist falsch.' }] : [204])
     fakeApi({
-      'GET /api/auth': [200, { password_set: true, logged_in: false }],
+      'GET /api/auth': () => (wrong ? LOGGED_OUT : loggedInAs('admin')),
       'POST /api/auth/login': login,
     })
     const view = await open('/login?next=/settings')
     expect(view.get('h1').text()).toBe('Anmelden')
     expect(view.find('#repeat').exists()).toBe(false)
+    // with one user the password is enough, as before there were users
+    expect(view.find('#name').exists()).toBe(false)
     await view.get('form').trigger('submit')
     expect(view.get('[role=alert]').text()).toBe('Bitte das Passwort eingeben.')
 
@@ -80,8 +86,38 @@ describe('login page', () => {
     expect(router.currentRoute.value.fullPath).toBe('/settings')
   })
 
+  it('asks for the name as soon as there are several users', async () => {
+    let several = false
+    let inside = false
+    const { calls } = fakeApi({
+      'GET /api/auth': () =>
+        inside
+          ? loggedInAs('user', 'Anna')
+          : [200, { password_set: true, name_needed: several, logged_in: false, user: null }],
+      'POST /api/auth/login': (_request, body) => {
+        inside = 'name' in (body as object)
+        return inside ? [204] : [422, { detail: 'Bitte gib auch deinen Benutzernamen an.' }]
+      },
+    })
+    const view = await open()
+    expect(view.find('#name').exists()).toBe(false)
+    several = true // an admin adds one while this page is open
+    await view.get('#password').setValue('Schinken123')
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(view.get('[role=alert]').text()).toBe('Bitte gib auch deinen Benutzernamen an.')
+
+    await view.get('form').trigger('submit')
+    expect(view.get('[role=alert]').text()).toBe('Bitte den Benutzernamen eingeben.')
+    await view.get('#name').setValue(' Anna ')
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(calls.at(-2)?.body).toEqual({ name: 'Anna', password: 'Schinken123' })
+    expect(router.currentRoute.value.fullPath).toBe('/')
+  })
+
   it('can show the password', async () => {
-    fakeApi({ 'GET /api/auth': [200, { password_set: true, logged_in: false }] })
+    fakeApi({ 'GET /api/auth': LOGGED_OUT })
     const view = await open()
     expect(view.get('#password').attributes('type')).toBe('password')
     await view.get('button.reveal').trigger('click')
@@ -92,7 +128,7 @@ describe('login page', () => {
   it('offers to try again when the Pi does not answer', async () => {
     let up = false
     fakeApi({
-      'GET /api/auth': () => (up ? [200, { password_set: true, logged_in: false }] : [503, {}]),
+      'GET /api/auth': () => (up ? LOGGED_OUT : [503, {}]),
     })
     const view = await open()
     expect(view.find('form h1').exists()).toBe(false)

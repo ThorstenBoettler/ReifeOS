@@ -21,6 +21,7 @@ DATABASE_FAILED = "Die Datenbank meldet einen Fehler, es wurde nichts geändert"
 
 RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {"description": NOT_LOGGED_IN},
+    403: {"description": "Die Rolle des Benutzers reicht dafür nicht."},
     500: {"description": f"{DATABASE_FAILED}: ..."},
 }
 """Answers every endpoint of step 3.2 can give, for the documentation."""

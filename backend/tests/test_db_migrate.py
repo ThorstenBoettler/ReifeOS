@@ -17,7 +17,7 @@ TABLES = {
     "relay_changes",
     "events",
     "program_runs",
-    "credentials",
+    "users",
     "sessions",
     "timelapses",
     "timelapse_pictures",

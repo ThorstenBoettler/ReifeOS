@@ -15,6 +15,7 @@ import { save, stamp } from '@/components/events/download'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import { useLive } from '@/stores/live'
 
 /** Each picture takes the Pi about a second, so not more often than this. */
@@ -24,6 +25,7 @@ const { t } = useI18n()
 const format = useFormat()
 const describeError = useErrorText()
 const live = useLive()
+const auth = useAuthStore()
 
 const picture = shallowRef<Blob | null>(null)
 const url = ref<string | null>(null)
@@ -115,7 +117,9 @@ function download(): void {
         <Camera aria-hidden="true" />
         <span>
           {{ t('webcam.none') }}
-          <RouterLink to="/settings/hardware">{{ t('webcam.toHardware') }}</RouterLink>
+          <RouterLink v-if="auth.isAdmin" to="/settings/hardware">{{
+            t('webcam.toHardware')
+          }}</RouterLink>
         </span>
       </p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
@@ -164,6 +168,7 @@ function download(): void {
         />
         <p data-test="light-state">{{ t(`webcam.light.${lightState}`) }}</p>
         <button
+          v-if="auth.mayOperate"
           type="button"
           class="btn"
           :disabled="switching || !live.status"

@@ -14,6 +14,7 @@ import type { components } from '@/api/schema'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 
 type Event = components['schemas']['EventOut']
@@ -23,6 +24,7 @@ const PAGE = 100
 
 const i18n = useI18n()
 const { t } = i18n
+const auth = useAuthStore()
 const format = useFormat()
 const describeError = useErrorText()
 const live = useLiveStore()
@@ -128,6 +130,7 @@ async function acknowledgeAll(): Promise<void> {
           {{ t('events.openOnly') }}
         </label>
         <button
+          v-if="auth.mayOperate"
           type="button"
           class="btn sm"
           data-test="events-acknowledge-all"
@@ -166,7 +169,7 @@ async function acknowledgeAll(): Promise<void> {
           </p>
         </div>
         <button
-          v-if="event.acknowledged_at === null"
+          v-if="event.acknowledged_at === null && auth.mayOperate"
           type="button"
           class="btn sm ghost"
           :title="t('events.acknowledge')"

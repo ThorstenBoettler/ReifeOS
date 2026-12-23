@@ -80,6 +80,24 @@ Neue Seiten kommen in `src/navigation.ts`; der Router baut daraus seine Einträg
 Inhalt aus `VIEWS` und, falls die Seite eine hat, der Statuszeile oben rechts aus `ACTIONS`
 (benannte Ansicht `actions` im Rahmen).
 
+## Benutzer und Rollen
+
+`src/stores/auth.ts` kennt den angemeldeten Benutzer und seine Rolle (`viewer`, `user`,
+`admin`). `auth.may(role)`, `auth.mayOperate` und `auth.isAdmin` sagen, was die Seite anbieten
+soll; geprüft wird jede Aktion im Dienst
+([Backend-README](../backend/README.md#benutzer-und-rollen)).
+
+- Welche Rolle eine Seite braucht, steht in `src/navigation.ts` (`role`). Ohne sie fehlt der
+  Eintrag in der Navigation, und die Adresse führt zur Übersicht.
+- Auf den Seiten fehlen die Knöpfe, die man nicht benutzen darf. Ein Viewer liest ein
+  Reifeprogramm im selben Editor, nur ohne Eingaben.
+- Eine neue Rolle meldet die Live-Verbindung (`account`). Seiten ohne sie merken es an der
+  ersten Antwort mit 403 und fragen dann `GET /api/auth`.
+- **Benutzer** (`UsersView.vue`, `src/components/users/`) verwaltet ein Admin, **Mein Konto**
+  (`AccountView.vue`, `src/components/account/`) hat jeder, mit Passwort und Rolle.
+- `src/roles.spec.ts` prüft für jede Rolle, welche Knöpfe die Seiten zeigen. Neue Knöpfe, die
+  etwas ändern, gehören dort in die Liste.
+
 ## Live-Werte
 
 `src/stores/live.ts` hält die Verbindung zu `/api/live` (Schritt 3.3) und darin den
@@ -211,9 +229,9 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   Zugangsdaten eine Liste von Geräten (`PushDialog.vue`): Jedes schaltet sich selbst ein, und
   `push.ts` prüft, ob der Browser das kann (HTTPS, am iPhone nur als App).
 - **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
-  verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Backup auf NFS, Passwort,
-  Neustart und Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die
-  Teile das, Passwort und Neustart bleiben bedienbar.
+  verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Backup auf NFS, Neustart und
+  Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die Teile das, der
+  Neustart bleibt bedienbar.
 - **Waagen** (`ScalesView.vue`, `src/components/scales/`): je Waage das Gewicht, der
   Verlust seit Programmstart (erster Wert der ersten Stunde aus dem Verlauf), Tara mit
   Rückfrage, Pi-Agers Assistent in drei Schritten und „Werte eintragen“ für Referenzwert
@@ -314,7 +332,7 @@ Logo nötig).
 | Datei                           | Inhalt                                                               |
 | ------------------------------- | -------------------------------------------------------------------- |
 | `src/main.ts`                   | startet die App, schickt bei abgelaufener Sitzung zur Anmeldung      |
-| `src/navigation.ts`             | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy                       |
+| `src/navigation.ts`             | die Seiten: Pfad, Symbol, Gruppe, Tab am Handy, nötige Rolle         |
 | `src/router.ts`                 | Seiten; alles außer der Anmeldung braucht einen angemeldeten Browser |
 | `src/api/client.ts`             | Aufrufe der API, Fehler mit dem Grund des Dienstes                   |
 | `src/stores/`                   | Anmeldung, Hell/Dunkel, Version und Hardware, Live-Verbindung        |
@@ -324,7 +342,9 @@ Logo nötig).
 | `src/components/history/`       | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
 | `src/components/form/`          | Felder, Dialoge, Leiste für ungespeicherte Änderungen                |
 | `src/components/notifications/` | Kanäle, Browser-Push, Ereignisse je Kanal, Tonfolgen                 |
-| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Passwort, Neustart                   |
+| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Neustart                             |
+| `src/components/account/`       | das eigene Passwort                                                  |
+| `src/components/users/`         | Benutzer anlegen und ändern                                          |
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |
 | `src/components/hardware/`      | Verbaute Komponenten, Display-Firmware, Entwurf der Hardware-Seite   |
 | `src/components/events/`        | Ereignisliste, Protokoll, Dateien speichern                          |
@@ -345,7 +365,8 @@ Verbindungen nur vom Pi selbst. Was davon abweicht, meldet der Browser in den
 Playwright-Tests als Fehler. Die Playwright-Tests laufen in zwei Gruppen: erst die
 Anmeldung (sie legt das Passwort fest, `login.spec.ts`), dann die Seiten (`pages.spec.ts`,
 `overview.spec.ts`, `history.spec.ts`, `settings.spec.ts`, `programs.spec.ts`,
-`reports.spec.ts`, `admin.spec.ts`, `more.spec.ts`). Den Systemhelfer gibt es dort nicht; `admin.spec.ts` und
+`reports.spec.ts`, `admin.spec.ts`, `more.spec.ts`, `timelapse.spec.ts`, `users.spec.ts`).
+Sie melden sich nur mit dem Passwort an, darum löscht `users.spec.ts` seine Benutzer wieder. Den Systemhelfer gibt es dort nicht; `admin.spec.ts` und
 `more.spec.ts` ersetzen seine Antworten mit `page.route`. Service Worker sind in den
 Browsertests aus, sonst läge zwischen Test und Dienst ein Zwischenspeicher. Vor dem Start legt `e2e/seed-history.py` 30 Tage
 erfundenen Verlauf an (ein Wert je Minute, Abtauen alle acht Stunden, eine Pause von zwei

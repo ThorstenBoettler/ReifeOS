@@ -2,6 +2,8 @@
 /** A stand-in for the service in unit tests: answers by method and path. */
 import { vi } from 'vitest'
 
+import type { components } from '@/api/schema'
+
 export type Answer = [status: number, body?: unknown]
 /** May answer later, e.g. to let another request overtake this one. */
 export type Handler = (request: Request, body: unknown) => Answer | Promise<Answer>
@@ -12,6 +14,27 @@ export interface Call {
   query?: Record<string, string>
   body: unknown
 }
+
+type AuthState = components['schemas']['AuthState']
+
+/** Answers of `GET /api/auth`: someone of this role is logged in, nobody, or no user yet. */
+export function loggedInAs(role: components['schemas']['Role'], name = 'admin'): Answer {
+  const state: AuthState = {
+    password_set: true,
+    name_needed: false,
+    logged_in: true,
+    user: { id: 1, name, role },
+  }
+  return [200, state]
+}
+export const LOGGED_OUT: Answer = [
+  200,
+  { password_set: true, name_needed: false, logged_in: false, user: null } satisfies AuthState,
+]
+export const NO_PASSWORD: Answer = [
+  200,
+  { password_set: false, name_needed: false, logged_in: false, user: null } satisfies AuthState,
+]
 
 export function fakeApi(routes: Record<string, Handler | Answer>) {
   const calls: Call[] = []

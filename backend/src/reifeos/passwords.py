@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The password of the API and the tokens of its sessions (step 3.1).
+"""The passwords of the users and the tokens of their sessions (step 3.1).
 
-The password is stored only as an Argon2id hash. The parameters are OWASP's minimum
+A password is stored only as an Argon2id hash. The parameters are OWASP's minimum
 for Argon2id (19 MiB memory, two passes, one thread): on the Pi Zero 2 W a hash takes
 a fraction of a second and the memory is free again right after, which matters with
 512 MB. The API computes hashes one at a time in a worker thread, so the event loop
@@ -20,6 +20,13 @@ MIN_LENGTH = 8
 MAX_LENGTH = 256
 
 _HASHER = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
+
+UNUSABLE_HASH = (
+    "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA"
+    "$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+)
+"""Matches no password, but checking it takes as long as a real one: for a user name that
+does not exist, so the time of the answer does not give that away."""
 
 
 def problem(password: str) -> str | None:

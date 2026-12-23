@@ -21,6 +21,7 @@ from reifeos.api import (
     settings,
     system,
     timelapses,
+    users,
 )
 from reifeos.api.common import database_failed
 from reifeos.api.context import ApiContext
@@ -32,6 +33,10 @@ OPENAPI_URL = "/api/openapi.json"
 DESCRIPTION = """\
 Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den
 drei unter „Anmeldung“, mit denen man sie bekommt.
+
+Was ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient
+auch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.
+Reicht die Rolle nicht, kommt 403.
 
 So geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst
 `POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das
@@ -62,7 +67,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
     app.add_exception_handler(sqlite3.Error, database_failed)
     app.include_router(auth.public_router)
     app.include_router(live.router)  # checks the login itself: WebSockets have no 401
-    protected = APIRouter(dependencies=[Depends(auth.require_login)])
+    protected = APIRouter(dependencies=[Depends(auth.require_role)])
     for module in (
         operation,
         settings,
@@ -78,6 +83,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
         display,
         camera,
         timelapses,
+        users,
     ):
         protected.include_router(module.router)
     protected.include_router(live.view_router)

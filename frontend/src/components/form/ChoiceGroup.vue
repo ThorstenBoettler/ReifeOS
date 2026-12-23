@@ -5,7 +5,8 @@ import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 
 defineProps<{
   label: string
-  options: { value: T; label: string }[]
+  /** `hint`: a second, quieter line, e.g. what the choice means. */
+  options: { value: T; label: string; hint?: string }[]
   /** Side by side instead of one under the other. */
   row?: boolean
   disabled?: boolean
@@ -29,7 +30,10 @@ const model = defineModel<T>({ required: true })
       :data-test="`choice-${option.value}`"
     >
       <span class="dot" aria-hidden="true"><RadioGroupIndicator class="in" /></span>
-      {{ option.label }}
+      <span>
+        {{ option.label }}
+        <span v-if="option.hint" class="hint">{{ option.hint }}</span>
+      </span>
     </RadioGroupItem>
   </RadioGroupRoot>
 </template>
@@ -65,6 +69,11 @@ const model = defineModel<T>({ required: true })
   border-color: var(--accent);
   background: var(--accent-soft);
   font-weight: 600;
+}
+
+.hint {
+  display: block;
+  font-weight: 450;
 }
 
 .choice:disabled {

@@ -13,13 +13,20 @@ object with ``type`` and ``data``:
   if the database could not store it).
 * ``measurement``: every measurement as it is stored, to extend a chart from
   ``GET /api/history/measurements``.
+* ``account``: the user got another name or role (``id``, ``name``, ``role`` as in
+  ``GET /api/auth``), so that the page shows what they may do now.
+
+All of it is what a viewer may see too (:mod:`reifeos.api.permissions`), so a session of
+any role is enough.
 
 The browser sends nothing; what it sends is ignored. Login as everywhere: the browser
 sends the session cookie along. Without a valid session the service closes the
 connection right after opening it, with code :data:`NOT_LOGGED_IN_CODE` (4401) and the
-reason "nicht angemeldet", also later when the session ends (logout, new password); the
-page then shows the login. A page of another web site cannot connect (its ``Origin``
-differs from the host), it gets HTTP 403.
+reason "nicht angemeldet", also later when the session ends (logout, new password, user
+removed); the page then shows the login. That is checked at once when something about the
+logins changes (:meth:`ApiContext.logins_changed`), and every :data:`SESSION_CHECK_S`. A
+page of another web site cannot connect (its ``Origin`` differs from the host), it gets
+HTTP 403.
 
 The service never waits for a browser: one that does not take a message within
 :data:`SEND_TIMEOUT_S`, or falls behind by more than :data:`reifeos.core.feed.MAX_PENDING`
@@ -157,12 +164,16 @@ async def _send(
     session: Session,
 ) -> None:
     loop = asyncio.get_running_loop()
-    next_check = loop.time() + SESSION_CHECK_S
+    next_check = loop.time()  # at once: something may have changed since the first check
+    seen_changes = ctx.login_changes
+    account = auth.Account.of(session.user)
     last_status = ""
     while True:
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(watcher.wait(), max(next_check - loop.time(), 0.0))
-        if loop.time() >= next_check:
+        texts: list[str] = []
+        if loop.time() >= next_check or ctx.login_changes != seen_changes:
+            seen_changes = ctx.login_changes
             checked = await auth.valid_session(ctx, token)
             if checked is None:
                 await websocket.close(NOT_LOGGED_IN_CODE, auth.NOT_LOGGED_IN)
@@ -170,13 +181,16 @@ async def _send(
             session = checked
             await auth.touch(ctx, session)
             next_check = loop.time() + SESSION_CHECK_S
+            if auth.Account.of(session.user) != account:
+                account = auth.Account.of(session.user)
+                texts.append(message("account", account.model_dump_json()))
         await asyncio.sleep(SETTLE_S)
         if watcher.overflowed:
             logger.warning("Live connection too slow, closed")
             await websocket.close(TRY_AGAIN_CODE, TOO_SLOW)
             return
         items, changed = watcher.take()
-        texts = [item_message(item) for item in items]
+        texts += [item_message(item) for item in items]
         if changed:
             status = status_of(cabinet, cabinet.wall_clock())
             compared = status.model_dump_json(exclude={"time"})

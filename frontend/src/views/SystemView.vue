@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   The page "System": what of Pi-Ager's page "Admin" is about the Pi itself. WLAN,
-  hotspot, clock, backup, password, restart; version and hardware of the service on top.
+  hotspot, clock, backup, restart; version and hardware of the service on top.
 -->
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
@@ -11,7 +11,6 @@ import { RouterLink } from 'vue-router'
 import BackupPanel from '@/components/system/BackupPanel.vue'
 import HotspotPanel from '@/components/system/HotspotPanel.vue'
 import { useNetwork } from '@/components/system/network'
-import PasswordPanel from '@/components/system/PasswordPanel.vue'
 import PowerPanel from '@/components/system/PowerPanel.vue'
 import TimePanel from '@/components/system/TimePanel.vue'
 import WifiPanel from '@/components/system/WifiPanel.vue'
@@ -75,7 +74,6 @@ onMounted(() => {
     />
     <TimePanel />
     <BackupPanel />
-    <PasswordPanel />
     <PowerPanel />
   </div>
 </template>

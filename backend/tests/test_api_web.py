@@ -121,7 +121,7 @@ async def test_what_is_not_there(
 
 async def test_the_api_stays_the_api(browser: httpx.AsyncClient) -> None:
     response = await browser.get("/api/auth")
-    assert response.json() == {"password_set": False, "logged_in": False}
+    assert response.json()["password_set"] is False
     response = await browser.get("/api/system")
     assert response.status_code == 401
     response = await browser.get("/api/docs")

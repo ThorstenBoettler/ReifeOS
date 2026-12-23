@@ -2,6 +2,7 @@
 <!--
   Two or more parts of one page, one at a time. Which one is in the address (`?tab=log`,
   nothing for the first), so that it can be linked. The content comes in a slot per tab.
+  With only one part there is nothing to choose.
 -->
 <script setup lang="ts" generic="Tab extends string">
 import { TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
@@ -29,7 +30,7 @@ function choose(value: string | number): void {
 
 <template>
   <TabsRoot :model-value="tab" class="page" @update:model-value="choose">
-    <TabsList class="tabs" :aria-label="label">
+    <TabsList v-if="tabs.length > 1" class="tabs" :aria-label="label">
       <TabsIndicator class="indicator" />
       <TabsTrigger
         v-for="{ value, title } in tabs"

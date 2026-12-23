@@ -3,6 +3,7 @@
   One aging program to change (mockup 2): name, description and phases, saved together
   from the bar for unsaved changes. Changes to the running program take effect at once
   for its current phase and from their start for later ones (step 4.5, see the service).
+  A viewer can only read and export it.
 -->
 <script setup lang="ts">
 import { ChevronDown, Copy, Download, Info, Square, Trash2 } from '@lucide/vue'
@@ -31,6 +32,7 @@ import UnsavedBar from '@/components/form/UnsavedBar.vue'
 import { useDraft } from '@/composables/useDraft'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import type { Status } from '@/stores/live'
 
 import { createProgram } from './create'
@@ -48,6 +50,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ saved: [program: Program]; removed: []; copied: [program: Program] }>()
 const { t } = useI18n()
+const auth = useAuthStore()
 const text = usePhaseText()
 const format = useFormat()
 const describeError = useErrorText()
@@ -224,12 +227,15 @@ async function stop(): Promise<void> {
           v-model="draft.name"
           class="title"
           maxlength="100"
+          :readonly="!auth.mayOperate"
           :aria-label="t('programs.name')"
           :placeholder="t('programs.name')"
           data-test="program-name"
         />
         <textarea
+          v-if="auth.mayOperate || draft.description"
           v-model="draft.description"
+          :readonly="!auth.mayOperate"
           class="about"
           rows="1"
           maxlength="5000"
@@ -247,9 +253,9 @@ async function stop(): Promise<void> {
         </p>
       </div>
       <div v-if="program" class="actions">
-        <StartDialog :program="program" :run="run" :disabled="dirty" />
+        <StartDialog v-if="auth.mayOperate" :program="program" :run="run" :disabled="dirty" />
         <button
-          v-if="running"
+          v-if="running && auth.mayOperate"
           type="button"
           class="btn"
           data-test="stop-program"
@@ -257,7 +263,13 @@ async function stop(): Promise<void> {
         >
           <Square aria-hidden="true" />{{ t('programs.stop') }}
         </button>
-        <button type="button" class="btn" data-test="copy-program" @click="copy">
+        <button
+          v-if="auth.mayOperate"
+          type="button"
+          class="btn"
+          data-test="copy-program"
+          @click="copy"
+        >
           <Copy aria-hidden="true" />{{ t('programs.copy') }}
         </button>
         <DropdownMenuRoot>
@@ -288,6 +300,7 @@ async function stop(): Promise<void> {
           </DropdownMenuPortal>
         </DropdownMenuRoot>
         <button
+          v-if="auth.mayOperate"
           type="button"
           class="btn ghost"
           :aria-label="t('programs.remove')"
@@ -302,10 +315,10 @@ async function stop(): Promise<void> {
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
     <div v-if="running" class="note" data-test="run-note">
       <Info aria-hidden="true" />
-      <p>{{ runText }} {{ t('programs.runningEdits') }}</p>
+      <p>{{ runText }} {{ auth.mayOperate ? t('programs.runningEdits') : '' }}</p>
     </div>
 
-    <PhaseTable v-model="draft.phases" :current="current" />
+    <PhaseTable v-model="draft.phases" :current="current" :readonly="!auth.mayOperate" />
 
     <UnsavedBar
       :dirty="dirty"
@@ -413,8 +426,8 @@ async function stop(): Promise<void> {
   resize: none;
 }
 
-.title:hover,
-.about:hover {
+.title:not(:read-only):hover,
+.about:not(:read-only):hover {
   border-color: var(--line);
 }
 

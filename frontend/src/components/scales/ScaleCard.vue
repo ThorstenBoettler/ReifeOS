@@ -17,6 +17,7 @@ import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import { useAction } from '@/components/form/useAction'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 
 import ScaleWizard from './ScaleWizard.vue'
 
@@ -30,6 +31,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t, locale } = useI18n()
+const auth = useAuthStore()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -144,7 +146,7 @@ async function saveValues(): Promise<void> {
         <dd>{{ format.decimalOrWhole(scale.offset ?? 0) }}</dd>
       </dl>
       <OutcomeLine :outcome="result.outcome.value" />
-      <div class="buttons">
+      <div v-if="auth.mayOperate" class="buttons">
         <button
           type="button"
           class="btn"
@@ -156,6 +158,7 @@ async function saveValues(): Promise<void> {
           {{ t('scales.tare') }}
         </button>
         <button
+          v-if="auth.isAdmin"
           type="button"
           class="btn"
           :data-test="`calibrate-${scale.number}`"
@@ -164,7 +167,13 @@ async function saveValues(): Promise<void> {
           <Scale aria-hidden="true" />
           {{ t('scales.calibrate') }}
         </button>
-        <button type="button" class="btn ghost" :data-test="`enter-${scale.number}`" @click="enter">
+        <button
+          v-if="auth.isAdmin"
+          type="button"
+          class="btn ghost"
+          :data-test="`enter-${scale.number}`"
+          @click="enter"
+        >
           <PencilLine aria-hidden="true" />
           {{ t('scales.enter') }}
         </button>

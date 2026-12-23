@@ -1,6 +1,29 @@
 {
   "components": {
     "schemas": {
+      "Account": {
+        "description": "Who is logged in.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
       "Acknowledged": {
         "properties": {
           "acknowledged": {
@@ -20,14 +43,30 @@
             "title": "Logged In",
             "type": "boolean"
           },
+          "name_needed": {
+            "title": "Name Needed",
+            "type": "boolean"
+          },
           "password_set": {
             "title": "Password Set",
             "type": "boolean"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "password_set",
-          "logged_in"
+          "name_needed",
+          "logged_in",
+          "user"
         ],
         "title": "AuthState",
         "type": "object"
@@ -1386,6 +1425,32 @@
         "title": "LogOut",
         "type": "object"
       },
+      "LoginBody": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "LoginBody",
+        "type": "object"
+      },
       "Look": {
         "enum": [
           "reifeos",
@@ -1881,6 +1946,34 @@
           }
         },
         "title": "NewTimelapse",
+        "type": "object"
+      },
+      "NewUser": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "examples": [
+              "Anna"
+            ],
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "password"
+        ],
+        "title": "NewUser",
         "type": "object"
       },
       "NotificationSettings": {
@@ -2520,6 +2613,15 @@
         ],
         "title": "RelaySeries",
         "type": "object"
+      },
+      "Role": {
+        "enum": [
+          "viewer",
+          "user",
+          "admin"
+        ],
+        "title": "Role",
+        "type": "string"
       },
       "RunOut": {
         "description": "A run of a program: the one going, or the one that ended last.",
@@ -3779,6 +3881,90 @@
         "title": "TimerSettings",
         "type": "object"
       },
+      "UserChange": {
+        "additionalProperties": false,
+        "description": "What is left out stays as it is.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "examples": [
+                  "Anna"
+                ],
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "UserChange",
+        "type": "object"
+      },
+      "UserOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "created_at",
+          "last_login_at"
+        ],
+        "title": "UserOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3994,15 +4180,15 @@
     }
   },
   "info": {
-    "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
+    "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "openapi": "3.1.0",
   "paths": {
     "/api/auth": {
       "get": {
-        "description": "Ohne Anmeldung erreichbar, damit die Oberfläche weiß, ob sie das Einrichten oder\nden Login zeigen soll.",
+        "description": "Ohne Anmeldung erreichbar, damit die Oberfläche weiß, ob sie das Einrichten oder\nden Login zeigen soll, und ob der Login einen Benutzernamen braucht.",
         "operationId": "get_state_api_auth_get",
         "responses": {
           "200": {
@@ -4021,7 +4207,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Ist ein Passwort gesetzt, ist dieser Browser angemeldet?",
+        "summary": "Ist ein Passwort gesetzt, und wer ist hier angemeldet?",
         "tags": [
           "Anmeldung"
         ]
@@ -4029,13 +4215,13 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Setzt das Sitzungs-Cookie. Nach fünf falschen Passwörtern in Folge muss die Adresse\neine Minute warten, nach jedem weiteren doppelt so lange (höchstens 15 min).",
+        "description": "Setzt das Sitzungs-Cookie. Den Benutzernamen (`name`) braucht es erst, wenn es mehr\nals einen Benutzer gibt. Nach fünf falschen Passwörtern in Folge muss die Adresse eine\nMinute warten, nach jedem weiteren doppelt so lange (höchstens 15 min).",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordBody"
+                "$ref": "#/components/schemas/LoginBody"
               }
             }
           },
@@ -4046,20 +4232,13 @@
             "description": "Successful Response"
           },
           "401": {
-            "description": "Das Passwort ist falsch"
+            "description": "Der Benutzername oder das Passwort ist falsch"
           },
           "409": {
             "description": "Es ist noch kein Passwort gesetzt"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Es gibt mehrere Benutzer, und der Benutzername fehlt"
           },
           "429": {
             "description": "Zu viele falsche Passwörter, eine Weile warten"
@@ -4095,7 +4274,7 @@
     },
     "/api/auth/password": {
       "put": {
-        "description": "Alle anderen Browser werden dabei abgemeldet, dieser bleibt angemeldet.",
+        "description": "Alle anderen Browser dieses Benutzers werden dabei abgemeldet, dieser bleibt\nangemeldet.",
         "operationId": "change_password_api_auth_password_put",
         "requestBody": {
           "content": {
@@ -4129,7 +4308,7 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Passwort ändern",
+        "summary": "Eigenes Passwort ändern",
         "tags": [
           "Anmeldung"
         ]
@@ -4137,7 +4316,7 @@
     },
     "/api/auth/setup": {
       "post": {
-        "description": "Geht nur, solange noch kein Passwort gesetzt ist. Danach ändert es\n`PUT /api/auth/password` (angemeldet) oder `reifeos password` auf dem Pi.",
+        "description": "Legt den ersten Benutzer an, den Admin `admin`. Geht nur, solange es noch keinen\ngibt. Danach ändert das Passwort `PUT /api/auth/password` (angemeldet) oder\n`reifeos password` auf dem Pi.",
         "operationId": "setup_api_auth_setup_post",
         "requestBody": {
           "content": {
@@ -4182,6 +4361,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -4242,6 +4424,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4287,6 +4472,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -4345,6 +4533,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "description": "Den Typ gibt es nicht, oder nicht an diesem Kanal."
@@ -4405,6 +4596,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Die Waage gibt es nicht, oder sie ist nicht tariert."
@@ -4480,6 +4674,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "409": {
             "description": "Die Waage gibt es nicht, oder sie ist nicht tariert."
           },
@@ -4543,6 +4740,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Die Waage gibt es nicht, oder sie ist nicht tariert."
@@ -4635,6 +4835,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4688,6 +4891,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4729,6 +4935,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -4775,6 +4984,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Kein Display verbunden oder es läuft schon ein Upload."
@@ -4836,6 +5048,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Kein Display verbunden oder es läuft schon ein Upload."
@@ -4927,6 +5142,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4969,6 +5187,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -4997,6 +5218,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -5034,6 +5258,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Ein Ereignis {id} gibt es nicht."
@@ -5134,6 +5361,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5230,6 +5460,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5273,6 +5506,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -5304,6 +5540,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -5349,6 +5588,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
@@ -5398,6 +5640,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
           },
@@ -5445,6 +5690,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
@@ -5494,6 +5742,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
           },
@@ -5542,6 +5793,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "description": "Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert."
           },
@@ -5587,6 +5841,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "409": {
             "description": "Noch kein Schlüssel geholt, oder die Liste ist voll."
           },
@@ -5629,6 +5886,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Dieses Gerät ist nicht in der Liste."
@@ -5696,6 +5956,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "404": {
             "description": "Dieses Gerät ist nicht in der Liste."
           },
@@ -5742,6 +6005,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
           }
@@ -5776,6 +6042,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "content": {
@@ -5822,6 +6091,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Der Kanal ist nicht eingerichtet."
@@ -5872,6 +6144,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "409": {
             "description": "Es läuft kein Reifeprogramm."
           },
@@ -5914,6 +6189,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -5954,6 +6232,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
@@ -6034,6 +6315,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6099,6 +6383,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "404": {
             "description": "Einen Reifeprozess mit der Nummer {id} gibt es nicht."
           },
@@ -6148,6 +6435,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -6187,6 +6477,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Es gibt schon ein Reifeprogramm „{name}“."
@@ -6240,6 +6533,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
@@ -6297,6 +6593,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
@@ -6366,6 +6665,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "404": {
             "description": "Ein Reifeprogramm mit der Nummer {id} gibt es nicht."
           },
@@ -6407,6 +6709,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -6422,7 +6727,7 @@
         ]
       },
       "patch": {
-        "description": "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort.",
+        "description": "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.",
         "operationId": "change_settings_api_settings_patch",
         "requestBody": {
           "content": {
@@ -6447,6 +6752,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle reicht für diese Einstellungen nicht."
           },
           "422": {
             "description": "Ein Wert ist ungültig; nichts wurde gespeichert."
@@ -6482,6 +6790,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -6544,6 +6855,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -6574,6 +6888,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Läuft schon oder ist nicht eingerichtet."
@@ -6618,6 +6935,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "content": {
@@ -6699,6 +7019,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "409": {
             "description": "Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml."
           },
@@ -6750,6 +7073,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -6830,6 +7156,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6877,6 +7206,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -6927,6 +7259,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6976,6 +7311,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           },
@@ -7014,6 +7352,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -7057,6 +7398,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -7106,6 +7450,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "content": {
@@ -7160,6 +7507,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7209,6 +7559,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           },
@@ -7248,6 +7601,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           },
@@ -7285,6 +7641,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
@@ -7332,6 +7691,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "content": {
@@ -7390,6 +7752,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
             "content": {
@@ -7469,6 +7834,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "500": {
             "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
           }
@@ -7509,6 +7877,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
             "description": "Es läuft schon eine."
@@ -7569,6 +7940,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7624,6 +7998,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Eine Timelapse mit der Nummer {id} gibt es nicht."
@@ -7690,6 +8067,9 @@
           },
           "401": {
             "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "404": {
             "description": "Eine Timelapse mit der Nummer {id} gibt es nicht."
@@ -7758,6 +8138,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "404": {
             "description": "Dieses Bild gibt es nicht."
           },
@@ -7818,6 +8201,9 @@
           "401": {
             "description": "nicht angemeldet"
           },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
           "404": {
             "description": "Eine Timelapse mit der Nummer {id} gibt es nicht."
           },
@@ -7846,6 +8232,217 @@
         "summary": "Aufnahme beenden",
         "tags": [
           "Webcam"
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "operationId": "list_users_api_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserOut"
+                  },
+                  "title": "Response List Users Api Users Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Alle Benutzer",
+        "tags": [
+          "Benutzer"
+        ]
+      },
+      "post": {
+        "description": "Ab dem zweiten Benutzer fragt die Anmeldung auch nach dem Benutzernamen.",
+        "operationId": "add_user_api_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Der Name ist vergeben, oder es bliebe kein Admin übrig."
+          },
+          "422": {
+            "description": "Der Name oder das Passwort erfüllt die Regeln nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Benutzer anlegen",
+        "tags": [
+          "Benutzer"
+        ]
+      }
+    },
+    "/api/users/{user_id}": {
+      "delete": {
+        "description": "Der Benutzer ist damit auch überall abgemeldet.",
+        "operationId": "delete_user_api_users__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "404": {
+            "description": "Diesen Benutzer gibt es nicht (mehr)."
+          },
+          "409": {
+            "description": "Der Name ist vergeben, oder es bliebe kein Admin übrig."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Benutzer löschen",
+        "tags": [
+          "Benutzer"
+        ]
+      },
+      "patch": {
+        "description": "Nur die angegebenen Werte ändern sich. Eine neue Rolle gilt sofort, ein neues\nPasswort meldet den Benutzer überall ab.",
+        "operationId": "change_user_api_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "404": {
+            "description": "Diesen Benutzer gibt es nicht (mehr)."
+          },
+          "409": {
+            "description": "Der Name ist vergeben, oder es bliebe kein Admin übrig."
+          },
+          "422": {
+            "description": "Der Name oder das Passwort erfüllt die Regeln nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Namen, Rolle oder Passwort eines Benutzers ändern",
+        "tags": [
+          "Benutzer"
         ]
       }
     }

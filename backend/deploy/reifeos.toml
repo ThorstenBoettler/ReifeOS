@@ -82,6 +82,7 @@ real_camera = false          # Bilder von der echten USB-Webcam (siehe [hardware
 #   http://<name-des-pi>.local:8080/api/docs
 # Ein Passwort gibt es erst, wenn es gesetzt ist: im Browser (POST /api/auth/setup) oder
 #   sudo -u reifeos reifeos password
+# Es gehört dem Benutzer „admin“. Weitere Benutzer legt man im Browser unter „Benutzer“ an.
 enabled = true
 host = "0.0.0.0"       # "0.0.0.0" = aus dem ganzen Netz, "127.0.0.1" = nur vom Pi selbst
 port = 8080

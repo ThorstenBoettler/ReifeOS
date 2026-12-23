@@ -7,7 +7,7 @@ import { createMemoryHistory, type Router } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 
 let sockets: typeof FakeSocket
@@ -74,7 +74,7 @@ const CSV_HEAD =
 
 function serve(routes: Record<string, Answer | Handler> = {}) {
   ;({ calls } = fakeApi({
-    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/auth': loggedInAs('admin'),
     'GET /api/programs': [200, structuredClone(PROGRAMS)],
     'PUT /api/programs/1': (_request, body) => [200, { ...PROGRAMS[0], ...(body as object) }],
     'POST /api/programs': (_request, body) => [201, { ...(body as object), id: 9, hours: 24 }],
@@ -86,11 +86,13 @@ function serve(routes: Record<string, Answer | Handler> = {}) {
 }
 
 async function open(path = '/programs?id=1') {
+  const pinia = createPinia()
+  setActivePinia(pinia)
   router = makeRouter(createMemoryHistory())
   await router.push(path)
   app = mount(App, {
     attachTo: document.body,
-    global: { plugins: [createPinia(), router, makeI18n('de')] },
+    global: { plugins: [pinia, router, makeI18n('de')] },
   })
   await flushPromises()
 }

@@ -481,7 +481,8 @@ def test_password_command_sets_and_resets_the_password(
     from functools import partial
 
     from reifeos import passwords
-    from reifeos.db import Database, auth, history
+    from reifeos.db import Database, auth, history, users
+    from reifeos.db.users import Role
 
     config = tmp_path / "reifeos.toml"
     config.write_text(f'data_dir = "{tmp_path}"\n', encoding="utf-8")
@@ -500,11 +501,15 @@ def test_password_command_sets_and_resets_the_password(
 
     db_path = tmp_path / "reifeos.sqlite3"
 
-    async def prepare() -> None:
+    async def prepare(name: str, role: Role) -> None:
         async with Database(db_path) as db:
-            await db.write(partial(auth.add_session, token_hash=passwords.token_hash("alt")))
+            if name:
+                hashed = passwords.hash_password("Schinken123")
+                user = await db.write(partial(users.add, name=name, role=role, hashed=hashed))
+                token_hash = passwords.token_hash(name)
+                await db.write(partial(auth.add_session, token_hash=token_hash, user_id=user.id))
 
-    asyncio.run(prepare())
+    asyncio.run(prepare("", Role.ADMIN))  # an empty database
 
     for given, problem in [
         (["kurz"], "Das Passwort braucht mindestens 8 Zeichen."),
@@ -519,22 +524,36 @@ def test_password_command_sets_and_resets_the_password(
     assert main(command) == EXIT_OK
     out = capsys.readouterr().out
     assert "Neues Passwort: Noch einmal: " in out
-    assert "Passwort gesetzt." in out
+    assert "Passwort gesetzt. Damit kann sich „admin“ jetzt anmelden." in out
 
     answers[:] = ["Salami4567", "Salami4567"]
     assert main(command) == EXIT_OK
-    assert "Passwort geändert, 0 Browser abgemeldet." in capsys.readouterr().out
+    assert "Passwort von „admin“ geändert, 0 Browser abgemeldet." in capsys.readouterr().out
+
+    # with several users it wants to know whose
+    asyncio.run(prepare("Anna", Role.VIEWER))
+    assert main(command) == EXIT_FAILURE
+    err = capsys.readouterr().err
+    assert "Es gibt mehrere Benutzer: admin (Admin), Anna (Viewer)." in err
+    assert main([*command, "Bernd"]) == EXIT_FAILURE
+    err = capsys.readouterr().err
+    assert "Einen Benutzer „Bernd“ gibt es nicht. Es gibt: admin, Anna." in err
+    answers[:] = ["Coppa45678", "Coppa45678"]
+    assert main([*command, "anna"]) == EXIT_OK
+    assert "Passwort von „Anna“ geändert, 1 Browser abgemeldet." in capsys.readouterr().out
 
     async def check() -> None:
         async with Database(db_path) as db:
-            hashed = await db.read(auth.password_hash)
-            assert hashed is not None
-            assert passwords.verify(hashed, "Salami4567")
+            for user_id, password in ((1, "Salami4567"), (2, "Coppa45678")):
+                hashed = await db.read(partial(users.password_hash, user_id=user_id))
+                assert hashed is not None
+                assert passwords.verify(hashed, password)
             assert await db.read(auth.count_sessions) == 0
             events = [e for e in await db.read(history.events) if e.kind == "password_set"]
             assert [e.message for e in events] == [
-                "Passwort auf dem Pi gesetzt (reifeos password)",
-                "Passwort auf dem Pi gesetzt (reifeos password), 1 Sitzung(en) beendet",
+                "Passwort von „Anna“ auf dem Pi gesetzt (reifeos password), 1 Sitzung(en) beendet",
+                "Passwort von „admin“ auf dem Pi gesetzt (reifeos password)",
+                "Passwort von „admin“ auf dem Pi gesetzt (reifeos password)",
             ]
 
     asyncio.run(check())

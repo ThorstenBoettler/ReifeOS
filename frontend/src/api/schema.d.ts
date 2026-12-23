@@ -12,9 +12,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Ist ein Passwort gesetzt, ist dieser Browser angemeldet?
+         * Ist ein Passwort gesetzt, und wer ist hier angemeldet?
          * @description Ohne Anmeldung erreichbar, damit die Oberfläche weiß, ob sie das Einrichten oder
-         *     den Login zeigen soll.
+         *     den Login zeigen soll, und ob der Login einen Benutzernamen braucht.
          */
         get: operations["get_state_api_auth_get"];
         put?: never;
@@ -36,8 +36,9 @@ export interface paths {
         put?: never;
         /**
          * Anmelden
-         * @description Setzt das Sitzungs-Cookie. Nach fünf falschen Passwörtern in Folge muss die Adresse
-         *     eine Minute warten, nach jedem weiteren doppelt so lange (höchstens 15 min).
+         * @description Setzt das Sitzungs-Cookie. Den Benutzernamen (`name`) braucht es erst, wenn es mehr
+         *     als einen Benutzer gibt. Nach fünf falschen Passwörtern in Folge muss die Adresse eine
+         *     Minute warten, nach jedem weiteren doppelt so lange (höchstens 15 min).
          */
         post: operations["login_api_auth_login_post"];
         delete?: never;
@@ -72,8 +73,9 @@ export interface paths {
         };
         get?: never;
         /**
-         * Passwort ändern
-         * @description Alle anderen Browser werden dabei abgemeldet, dieser bleibt angemeldet.
+         * Eigenes Passwort ändern
+         * @description Alle anderen Browser dieses Benutzers werden dabei abgemeldet, dieser bleibt
+         *     angemeldet.
          */
         put: operations["change_password_api_auth_password_put"];
         post?: never;
@@ -94,8 +96,9 @@ export interface paths {
         put?: never;
         /**
          * Passwort beim ersten Start setzen und anmelden
-         * @description Geht nur, solange noch kein Passwort gesetzt ist. Danach ändert es
-         *     `PUT /api/auth/password` (angemeldet) oder `reifeos password` auf dem Pi.
+         * @description Legt den ersten Benutzer an, den Admin `admin`. Geht nur, solange es noch keinen
+         *     gibt. Danach ändert das Passwort `PUT /api/auth/password` (angemeldet) oder
+         *     `reifeos password` auf dem Pi.
          */
         post: operations["setup_api_auth_setup_post"];
         delete?: never;
@@ -785,7 +788,7 @@ export interface paths {
         head?: never;
         /**
          * Einstellungen ändern
-         * @description Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort.
+         * @description Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.
          */
         patch: operations["change_settings_api_settings_patch"];
         trace?: never;
@@ -1251,10 +1254,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alle Benutzer */
+        get: operations["list_users_api_users_get"];
+        put?: never;
+        /**
+         * Benutzer anlegen
+         * @description Ab dem zweiten Benutzer fragt die Anmeldung auch nach dem Benutzernamen.
+         */
+        post: operations["add_user_api_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Benutzer löschen
+         * @description Der Benutzer ist damit auch überall abgemeldet.
+         */
+        delete: operations["delete_user_api_users__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Namen, Rolle oder Passwort eines Benutzers ändern
+         * @description Nur die angegebenen Werte ändern sich. Eine neue Rolle gilt sofort, ein neues
+         *     Passwort meldet den Benutzer überall ab.
+         */
+        patch: operations["change_user_api_users__user_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Account
+         * @description Who is logged in.
+         */
+        Account: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"];
+        };
         /** Acknowledged */
         Acknowledged: {
             /** Acknowledged */
@@ -1264,8 +1324,11 @@ export interface components {
         AuthState: {
             /** Logged In */
             logged_in: boolean;
+            /** Name Needed */
+            name_needed: boolean;
             /** Password Set */
             password_set: boolean;
+            user: components["schemas"]["Account"] | null;
         };
         /** BackupOut */
         BackupOut: {
@@ -1889,6 +1952,13 @@ export interface components {
              */
             unit: "reifeos" | "helper";
         };
+        /** LoginBody */
+        LoginBody: {
+            /** Name */
+            name?: string | null;
+            /** Password */
+            password: string;
+        };
         /** @enum {string} */
         Look: "reifeos" | "outdated" | "pi_ager";
         /** MeasurementSeries */
@@ -2063,6 +2133,17 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /** NewUser */
+        NewUser: {
+            /**
+             * Name
+             * @example Anna
+             */
+            name: string;
+            /** Password */
+            password: string;
+            role: components["schemas"]["Role"];
         };
         /**
          * NotificationSettings
@@ -2284,6 +2365,11 @@ export interface components {
             /** Ts */
             ts: number[];
         };
+        /**
+         * Role
+         * @enum {string}
+         */
+        Role: "viewer" | "user" | "admin";
         /**
          * RunOut
          * @description A run of a program: the one going, or the one that ended last.
@@ -2724,6 +2810,29 @@ export interface components {
              */
             uv_enabled: boolean;
         };
+        /**
+         * UserChange
+         * @description What is left out stays as it is.
+         */
+        UserChange: {
+            /** Name */
+            name?: string | null;
+            /** Password */
+            password?: string | null;
+            role?: components["schemas"]["Role"] | null;
+        };
+        /** UserOut */
+        UserOut: {
+            /** Created At */
+            created_at: number;
+            /** Id */
+            id: number;
+            /** Last Login At */
+            last_login_at: number | null;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -2832,7 +2941,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PasswordBody"];
+                "application/json": components["schemas"]["LoginBody"];
             };
         };
         responses: {
@@ -2843,7 +2952,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Das Passwort ist falsch */
+            /** @description Der Benutzername oder das Passwort ist falsch */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2857,14 +2966,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Es gibt mehrere Benutzer, und der Benutzername fehlt */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Zu viele falsche Passwörter, eine Weile warten */
             429: {
@@ -3011,6 +3118,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -3047,6 +3161,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3095,6 +3216,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -3131,6 +3259,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3179,6 +3314,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3248,6 +3390,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Waage gibt es nicht, oder sie ist nicht tariert. */
             409: {
                 headers: {
@@ -3303,6 +3452,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3410,6 +3566,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3452,6 +3615,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3500,6 +3670,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -3536,6 +3713,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3598,6 +3782,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Kein Display verbunden oder es läuft schon ein Upload. */
             409: {
                 headers: {
@@ -3652,6 +3843,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3695,6 +3893,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -3729,6 +3934,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -3758,6 +3970,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3820,6 +4039,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3870,6 +4096,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3913,6 +4146,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -3942,6 +4182,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3982,6 +4229,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4034,6 +4288,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert. */
             422: {
                 headers: {
@@ -4076,6 +4337,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4128,6 +4396,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert. */
             422: {
                 headers: {
@@ -4175,6 +4450,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Ein Wert ist ungültig, oder „***“ ohne gespeicherten Wert. */
             422: {
                 headers: {
@@ -4215,6 +4497,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4274,6 +4563,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Dieses Gerät ist nicht in der Liste. */
             404: {
                 headers: {
@@ -4319,6 +4615,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4374,6 +4677,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datei mit den Zugangsdaten lässt sich nicht schreiben. */
             500: {
                 headers: {
@@ -4403,6 +4713,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4446,6 +4763,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4508,6 +4832,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -4541,6 +4872,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4601,6 +4939,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Es läuft kein Reifeprogramm. */
             409: {
                 headers: {
@@ -4641,6 +4986,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4690,6 +5042,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4745,6 +5104,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -4778,6 +5144,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4831,6 +5204,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4893,6 +5273,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Ein Reifeprogramm mit der Nummer {id} gibt es nicht. */
             404: {
                 headers: {
@@ -4949,6 +5336,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Ein Reifeprogramm mit der Nummer {id} gibt es nicht. */
             404: {
                 headers: {
@@ -4999,6 +5393,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5032,6 +5433,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle reicht für diese Einstellungen nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5073,6 +5481,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5139,6 +5554,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5172,6 +5594,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5215,6 +5644,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5292,6 +5728,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml. */
             409: {
                 headers: {
@@ -5354,6 +5797,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5402,6 +5852,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5464,6 +5921,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5511,6 +5975,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5573,6 +6044,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5616,6 +6094,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5669,6 +6154,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5716,6 +6208,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5778,6 +6277,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -5835,6 +6341,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5878,6 +6391,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5931,6 +6451,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -5978,6 +6505,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6039,6 +6573,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6121,6 +6662,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {
                 headers: {
@@ -6154,6 +6702,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6220,6 +6775,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -6261,6 +6823,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6326,6 +6895,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Eine Timelapse mit der Nummer {id} gibt es nicht. */
             404: {
                 headers: {
@@ -6376,6 +6952,13 @@ export interface operations {
             };
             /** @description nicht angemeldet */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6434,6 +7017,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Eine Timelapse mit der Nummer {id} gibt es nicht. */
             404: {
                 headers: {
@@ -6456,6 +7046,238 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_users_api_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"][];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_user_api_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUser"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Name ist vergeben, oder es bliebe kein Admin übrig. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Name oder das Passwort erfüllt die Regeln nicht. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_user_api_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Diesen Benutzer gibt es nicht (mehr). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Name ist vergeben, oder es bliebe kein Admin übrig. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_user_api_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Diesen Benutzer gibt es nicht (mehr). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Name ist vergeben, oder es bliebe kein Admin übrig. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Name oder das Passwort erfüllt die Regeln nicht. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {

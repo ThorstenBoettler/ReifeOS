@@ -5,7 +5,7 @@ import '@/styles/base.css'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
-import { onSessionLost } from '@/api/client'
+import { onForbidden, onSessionLost } from '@/api/client'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
@@ -26,6 +26,15 @@ onSessionLost(() => {
   if (!here.meta.public) {
     void router.replace({ name: 'login', query: { next: here.fullPath } })
   }
+})
+
+// the pages then offer what the new role allows
+onForbidden(() => {
+  useAuthStore(pinia)
+    .refresh()
+    .catch(() => {
+      // the page has already said that it was refused
+    })
 })
 
 // the first page only after the login check, so the frame never shows before the login

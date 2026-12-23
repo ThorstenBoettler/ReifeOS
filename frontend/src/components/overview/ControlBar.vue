@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import { api, unwrap } from '@/api/client'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import { useLive } from '@/stores/live'
 
 import { controlState } from './control'
@@ -28,6 +29,7 @@ const props = defineProps<{
   compact?: boolean
 }>()
 const live = useLive()
+const auth = useAuthStore()
 const { t } = useI18n()
 const format = useFormat()
 const describe = useErrorText()
@@ -72,7 +74,7 @@ async function setRunning(running: boolean): Promise<void> {
     </span>
     <span v-if="mode" class="meta" data-test="mode">{{ mode }}</span>
     <span v-if="time" class="meta time">{{ time }}</span>
-    <template v-if="live.status && live.state === 'open'">
+    <template v-if="live.status && live.state === 'open' && auth.mayOperate">
       <SetpointDialog v-if="!compact" />
       <button
         v-if="live.status.running"

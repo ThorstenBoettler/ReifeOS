@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /** The pages; everything but the login needs a logged-in browser. */
 import {
+  START_LOCATION,
   createRouter,
   createWebHistory,
   type RouteComponent,
@@ -11,8 +12,8 @@ import {
 } from 'vue-router'
 
 import ControlBar from '@/components/overview/ControlBar.vue'
-import { PAGES, type PageName } from '@/navigation'
-import { useAuthStore } from '@/stores/auth'
+import { PAGES, type Page, type PageName } from '@/navigation'
+import { useAuthStore, type Role } from '@/stores/auth'
 import OverviewView from '@/views/OverviewView.vue'
 
 declare module 'vue-router' {
@@ -21,6 +22,8 @@ declare module 'vue-router' {
     public?: boolean
     /** Key of the page's title in the translations. */
     title?: string
+    /** The lowest role that may open it; without one everyone who is logged in. */
+    role?: Role
   }
 }
 
@@ -39,6 +42,7 @@ const VIEWS: Record<PageName, View> = {
   system: () => import('@/views/SystemView.vue'),
   webcam: () => import('@/views/WebcamView.vue'),
   events: () => import('@/views/EventsView.vue'),
+  users: () => import('@/views/UsersView.vue'),
 }
 
 /** What a page shows in the top bar beside its title (wide screens only). */
@@ -65,13 +69,13 @@ export function makeRouter(
         component: () => import('@/views/LoginView.vue'),
         meta: { public: true, title: 'login.title' },
       },
-      ...PAGES.map((page): RouteRecordRaw => {
+      ...PAGES.map((page: Page & { name: PageName }): RouteRecordRaw => {
         const actions = ACTIONS[page.name]
         return {
           path: page.path,
           name: page.name,
           components: { default: VIEWS[page.name], ...(actions && { actions }) },
-          meta: { title: `pages.${page.name}.title` },
+          meta: { title: `pages.${page.name}.title`, ...(page.role && { role: page.role }) },
         }
       }),
       {
@@ -79,6 +83,12 @@ export function makeRouter(
         name: 'more',
         component: () => import('@/views/MoreView.vue'),
         meta: { title: 'pages.more.title' },
+      },
+      {
+        path: '/account',
+        name: 'account',
+        component: () => import('@/views/AccountView.vue'),
+        meta: { title: 'pages.account.title' },
       },
       {
         path: '/changelog',
@@ -91,9 +101,10 @@ export function makeRouter(
     ],
   })
 
-  router.beforeEach(async (to): Promise<boolean | RouteLocationRaw> => {
+  router.beforeEach(async (to, from): Promise<boolean | RouteLocationRaw> => {
     const auth = useAuthStore()
-    if (!auth.known) {
+    // The login asks again after a logout: whether it needs the name may have changed since.
+    if (!auth.known || (to.name === 'login' && from !== START_LOCATION)) {
       try {
         await auth.refresh()
       } catch {
@@ -102,6 +113,8 @@ export function makeRouter(
       }
     }
     if (to.name === 'login') return auth.loggedIn ? safeNext(to.query.next) : true
+    // a page of another role, e.g. from a bookmark
+    if (auth.loggedIn && to.meta.role && !auth.may(to.meta.role)) return { path: '/' }
     if (to.meta.public || auth.loggedIn) return true
     return { name: 'login', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   })

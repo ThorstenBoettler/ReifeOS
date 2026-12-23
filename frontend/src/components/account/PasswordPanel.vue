@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- A new password for the login. Every other browser is logged out by it, this one stays. -->
+<!--
+  A new password for the one who is logged in. Their other browsers are logged out by it,
+  this one stays.
+-->
 <script setup lang="ts">
 import { KeyRound } from '@lucide/vue'
 import { computed, ref } from 'vue'
@@ -9,9 +12,11 @@ import { api, unwrap } from '@/api/client'
 import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import TextField from '@/components/form/TextField.vue'
 import { useAction } from '@/components/form/useAction'
+import { useAuthStore } from '@/stores/auth'
 
 const MIN_LENGTH = 8
 const { t } = useI18n()
+const auth = useAuthStore()
 const current = ref('')
 const next = ref('')
 const repeat = ref('')
@@ -19,8 +24,8 @@ const action = useAction()
 
 const problem = computed(() => {
   if (next.value && next.value.length < MIN_LENGTH)
-    return t('system.password.short', { n: MIN_LENGTH })
-  if (repeat.value && repeat.value !== next.value) return t('system.password.different')
+    return t('account.password.short', { n: MIN_LENGTH })
+  if (repeat.value && repeat.value !== next.value) return t('account.password.different')
   return ''
 })
 const ready = computed(
@@ -35,7 +40,7 @@ async function change(): Promise<void> {
         body: { current_password: current.value, new_password: next.value },
       }),
     )
-    return t('system.password.changed')
+    return t('account.password.changed')
   })
   if (done) {
     current.value = ''
@@ -48,18 +53,24 @@ async function change(): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="password-title">
     <div class="panel-h">
-      <h2 id="password-title">{{ t('system.password.title') }}</h2>
+      <h2 id="password-title">{{ t('account.password.title') }}</h2>
     </div>
     <form class="body" @submit.prevent="change">
-      <p class="hint">{{ t('system.password.about') }}</p>
+      <p class="hint">{{ t('account.password.about') }}</p>
       <!-- for the browser's password manager -->
-      <input type="text" name="username" autocomplete="username" value="reifeos" hidden />
+      <input
+        type="text"
+        name="username"
+        autocomplete="username"
+        :value="auth.user?.name ?? ''"
+        hidden
+      />
       <TextField
         id="password-current"
         v-model="current"
         type="password"
         autocomplete="current-password"
-        :label="t('system.password.current')"
+        :label="t('account.password.current')"
       />
       <div class="pair">
         <TextField
@@ -67,14 +78,14 @@ async function change(): Promise<void> {
           v-model="next"
           type="password"
           autocomplete="new-password"
-          :label="t('system.password.new')"
+          :label="t('account.password.new')"
         />
         <TextField
           id="password-repeat"
           v-model="repeat"
           type="password"
           autocomplete="new-password"
-          :label="t('system.password.repeat')"
+          :label="t('account.password.repeat')"
         />
       </div>
       <p v-if="problem" class="hint warn">{{ problem }}</p>
@@ -86,7 +97,7 @@ async function change(): Promise<void> {
           data-test="password-change"
         >
           <KeyRound aria-hidden="true" />
-          {{ t('system.password.change') }}
+          {{ t('account.password.change') }}
         </button>
       </div>
       <OutcomeLine :outcome="action.outcome.value" />

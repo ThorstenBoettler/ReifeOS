@@ -5,12 +5,14 @@ import { toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
+import { useAuthStore } from '@/stores/auth'
 import type { Status } from '@/stores/live'
 
 import { useProgram } from './program'
 
 const props = defineProps<{ status: Status | null }>()
 const { t } = useI18n()
+const auth = useAuthStore()
 const { run, shown, summary } = useProgram(toRef(props, 'status'))
 </script>
 
@@ -48,7 +50,9 @@ const { run, shown, summary } = useProgram(toRef(props, 'status'))
         <h2 id="program-title">{{ t('program.title') }}</h2>
         <p class="hint">{{ t('program.none') }}</p>
       </div>
-      <RouterLink to="/programs" class="btn sm">{{ t('program.choose') }}</RouterLink>
+      <RouterLink to="/programs" class="btn sm">{{
+        t(auth.mayOperate ? 'program.choose' : 'program.all')
+      }}</RouterLink>
     </div>
   </section>
 </template>

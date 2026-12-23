@@ -11,8 +11,11 @@ import {
   Send,
   Server,
   SlidersHorizontal,
+  Users,
 } from '@lucide/vue'
 import type { Component } from 'vue'
+
+import type { Role } from '@/stores/auth'
 
 export interface Page {
   /** Route name; its texts are under `pages.<name>`. */
@@ -22,6 +25,8 @@ export interface Page {
   group: 'main' | 'settings'
   /** In the bottom bar on the phone; the other pages are under "Mehr". */
   tab: boolean
+  /** The lowest role that sees the page; everyone sees one without. */
+  role?: Role
 }
 
 export const PAGES = [
@@ -37,6 +42,7 @@ export const PAGES = [
     icon: SlidersHorizontal,
     group: 'settings',
     tab: false,
+    role: 'user',
   },
   {
     name: 'hardware',
@@ -44,6 +50,7 @@ export const PAGES = [
     icon: Cpu,
     group: 'settings',
     tab: false,
+    role: 'admin',
   },
   {
     name: 'notifications',
@@ -51,6 +58,7 @@ export const PAGES = [
     icon: Send,
     group: 'settings',
     tab: false,
+    role: 'admin',
   },
   {
     name: 'system',
@@ -58,6 +66,15 @@ export const PAGES = [
     icon: Server,
     group: 'settings',
     tab: false,
+    role: 'admin',
+  },
+  {
+    name: 'users',
+    path: '/settings/users',
+    icon: Users,
+    group: 'settings',
+    tab: false,
+    role: 'admin',
   },
 ] as const satisfies readonly Page[]
 
@@ -65,4 +82,9 @@ export type PageName = (typeof PAGES)[number]['name']
 
 export function findPage(name: unknown): Page | undefined {
   return PAGES.find((page) => page.name === name)
+}
+
+/** The pages for someone, by `may` of the auth store. */
+export function pagesFor(may: (needed: Role) => boolean): Page[] {
+  return (PAGES as readonly Page[]).filter((page) => page.role === undefined || may(page.role))
 }

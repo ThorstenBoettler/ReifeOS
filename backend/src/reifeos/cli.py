@@ -49,12 +49,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="nur Reifeprogramme, Einstellungen und Kalibrierungen, ohne Messverlauf",
     )
     _add_compare_parser(commands)
-    commands.add_parser(
+    password = commands.add_parser(
         "password",
-        help="Passwort für die API und die Oberfläche setzen oder zurücksetzen",
-        description="Fragt das neue Passwort zweimal ab und meldet alle Browser ab. Geht "
-        "auch, wenn das alte vergessen ist. Auf dem Pi als Dienstbenutzer: "
-        "sudo -u reifeos reifeos password",
+        help="Passwort eines Benutzers der Oberfläche setzen oder zurücksetzen",
+        description="Fragt das neue Passwort zweimal ab und meldet den Benutzer in allen "
+        "Browsern ab. Geht auch, wenn das alte vergessen ist. Beim ersten Mal entsteht so der "
+        "Admin „admin“. Auf dem Pi als Dienstbenutzer: sudo -u reifeos reifeos password",
+    )
+    password.add_argument(
+        "name",
+        nargs="?",
+        metavar="BENUTZER",
+        help="wessen Passwort; nur nötig, wenn es mehrere Benutzer gibt",
     )
     commands.add_parser(
         "climate",
@@ -847,14 +853,33 @@ def _events(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _password(settings: Settings) -> int:
+def _password(settings: Settings, args: argparse.Namespace) -> int:
     import getpass
 
     from reifeos import passwords
-    from reifeos.db import auth, history
+    from reifeos.db import auth, history, users
 
     conn = _open_database(settings, "password", read_only=False)
     try:
+        everyone = users.all_users(conn)
+        user = everyone[0] if len(everyone) == 1 else None
+        if args.name is not None:
+            user = users.find(conn, args.name)
+            if user is None and (everyone or users.name_key(args.name) != users.FIRST_NAME):
+                names = ", ".join(u.name for u in everyone) or users.FIRST_NAME
+                print(
+                    f"reifeos: Einen Benutzer „{args.name}“ gibt es nicht. Es gibt: {names}.",
+                    file=sys.stderr,
+                )
+                return EXIT_FAILURE
+        elif len(everyone) > 1:
+            names = ", ".join(f"{u.name} ({u.role.label})" for u in everyone)
+            print(
+                f"reifeos: Es gibt mehrere Benutzer: {names}. Bitte einen angeben, zum "
+                f"Beispiel: reifeos password '{everyone[0].name}'",
+                file=sys.stderr,
+            )
+            return EXIT_FAILURE
         try:
             password = getpass.getpass("Neues Passwort: ")
             problem = passwords.problem(password)
@@ -869,14 +894,21 @@ def _password(settings: Settings) -> int:
         hashed = passwords.hash_password(password)
         conn.execute("BEGIN IMMEDIATE")
         try:
-            first = auth.password_hash(conn) is None
-            auth.set_password(conn, hashed)
-            ended = auth.delete_sessions(conn)
+            if user is None:
+                ended = 0
+                added = users.add_first(conn, hashed)
+                if added is None:  # the service was faster
+                    raise sqlite3.IntegrityError("Inzwischen gibt es einen Benutzer.")
+                name = added.name
+            else:
+                name = user.name
+                users.set_password(conn, user.id, hashed)
+                ended = auth.delete_sessions(conn, user.id)
             history.add_event(
                 conn,
                 "password_set",
                 "info",
-                "Passwort auf dem Pi gesetzt (reifeos password)"
+                f"Passwort von „{name}“ auf dem Pi gesetzt (reifeos password)"
                 + ("" if ended == 0 else f", {ended} Sitzung(en) beendet"),
             )
             conn.execute("COMMIT")
@@ -888,10 +920,10 @@ def _password(settings: Settings) -> int:
         return EXIT_FAILURE
     finally:
         conn.close()
-    if first:
-        print("Passwort gesetzt. Anmelden geht jetzt mit POST /api/auth/login.")
+    if user is None:
+        print(f"Passwort gesetzt. Damit kann sich „{name}“ jetzt anmelden.")
     else:
-        print(f"Passwort geändert, {ended} Browser abgemeldet.")
+        print(f"Passwort von „{name}“ geändert, {ended} Browser abgemeldet.")
     return EXIT_OK
 
 
@@ -1012,7 +1044,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "events":
             return _events(settings, args)
         if args.command == "password":
-            return _password(settings)
+            return _password(settings, args)
     except CommandError as exc:
         print(f"reifeos: {exc}", file=sys.stderr)
         return EXIT_FAILURE

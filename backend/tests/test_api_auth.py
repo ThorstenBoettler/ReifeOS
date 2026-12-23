@@ -16,11 +16,13 @@ from reifeos.api import ApiContext, LoginThrottle, create_app
 from reifeos.api.auth import COOKIE, MAX_SESSIONS, NOT_LOGGED_IN, PUBLIC_PATHS, TOUCH_INTERVAL_S
 from reifeos.config import ApiSettings
 from reifeos.core.events import EventLog
-from reifeos.db import Database, auth, history
+from reifeos.db import Database, auth, history, users
+from reifeos.db.users import Role, User
 
 START = 1_800_000_000.0
 PASSWORD = "Schinken123"
 DAY = 86400
+LOGGED_OUT = {"password_set": True, "name_needed": False, "logged_in": False, "user": None}
 
 
 class Clock:
@@ -46,6 +48,10 @@ class Api:
     async def setup(self) -> None:
         response = await self.client.post("/api/auth/setup", json={"password": PASSWORD})
         assert response.status_code == 204, response.text
+
+    async def password_hash(self) -> str | None:
+        """Of the first user, the admin."""
+        return await self.context.db.read(partial(users.password_hash, user_id=1))
 
     async def events(self, kind: str) -> list[history.Event]:
         events = await self.context.db.read(history.events)
@@ -150,7 +156,12 @@ async def test_the_openapi_page_lists_every_endpoint(api: Api) -> None:
 
 
 async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
-    assert (await api.client.get("/api/auth")).json() == {"password_set": False, "logged_in": False}
+    assert (await api.client.get("/api/auth")).json() == {
+        "password_set": False,
+        "name_needed": False,
+        "logged_in": False,
+        "user": None,
+    }
     response = await api.client.post("/api/auth/login", json={"password": PASSWORD})
     assert response.status_code == 409
     assert "noch kein Passwort" in response.json()["detail"]
@@ -168,11 +179,16 @@ async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
     for attribute in ("HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=strict"):
         assert attribute in cookie
     assert "Secure" not in cookie  # plain http in the home network
-    assert (await api.client.get("/api/auth")).json() == {"password_set": True, "logged_in": True}
+    assert (await api.client.get("/api/auth")).json() == {
+        "password_set": True,
+        "name_needed": False,
+        "logged_in": True,
+        "user": {"id": 1, "name": "admin", "role": "admin"},
+    }
     system = await api.client.get("/api/system")
     assert system.json() == {"version": "1.2.3", "hardware": "simulator", "started_at": START - 60}
 
-    stored = await api.context.db.read(auth.password_hash)
+    stored = await api.password_hash()
     assert stored is not None
     assert passwords.verify(stored, PASSWORD)
     token = api.client.cookies[COOKIE]
@@ -180,7 +196,11 @@ async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
         partial(auth.get_session, token_hash=passwords.token_hash(token))
     )
     assert session == auth.Session(
-        passwords.token_hash(token), int(START), int(START), "Testbrowser"
+        passwords.token_hash(token),
+        int(START),
+        int(START),
+        "Testbrowser",
+        User(1, "admin", Role.ADMIN, int(START), int(START)),
     )
     (event,) = await api.events("password_set")
     assert event.message == "Passwort beim ersten Start gesetzt (von 127.0.0.1)"
@@ -188,8 +208,8 @@ async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
     async with api.browser() as other:
         again = await other.post("/api/auth/setup", json={"password": "Anderes123"})
         assert again.status_code == 409
-        assert (await other.get("/api/auth")).json() == {"password_set": True, "logged_in": False}
-    assert await api.context.db.read(auth.password_hash) == stored
+        assert (await other.get("/api/auth")).json() == LOGGED_OUT
+    assert await api.password_hash() == stored
 
 
 async def test_login_and_logout(api: Api) -> None:
@@ -258,21 +278,48 @@ def test_the_throttle_doubles_forgets_and_stays_small() -> None:
     throttle = LoginThrottle(
         free_failures=3, block_s=10, max_block_s=35, forget_s=100, max_clients=2
     )
-    assert [throttle.failed("a", 0) for _ in range(3)] == [0, 0, 10]
+    assert [throttle.failed("a", 1, 0) for _ in range(3)] == [0, 0, 10]
     assert throttle.blocked_for("a", 4) == 6
-    assert throttle.failed("a", 10) == 20
-    assert throttle.failed("a", 30) == 35  # not 40
+    assert throttle.failed("a", 1, 10) == 20
+    assert throttle.failed("a", 1, 30) == 35  # not 40
     assert throttle.blocked_for("a", 65) == 0
     # failures long ago are forgotten
-    assert throttle.failed("a", 200) == 0
+    assert throttle.failed("a", 1, 200) == 0
     assert throttle.failures("a") == 1
     # only the most recent addresses are kept
-    throttle.failed("b", 201)
-    throttle.failed("c", 202)
+    throttle.failed("b", 1, 201)
+    throttle.failed("c", 1, 202)
     assert throttle.failures("a") == 0
     assert throttle.failures("b") == throttle.failures("c") == 1
-    throttle.succeeded("b")
+    throttle.succeeded("b", 1)
     assert throttle.failures("b") == 0
+
+
+def test_a_correct_password_only_clears_the_wrong_ones_of_the_same_user() -> None:
+    throttle = LoginThrottle(free_failures=3, block_s=10)
+    for now in range(2):
+        assert throttle.failed("a", 1, now) == 0
+    assert throttle.failed("a", "unknown", 2) == 10
+    throttle.succeeded("a", 2)
+    assert throttle.failures("a") == 3
+    throttle.succeeded("a", 1)
+    assert throttle.failures("a") == 1
+    throttle.succeeded("a", "unknown")
+    assert throttle.failures("a") == 0
+
+
+async def test_an_own_login_does_not_help_guessing_the_password_of_another(api: Api) -> None:
+    await api.setup()
+    added = {"name": "Bernd", "role": "viewer", "password": "Salami4567"}
+    assert (await api.client.post("/api/users", json=added)).status_code == 201
+    guess = {"name": "admin", "password": "falsch123"}
+    own = {"name": "Bernd", "password": "Salami4567"}
+    async with api.browser("192.168.1.66") as bernd:
+        answers = []
+        for _ in range(6):
+            answers.append((await bernd.post("/api/auth/login", json=guess)).status_code)
+            answers.append((await bernd.post("/api/auth/login", json=own)).status_code)
+        assert answers == [401, 204] * 4 + [401, 429] + [429, 429]
 
 
 async def test_a_session_lasts_while_it_is_used(api: Api) -> None:
@@ -302,7 +349,7 @@ async def test_a_session_lasts_while_it_is_used(api: Api) -> None:
     assert (await api.client.get("/api/system")).status_code == 200
     api.clock.now += 30 * DAY + 1
     await assert_not_logged_in(api.client, "GET", "/api/system")
-    assert (await api.client.get("/api/auth")).json() == {"password_set": True, "logged_in": False}
+    assert (await api.client.get("/api/auth")).json() == LOGGED_OUT
 
 
 async def test_session_days_come_from_the_settings(db: Database) -> None:
@@ -359,7 +406,9 @@ async def test_change_password(api: Api) -> None:
             await phone.post("/api/auth/login", json={"password": "Salami4567"})
         ).status_code == 204
     event = (await api.events("password_set"))[0]
-    assert event.message == "Passwort geändert (von 127.0.0.1), 1 andere Sitzung(en) beendet"
+    assert event.message == (
+        "„admin“ hat das eigene Passwort geändert (von 127.0.0.1), 1 andere Sitzung(en) beendet"
+    )
 
 
 async def test_guessing_through_the_password_change_is_throttled_too(api: Api) -> None:
@@ -373,11 +422,11 @@ async def test_guessing_through_the_password_change_is_throttled_too(api: Api) -
 
 async def test_a_weak_old_hash_is_replaced_at_the_login(api: Api) -> None:
     weak = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
-    await api.context.db.write(partial(auth.set_password, hashed=weak))
+    await api.context.db.write(partial(users.add_first, hashed=weak))
     assert (
         await api.client.post("/api/auth/login", json={"password": PASSWORD})
     ).status_code == 204
-    stored = await api.context.db.read(auth.password_hash)
+    stored = await api.password_hash()
     assert stored is not None
     assert stored != weak
     assert not passwords.needs_rehash(stored)

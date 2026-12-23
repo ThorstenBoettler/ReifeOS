@@ -689,21 +689,28 @@ dafür Internet.
 
 | Endpunkt | ohne Login | Aufgabe |
 | --- | --- | --- |
-| `GET /api/auth` | ja | ist ein Passwort gesetzt, ist dieser Browser angemeldet? |
-| `POST /api/auth/setup` | ja | Passwort beim ersten Start setzen und anmelden; danach 409 |
-| `POST /api/auth/login` | ja | anmelden, setzt das Sitzungs-Cookie |
+| `GET /api/auth` | ja | ist ein Passwort gesetzt, braucht die Anmeldung einen Namen, wer ist in diesem Browser angemeldet und mit welcher Rolle? |
+| `POST /api/auth/setup` | ja | Passwort beim ersten Start setzen (Benutzer „admin“) und anmelden; danach 409 |
+| `POST /api/auth/login` | ja | anmelden mit `password` und, ab dem zweiten Benutzer, `name`; setzt das Sitzungs-Cookie |
 | `POST /api/auth/logout` | nein | abmelden |
-| `PUT /api/auth/password` | nein | Passwort ändern, meldet alle anderen Browser ab |
+| `PUT /api/auth/password` | nein | eigenes Passwort ändern, meldet die eigenen anderen Browser ab |
+| `GET /api/users` | nein | alle Benutzer mit Rolle und letzter Anmeldung (nur Admin, wie die drei folgenden) |
+| `POST /api/users` | nein | Benutzer anlegen: `name`, `role` (`viewer`, `user`, `admin`), `password` |
+| `PATCH /api/users/{user_id}` | nein | Name, Rolle oder Passwort ändern |
+| `DELETE /api/users/{user_id}` | nein | Benutzer löschen |
 | `GET /api/system` | nein | Version, Hardware, Start des Dienstes |
 | `GET /api/system/hardware` | nein | Abschnitt `[hardware]` der Konfiguration (mit Standardwerten), Pfad der Datei, Klimasensor-Typen mit Adressen |
 | `PUT /api/system/hardware` | nein | Verbaute Komponenten ändern (Sensoren, Fühler, Waagen, Display, Webcam); der Systemhelfer schreibt sie und startet den Dienst neu |
 | `GET /api/system/hardware/change` | nein | Ergebnis der letzten Änderung: läuft der Dienst mit den neuen Komponenten, oder gelten die alten wieder? |
 
-**Anmeldung:** Es gibt ein Passwort ohne Benutzernamen und kein Standardpasswort. Beim
-ersten Start setzt man es mit `POST /api/auth/setup` (auf der Doku-Seite mit „Try it
-out“) oder auf dem Pi mit `sudo -u reifeos reifeos password`; es braucht mindestens 8
-Zeichen. Solange keins gesetzt ist, meldet das Log das beim Start. `reifeos password`
-setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab.
+**Anmeldung:** Es gibt kein Standardpasswort. Beim ersten Start setzt man eins mit
+`POST /api/auth/setup` (auf der Doku-Seite mit „Try it out“) oder auf dem Pi mit
+`sudo -u reifeos reifeos password`; es braucht mindestens 8 Zeichen und gehört dem ersten
+Benutzer „admin“. Solange keins gesetzt ist, meldet das Log das beim Start. Gibt es nur einen
+Benutzer, reicht zum Anmelden das Passwort, ab dem zweiten braucht es auch den Namen (Groß-
+und Kleinschreibung sind egal). `reifeos password` setzt das Passwort auch neu, wenn das alte
+vergessen ist, und meldet den Benutzer dabei überall ab. Bei mehreren Benutzern gehört der
+Name dazu: `sudo -u reifeos reifeos password Anna`.
 
 - Der Login gibt dem Browser das Cookie `reifeos_session`: 32 Zufallsbytes, `HttpOnly`
   (kein Skript kommt daran), `SameSite=Strict` (andere Webseiten können keine Anfragen
@@ -713,15 +720,47 @@ setzt es auch neu, wenn das alte vergessen ist, und meldet dabei alle Browser ab
   angemeldet"}`, außer den dreien, mit denen man sich anmeldet. Ein Test geht dafür alle
   Endpunkte durch, auch die, die noch dazukommen
   ([`tests/test_api_auth.py`](tests/test_api_auth.py)).
+- Mit gültiger Sitzung, aber ohne die nötige Rolle, gibt es 403 mit dem Grund (siehe
+  [Benutzer und Rollen](#benutzer-und-rollen)).
+- Einen falschen Namen und ein falsches Passwort beantwortet der Dienst gleich und gleich
+  langsam: Von außen ist nicht zu erkennen, welche Benutzer es gibt.
 - Nach fünf falschen Passwörtern in Folge muss die Adresse eine Minute warten (429),
   nach jedem weiteren doppelt so lange, höchstens 15 Minuten. Das gilt auch für das
-  bisherige Passwort beim Ändern. Jede Sperre ist ein Ereignis `login_blocked`.
+  bisherige Passwort beim Ändern. Eine richtige Anmeldung löscht nur die Fehlversuche
+  desselben Benutzers. Jede Sperre ist ein Ereignis `login_blocked`.
 - Gespeichert wird nur der Argon2id-Hash des Passworts (19 MiB, zwei Durchläufe) und von
   jeder Sitzung nur der SHA-256 ihres Tokens: Eine Kopie der Datenbank lässt niemanden
   hinein. Hashes rechnet der Dienst einzeln in einem eigenen Thread, die Regelung läuft
   dabei weiter.
 - Ereignisse: `password_set` (gesetzt oder geändert), `login_blocked`, `api_unavailable`
-  (der Port ist belegt; der Dienst versucht es alle 30 Sekunden wieder und regelt weiter).
+  (der Port ist belegt; der Dienst versucht es alle 30 Sekunden wieder und regelt weiter),
+  `user_added`, `user_changed`, `user_removed` (mit dem Namen des Admins).
+
+### Benutzer und Rollen
+
+Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
+
+| Rolle | darf |
+| --- | --- |
+| Viewer (`viewer`) | zusehen: Messwerte, Verlauf, Programme, Reifeprotokolle, Ereignisse, Webcam, Timelapse; das eigene Passwort ändern |
+| User (`user`) | den Schrank bedienen: anhalten und starten, Regelung und Sollwerte, Reifeprogramme, Licht, Tara, Ereignisse bestätigen, Timelapse aufnehmen und löschen |
+| Admin (`admin`) | alles, auch Hardware, Waagen kalibrieren, Fühlertypen und Feuchte-Korrektur, Schalter, Summer, Benachrichtigungen, System, Backup, Protokoll und Benutzer |
+
+- Welcher Endpunkt welche Rolle braucht, steht an einer Stelle:
+  [`api/permissions.py`](src/reifeos/api/permissions.py). Der Dienst prüft das vor jedem Aufruf,
+  nicht nur die Oberfläche. Was dort nicht steht, darf nur ein Admin; ein neuer Endpunkt ist also
+  nie aus Versehen offen. Ein Test ruft jeden Endpunkt mit jeder Rolle auf
+  ([`tests/test_api_users.py`](tests/test_api_users.py)).
+- `PATCH /api/settings` darf ein User, aber nicht die Abschnitte `switch`, `buzzer` und
+  `notifications`.
+- Eine neue Rolle gilt sofort. Ein neues Passwort von einem Admin und das Löschen melden den
+  Benutzer sofort überall ab, auch in offenen Live-Verbindungen.
+- Niemand sperrt alle aus: Die eigene Rolle und das eigene Konto kann nur ein anderer Admin
+  ändern oder löschen, und der letzte Admin bleibt Admin.
+- Beim Update wird aus dem bisherigen Passwort der Benutzer „admin“. Angemeldete Browser bleiben
+  angemeldet.
+- Höchstens 50 Benutzer mit je 20 angemeldeten Browsern, Namen bis 32 Zeichen.
+- Das Display am Schrank kennt keine Benutzer. Wer davor steht, bedient es wie bisher.
 
 ### Betrieb und Einstellungen (Schritt 3.2)
 
@@ -806,6 +845,7 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
 | `status` | sofort nach dem Verbinden, dann bei jeder Änderung: jede Messrunde, jedes Relais, Schalter und USV, Licht-Taste, Einstellungen, Programme, Störungen | wie `GET /api/status`; ein unveränderter Status kommt nicht noch einmal |
 | `event` | jedes neue Ereignis | wie ein Eintrag von `GET /api/events` (`id` ist `null`, wenn die Datenbank es nicht speichern konnte) |
 | `measurement` | jeder gespeicherte Messwert (alle `store_interval_s`) | eine Zeile des Verlaufs, um ein Diagramm aus `GET /api/history/measurements` fortzusetzen |
+| `account` | der angemeldete Benutzer hat einen neuen Namen oder eine neue Rolle | `id`, `name` und `role`, wie `user` in `GET /api/auth` |
 
 - Ausprobieren: angemeldet `http://reifeos-test.local:8080/api/live/view` öffnen. Die
   Seite zeigt den Status, färbt jede Änderung kurz gelb und listet die Nachrichten. Sie ist
@@ -813,8 +853,9 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
 - **Anmeldung** wie überall mit dem Sitzungs-Cookie, das der Browser mitschickt. Ohne
   gültige Sitzung schließt der Dienst die Verbindung sofort mit Code **4401** und dem Grund
   „nicht angemeldet“ (einen WebSocket kann man nicht mit 401 ablehnen, das sähe der Browser
-  nicht), ebenso später, wenn die Sitzung endet (abmelden, neues Passwort; geprüft jede
-  Minute). Eine offene Verbindung zählt als Benutzung der Sitzung.
+  nicht), ebenso später, wenn die Sitzung endet: sofort beim Abmelden, bei einem neuen
+  Passwort und wenn der Benutzer gelöscht wird, sonst geprüft jede Minute. Jede Rolle darf
+  zusehen, die Verbindung schickt nur, was auch ein Viewer sehen darf. Eine offene Verbindung zählt als Benutzung der Sitzung.
 - **Fremde Seiten** können sich nicht verbinden: Der Browser schickt beim WebSocket immer
   `Origin` mit, und passt der nicht zur Adresse des Pi, gibt es HTTP 403. Programme ohne
   `Origin` (ein Skript) brauchen trotzdem das Cookie.
@@ -1157,7 +1198,7 @@ mitschickt.
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |

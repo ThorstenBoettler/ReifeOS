@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The password hash and the login sessions of the API (step 3.1).
+"""The login sessions of the API (step 3.1), each of one user (0.6.0).
 
-There is one password and no user names. Sessions are stored by the SHA-256 of their
-token (see :mod:`reifeos.passwords`), never by the token itself.
+Sessions are stored by the SHA-256 of their token (see :mod:`reifeos.passwords`), never by
+the token itself. A session is read together with its user, so a new role counts from the
+next request on, and it is gone with its user.
 """
 
 import sqlite3
 from dataclasses import dataclass
 
 from reifeos.db._common import now
+from reifeos.db.users import Role, User
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,63 +20,41 @@ class Session:
     last_used_at: int
     client: str
     """The browser's user agent, to tell sessions apart."""
-
-
-def password_hash(conn: sqlite3.Connection) -> str | None:
-    """The stored Argon2 hash, ``None`` while no password is set."""
-    row = conn.execute("SELECT password_hash FROM credentials WHERE id = 1").fetchone()
-    return None if row is None else str(row["password_hash"])
-
-
-def set_first_password(conn: sqlite3.Connection, hashed: str, ts: int | None = None) -> bool:
-    """Store the hash only if no password is set yet; returns whether it was stored."""
-    cursor = conn.execute(
-        "INSERT INTO credentials (id, password_hash, changed_at) VALUES (1, ?, ?) "
-        "ON CONFLICT (id) DO NOTHING",
-        (hashed, now() if ts is None else ts),
-    )
-    return cursor.rowcount > 0
-
-
-def set_password(conn: sqlite3.Connection, hashed: str, ts: int | None = None) -> None:
-    """Store a new password hash, replacing any old one."""
-    conn.execute(
-        "INSERT INTO credentials (id, password_hash, changed_at) VALUES (1, ?, ?) "
-        "ON CONFLICT (id) DO UPDATE "
-        "SET password_hash = excluded.password_hash, changed_at = excluded.changed_at",
-        (hashed, now() if ts is None else ts),
-    )
-
-
-def rehash(conn: sqlite3.Connection, old: str, new: str) -> bool:
-    """Replace the hash of the same password with one of stronger parameters.
-
-    Only if ``old`` is still stored, so a password changed in the meantime stays.
-    """
-    cursor = conn.execute(
-        "UPDATE credentials SET password_hash = ? WHERE id = 1 AND password_hash = ?", (new, old)
-    )
-    return cursor.rowcount > 0
+    user: User
 
 
 def add_session(
-    conn: sqlite3.Connection, token_hash: str, client: str = "", ts: int | None = None
+    conn: sqlite3.Connection,
+    token_hash: str,
+    user_id: int,
+    client: str = "",
+    ts: int | None = None,
 ) -> None:
     timestamp = now() if ts is None else ts
     conn.execute(
-        "INSERT INTO sessions (token_hash, created_at, last_used_at, client) VALUES (?, ?, ?, ?)",
-        (token_hash, timestamp, timestamp, client),
+        "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, client) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (token_hash, user_id, timestamp, timestamp, client),
     )
 
 
 def get_session(conn: sqlite3.Connection, token_hash: str) -> Session | None:
     row = conn.execute(
-        "SELECT token_hash, created_at, last_used_at, client FROM sessions WHERE token_hash = ?",
+        "SELECT s.token_hash, s.created_at, s.last_used_at, s.client, u.id AS user_id, u.name, "
+        "u.role, u.created_at AS user_created_at, u.last_login_at "
+        "FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
         (token_hash,),
     ).fetchone()
     if row is None:
         return None
-    return Session(row["token_hash"], row["created_at"], row["last_used_at"], row["client"])
+    user = User(
+        row["user_id"],
+        row["name"],
+        Role(row["role"]),
+        row["user_created_at"],
+        row["last_login_at"],
+    )
+    return Session(row["token_hash"], row["created_at"], row["last_used_at"], row["client"], user)
 
 
 def touch_session(conn: sqlite3.Connection, token_hash: str, ts: int | None = None) -> None:
@@ -88,9 +68,12 @@ def delete_session(conn: sqlite3.Connection, token_hash: str) -> bool:
     return conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,)).rowcount > 0
 
 
-def delete_sessions(conn: sqlite3.Connection, *, keep: str | None = None) -> int:
-    """End every session, except the one with the hash ``keep``; returns how many ended."""
-    cursor = conn.execute("DELETE FROM sessions WHERE token_hash IS NOT ?", (keep,))
+def delete_sessions(conn: sqlite3.Connection, user_id: int, *, keep: str | None = None) -> int:
+    """End every session of a user, except the one with the hash ``keep``; returns how
+    many ended."""
+    cursor = conn.execute(
+        "DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?", (user_id, keep)
+    )
     return cursor.rowcount
 
 
@@ -99,17 +82,23 @@ def count_sessions(conn: sqlite3.Connection) -> int:
 
 
 def prune_sessions(
-    conn: sqlite3.Connection, *, idle_s: int, keep_newest: int, ts: int | None = None
+    conn: sqlite3.Connection,
+    user_id: int,
+    *,
+    idle_s: int,
+    keep_newest: int,
+    ts: int | None = None,
 ) -> int:
-    """Remove sessions unused for longer than ``idle_s`` and all but the ``keep_newest``
-    most recently used ones; returns how many were removed."""
+    """Remove everyone's sessions unused for longer than ``idle_s``, and of this user all
+    but the ``keep_newest`` most recently used ones; returns how many were removed."""
     timestamp = now() if ts is None else ts
     removed = conn.execute(
         "DELETE FROM sessions WHERE last_used_at < ?", (timestamp - idle_s,)
     ).rowcount
     removed += conn.execute(
-        "DELETE FROM sessions WHERE token_hash NOT IN "
-        "(SELECT token_hash FROM sessions ORDER BY last_used_at DESC, created_at DESC LIMIT ?)",
-        (max(keep_newest, 0),),
+        "DELETE FROM sessions WHERE user_id = ? AND token_hash NOT IN "
+        "(SELECT token_hash FROM sessions WHERE user_id = ? "
+        "ORDER BY last_used_at DESC, created_at DESC LIMIT ?)",
+        (user_id, user_id, max(keep_newest, 0)),
     ).rowcount
     return removed

@@ -7,7 +7,7 @@ import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
-import { fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
+import { loggedInAs, fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 import type { Timelapse, Timelapses } from '@/components/timelapse/timelapse'
 
@@ -23,7 +23,7 @@ function setup(
   routes: Record<string, Handler | Answer> = {},
 ) {
   ;({ calls } = fakeApi({
-    'GET /api/auth': [200, { password_set: true, logged_in: true }],
+    'GET /api/auth': loggedInAs('admin'),
     'GET /api/camera': camera,
     'PUT /api/control/light': (_request, body): Answer => [200, body],
     ...routes,

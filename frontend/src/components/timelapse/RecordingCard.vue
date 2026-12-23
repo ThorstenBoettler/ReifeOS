@@ -16,6 +16,7 @@ import TextField from '@/components/form/TextField.vue'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useAction } from '@/components/form/useAction'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 
 import {
@@ -41,6 +42,7 @@ const { t } = useI18n()
 const format = useFormat()
 const text = useTimelapseText()
 const live = useLiveStore()
+const auth = useAuthStore()
 
 const recording = computed(() => props.state.recording)
 const program = computed(() => live.status?.program ?? null)
@@ -116,7 +118,9 @@ function choose(event: Event): void {
         <Camera aria-hidden="true" />
         <span>
           {{ t('webcam.none') }}
-          <RouterLink to="/settings/hardware">{{ t('webcam.toHardware') }}</RouterLink>
+          <RouterLink v-if="auth.isAdmin" to="/settings/hardware">{{
+            t('webcam.toHardware')
+          }}</RouterLink>
         </span>
       </p>
 
@@ -167,13 +171,22 @@ function choose(event: Event): void {
             >
               <Play aria-hidden="true" />{{ t('timelapse.watch') }}
             </button>
-            <button type="button" class="btn" data-test="recording-stop" @click="asking = true">
+            <button
+              v-if="auth.mayOperate"
+              type="button"
+              class="btn"
+              data-test="recording-stop"
+              @click="asking = true"
+            >
               <Square aria-hidden="true" />{{ t('timelapse.stop') }}
             </button>
           </div>
         </div>
       </div>
 
+      <p v-else-if="state.camera && !auth.mayOperate" class="hint idle" data-test="recording-idle">
+        {{ t('timelapse.idle') }}
+      </p>
       <form v-else-if="state.camera" class="new" @submit.prevent="start">
         <TextField
           id="timelapse-name"
@@ -198,7 +211,7 @@ function choose(event: Event): void {
       <OutcomeLine :outcome="starting.outcome.value" />
     </div>
 
-    <div class="settings">
+    <div v-if="auth.mayOperate" class="settings">
       <div class="interval">
         <label class="label" for="timelapse-interval">{{ t('timelapse.interval') }}</label>
         <select
