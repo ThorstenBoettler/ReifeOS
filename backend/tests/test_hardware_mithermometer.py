@@ -16,7 +16,7 @@ from typing import Any, ClassVar
 import pytest
 
 from conftest import VirtualTime
-from reifeos.hardware import SensorError
+from reifeos.hardware import SensorError, SensorStartingError
 from reifeos.hardware.mithermometer import (
     BLUEZ_TIMEOUT_S,
     FORMAT_HINT,
@@ -24,6 +24,7 @@ from reifeos.hardware.mithermometer import (
     RESCAN_AFTER_S,
     SERVICE_DATA_UUID,
     STALE_AFTER_S,
+    STARTUP_GRACE_S,
     Advertisement,
     AdvertisementCallback,
     BluetoothError,
@@ -199,6 +200,32 @@ async def test_read_without_any_packet_fails() -> None:
     with pytest.raises(SensorError, match=r"\(Bluetooth\): Noch keine Daten empfangen\.$"):
         await thermometer.read()
     assert thermometer.details() == ""
+
+
+def test_without_a_first_packet_it_is_starting_for_two_minutes() -> None:
+    """Not in Pi-Ager: at the cabinet the first packet came after about two minutes."""
+    clock = Clock(1000)
+    thermometer = MiThermometer(ADDRESS, scanner_factory=no_scanner, clock=clock)
+    for age in (0, 60, 119):
+        clock.now = 1000 + age
+        with pytest.raises(SensorStartingError, match=r"Noch keine Daten empfangen\.$"):
+            thermometer.read_blocking()
+    clock.now = 1000 + STARTUP_GRACE_S
+    with pytest.raises(SensorError, match=r"Noch keine Daten empfangen\.$") as failed:
+        thermometer.read_blocking()
+    assert type(failed.value) is SensorError  # a failure now
+
+
+@pytest.mark.parametrize("problem", ["bluetooth", "format"])
+def test_a_known_problem_is_a_failure_also_while_starting(problem: str) -> None:
+    thermometer = MiThermometer(ADDRESS, scanner_factory=no_scanner, clock=Clock())
+    if problem == "bluetooth":
+        thermometer.bluetooth_problem = "Bluetooth ist ausgeschaltet."
+    else:
+        thermometer.on_advertisement(advertisement(atc1441_packet(215, 55, 80, 2900)))
+    with pytest.raises(SensorError) as failed:
+        thermometer.read_blocking()
+    assert type(failed.value) is SensorError
 
 
 async def test_read_and_details() -> None:

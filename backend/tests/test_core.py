@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 import dataclasses
+import logging
 import sqlite3
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
@@ -12,7 +13,14 @@ from reifeos.config import CoreSettings
 from reifeos.control.switch import SwitchAction, SwitchRule
 from reifeos.core import CabinetStatus, ControlEvent, Core, Supervisor
 from reifeos.db import Database, history
-from reifeos.hardware import ClimateReading, Hardware, InputReading, Relay, SensorError
+from reifeos.hardware import (
+    ClimateReading,
+    Hardware,
+    InputReading,
+    Relay,
+    SensorError,
+    SensorStartingError,
+)
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
 from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControl, write_control
 
@@ -267,6 +275,40 @@ async def test_humidity_offsets_are_added_to_the_climate_readings(db: Database) 
     assert core.status.climate_external == ClimateReading(20.0, 0.0)  # never below 0 %
     snapshot = core.snapshot()
     assert snapshot is not None and snapshot.humidity == 57.5
+
+
+async def test_a_starting_sensor_is_no_failure(
+    db: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The MiThermometer in its first two minutes; a failure afterwards counts as before."""
+
+    class Thermometer:
+        def __init__(self) -> None:
+            self.error: SensorError = SensorStartingError("MiThermometer: Noch keine Daten.")
+
+        async def read(self) -> ClimateReading:
+            raise self.error
+
+    caplog.set_level(logging.INFO, "reifeos.core.core")
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    simulated = build_simulated_hardware(cabinet, display=False, camera=False)
+    thermometer = Thermometer()
+    core = make_core(dataclasses.replace(simulated, climate_external=thermometer), db)
+    for _ in range(10):
+        await core.measure_once()
+    assert core.status.climate_external is None
+    assert core.status.failed_sensors == set()
+    assert await db.read(history.events) == []
+    assert caplog.text.count("Waiting for climate_external") == 1
+
+    thermometer.error = SensorError("MiThermometer: Noch keine Daten.")
+    for _ in range(3):
+        await core.measure_once()
+    assert core.status.failed_sensors == {"climate_external"}
+    events = await db.read(history.events)
+    assert [(e.kind, e.severity, e.data) for e in events] == [
+        ("sensor_failed", "warning", {"sensor": "climate_external"})
+    ]
 
 
 async def test_humidity_offset_keeps_the_battery_of_the_mithermometer(db: Database) -> None:
