@@ -854,7 +854,9 @@ class NextionDisplay:
             client = self._connection_factory(events.put_nowait)
             try:
                 await client.connect()
-            except ConnectionFailedError as exc:
+            except NextionError as exc:
+                # whatever went wrong, the port must be free for the next try (a display
+                # that answered strangely once blocked it for good, cabinet 23.12.2026)
                 client.shutdown()
                 if not failures:
                     logger.warning(
@@ -866,6 +868,9 @@ class NextionDisplay:
                 failures += 1
                 await asyncio.sleep(RECONNECT_S)
                 continue
+            except BaseException:
+                client.shutdown()
+                raise
             if failures:
                 logger.info("Display found on %s", self.port)
             return client

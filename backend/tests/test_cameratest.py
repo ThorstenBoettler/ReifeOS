@@ -84,7 +84,7 @@ def test_no_picture() -> None:
     ok, out = run(Settings(), system)
     assert not ok
     assert out.splitlines()[-1] == (
-        "Kein Bild: Die Webcam unter /dev/video0 liefert keine Bilder (nichts in 5 s)."
+        "Kein Bild: Die Webcam unter /dev/video0 liefert keine Bilder (nichts in 10 s)."
     )
 
 

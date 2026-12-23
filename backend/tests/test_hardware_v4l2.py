@@ -23,6 +23,7 @@ from reifeos.hardware.v4l2 import (
     Format,
     FormatDescription,
     RequestBuffers,
+    StreamParameters,
     complete_jpeg,
     device_paths,
     find_camera,
@@ -46,6 +47,7 @@ def test_ioctl_numbers_as_in_videodev2_h() -> None:
         88,
     ]
     assert ctypes.sizeof(RequestBuffers) == 20
+    assert ctypes.sizeof(StreamParameters) == 204
     assert v4l2.VIDIOC_QUERYCAP == 0x80685600
     assert v4l2.VIDIOC_ENUM_FMT == 0xC0405602
     assert v4l2.VIDIOC_S_FMT == 0xC0D05605
@@ -55,6 +57,7 @@ def test_ioctl_numbers_as_in_videodev2_h() -> None:
     assert v4l2.VIDIOC_DQBUF == 0xC0585611
     assert v4l2.VIDIOC_STREAMON == 0x40045612
     assert v4l2.VIDIOC_STREAMOFF == 0x40045613
+    assert v4l2.VIDIOC_S_PARM == 0xC0CC5616
     assert fourcc("MJPG") == 0x47504A4D
 
 
@@ -100,10 +103,18 @@ def test_the_picture_after_twenty_thrown_away() -> None:
     assert device == "/dev/video0"
     assert picture == complete_jpeg(frame(21))
     assert video.asked == (640, 480, MJPG)
+    assert video.frame_rate == (1, 30)
     assert (video.streaming, video.stops) == (False, 1)
     assert system.open_fds == {}  # closed again
     assert all(mapped.closed for mapped in system.mapped)
     assert len(system.mapped) == 3
+
+
+def test_a_webcam_without_frame_rate_setting_keeps_its_own() -> None:
+    video = FakeVideo(parm_error=errno.ENOTTY)
+    _, picture = take_picture("/dev/video0", 640, 480, system=kernel(video0=video))
+    assert picture == complete_jpeg(frame(21))
+    assert video.frame_rate is None
 
 
 def test_a_slow_webcam_is_not_waited_for_long(monkeypatch: pytest.MonkeyPatch) -> None:

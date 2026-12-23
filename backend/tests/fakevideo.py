@@ -18,6 +18,7 @@ from reifeos.hardware.v4l2 import (
     Format,
     FormatDescription,
     RequestBuffers,
+    StreamParameters,
     fourcc,
     segments,
 )
@@ -74,6 +75,9 @@ class FakeVideo:
     silent: bool = False
     size: tuple[int, int] = (640, 480)
     asked: tuple[int, int, int] | None = None
+    frame_rate: tuple[int, int] | None = None
+    """Time per picture asked for (numerator, denominator)."""
+    parm_error: int | None = None
     streaming: bool = False
     stops: int = 0
     queued: list[int] = field(default_factory=list)
@@ -140,6 +144,13 @@ class FakeKernel:
             pix = arg.fmt.pix
             video.asked = (pix.width, pix.height, pix.pixelformat)
             pix.width, pix.height = video.size
+        elif request == v4l2.VIDIOC_S_PARM:
+            assert isinstance(arg, StreamParameters) and arg.type == v4l2.BUF_TYPE_VIDEO_CAPTURE
+            assert video.asked is not None and not video.streaming  # after the format
+            if video.parm_error is not None:
+                raise OSError(video.parm_error, "error")
+            per_frame = arg.parm.capture.timeperframe
+            video.frame_rate = (per_frame.numerator, per_frame.denominator)
         elif request == v4l2.VIDIOC_REQBUFS:
             assert isinstance(arg, RequestBuffers)
             arg.count = min(arg.count, 3)

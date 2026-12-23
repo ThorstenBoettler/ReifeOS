@@ -37,6 +37,7 @@ from reifeos.display import (
 from reifeos.display_firmware import MARKER_VARIABLE
 from reifeos.hardware import DisplayOptions, DisplayValues, Relay
 from reifeos.hardware.nextion import (
+    CommandFailedError,
     CommandTimeoutError,
     ConnectionFailedError,
     DisplayInfo,
@@ -81,6 +82,7 @@ class Recorder:
         self.info: DisplayInfo | None = DisplayInfo(9600, model=MODEL)
         self.on_event: EventHandler | None = None
         self.fail_connect = 0
+        self.connect_error: Exception = ConnectionFailedError("No baud rate suited")
         self.theme = "steak"
         """What Pi-Ager's firmware says where ReifeOS' own has its marker."""
         self.connected = asyncio.Event()
@@ -88,7 +90,7 @@ class Recorder:
     async def connect(self) -> DisplayInfo:
         if self.fail_connect:
             self.fail_connect -= 1
-            raise ConnectionFailedError("No baud rate suited")
+            raise self.connect_error
         assert self.info is not None
         self.connected.set()
         return self.info
@@ -745,6 +747,34 @@ def test_no_display_at_the_start_is_tried_again_every_minute(
     assert caplog.text.count("No display on /dev/serial0") == 1
     assert "Display found on /dev/serial0" in caplog.text
     assert log.count(("shutdown",)) == 3  # the port is let go after each failed try
+
+
+def test_a_display_that_answers_strangely_while_connecting_is_tried_again(
+    virtual_time: VirtualTime, caplog: pytest.LogCaptureFixture
+) -> None:
+    """On the cabinet such an answer ended the task and kept the port: "busy" for good."""
+    caplog.set_level(logging.INFO, "reifeos.display")
+    world = World()
+    log: list[tuple[Any, ...]] = []
+    client = Recorder(world.answers, log)
+    client.fail_connect = 1
+    client.connect_error = CommandFailedError("bkcmd=3", 0x1A)
+
+    async def run() -> None:
+        display = NextionDisplay(
+            version=VERSION, system=FakeSystem(world), connection_factory=lambda h: client
+        )
+        task = asyncio.create_task(display.run(FakeCabinet(world, [])))
+        await client.connected.wait()
+        await asyncio.sleep(1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    virtual_time.run(run())
+    assert "Variable name invalid" in caplog.text
+    assert "Display found on /dev/serial0" in caplog.text
+    assert log.count(("shutdown",)) == 2  # after the failed try and at the end
 
 
 def test_a_display_that_stops_answering_is_reported_once(

@@ -515,6 +515,15 @@ Berührungen. Bewusst anders als bei Pi-Ager:
 - Eine falsche Antwort auf `connect` gilt als keine Antwort, ein Display, das auf
   `get sleep` nicht antwortet, als nicht verbunden (Pi-Ager verbindet sich dann immer
   wieder neu), und ein belegter Anschluss oder fehlende Rechte beenden die Suche sofort.
+- Späte Antworten beim Verbinden: Kommt auf `connect` zuerst eine falsche Antwort, wartet
+  der Dienst noch auf `comok`, statt gleich die zweite Form von `connect` zu schicken, und
+  ging das Verbinden nicht glatt, lässt er Antworten, die noch unterwegs sind, erst
+  ankommen. Lehnt das Display `bkcmd=3` ab, kommt ein zweiter Versuch, danach gilt es als
+  nicht verbunden. Pi-Ager bricht in beiden Fällen ab. Das Display am Schrank antwortet
+  nach dem Aufwecken so spät, dass jede Antwort einen Befehl zu spät kam und `bkcmd=3`
+  die Antwort auf das zweite `connect` bekam (0x1A, 23.12.2026).
+- Scheitert das Verbinden, ist der Anschluss danach wieder frei, und der Dienst versucht es
+  nach jedem Fehler des Displays jede Minute wieder.
 - Angehalten misst und speichert der Dienst weiter, und die Mittelwerte laufen mit;
   Pi-Ager misst angehalten gar nicht. Das Display zeigt dann wie bei Pi-Ager `--.-` für
   Temperatur und Feuchte.
@@ -569,8 +578,10 @@ Webcam-Seite. Pi-Ager ruft dafür per sudo `fswebcam --fps 30 -r 640x480 -S 20` 
 mitgeliefertes 32-Bit-Programm, und legt das Bild unter `/var/www/images/webcam/` ab.
 ReifeOS spricht die Webcam selbst über die Kamera-Schnittstelle von Linux (V4L2) an, ohne
 weiteres Programm und ohne Bild auf der Karte: Bei jeder Anfrage öffnet es die Webcam,
+stellt wie fswebcam 30 Bilder pro Sekunde ein (im Dunkeln wird sie von selbst langsamer),
 lässt sie wie Pi-Ager 20 Bilder lang Licht und Farbe einstellen (höchstens 5 Sekunden),
-nimmt das nächste und schließt sie wieder. Das Bild kommt als JPEG direkt von der Webcam
+nimmt das nächste und schließt sie wieder. Auf ein Bild wartet es wie fswebcam höchstens
+10 Sekunden. Das Bild kommt als JPEG direkt von der Webcam
 (MJPEG, das können fast alle USB-Webcams), der Pi muss nichts umrechnen. Fehlen darin die
 Huffman-Tabellen, wie bei vielen Webcams, setzt ReifeOS die Standardtabellen ein, damit
 jedes Programm das Bild zeigt. Fragen mehrere Browser gleichzeitig, bekommen alle dasselbe

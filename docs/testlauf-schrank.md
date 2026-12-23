@@ -290,8 +290,11 @@ ssh pi@reifeos-schrank.local 'systemctl status reifeos --no-pager; journalctl -u
 6. **Fleischfühler 1:** wie zuletzt in Pi-Ager. Etwa −63 °C heißt: kein Fühler gesteckt,
    das ist dann richtig so. Steckt der Fühler, kurz in die Hand nehmen: Der Wert steigt.
 7. **Display** (falls eingeschaltet): Es zeigt Temperatur und Feuchte wie die Übersicht.
-   Die Licht-Taste schaltet das Licht für 10 Minuten ein.
-8. **Webcam** (falls eingeschaltet): Die Seite „Webcam“ zeigt ein aktuelles Bild.
+   Die Licht-Taste schaltet das Licht für 10 Minuten ein. Zeigt es nichts von ReifeOS,
+   steht der Grund im Protokoll:
+   `journalctl -u reifeos -b --no-pager | grep -iE "display|nextion" | tail -n 20`.
+8. **Webcam** (falls eingeschaltet): Die Seite „Webcam“ zeigt ein aktuelles Bild. Klappt
+   das nicht, nimmt `reifeos camera /tmp/bild.jpg` ein Bild auf und sagt, woran es hakt.
 9. **Benachrichtigungen:** Die Zugangsdaten wurden absichtlich nicht übernommen. Den
    Kanal, den du am Handy siehst (zum Beispiel Pushover), unter „Benachrichtigungen“
    einrichten und „Test senden“. Für den Testlauf dort zusätzlich zu Stromausfall und USV
