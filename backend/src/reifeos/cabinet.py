@@ -44,6 +44,7 @@ from reifeos.control.climate import absolute_humidity, absolute_humidity_exact
 from reifeos.control.monitoring import Monitor
 from reifeos.control.monitoring_settings import (
     BuzzerSettings,
+    MiThermometerSettings,
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
@@ -72,6 +73,7 @@ from reifeos.hardware import (
 )
 from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibrationError
 from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
+from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.notify.notifier import Notifier
 
 logger = logging.getLogger(__name__)
@@ -412,6 +414,10 @@ class Cabinet:
         monitoring = new.get(control_settings.MONITORING_KEY)
         if isinstance(monitoring, MonitoringSettings):
             self.monitor.reconfigure(monitoring.parameters())
+        thermometer = self.core.hardware.climate_external
+        times = new.get(control_settings.MITHERMOMETER_KEY)
+        if isinstance(times, MiThermometerSettings) and isinstance(thermometer, MiThermometer):
+            thermometer.warn_after_s = times.warn_after_s
         switch = new.get(control_settings.SWITCH_KEY)
         if isinstance(switch, SwitchSettings):
             self.core.outputs = switch.rule()

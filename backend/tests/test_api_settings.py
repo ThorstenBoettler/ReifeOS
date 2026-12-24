@@ -1,21 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Step 3.2: reading and changing the settings through the API."""
 
+import dataclasses
 import sqlite3
 from collections.abc import AsyncIterator
 
 import pytest
 
-from apitest import CLIMATE, TIMERS, CabinetApi, open_api
+from apitest import CLIMATE, TIMERS, CabinetApi, open_api, simulated_hardware
 from reifeos.api.common import DATABASE_FAILED
 from reifeos.control import ClimateSettings, Mode, TimerSettings
 from reifeos.control import settings as control_settings
-from reifeos.control.monitoring_settings import BuzzerSettings, SwitchSettings
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    MiThermometerSettings,
+    SwitchSettings,
+)
 from reifeos.control.switch import SwitchAction
 from reifeos.db import Database, program_runs, programs
 from reifeos.db import settings as settings_db
 from reifeos.db.programs import Phase
 from reifeos.hardware import InputReading, Relay
+from reifeos.hardware.mithermometer import MiThermometer
 
 
 @pytest.fixture
@@ -41,6 +47,7 @@ async def test_all_settings_as_they_apply(api: CabinetApi) -> None:
         "defrost",
         "compressor_check",
         "monitoring",
+        "mithermometer",
         "switch",
         "buzzer",
         "notifications",
@@ -49,6 +56,7 @@ async def test_all_settings_as_they_apply(api: CabinetApi) -> None:
     assert TimerSettings.model_validate(values["timers"]) == TIMERS
     assert values["defrost"] is None
     assert values["monitoring"]["temperature_high"] == 35.0  # the defaults apply
+    assert values["mithermometer"] == {"warn_after_min": 2}  # as in Pi-Ager
     assert values["switch"] == {"light": "none", "uv": "none"}
     assert values["notifications"] == {"events": {}}  # no event goes to people
     assert body["source"] == "ReifeOS"
@@ -135,6 +143,31 @@ async def test_monitoring_switch_and_buzzer_apply_at_once(api: CabinetApi) -> No
     setup = await stored(api)
     assert setup.switch == SwitchSettings(light=SwitchAction.CLOSED)
     assert setup.buzzer is not None and setup.buzzer.events == {"sensor_failed": "long"}
+
+
+async def test_the_warning_of_the_mithermometer_applies_at_once(db: Database) -> None:
+    thermometer = MiThermometer("A4:C1:38:80:0B:F3")
+    hardware = dataclasses.replace(simulated_hardware(), climate_external=thermometer)
+    async with open_api(db, hardware=hardware) as api:
+        assert thermometer.warn_after_s == 120
+        change = {"mithermometer": {"warn_after_min": 30}}
+        response = await api.client.patch("/api/settings", json=change)
+        assert response.status_code == 200, response.text
+        assert response.json()["values"]["mithermometer"] == {"warn_after_min": 30}
+        assert thermometer.warn_after_s == 1800
+        setup = await stored(api)
+        assert setup.mithermometer == MiThermometerSettings(warn_after_min=30)
+        for minutes in (0, 1441, 2.5):
+            invalid = {"mithermometer": {"warn_after_min": minutes}}
+            refused = await api.client.patch("/api/settings", json=invalid)
+            assert refused.status_code == 422
+            assert "mithermometer.warn_after_min" in refused.json()["detail"]
+        assert thermometer.warn_after_s == 1800
+
+        async with api.login_as("user") as user:
+            change = {"mithermometer": {"warn_after_min": 5}}
+            assert (await user.patch("/api/settings", json=change)).status_code == 403
+        assert thermometer.warn_after_s == 1800
 
 
 async def test_null_removes_a_value_and_its_default_applies(api: CabinetApi) -> None:

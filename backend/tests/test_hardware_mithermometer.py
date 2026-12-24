@@ -16,7 +16,7 @@ from typing import Any, ClassVar
 import pytest
 
 from conftest import VirtualTime
-from reifeos.hardware import SensorError, SensorStartingError
+from reifeos.hardware import SensorError, SensorStartingError, SensorWaitingError
 from reifeos.hardware.mithermometer import (
     BLUEZ_TIMEOUT_S,
     FORMAT_HINT,
@@ -214,6 +214,58 @@ def test_without_a_first_packet_it_is_starting_for_two_minutes() -> None:
     with pytest.raises(SensorError, match=r"Noch keine Daten empfangen\.$") as failed:
         thermometer.read_blocking()
     assert type(failed.value) is SensorError  # a failure now
+
+
+def test_the_time_until_the_warning_can_be_set() -> None:
+    """The values still count for two minutes only; the failure comes later."""
+    clock = Clock(1000)
+    thermometer = MiThermometer(ADDRESS, scanner_factory=no_scanner, clock=clock)
+    thermometer.warn_after_s = 1800
+    thermometer.on_advertisement(advertisement(custom_packet(1781, 5994, 2448, 35)))
+    clock.now = 1000 + STALE_AFTER_S
+    assert thermometer.read_blocking().temperature == 17.81
+    for age, text in ((121, "Seit 121 s keine"), (1800, "Seit 30 min keine")):
+        clock.now = 1000 + age
+        with pytest.raises(SensorWaitingError, match=text):  # no value, but no failure yet
+            thermometer.read_blocking()
+    clock.now = 1000 + 1801
+    with pytest.raises(SensorError, match="Seit 30 min keine Daten") as failed:
+        thermometer.read_blocking()
+    assert type(failed.value) is SensorError
+
+    thermometer.warn_after_s = 3600  # changed while it runs: waits again
+    with pytest.raises(SensorWaitingError):
+        thermometer.read_blocking()
+
+
+def test_a_warning_before_two_minutes_also_ends_the_values() -> None:
+    clock = Clock(1000)
+    thermometer = MiThermometer(ADDRESS, scanner_factory=no_scanner, clock=clock)
+    thermometer.warn_after_s = 60
+    clock.now = 1000 + 100
+    with pytest.raises(SensorStartingError):  # the start-up grace does not get shorter
+        thermometer.read_blocking()
+    thermometer.on_advertisement(advertisement(custom_packet(1781, 5994, 2448, 35)))
+    clock.now += 60
+    assert thermometer.read_blocking().temperature == 17.81
+    clock.now += 1
+    with pytest.raises(SensorError, match="Seit 61 s keine Daten") as failed:
+        thermometer.read_blocking()
+    assert type(failed.value) is SensorError
+
+
+def test_a_later_warning_also_applies_to_the_first_packet() -> None:
+    clock = Clock(1000)
+    thermometer = MiThermometer(ADDRESS, scanner_factory=no_scanner, clock=clock)
+    thermometer.warn_after_s = 1800
+    for age in (0, 1799):
+        clock.now = 1000 + age
+        with pytest.raises(SensorStartingError):
+            thermometer.read_blocking()
+    clock.now = 1000 + 1800
+    with pytest.raises(SensorError, match=r"Noch keine Daten empfangen\.$") as failed:
+        thermometer.read_blocking()
+    assert type(failed.value) is SensorError
 
 
 @pytest.mark.parametrize("problem", ["bluetooth", "format"])

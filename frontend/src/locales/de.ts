@@ -867,6 +867,14 @@ export default {
       climate_external: 'Außensensor',
       now: 'misst gerade {value} % (mit Korrektur)',
     },
+    mithermometer: {
+      title: 'Außensensor über Bluetooth',
+      about:
+        'Kommt vom MiThermometer so lange nichts an, meldet ReifeOS „Sensor ausgefallen“. Mit den letzten Werten regelt es höchstens 2 Minuten weiter, danach ohne Außenwerte, auch wenn die Meldung später kommt.',
+      warnAfter: 'Ausfall melden nach',
+      changed: 'Ausfall melden nach {to} statt {from} min',
+      range: '1 Minute bis 24 Stunden (1440 min), üblich sind 2.',
+    },
     probes: {
       title: 'Fleischfühler',
       about: 'Welcher Fühler an welchem Eingang steckt. Jeder Typ hat seine eigene Kennlinie.',

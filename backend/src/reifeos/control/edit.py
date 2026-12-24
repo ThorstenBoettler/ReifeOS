@@ -19,6 +19,7 @@ from reifeos.control.describe import changes_text as phase_changes_text
 from reifeos.control.describe import values_text
 from reifeos.control.monitoring_settings import (
     BuzzerSettings,
+    MiThermometerSettings,
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
@@ -29,6 +30,7 @@ from reifeos.control.settings import (
     CLIMATE_KEY,
     COMPRESSOR_CHECK_KEY,
     DEFROST_KEY,
+    MITHERMOMETER_KEY,
     MONITORING_KEY,
     NOTIFICATIONS_KEY,
     SWITCH_KEY,
@@ -49,11 +51,14 @@ EDITABLE: dict[str, type[BaseModel]] = {
     DEFROST_KEY: DefrostSettings,
     COMPRESSOR_CHECK_KEY: CompressorCheckSettings,
     MONITORING_KEY: MonitoringSettings,
+    MITHERMOMETER_KEY: MiThermometerSettings,
     SWITCH_KEY: SwitchSettings,
     BUZZER_KEY: BuzzerSettings,
     NOTIFICATIONS_KEY: NotificationSettings,
 }
-DEFAULTS: frozenset[str] = frozenset({MONITORING_KEY, SWITCH_KEY, BUZZER_KEY, NOTIFICATIONS_KEY})
+DEFAULTS: frozenset[str] = frozenset(
+    {MONITORING_KEY, MITHERMOMETER_KEY, SWITCH_KEY, BUZZER_KEY, NOTIFICATIONS_KEY}
+)
 """Settings that apply with their defaults when nothing is stored."""
 
 
@@ -81,6 +86,7 @@ def _effective(setup: ControlSetup, key: str) -> BaseModel | None:
         DEFROST_KEY: setup.defrost,
         COMPRESSOR_CHECK_KEY: setup.compressor_check,
         MONITORING_KEY: setup.monitoring,
+        MITHERMOMETER_KEY: setup.mithermometer,
         SWITCH_KEY: setup.switch,
         BUZZER_KEY: setup.buzzer,
         NOTIFICATIONS_KEY: setup.notifications,

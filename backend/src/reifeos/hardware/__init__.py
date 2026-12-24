@@ -25,6 +25,7 @@ from reifeos.hardware.interfaces import (
     Scale,
     SensorError,
     SensorStartingError,
+    SensorWaitingError,
 )
 
 __all__ = [
@@ -50,5 +51,6 @@ __all__ = [
     "Scale",
     "SensorError",
     "SensorStartingError",
+    "SensorWaitingError",
     "create_hardware",
 ]

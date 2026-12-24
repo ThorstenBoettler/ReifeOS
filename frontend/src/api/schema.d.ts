@@ -788,7 +788,7 @@ export interface paths {
         head?: never;
         /**
          * Einstellungen ändern
-         * @description Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.
+         * @description Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `mithermometer`, `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.
          */
         patch: operations["change_settings_api_settings_patch"];
         trace?: never;
@@ -2058,6 +2058,17 @@ export interface components {
          */
         MessageChannel: "email" | "pushover" | "telegram" | "openwa" | "webpush";
         /**
+         * MiThermometerSettings
+         * @description When the MiThermometer (the outside sensor over Bluetooth) counts as failed.
+         */
+        MiThermometerSettings: {
+            /**
+             * Warn After Min
+             * @default 2
+             */
+            warn_after_min: number;
+        };
+        /**
          * Mode
          * @description Operating mode (Pi-Ager ``modus``).
          * @enum {integer}
@@ -2583,6 +2594,15 @@ export interface components {
             defrost?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Mithermometer
+             * @example {
+             *       "warn_after_min": 30
+             *     }
+             */
+            mithermometer?: {
+                [key: string]: unknown;
+            } | null;
             /** Monitoring */
             monitoring?: {
                 [key: string]: unknown;
@@ -2651,6 +2671,7 @@ export interface components {
             climate: components["schemas"]["ClimateSettings"] | null;
             compressor_check: components["schemas"]["CompressorCheckSettings"] | null;
             defrost: components["schemas"]["DefrostSettings"] | null;
+            mithermometer: components["schemas"]["MiThermometerSettings"];
             monitoring: components["schemas"]["MonitoringSettings"];
             notifications: components["schemas"]["NotificationSettings"];
             switch: components["schemas"]["SwitchSettings"];

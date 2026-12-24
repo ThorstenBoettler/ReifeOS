@@ -2666,3 +2666,30 @@ das alte Verhalten. Prüfen lässt sich die Korrektur beim nächsten Update von 
    sofort weg, darunter „Update startet …“ und nach ein paar Sekunden die einzelnen Schritte,
    ohne die Seite zu verlassen. Am Ende lädt die Seite neu.
 
+## Version 0.9.0: Ab wann ein Ausfall des Bluetooth-Sensors gemeldet wird
+
+Dafür braucht der Pi das echte MiThermometer: am Schrank ist es ohnehin eingestellt, am Test-Pi
+mit `real_mithermometer = true` (siehe „2.11 MiThermometer über Bluetooth“). Das Thermometer
+nicht anfassen, der Ausfall wird mit ausgeschaltetem Bluetooth nachgestellt.
+
+1. Als Admin *Hardware* öffnen. Erwartet: Der Kasten „Außensensor über Bluetooth“ mit „Ausfall
+   melden nach“ und 2 min. Als User oder Viewer gibt es die Seite nicht.
+2. 5 min eintragen und *Speichern*. Unter *Ereignisse* steht die Änderung.
+3. Per SSH Bluetooth sperren und auf die Uhr sehen:
+
+   ```sh
+   sudo rfkill block bluetooth
+   ```
+
+   Erwartet: Nach gut 2 Minuten verschwindet der Außenwert aus der *Übersicht*, eine Meldung
+   gibt es noch nicht. Nach 5 bis 5½ Minuten kommt „Sensor ausgefallen“ (*Ereignisse* und die
+   eingerichteten Kanäle).
+4. Bluetooth wieder einschalten:
+
+   ```sh
+   sudo rfkill unblock bluetooth
+   ```
+
+   Erwartet: Binnen etwa 2 Minuten ist der Außenwert wieder da, dazu das Ereignis, dass der
+   Sensor wieder misst.
+5. Die gewünschte Zeit einstellen.

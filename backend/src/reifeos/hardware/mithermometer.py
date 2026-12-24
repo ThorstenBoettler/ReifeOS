@@ -16,19 +16,21 @@ memory:
 * :func:`parse_custom` decodes a packet like ``ScanPrint.handleDiscovery``;
 * :class:`MiThermometer` is the sensor the core reads (``ClimateSensor``). A packet
   counts for :data:`STALE_AFTER_S` (120 s, Pi-Ager's ``Mi_Timeout``); after that a read
-  fails, so the core warns that the sensor failed and leaves its values empty, as
-  Pi-Ager does with ``Mi_Sensor_failed``. When packets come again, it recovers. Until
-  the first packet it counts as starting for :data:`STARTUP_GRACE_S`, unless Bluetooth
-  is out of order or the thermometer sends in another format;
+  fails and the core leaves its values empty. Once nothing came for
+  :attr:`MiThermometer.warn_after_s` (a setting, 120 s by default), it also warns that
+  the sensor failed, as Pi-Ager does with ``Mi_Sensor_failed``. When packets come again,
+  it recovers. Until the first packet it counts as starting for the same time, at least
+  :data:`STARTUP_GRACE_S`, unless Bluetooth is out of order or the thermometer sends in
+  another format;
 * :meth:`MiThermometer.run` keeps the scan going: if BlueZ is not running, Bluetooth is
   switched off or the adapter is missing, it tries again after 2 s, doubling up to
   60 s. If no packet came for :data:`RESCAN_AFTER_S`, it starts the scan anew, because
   BlueZ does not tell when its own restart or an adapter reset ended the scan.
 
-Deviations from Pi-Ager (README, "MiThermometer über Bluetooth"): BlueZ scans actively
-(passive scanning needs BlueZ's experimental features), the packets are not written to
-the database, and a packet in another format is reported instead of being decoded into
-wrong values.
+Deviations from Pi-Ager (README, "MiThermometer über Bluetooth"): the time until the
+warning is a setting, BlueZ scans actively (passive scanning needs BlueZ's experimental
+features), the packets are not written to the database, and a packet in another format is
+reported instead of being decoded into wrong values.
 """
 
 import asyncio
@@ -39,7 +41,12 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
-from reifeos.hardware.interfaces import ClimateReading, SensorError, SensorStartingError
+from reifeos.hardware.interfaces import (
+    ClimateReading,
+    SensorError,
+    SensorStartingError,
+    SensorWaitingError,
+)
 
 if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
@@ -54,14 +61,16 @@ CUSTOM_LENGTH: Final = 15
 ATC1441_LENGTH: Final = 13
 """Bytes of service data in the older format "atc1441" (same UUID, other layout)."""
 STALE_AFTER_S: Final = 120.0
-"""A packet counts this long, as Pi-Ager's ``Mi_Timeout``."""
+"""A packet counts this long, as Pi-Ager's ``Mi_Timeout``: the control never works with
+older values, however late the warning is set."""
 RESCAN_AFTER_S: Final = 60.0
 """Start the scan anew if no packet came for this long."""
 STARTUP_GRACE_S: Final = 120.0
 """Without a first packet this long after the start, the thermometer counts as failed
-(not in Pi-Ager). Before that it is still starting: on the Pi Zero 2 W of the cabinet the
-first packet came only after about two minutes (23.12.2026), and every restart of the
-service sent "Sensor ausgefallen" to the phone."""
+(not in Pi-Ager; longer if the warning is set to come later). Before that it is still
+starting: on the Pi Zero 2 W of the cabinet the first packet came only after about two
+minutes (23.12.2026), and every restart of the service sent "Sensor ausgefallen" to the
+phone."""
 CHECK_INTERVAL_S: Final = 5.0
 RETRY_MIN_S: Final = 2.0
 RETRY_MAX_S: Final = 60.0
@@ -221,6 +230,11 @@ class _Received:
     rssi: int | None
 
 
+def _duration(seconds: float) -> str:
+    """``141 s``, from ten minutes on ``31 min``."""
+    return f"{seconds:.0f} s" if seconds < 600 else f"{seconds / 60:.0f} min"
+
+
 class MiThermometer:
     """The MiThermometer as a climate sensor (implements ``ClimateSensor``).
 
@@ -237,6 +251,10 @@ class MiThermometer:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.address = address.upper()
+        self.warn_after_s = STALE_AFTER_S
+        """Without a packet this long, the thermometer counts as failed. The service sets it
+        from the settings (:class:`~reifeos.control.monitoring_settings.
+        MiThermometerSettings`), also while it runs."""
         self._scanner_factory = scanner_factory
         self._clock = clock
         self._started: float | None = None
@@ -271,15 +289,17 @@ class MiThermometer:
         hint = f" {problem}" if problem else ""
         if received is None:
             message = f"{self.name}: Noch keine Daten empfangen.{hint}"
-            if problem is None and self._clock() - self._began() < STARTUP_GRACE_S:
+            grace = max(STARTUP_GRACE_S, self.warn_after_s)
+            if problem is None and self._clock() - self._began() < grace:
                 raise SensorStartingError(message)
             raise SensorError(message)
         age = self._clock() - received.at
-        if age > STALE_AFTER_S:
-            raise SensorError(
-                f"{self.name}: Seit {age:.0f} s keine Daten (außer Reichweite, Batterie leer "
-                f"oder Bluetooth gestört).{hint}"
+        if age > min(STALE_AFTER_S, self.warn_after_s):
+            message = (
+                f"{self.name}: Seit {_duration(age)} keine Daten (außer Reichweite, Batterie "
+                f"leer oder Bluetooth gestört).{hint}"
             )
+            raise SensorError(message) if age > self.warn_after_s else SensorWaitingError(message)
         packet = received.packet
         return ClimateReading(packet.temperature, packet.humidity, battery_v=packet.battery_v)
 

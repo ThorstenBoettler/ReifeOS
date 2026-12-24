@@ -160,16 +160,25 @@ vom echten Thermometer, zum Ausprobieren ohne andere Sensoren.
 Ein Paket gilt 120 Sekunden lang, wie Pi-Agers `Mi_Timeout`. Kommt so lange keins (außer
 Reichweite, Batterie leer, Bluetooth gestört), liefert der Sensor nichts mehr: Die Werte
 bleiben leer, und nach drei leeren Messungen meldet der Kern `sensor_failed` (Warnung),
-wie Pi-Ager `Mi_Sensor_failed`. Kommen wieder Pakete, folgt `sensor_recovered`. Nach dem
-Start des Dienstes hat das Thermometer zwei Minuten Schonzeit: Bis zum ersten Paket bleiben
-die Werte leer, zählen aber nicht als Ausfall, außer Bluetooth ist gestört oder das
-Thermometer sendet in einem anderen Format. Am Pi Zero 2 W im Schrank kam das erste Paket
-erst nach etwa zwei Minuten, und jeder Neustart meldete sonst „Sensor ausgefallen“. Der Scan
-selbst gibt nie auf: Läuft BlueZ nicht, ist Bluetooth aus oder fehlt der Adapter,
-versucht er es nach 2 Sekunden wieder, dann nach immer längeren Pausen bis zu einer
-Minute. Kam 60 Sekunden lang kein Paket, startet er den Scan neu, weil BlueZ nicht
-meldet, wenn ein eigener Neustart den Scan beendet hat. Der Feuchte-Offset aus Pi-Ager
-(`humidity_offset`, Spalte MiThermometer) gilt wie bei den anderen Sensoren.
+wie Pi-Ager `Mi_Sensor_failed`. Kommen wieder Pakete, folgt `sensor_recovered`.
+
+Ab wann der Ausfall gemeldet wird, ist seit 0.9.0 eine Einstellung: `mithermometer` mit
+`warn_after_min` (1 bis 1440, Standard 2), in der Oberfläche unter „Hardware“, nur für
+Admins. Sie wirkt sofort. Die Werte gelten trotzdem höchstens 120 Sekunden, die Regelung
+rechnet also nie mit älteren: Zwischen den 120 Sekunden und der eingestellten Zeit sind
+sie leer, zählen aber noch nicht als Ausfall (`SensorWaitingError`, eine Zeile im Log).
+Steht die Einstellung auf 1 Minute, sind auch die Werte schon nach einer Minute leer.
+
+Nach dem Start des Dienstes hat das Thermometer dieselbe Zeit als Schonzeit, mindestens
+aber zwei Minuten: Bis zum ersten Paket bleiben die Werte leer, zählen aber nicht als
+Ausfall, außer Bluetooth ist gestört oder das Thermometer sendet in einem anderen
+Format. Am Pi Zero 2 W im Schrank kam das erste Paket erst nach etwa zwei Minuten, und
+jeder Neustart meldete sonst „Sensor ausgefallen“. Der Scan selbst gibt nie auf: Läuft
+BlueZ nicht, ist Bluetooth aus oder fehlt der Adapter, versucht er es nach 2 Sekunden
+wieder, dann nach immer längeren Pausen bis zu einer Minute. Kam 60 Sekunden lang kein
+Paket, startet er den Scan neu, weil BlueZ nicht meldet, wenn ein eigener Neustart den
+Scan beendet hat. Der Feuchte-Offset aus Pi-Ager (`humidity_offset`, Spalte
+MiThermometer) gilt wie bei den anderen Sensoren.
 
 Die Umrechnung der Pakete und das Zeitlimit sind aus Pi-Agers `ATC_xxxxxx.py` und
 `sensors/pi_ager_cl_sensor_MiThermometer.py` übernommen; die Tests vergleichen sie mit
@@ -179,7 +188,8 @@ Pi-Ager:
 - bleak über BlueZ statt bluepy: Der Scan läuft im Dienst, nicht als eigener Prozess,
   und das letzte Paket bleibt im Speicher statt in der Tabelle `atc_data`. bleak wird
   nur geladen, wenn ein MiThermometer eingestellt ist (einige MB Speicher).
-- Die Schonzeit nach dem Start (siehe oben) gibt es in Pi-Ager nicht.
+- Die Schonzeit nach dem Start und die einstellbare Zeit bis zur Meldung (siehe oben) gibt
+  es in Pi-Ager nicht.
 - BlueZ scannt aktiv; passiv geht mit BlueZ nur mit dessen experimentellen Funktionen.
   Das Thermometer antwortet dann zusätzlich auf Anfragen des Pi, was seine Batterie kaum
   belastet.
@@ -244,7 +254,8 @@ sudo systemctl restart reifeos           # übernimmt die Änderung
 ```
 
 `settings set` ändert nur die genannten Werte (`climate`, `timers`, `defrost`,
-`compressor_check`, `monitoring`, `switch` oder `buzzer`), prüft sie wie jede andere Änderung und speichert sie als eigene
+`compressor_check`, `monitoring`, `mithermometer`, `switch`, `buzzer` oder
+`notifications`), prüft sie wie jede andere Änderung und speichert sie als eigene
 ReifeOS-Einstellung, die Vorrang vor dem Pi-Ager-Import hat. Die Zeiten der Timer stehen
 in Sekunden, wie bei Pi-Ager.
 
@@ -798,8 +809,8 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
   nicht nur die Oberfläche. Was dort nicht steht, darf nur ein Admin; ein neuer Endpunkt ist also
   nie aus Versehen offen. Ein Test ruft jeden Endpunkt mit jeder Rolle auf
   ([`tests/test_api_users.py`](tests/test_api_users.py)).
-- `PATCH /api/settings` darf ein User, aber nicht die Abschnitte `switch`, `buzzer` und
-  `notifications`.
+- `PATCH /api/settings` darf ein User, aber nicht die Abschnitte `mithermometer`, `switch`,
+  `buzzer` und `notifications`.
 - Eine neue Rolle gilt sofort. Ein neues Passwort von einem Admin und das Löschen melden den
   Benutzer sofort überall ab, auch in offenen Live-Verbindungen.
 - Niemand sperrt alle aus: Die eigene Rolle und das eigene Konto kann nur ein anderer Admin

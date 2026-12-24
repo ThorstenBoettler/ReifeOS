@@ -4,7 +4,8 @@
 * **measure** reads all sensors every ``measure_interval_s`` and adds the humidity
   offsets of the climate sensors (a calibration, Pi-Ager adds it in the sensor classes).
   A read that fails or takes longer than ``sensor_timeout_s`` counts as a failure. After
-  ``sensor_failure_threshold`` failures in a row the sensor counts as failed. If that is
+  ``sensor_failure_threshold`` failures in a row the sensor counts as failed (a sensor that
+  is only waiting, ``SensorWaitingError``, has no value but no failure either). If that is
   the climate sensor of the cabinet, the cabinet goes into the safe state: every relay
   off, an alarm event, and control pauses until the sensor delivers again.
 * **control** asks the control strategy after every measurement round which relays to
@@ -61,7 +62,7 @@ from reifeos.hardware import (
     InputReading,
     Relay,
     SensorError,
-    SensorStartingError,
+    SensorWaitingError,
 )
 
 logger = logging.getLogger(__name__)
@@ -195,8 +196,8 @@ class Core:
         self._tasks = list(tasks)
         """More tasks to keep running next to measure, control and store."""
         self._health: dict[str, SensorHealth] = {}
-        self._starting: set[str] = set()
-        """Sensors that reported they are still starting (logged once)."""
+        self._waiting: set[str] = set()
+        """Sensors without a value that do not count as failed yet (logged once)."""
         self._measured = asyncio.Event()
         self._first_measurement = asyncio.Event()
         self._relay_lock = asyncio.Lock()
@@ -270,9 +271,9 @@ class Core:
         )
         try:
             value = await asyncio.wait_for(reading, timeout=self.settings.sensor_timeout_s)
-        except SensorStartingError as exc:
-            if sensor not in self._starting:
-                self._starting.add(sensor)
+        except SensorWaitingError as exc:
+            if sensor not in self._waiting:
+                self._waiting.add(sensor)
                 logger.info("Waiting for %s: %s", sensor, exc)
             return None  # no failure yet
         except (SensorError, TimeoutError) as exc:
@@ -283,6 +284,7 @@ class Core:
                 severity: Severity = "alarm" if sensor == CLIMATE else "warning"
                 await self.events.emit("sensor_failed", severity, reason, {"sensor": sensor})
             return None
+        self._waiting.discard(sensor)
         if health.success():
             self.status.failed_sensors.discard(sensor)
             await self.events.emit("sensor_recovered", "info", data={"sensor": sensor})

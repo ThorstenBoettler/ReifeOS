@@ -1733,6 +1733,21 @@
         "title": "MessageChannel",
         "type": "string"
       },
+      "MiThermometerSettings": {
+        "additionalProperties": false,
+        "description": "When the MiThermometer (the outside sensor over Bluetooth) counts as failed.",
+        "properties": {
+          "warn_after_min": {
+            "default": 2,
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Warn After Min",
+            "type": "integer"
+          }
+        },
+        "title": "MiThermometerSettings",
+        "type": "object"
+      },
       "Mode": {
         "description": "Operating mode (Pi-Ager ``modus``).",
         "enum": [
@@ -3130,6 +3145,23 @@
             ],
             "title": "Defrost"
           },
+          "mithermometer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              {
+                "warn_after_min": 30
+              }
+            ],
+            "title": "Mithermometer"
+          },
           "monitoring": {
             "anyOf": [
               {
@@ -3319,6 +3351,9 @@
               }
             ]
           },
+          "mithermometer": {
+            "$ref": "#/components/schemas/MiThermometerSettings"
+          },
           "monitoring": {
             "$ref": "#/components/schemas/MonitoringSettings"
           },
@@ -3345,6 +3380,7 @@
           "defrost",
           "compressor_check",
           "monitoring",
+          "mithermometer",
           "switch",
           "buzzer",
           "notifications"
@@ -4410,7 +4446,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.8.2"
+    "version": "0.9.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6955,7 +6991,7 @@
         ]
       },
       "patch": {
-        "description": "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.",
+        "description": "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `mithermometer`, `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.",
         "operationId": "change_settings_api_settings_patch",
         "requestBody": {
           "content": {

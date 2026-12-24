@@ -160,6 +160,7 @@ const VALUES = {
     humidifier_check_tolerance: 10.0,
     shutdown_on_battery_low: false,
   },
+  mithermometer: { warn_after_min: 2 },
 }
 
 /** The settings answer; `compressor_check` is not set up, as after a fresh start. */

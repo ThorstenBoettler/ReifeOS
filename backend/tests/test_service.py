@@ -20,7 +20,12 @@ from reifeos import timelapse
 from reifeos.config import CoreSettings, HardwareSettings, Settings, SimulatorSettings
 from reifeos.control import ClimateSettings, CompressorCheckSettings, Mode, TimerSettings, operation
 from reifeos.control import settings as control_settings
-from reifeos.control.monitoring_settings import BuzzerSettings, MonitoringSettings, SwitchSettings
+from reifeos.control.monitoring_settings import (
+    BuzzerSettings,
+    MiThermometerSettings,
+    MonitoringSettings,
+    SwitchSettings,
+)
 from reifeos.control.switch import SwitchAction
 from reifeos.db import Database, history, program_runs, programs, settings, timelapses
 from reifeos.db._common import JsonValue
@@ -426,11 +431,16 @@ async def test_the_service_scans_for_the_mithermometer(
 ) -> None:
     """Fertig, wenn (2.11), in the simulator: the values arrive in the service."""
     bluetooth = BluetoothInRange()
-    monkeypatch.setattr(
-        factory,
-        "MiThermometer",
-        lambda address: MiThermometer(address, scanner_factory=bluetooth.factory),
-    )
+    thermometers: list[MiThermometer] = []
+
+    def thermometer(address: str) -> MiThermometer:
+        thermometers.append(MiThermometer(address, scanner_factory=bluetooth.factory))
+        return thermometers[-1]
+
+    monkeypatch.setattr(factory, "MiThermometer", thermometer)
+    async with Database(tmp_path / "reifeos.sqlite3") as db:
+        times = MiThermometerSettings(warn_after_min=30)
+        await db.write(lambda conn: control_settings.save_model(conn, "mithermometer", times))
     settings_ = Settings(
         data_dir=tmp_path,
         core=CoreSettings(measure_interval_s=0.05, store_interval_s=0.1),
@@ -445,6 +455,7 @@ async def test_the_service_scans_for_the_mithermometer(
     asyncio.get_running_loop().call_later(0.5, stop.set)
     await run(settings_, stop)
     assert (bluetooth.starts, bluetooth.stops) == (1, 1)  # stopped with the service
+    assert [t.warn_after_s for t in thermometers] == [1800]  # the stored setting
     async with Database(tmp_path / "reifeos.sqlite3") as db:
         stored = await db.read(lambda c: history.measurements(c, 0, 2**40))
         events = await db.read(lambda c: history.events(c, limit=1000))
