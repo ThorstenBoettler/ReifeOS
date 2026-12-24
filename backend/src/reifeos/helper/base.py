@@ -46,6 +46,10 @@ class MissingProgramError(HelperError):
     """The program is not installed."""
 
 
+class SlowProgramError(HelperError):
+    """The program did not end in time and was stopped."""
+
+
 def run_program(args: Sequence[str], timeout: float = 30.0) -> Completed:
     """Run ``args`` without a shell; raises :class:`HelperError` if it is missing or hangs."""
     logger.debug("Running %s", args[0:3])
@@ -64,7 +68,9 @@ def run_program(args: Sequence[str], timeout: float = 30.0) -> Completed:
     except FileNotFoundError:
         raise MissingProgramError(f"{args[0]} fehlt auf diesem System.") from None
     except subprocess.TimeoutExpired:
-        raise HelperError(f"{args[0]} ist nach {timeout:.0f} s nicht fertig geworden.") from None
+        raise SlowProgramError(
+            f"{args[0]} ist nach {timeout:.0f} s nicht fertig geworden."
+        ) from None
     return Completed(done.returncode, done.stdout, done.stderr)
 
 

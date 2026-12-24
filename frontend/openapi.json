@@ -343,6 +343,24 @@
         "title": "Channel",
         "type": "string"
       },
+      "CheckOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "CheckOut",
+        "type": "object"
+      },
       "Climate": {
         "properties": {
           "battery_v": {
@@ -4538,7 +4556,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.10.0"
+    "version": "0.10.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7229,7 +7247,7 @@
         ]
       },
       "post": {
-        "description": "Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).",
+        "description": "Probiert zuerst die Freigabe aus und sichert dann Datenbank, Konfiguration und Zugangsdaten als eine Datei darauf, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).",
         "operationId": "start_backup_api_system_backup_post",
         "responses": {
           "202": {
@@ -7266,7 +7284,7 @@
         ]
       },
       "put": {
-        "description": "Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben.",
+        "description": "Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Ob die Freigabe erreichbar ist, prüft danach `POST /api/system/backup/check`.",
         "operationId": "put_backup_api_system_backup_put",
         "requestBody": {
           "content": {
@@ -7308,6 +7326,42 @@
           }
         ],
         "summary": "Backup einrichten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/backup/check": {
+      "post": {
+        "description": "Hängt die gespeicherte Freigabe ein, schreibt eine kleine Testdatei, löscht sie und hängt die Freigabe wieder aus. Antwortet nach wenigen Sekunden, bei einem NAS, das nicht antwortet, auch erst nach einer Minute. `ok` sagt, ob ein Backup ankäme, sonst steht in `message`, warum nicht.",
+        "operationId": "check_backup_api_system_backup_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Freigabe ausprobieren",
         "tags": [
           "System"
         ]

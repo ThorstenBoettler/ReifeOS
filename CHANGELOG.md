@@ -3,6 +3,22 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.10.1 (24.12.2026)
+
+### Geändert
+
+- Vor jedem Backup prüft ReifeOS zuerst die Verbindung zur Freigabe: verbinden, eine kleine
+  Probedatei schreiben und wieder löschen. Erst danach entsteht die Backup-Datei. Stimmt etwas
+  nicht, steht der Grund sofort da. Bisher fiel das erst auf, wenn die Datei fertig gepackt war.
+- Unter „System“ > „Backup“ prüft auch *Speichern* gleich die Verbindung und zeigt das Ergebnis.
+  Gespeichert wird in jedem Fall, auch wenn das NAS gerade aus ist.
+- Beides gilt für SMB und für NFS.
+
+### Behoben
+
+- Bei NFS steht jetzt verständlich da, wenn das NAS unter dem Namen nicht zu finden ist oder die
+  Freigabe nur zum Lesen freigegeben ist.
+
 ## 0.10.0 (24.12.2026)
 
 ### Neu

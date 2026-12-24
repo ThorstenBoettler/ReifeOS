@@ -2723,3 +2723,19 @@ und nicht im Protokoll. Details, falls das Einhängen scheitert, nennt der Kerne
 ```sh
 sudo dmesg | grep CIFS | tail
 ```
+
+## Version 0.10.1: Verbindung prüfen, bevor das Backup entsteht
+
+Den Pi auf 0.10.1 bringen, unter *System* > *Backup* steht die Freigabe aus 0.10.0.
+
+1. Das Passwort noch einmal eintragen und *Speichern*. Erwartet: kurz „Verbindung wird
+   geprüft …“, dann „Verbindung geprüft, die Freigabe funktioniert.“ Auf dem NAS bleibt keine
+   Probedatei liegen.
+2. Ein falsches Passwort eintragen und *Speichern*. Erwartet: „Die Verbindung klappt noch nicht:
+   Das NAS lehnt die Anmeldung ab …“.
+3. Mit dem falschen Passwort *Backup jetzt*. Erwartet: nach wenigen Sekunden derselbe Grund, und
+   auf dem Pi entstand keine Backup-Datei.
+4. Das richtige Passwort eintragen und *Speichern*, dann *Backup jetzt*. Erwartet: Verbindung
+   geprüft, danach „Letztes Backup …“ mit Dateiname und Größe.
+5. Wer mag: das NAS ausschalten (oder eine freie IP-Adresse eintragen) und *Speichern*. Erwartet:
+   nach etwa 10 bis 15 Sekunden „Das NAS antwortet nicht.“ Danach wieder richtig einstellen.

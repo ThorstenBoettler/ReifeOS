@@ -1076,6 +1076,7 @@ kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht�
 | `GET /api/system/time/zones`, `PUT /api/system/time/zone` | Zeitzone |
 | `POST /api/system/reboot`, `POST /api/system/poweroff` | Neustart, Herunterfahren (nach 2 s) |
 | `GET`, `PUT`, `POST /api/system/backup` | Backup einrichten, Stand, jetzt sichern |
+| `POST /api/system/backup/check` | Verbindung zur Freigabe prüfen, ohne zu sichern |
 | `PUT /api/system/hardware`, `GET .../hardware/change` | Verbaute Komponenten in `/etc/reifeos/reifeos.toml` (Schritt 4.6) |
 | `GET`, `PUT /api/display/firmware` | Display-Firmware aufspielen, Fortschritt |
 | `GET /api/system/log` | die letzten Zeilen aus dem Journal des Dienstes oder des Helfers (Schritt 4.7) |
@@ -1112,6 +1113,15 @@ wird danach gelöscht; dafür prüft der Dienst vorher den freien Platz. Auf der
 sie bis zum Schluss `.<Name>.part` und wird erst umbenannt, wenn sie ganz angekommen ist.
 Das Ergebnis kommt als Ereignis `backup_finished` oder `backup_failed` und lässt sich wie
 jedes andere melden.
+
+**Prüfung der Verbindung** (0.10.1): Bevor die Archivdatei entsteht, hängt der Helfer die Freigabe
+ein, schreibt eine kleine Datei `.<Name>.test`, löscht sie wieder und hängt aus. Klappt das nicht,
+endet das Backup sofort mit dem Grund, und auf dem Pi wurde nichts gepackt. `POST
+/api/system/backup/check` macht dasselbe allein, für die Seite nach dem *Speichern*. Die Antwort ist
+immer 200 mit `ok` und `message`: Dass das NAS gerade aus ist, ist ein Ergebnis und kein Fehler der
+Anfrage. Gespeichert bleiben die Einstellungen in jedem Fall. Ist das NAS aus, dauert die Antwort
+bei SMB und NFS 3 etwa 10 bis 15 Sekunden (mit `retry=0` probiert `mount.nfs` es nur einmal),
+bei NFS 4 bis zu 45.
 
 **Freigabe mit Benutzer und Passwort** (0.10.0): NFS kennt keine Anmeldung mit Passwort, das NAS
 vertraut der Adresse des Pi. SMB, die normale Freigabe von NAS und Windows, verlangt `user` (bei

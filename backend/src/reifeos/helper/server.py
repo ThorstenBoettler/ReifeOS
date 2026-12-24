@@ -90,6 +90,7 @@ def actions(
         "time.zone": Action(clock.set_zone, changes=True),
         "system.reboot": Action(clock.reboot, changes=True),
         "system.poweroff": Action(clock.poweroff, changes=True),
+        "backup.check": Action(backup.check, changes=True),
         "backup.store": Action(backup.store, changes=True, takes_files=True),
         "hardware.status": Action(hardware.status, changes=False),
         "hardware.configure": Action(hardware.configure, changes=True),

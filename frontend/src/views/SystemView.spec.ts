@@ -50,7 +50,7 @@ const NETWORK = {
   last_change: null,
 }
 
-function serve(helper: boolean) {
+function serve(helper: boolean, check = { ok: true, message: '' }) {
   ;({ calls } = fakeApi({
     'GET /api/auth': loggedInAs('admin'),
     'GET /api/system': [
@@ -98,6 +98,7 @@ function serve(helper: boolean) {
         last: null,
       },
     ],
+    'POST /api/system/backup/check': [200, check],
     'GET /api/system/update': [
       200,
       {
@@ -209,12 +210,27 @@ describe('the page "System"', () => {
     const puts = () => calls.filter((c) => c.method === 'PUT' && c.path === '/api/system/backup')
     expect(puts().at(-1)?.body).toEqual({ ...SMB, password: 'geheim' })
 
+    expect(app.text()).toContain('Verbindung geprüft, die Freigabe funktioniert.')
     expect((app.get('#backup-password').element as HTMLInputElement).value).toBe('')
     expect(app.get('#backup-password-hint').text()).toContain('Gespeichert')
     await type('backup-name', 'Keller')
     await app.get('[data-test=backup-save]').trigger('submit')
     await flushPromises()
     expect(puts().at(-1)?.body).toEqual({ ...SMB, name: 'Keller', password: '***' })
+  })
+
+  it('saves a share that does not work and says why', async () => {
+    serve(true, { ok: false, message: 'Das NAS lehnt die Anmeldung ab.' })
+    await open()
+    await type('backup-name', 'Keller')
+    await app.get('[data-test=backup-save]').trigger('submit')
+    await flushPromises()
+    expect(app.text()).toContain('Backup-Einstellungen gespeichert.')
+    expect(app.text()).toContain(
+      'Die Verbindung klappt noch nicht: Das NAS lehnt die Anmeldung ab.',
+    )
+    // the next try clears the old result
+    expect(app.get('[data-test=backup-start]').attributes('disabled')).toBeUndefined()
   })
 
   it('goes back to the stored NFS share', async () => {

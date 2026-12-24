@@ -838,14 +838,34 @@ export interface paths {
         get: operations["get_backup_state_api_system_backup_get"];
         /**
          * Backup einrichten
-         * @description Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben.
+         * @description Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Ob die Freigabe erreichbar ist, prüft danach `POST /api/system/backup/check`.
          */
         put: operations["put_backup_api_system_backup_put"];
         /**
          * Backup jetzt machen
-         * @description Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).
+         * @description Probiert zuerst die Freigabe aus und sichert dann Datenbank, Konfiguration und Zugangsdaten als eine Datei darauf, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).
          */
         post: operations["start_backup_api_system_backup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/backup/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freigabe ausprobieren
+         * @description Hängt die gespeicherte Freigabe ein, schreibt eine kleine Testdatei, löscht sie und hängt die Freigabe wieder aus. Antwortet nach wenigen Sekunden, bei einem NAS, das nicht antwortet, auch erst nach einer Minute. `ok` sagt, ob ein Backup ankäme, sonst steht in `message`, warum nicht.
+         */
+        post: operations["check_backup_api_system_backup_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1502,6 +1522,13 @@ export interface components {
          * @enum {string}
          */
         Channel: "email" | "pushover" | "telegram" | "openwa" | "webpush" | "mqtt";
+        /** CheckOut */
+        CheckOut: {
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+        };
         /** Climate */
         Climate: {
             /** Battery V */
@@ -5841,6 +5868,47 @@ export interface operations {
             };
             /** @description Läuft schon oder ist nicht eingerichtet. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_backup_api_system_backup_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

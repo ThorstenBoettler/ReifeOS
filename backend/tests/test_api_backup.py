@@ -107,7 +107,7 @@ async def test_an_smb_share_never_shows_its_password(
     assert api.context.backup is not None
     result = await api.context.backup.wait()
     assert result is not None and result.ok, result
-    [(source, data)] = system.smb_mounts
+    source, data = system.smb_mounts[-1]
     assert source == "//nas.local/backup"
     assert data.endswith(b",pass=geh,,eim")
 
@@ -116,6 +116,25 @@ async def test_an_smb_share_never_shows_its_password(
     assert response.status_code == 200, response.text
     assert response.json()["settings"]["password"] == ""
     assert "backup" not in json.loads((tmp_path / "credentials.json").read_text())
+
+
+async def test_check_the_share(api: CabinetApi, system: RunningHelper) -> None:
+    url = "/api/system/backup/check"
+    response = await api.client.post(url)
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is False
+    assert "nicht eingerichtet" in response.json()["message"]
+
+    await api.client.put("/api/system/backup", json={"share": SHARE})
+    assert (await api.client.post(url)).json() == {"ok": True, "message": ""}
+    assert list(system.share.iterdir()) == []
+
+    system.fake.on("mount", returncode=32, stderr="mount.nfs: Connection timed out")
+    response = await api.client.post(url)
+    assert response.json() == {"ok": False, "message": "Das NAS antwortet nicht."}
+    # a check is no backup: nothing to report
+    assert (await api.client.get("/api/system/backup")).json()["last"] is None
+    assert await api.events("backup_failed") == []
 
 
 async def test_a_password_to_keep_must_be_there(api: CabinetApi) -> None:
