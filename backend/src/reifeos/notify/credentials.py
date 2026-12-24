@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The access data file: servers, tokens and passwords of the channels (step 3.4).
+"""The access data file: servers, tokens and passwords (step 3.4).
+
+It holds the channels of the messages and, since 0.10.0, the user and password of the SMB
+share for the backup, each in a section of its own.
 
 Pi-Ager keeps them in its database, in plain text, so every copy of the database (a
 backup, a support request) carries them. ReifeOS keeps them out of the database, in
@@ -15,8 +18,9 @@ import json
 import logging
 import os
 import stat
+import threading
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from pydantic import ValidationError
 
@@ -27,6 +31,8 @@ logger = logging.getLogger(__name__)
 MODE: Final = 0o600
 FORMAT: Final = 1
 """Version of the file layout, in the file as ``format``."""
+CHANNELS: Final = "channels"
+BACKUP: Final = "backup"
 
 
 class CredentialsError(Exception):
@@ -34,11 +40,55 @@ class CredentialsError(Exception):
 
 
 class CredentialStore:
+    """Reads and writes the file; one object for the whole service, so that a change of one
+    section never loses a change of the other."""
+
     def __init__(self, path: Path) -> None:
         self.path = path
+        self._lock = threading.Lock()
 
     def load(self) -> Channels:
-        """The stored channels; none if there is no file yet.
+        """The stored channels; none if there is no file yet."""
+        content = self._read()
+        try:
+            return Channels.model_validate(content.get(CHANNELS) or {})
+        except ValidationError as exc:
+            raise CredentialsError(f"{self.path}: {_problems(exc)}") from None
+
+    def save(self, channels: Channels) -> None:
+        """Replace the channels; blocks, so call it in a thread."""
+        with self._lock:
+            try:
+                content = self._read()
+            except CredentialsError as exc:
+                logger.warning("Writing the access data anew: %s", exc)
+                content = {}
+            content[CHANNELS] = channels.model_dump(mode="json", exclude_none=True)
+            self._write(content)
+
+    def load_backup(self) -> dict[str, Any] | None:
+        """The access data of the backup's share, as :meth:`save_backup` got it."""
+        value = self._read().get(BACKUP)
+        return value if isinstance(value, dict) else None
+
+    def save_backup(self, login: dict[str, Any] | None) -> None:
+        """Replace the access data of the backup's share (``None``: remove them).
+
+        :class:`CredentialsError` if the file is unreadable: writing it anew would lose the
+        channels in it. Blocks, so call it in a thread.
+        """
+        with self._lock:
+            content = self._read()
+            if login == content.get(BACKUP):
+                return
+            if login is None:
+                del content[BACKUP]
+            else:
+                content[BACKUP] = login
+            self._write(content)
+
+    def _read(self) -> dict[str, Any]:
+        """The whole file; empty if there is none yet.
 
         A file others may read is made private first (and that is logged): it may have
         been copied in by hand.
@@ -46,7 +96,7 @@ class CredentialStore:
         try:
             fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
         except FileNotFoundError:
-            return Channels()
+            return {}
         except OSError as exc:
             raise CredentialsError(f"{self.path} lässt sich nicht öffnen: {exc}") from None
         with os.fdopen(fd, "rb") as file:
@@ -65,17 +115,11 @@ class CredentialStore:
             raise CredentialsError(f"{self.path} ist kein gültiges JSON: {exc}") from None
         if not isinstance(content, dict) or content.get("format") != FORMAT:
             raise CredentialsError(f"{self.path}: unbekanntes Format, erwartet format {FORMAT}")
-        try:
-            return Channels.model_validate(content.get("channels") or {})
-        except ValidationError as exc:
-            raise CredentialsError(f"{self.path}: {_problems(exc)}") from None
+        return content
 
-    def save(self, channels: Channels) -> None:
-        """Replace the file with ``channels``; blocks, so call it in a thread."""
-        content = {
-            "format": FORMAT,
-            "channels": channels.model_dump(mode="json", exclude_none=True),
-        }
+    def _write(self, content: dict[str, Any]) -> None:
+        """Replace the file."""
+        content = {"format": FORMAT, CHANNELS: {}} | content
         data = (json.dumps(content, indent=2, ensure_ascii=False) + "\n").encode()
         new = self.path.with_name(f".{self.path.name}.new")
         try:

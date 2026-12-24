@@ -31,7 +31,7 @@
 #   - reifeos-poweroff.path/.service: fährt den Pi herunter, wenn der Dienst es anfordert
 #     (USV-Akku schwach), ohne dass der Dienst Root-Rechte braucht
 #   - reifeos-helper.socket/.service: der Systemhelfer für WLAN, Hotspot, Uhrzeit, Neustart
-#     und Backup auf ein NFS-Laufwerk (Schritt 3.5), dazu nfs-common, falls es fehlt.
+#     und Backup auf eine Freigabe (Schritt 3.5), für NFS dazu nfs-common, falls es fehlt.
 #     Der Dienst selbst bekommt keinen sudo-Eintrag; findet das Skript doch einen, warnt es.
 #   - Das Journal bleibt über einen Neustart erhalten (höchstens 64 MB), und systemd meldet
 #     sich beim Hardware-Wächter des Pi: Hängt der ganze Pi 15 s lang, startet er neu.
@@ -172,7 +172,7 @@ fi
 
 # --- Systempakete ----------------------------------------------------------------------
 
-# mount.nfs for the backup on a NFS share (step 3.5)
+# mount.nfs for the backup on a NFS share (step 3.5); SMB needs no package (helper/smb.py)
 if [[ ! -x /usr/sbin/mount.nfs && ! -x /sbin/mount.nfs ]]; then
     info "Installiere nfs-common (Backup auf ein NFS-Laufwerk)"
     apt-get update -qq

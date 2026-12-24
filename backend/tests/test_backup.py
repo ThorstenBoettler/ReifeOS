@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The data backup onto an NFS share (step 3.5)."""
+"""The data backup onto an NFS or SMB share (step 3.5, SMB since 0.10.0)."""
 
 import json
 import sqlite3
@@ -17,6 +17,7 @@ from reifeos.backup import (
     Backup,
     BackupError,
     BackupSettings,
+    BackupSetup,
     from_piager,
     load_settings,
     make_snapshot,
@@ -25,6 +26,7 @@ from reifeos.backup import (
 from reifeos.core.events import EventLog
 from reifeos.db import Database, history, settings
 from reifeos.helper.client import HelperClient
+from reifeos.notify.credentials import CredentialStore
 
 SHARE = "192.168.1.10:/volume1/backup"
 
@@ -47,6 +49,7 @@ async def backup(db: Database, system: RunningHelper, tmp_path: Path) -> AsyncIt
         {"reifeos.toml": config, "credentials.json": credentials, "missing.json": None},
         system.client,
         EventLog(db),
+        CredentialStore(credentials),
         version="1.2.3",
         host="schrank",
         clock=lambda: 1766408709.0,
@@ -70,6 +73,21 @@ def test_settings() -> None:
     for wrong in ({"share": "nas"}, {"options": "exec"}, {"name": "a/b"}, {"keep": 0}):
         with pytest.raises(ValidationError):
             BackupSettings.model_validate(wrong)
+
+
+def test_smb_settings() -> None:
+    value = BackupSettings(protocol="smb", share="smb://nas/Reife Schrank/", options="soft,seal")
+    assert value.share == "//nas/Reife Schrank"
+    assert value.options == "soft,seal"
+    for wrong in ({"share": SHARE}, {"options": "nolock"}):
+        with pytest.raises(ValidationError):
+            BackupSettings.model_validate({"protocol": "smb"} | wrong)
+
+
+def test_the_password_does_not_show_in_a_log() -> None:
+    setup = BackupSetup(protocol="smb", share="//nas/b", user="reifeos", password="geheim")
+    assert "geheim" not in repr(setup)
+    assert "geheim" not in repr(setup.login(None))
 
 
 def test_settings_from_piager() -> None:
@@ -113,7 +131,7 @@ async def test_snapshot_is_a_checked_single_file(db: Database, tmp_path: Path) -
 
 
 async def test_backup(backup: Backup, system: RunningHelper, db: Database) -> None:
-    await backup.configure(BackupSettings(share=SHARE, keep=2))
+    await backup.configure(BackupSetup(share=SHARE, keep=2))
     await backup.start()
     started = backup.running
     assert started
@@ -161,7 +179,7 @@ async def test_backup(backup: Backup, system: RunningHelper, db: Database) -> No
 async def test_a_failed_backup_is_an_event(
     backup: Backup, system: RunningHelper, db: Database
 ) -> None:
-    await backup.configure(BackupSettings(share=SHARE))
+    await backup.configure(BackupSetup(share=SHARE))
     system.fake.on("mount", returncode=32, stderr="mount.nfs: Connection timed out")
     await backup.start()
     result = await backup.wait()
@@ -173,6 +191,30 @@ async def test_a_failed_backup_is_an_event(
     assert backup.last == result
 
 
+async def test_backup_onto_an_smb_share(backup: Backup, system: RunningHelper) -> None:
+    """The login reaches the helper and is in the archive with the other access data."""
+    await backup.configure(
+        BackupSetup(protocol="smb", share="//nas/backup", user="FIRMA\\reifeos", password="geheim")
+    )
+    await backup.start()
+    result = await backup.wait()
+    assert result is not None
+    assert result.ok, result.message
+    assert system.smb_mounts == [
+        (
+            "//nas/backup",
+            b"ip=192.168.1.10,user=reifeos,domain=FIRMA,iocharset=utf8,soft,pass=geheim",
+        )
+    ]
+    assert not system.fake.ran("mount")
+    assert system.fake.ran("umount")
+    assert result.file is not None
+    with tarfile.open(system.share / result.file) as archive:
+        packed = archive.extractfile("credentials.json")
+        assert packed is not None
+        assert json.load(packed)["backup"] == {"user": "FIRMA\\reifeos", "password": "geheim"}
+
+
 async def test_no_backup_without_a_share(backup: Backup) -> None:
     with pytest.raises(BackupError, match="nicht eingerichtet"):
         await backup.start()
@@ -180,7 +222,7 @@ async def test_no_backup_without_a_share(backup: Backup) -> None:
 
 async def test_without_the_helper(backup: Backup, socket_dir: Path) -> None:
     backup.helper = HelperClient(str(socket_dir / "missing.sock"))
-    await backup.configure(BackupSettings(share=SHARE))
+    await backup.configure(BackupSetup(share=SHARE))
     await backup.start()
     result = await backup.wait()
     assert result is not None
@@ -189,7 +231,7 @@ async def test_without_the_helper(backup: Backup, socket_dir: Path) -> None:
 
 async def test_too_little_space(backup: Backup, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("reifeos.backup.shutil.disk_usage", lambda path: SimpleNamespace(free=1000))
-    await backup.configure(BackupSettings(share=SHARE))
+    await backup.configure(BackupSetup(share=SHARE))
     await backup.start()
     result = await backup.wait()
     assert result is not None

@@ -41,6 +41,24 @@ def test_saved_only_for_the_service_and_read_back(tmp_path: Path) -> None:
     assert store.load().configured() == [Channel.PUSHOVER, Channel.TELEGRAM]
 
 
+def test_the_login_of_the_backup_and_the_channels_keep_each_other(tmp_path: Path) -> None:
+    path = tmp_path / "credentials.json"
+    store = CredentialStore(path)
+    assert store.load_backup() is None
+    store.save_backup(None)
+    assert not path.exists()  # nothing to store
+    login = {"user": "reifeos", "password": "geheim"}
+    store.save_backup(login)
+    assert mode(path) == 0o600
+    assert store.load() == Channels()
+    channels = Channels().with_channel(Channel.PUSHOVER, PUSHOVER)
+    store.save(channels)
+    assert store.load_backup() == login
+    store.save_backup(None)
+    assert store.load_backup() is None
+    assert store.load() == channels
+
+
 def test_a_file_others_can_read_is_made_private(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

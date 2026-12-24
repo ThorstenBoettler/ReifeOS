@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fakesystem import FakeSystem
+from reifeos.helper.backup import BackupStore
 from reifeos.helper.client import HelperClient
 from reifeos.helper.hardware import HardwareConfig
 from reifeos.helper.journal import Journal
 from reifeos.helper.network import Network
-from reifeos.helper.nfs import BackupStore
 from reifeos.helper.server import Helper, actions
 from reifeos.helper.timedate import Clock
 from reifeos.helper.update import Updater
@@ -102,7 +102,9 @@ class RunningHelper:
     client: HelperClient
     fake: FakeSystem
     share: Path
-    """Stands in for the mounted NFS share."""
+    """Stands in for the mounted share."""
+    smb_mounts: list[tuple[str, bytes]]
+    """Source and options of each SMB share mounted."""
     connections: Path
     config: Path
     """Stands in for /etc/reifeos/reifeos.toml."""
@@ -112,6 +114,7 @@ class RunningHelper:
 def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
     fake = networkmanager(FakeSystem())
     share = tmp_path / "share"
+    smb_mounts: list[tuple[str, bytes]] = []
     connections = tmp_path / "system-connections"
     zones = tmp_path / "zoneinfo"
     for path in (share, connections, zones / "Europe"):
@@ -134,7 +137,12 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
             sleep=lambda seconds: None,
         ),
         Clock(fake, zoneinfo_dir=zones, clock=lambda: NOW, sleep=lambda seconds: None),
-        BackupStore(fake, mount_dir=share),
+        BackupStore(
+            fake,
+            mount_dir=share,
+            smb_mount=lambda source, target, flags, data: smb_mounts.append((source, data)),
+            smb_resolve=lambda host: ["192.168.1.10"],
+        ),
         HardwareConfig(
             fake,
             config_file=config,
@@ -154,7 +162,13 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
     thread.start()
     try:
         yield RunningHelper(
-            helper, HelperClient(str(path), timeout_s=10.0), fake, share, connections, config
+            helper,
+            HelperClient(str(path), timeout_s=10.0),
+            fake,
+            share,
+            smb_mounts,
+            connections,
+            config,
         )
     finally:
         helper.stop()

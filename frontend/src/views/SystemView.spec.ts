@@ -17,6 +17,14 @@ const NO_HELPER: Answer = [
   503,
   { detail: 'Der Systemhelfer ist in diesem Dienst nicht eingerichtet.' },
 ]
+const SMB = {
+  protocol: 'smb',
+  share: '//nas.local/backup',
+  options: 'soft',
+  name: null,
+  keep: 7,
+  user: 'reifeos',
+}
 const NETWORK = {
   wifi: {
     device: 'wlan0',
@@ -66,12 +74,30 @@ function serve(helper: boolean) {
       ? [
           200,
           {
-            settings: { target: '', keep: 7, nfs_options: '' },
+            settings: {
+              protocol: 'nfs',
+              share: 'nas.local:/volume1/backup',
+              options: 'soft,timeo=50',
+              name: null,
+              keep: 7,
+              user: null,
+              password: '',
+            },
+            file_name: 'ReifeOS-schrank',
             running: false,
             last: null,
           },
         ]
       : NO_HELPER,
+    'PUT /api/system/backup': [
+      200,
+      {
+        settings: { ...SMB, password: '***' },
+        file_name: 'ReifeOS-schrank',
+        running: false,
+        last: null,
+      },
+    ],
     'GET /api/system/update': [
       200,
       {
@@ -165,5 +191,41 @@ describe('the page "System"', () => {
       hidden: false,
     })
     expect(plain(app.text())).toContain('Werkstatt')
+  })
+
+  it('sets up an SMB share and never needs its password again', async () => {
+    serve(true)
+    await open()
+    expect(app.find('#backup-user').exists()).toBe(false)
+    await app.get('[data-test=choice-smb]').trigger('click')
+    // what belongs to the NFS share does not fit
+    expect((app.get('#backup-share').element as HTMLInputElement).value).toBe('')
+    expect((app.get('#backup-options').element as HTMLInputElement).value).toBe('soft')
+    await type('backup-share', '//nas.local/backup')
+    await type('backup-user', 'reifeos')
+    await type('backup-password', 'geheim')
+    await app.get('[data-test=backup-save]').trigger('submit')
+    await flushPromises()
+    const puts = () => calls.filter((c) => c.method === 'PUT' && c.path === '/api/system/backup')
+    expect(puts().at(-1)?.body).toEqual({ ...SMB, password: 'geheim' })
+
+    expect((app.get('#backup-password').element as HTMLInputElement).value).toBe('')
+    expect(app.get('#backup-password-hint').text()).toContain('Gespeichert')
+    await type('backup-name', 'Keller')
+    await app.get('[data-test=backup-save]').trigger('submit')
+    await flushPromises()
+    expect(puts().at(-1)?.body).toEqual({ ...SMB, name: 'Keller', password: '***' })
+  })
+
+  it('goes back to the stored NFS share', async () => {
+    serve(true)
+    await open()
+    await app.get('[data-test=choice-smb]').trigger('click')
+    await app.get('[data-test=choice-nfs]').trigger('click')
+    expect((app.get('#backup-share').element as HTMLInputElement).value).toBe(
+      'nas.local:/volume1/backup',
+    )
+    expect((app.get('#backup-options').element as HTMLInputElement).value).toBe('soft,timeo=50')
+    expect(app.get('[data-test=backup-save]').attributes('disabled')).toBeDefined()
   })
 })

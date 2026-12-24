@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Data backup onto an NFS share, while the control keeps running (step 3.5).
+"""Data backup onto an NFS or SMB share, while the control keeps running (step 3.5).
 
 Pi-Ager copies the whole SD card with ``dd`` and stops its control for it, for hours over
 WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file
@@ -8,18 +8,21 @@ WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file
 * ``reifeos.sqlite3``: a consistent copy of the database, made with SQLite's backup
   while the service keeps writing, and checked (``PRAGMA quick_check``);
 * ``reifeos.toml``: the configuration file, if there is one;
-* ``credentials.json``: the access data of messages and MQTT, if any, so that nothing has
-  to be typed in again after a restore (the share should therefore not be readable for
-  everyone);
+* ``credentials.json``: the access data of messages, MQTT and the SMB share, if any, so
+  that nothing has to be typed in again after a restore (the share should therefore not be
+  readable for everyone);
 * ``manifest.json``: ReifeOS version, database version, host and time.
 
 To restore, install ReifeOS freshly and put these files back in place.
 
 The service packs the file beside its database and hands it to the system helper
-(:mod:`reifeos.helper.nfs`), which mounts the share and copies it there; then the local
-copies are deleted again. Where to (``share``, ``options``), under which name and how many to
-keep is stored as setting ``backup``; the result is an event (``backup_finished`` or
-``backup_failed``), which the messages can report.
+(:mod:`reifeos.helper.backup`), which mounts the share and copies it there; then the local
+copies are deleted again. Where to (``protocol``, ``share``, ``options``), under which name and
+how many to keep is stored as setting ``backup``; the result is an event (``backup_finished``
+or ``backup_failed``), which the messages can report.
+
+An SMB share needs a user and a password (:class:`ShareLogin`). They are not in the database
+but with the other access data (:mod:`reifeos.notify.credentials`).
 """
 
 import asyncio
@@ -36,15 +39,25 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from reifeos.core.events import EventLog
 from reifeos.db import Database, settings
 from reifeos.helper import checks
 from reifeos.helper.client import HelperClient
 from reifeos.helper.protocol import HelperError, InvalidRequestError
+from reifeos.notify.channels import MASK
+from reifeos.notify.credentials import CredentialsError, CredentialStore
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +77,12 @@ class BackupSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    protocol: Literal["nfs", "smb"] = "nfs"
+    """How the NAS offers the share; SMB asks for a user and a password."""
     share: str | None = None
-    """``host:/path`` of the NFS share; ``None``: not set up."""
+    """``host:/path`` (NFS) or ``//host/share`` (SMB); ``None``: not set up."""
     options: str = "soft"
-    """NFS mount options, comma separated (``nosuid,nodev,noexec`` always apply)."""
+    """Mount options, comma separated (``nosuid,nodev,noexec`` always apply)."""
     name: str | None = None
     """Start of the file name; ``None``: ``ReifeOS-<host name>``."""
     keep: int = Field(default=3, ge=1, le=checks.KEEP_MAX)
@@ -75,13 +90,15 @@ class BackupSettings(BaseModel):
 
     @field_validator("share")
     @classmethod
-    def _share(cls, value: str | None) -> str | None:
-        return None if value is None else _checked(checks.share, value)
+    def _share(cls, value: str | None, info: ValidationInfo) -> str | None:
+        smb = info.data.get("protocol") == "smb"
+        return None if value is None else _checked(checks.smb_share if smb else checks.share, value)
 
     @field_validator("options")
     @classmethod
-    def _options(cls, value: str) -> str:
-        return ",".join(_checked(checks.mount_options, value))
+    def _options(cls, value: str, info: ValidationInfo) -> str:
+        smb = info.data.get("protocol") == "smb"
+        return ",".join(_checked(checks.smb_options if smb else checks.mount_options, value))
 
     @field_validator("name")
     @classmethod
@@ -93,6 +110,71 @@ class BackupSettings(BaseModel):
             return self.name
         # host names have letters, digits and minus only
         return checks.backup_name(f"ReifeOS-{host}"[:64])
+
+
+class ShareLogin(BaseModel):
+    """Who the Pi is on an SMB share."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    user: str
+    """Name on the NAS, with a domain in front if it needs one: ``DOMAIN\\name``."""
+    password: str = Field(default="", repr=False)
+
+    @field_validator("user")
+    @classmethod
+    def _user(cls, value: str) -> str:
+        return _checked(checks.smb_user, value)
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, value: str) -> str:
+        return _checked(checks.smb_password, value)
+
+
+class BackupView(BackupSettings):
+    """The settings and the login together, as the API shows them."""
+
+    user: str | None = None
+    """SMB: the user on the NAS, if needed as ``DOMAIN\\name``."""
+    password: str = Field(default="", repr=False)
+    """SMB: ``***`` once stored; ``***`` sent back keeps it."""
+
+    @classmethod
+    def of(cls, value: BackupSettings, login: ShareLogin | None) -> Self:
+        shown = value.model_dump()
+        if login is not None and value.protocol == "smb":
+            shown |= {"user": login.user, "password": MASK if login.password else ""}
+        return cls(**shown)
+
+
+class BackupSetup(BackupView):
+    """The same as the API takes it: an SMB share needs a user."""
+
+    @model_validator(mode="after")
+    def _login(self) -> Self:
+        if self.protocol == "nfs":
+            if self.user or self.password:
+                raise ValueError("Benutzer und Passwort gibt es nur bei SMB, NFS kennt keine.")
+        elif self.share is not None and not self.user:
+            raise ValueError("Für eine SMB-Freigabe fehlt der Benutzer.")
+        if self.user:
+            _checked(checks.smb_user, self.user)
+            _checked(checks.smb_password, self.password)
+        return self
+
+    def settings(self) -> BackupSettings:
+        return BackupSettings(**self.model_dump(exclude={"user", "password"}))
+
+    def login(self, stored: ShareLogin | None) -> ShareLogin | None:
+        """The login to store; a password sent as ``***`` comes from ``stored``."""
+        if not self.user:
+            return None
+        if self.password != MASK:
+            return ShareLogin(user=self.user, password=self.password)
+        if stored is None:
+            raise ValueError("Es ist noch kein Passwort gespeichert.")
+        return ShareLogin(user=self.user, password=stored.password)
 
 
 def _checked[T](check: Callable[[object], T], value: object) -> T:
@@ -218,6 +300,7 @@ class Backup:
         files: dict[str, Path | None],
         helper: HelperClient,
         events: EventLog,
+        credentials: CredentialStore,
         *,
         version: str,
         host: str | None = None,
@@ -230,6 +313,8 @@ class Backup:
         """Name in the archive -> file; missing files are left out."""
         self.helper = helper
         self.events = events
+        self.credentials = credentials
+        """Holds the login of an SMB share."""
         self.version = version
         self.host = host or socket.gethostname()
         self.work_dir = work_dir or database_path.parent
@@ -244,9 +329,32 @@ class Backup:
     async def settings(self) -> BackupSettings:
         return await self.db.read(load_settings)
 
-    async def configure(self, value: BackupSettings) -> BackupSettings:
-        await self.db.write(lambda conn: save_settings(conn, value))
-        return value
+    async def login(self) -> ShareLogin | None:
+        """The stored login of the SMB share; ``None`` if there is none that can be used."""
+        try:
+            value = await asyncio.to_thread(self.credentials.load_backup)
+            return None if value is None else ShareLogin.model_validate(value)
+        except ValidationError:
+            logger.warning("The stored login of the backup's share is invalid, using none")
+        except CredentialsError as exc:
+            logger.warning("Cannot read the login of the backup's share: %s", exc)
+        return None
+
+    async def view(self) -> BackupView:
+        config = await self.settings()
+        login = await self.login() if config.protocol == "smb" else None
+        return BackupView.of(config, login)
+
+    async def configure(self, value: BackupSetup) -> None:
+        """Store the settings and the login. :class:`ValueError` if the password is to be
+        kept but there is none, :class:`CredentialsError` if it cannot be stored."""
+        stored = await self.login()
+        login = value.login(stored)
+        if login != stored:
+            content = None if login is None else login.model_dump()
+            await asyncio.to_thread(self.credentials.save_backup, content)
+        config = value.settings()
+        await self.db.write(lambda conn: save_settings(conn, config))
 
     async def start(self) -> None:
         """Start a backup in the background; :class:`BackupError` if it cannot start."""
@@ -254,17 +362,20 @@ class Backup:
             raise BackupError("Es läuft schon ein Backup.")
         config = await self.settings()
         if config.share is None:
-            raise BackupError("Das Backup ist noch nicht eingerichtet (NFS-Freigabe fehlt).")
-        self._task = asyncio.create_task(self.run(config), name="backup")
+            raise BackupError("Das Backup ist noch nicht eingerichtet (Freigabe fehlt).")
+        login = await self.login() if config.protocol == "smb" else None
+        if config.protocol == "smb" and login is None:
+            raise BackupError("Für die SMB-Freigabe fehlen Benutzer und Passwort.")
+        self._task = asyncio.create_task(self.run(config, login), name="backup")
 
     async def wait(self) -> BackupResult | None:
         """The running backup's result (for tests and the end of the service)."""
         return await self._task if self._task is not None else self.last
 
-    async def run(self, config: BackupSettings) -> BackupResult:
+    async def run(self, config: BackupSettings, login: ShareLogin | None = None) -> BackupResult:
         started = time.monotonic()
         try:
-            stored = await self._run(config)
+            stored = await self._run(config, login)
         except (BackupError, HelperError) as exc:
             result = BackupResult(int(self.clock()), False, str(exc))
             await self.events.emit(FAILED_KIND, "warning", f"Backup gescheitert: {exc}")
@@ -329,24 +440,29 @@ class Backup:
         snapshot.unlink(missing_ok=True)
         return packed.stat().st_size
 
-    async def _run(self, config: BackupSettings) -> dict[str, Any]:
+    async def _run(self, config: BackupSettings, login: ShareLogin | None) -> dict[str, Any]:
         snapshot = self.work_dir / SNAPSHOT_NAME
         packed = self.work_dir / ARCHIVE_NAME
         try:
             size = await asyncio.to_thread(self._pack, snapshot, packed)
-            return await self._store(config, packed, size)
+            return await self._store(config, login, packed, size)
         finally:
             for path in (snapshot, packed):
                 await asyncio.to_thread(path.unlink, missing_ok=True)
 
-    async def _store(self, config: BackupSettings, packed: Path, size: int) -> dict[str, Any]:
-        args = {
+    async def _store(
+        self, config: BackupSettings, login: ShareLogin | None, packed: Path, size: int
+    ) -> dict[str, Any]:
+        args: dict[str, Any] = {
+            "protocol": config.protocol,
             "share": config.share,
             "options": config.options,
             "name": config.file_name(self.host),
             "keep": config.keep,
             "size": size,
         }
+        if login is not None:
+            args |= {"user": login.user, "password": login.password}
         logger.info("Backup: storing %d bytes on %s", size, config.share)
         fd = os.open(packed, os.O_RDONLY)  # the client closes it once sent
         result = await self.helper.call("backup.store", args, fds=[fd], timeout_s=STORE_TIMEOUT_S)

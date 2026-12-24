@@ -3,7 +3,7 @@
 
 The service runs as the user ``reifeos`` without any way to more rights
 (``NoNewPrivileges=yes``, no sudo entry). Changing the WLAN, the hotspot, the clock,
-restarting the Pi and mounting the NFS share for the backup need root, so a second,
+restarting the Pi and mounting the share for the backup need root, so a second,
 small service does them: ``reifeos-helper``, started by systemd when the service
 connects to its socket and ended again after a minute without a request.
 

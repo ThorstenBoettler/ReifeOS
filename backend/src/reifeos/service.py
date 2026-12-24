@@ -155,7 +155,8 @@ async def run(
                 alarms=alarms,
             )
             core.add_task(TaskSpec("control_state", cabinet.watch))
-            notifier = await _notifier(settings, setup.notifications, events, cabinet)
+            credentials = CredentialStore(settings.credentials_path)
+            notifier = await _notifier(credentials, setup.notifications, events, cabinet)
             cabinet.notifier = notifier
             core.add_task(TaskSpec("notify", notifier.run))
             display = hardware.display
@@ -181,6 +182,7 @@ async def run(
                     {"reifeos.toml": config_file, "credentials.json": settings.credentials_path},
                     helper,
                     events,
+                    credentials,
                     version=__version__,
                 )
                 firmware = (
@@ -257,14 +259,13 @@ async def _set_up(db: Database) -> bool:
 
 
 async def _notifier(
-    settings: Settings,
+    store: CredentialStore,
     routing: NotificationSettings | None,
     events: EventLog,
     cabinet: Cabinet,
 ) -> Notifier:
     """Messages and MQTT with the access data from their file; without any if it cannot
     be read (that is an event: the service runs on, nothing gets reported)."""
-    store = CredentialStore(settings.credentials_path)
     try:
         channels = await asyncio.to_thread(store.load)
     except CredentialsError as exc:

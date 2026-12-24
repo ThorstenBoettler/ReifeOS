@@ -243,6 +243,31 @@ test('system: find a WLAN and connect, with the helper as a stand-in', async ({ 
   expect(problems).toEqual([])
 })
 
+test('system: the backup goes onto an SMB share with a user and a password', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/system')
+  const panel = page.getByRole('region', { name: 'Backup' })
+  await expect(panel.getByLabel('Benutzer')).toHaveCount(0)
+  await panel.getByRole('radio', { name: /SMB/ }).click()
+  await panel.getByLabel('Freigabe', { exact: true }).fill('\\\\nas.local\\backup')
+  await panel.getByLabel('Passwort').fill('geheim, mit Komma')
+  await panel.getByRole('button', { name: 'Speichern' }).click()
+  await expect(panel).toContainText('Für eine SMB-Freigabe fehlt der Benutzer.')
+  await panel.getByLabel('Benutzer').fill('reifeos')
+  await panel.getByRole('button', { name: 'Speichern' }).click()
+  await expect(panel).toContainText('Backup-Einstellungen gespeichert.')
+
+  await page.reload()
+  await expect(panel.getByLabel('Freigabe', { exact: true })).toHaveValue('//nas.local/backup')
+  await expect(panel.getByLabel('Benutzer')).toHaveValue('reifeos')
+  await expect(panel.getByLabel('Passwort')).toHaveValue('')
+  await expect(panel).toContainText('Gespeichert. Leer lassen, um es zu behalten.')
+  // the simulator has no system helper: the backup starts and says so
+  await panel.getByRole('button', { name: 'Backup jetzt' }).click()
+  await expect(panel).toContainText('Der Systemhelfer läuft nicht')
+  expect(problems).toEqual([])
+})
+
 test('system: install a new version, with GitHub and the update as stand-ins', async ({ page }) => {
   const problems = complaints(page)
   const json = (body: unknown, status = 200) => ({
