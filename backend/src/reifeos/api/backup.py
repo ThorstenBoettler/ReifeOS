@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from reifeos.api.auth import Context
 from reifeos.api.common import RESPONSES, problem
 from reifeos.backup import Backup, BackupError, BackupSetup, BackupView
+from reifeos.helper.protocol import HelperError
 from reifeos.notify.credentials import CredentialsError
 
 router = APIRouter(prefix="/api/system/backup", tags=["System"], responses=RESPONSES)
@@ -44,6 +45,12 @@ class BackupOut(BaseModel):
     """The last backup since the service started."""
 
 
+class CheckOut(BaseModel):
+    ok: bool
+    message: str
+    """Why a backup would not arrive; empty if it would."""
+
+
 async def _out(backup: Backup) -> BackupOut:
     config = await backup.view()
     last = backup.last
@@ -73,7 +80,8 @@ async def get_backup_state(backup: BackupDep) -> BackupOut:
         "DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, "
         "zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard "
         "`soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` "
-        "ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben."
+        "ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Ob die Freigabe "
+        "erreichbar ist, prüft danach `POST /api/system/backup/check`."
     ),
 )
 async def put_backup(body: BackupSetup, backup: BackupDep) -> BackupOut:
@@ -87,13 +95,32 @@ async def put_backup(body: BackupSetup, backup: BackupDep) -> BackupOut:
 
 
 @router.post(
+    "/check",
+    summary="Freigabe ausprobieren",
+    description=(
+        "Hängt die gespeicherte Freigabe ein, schreibt eine kleine Testdatei, löscht sie und "
+        "hängt die Freigabe wieder aus. Antwortet nach wenigen Sekunden, bei einem NAS, das "
+        "nicht antwortet, auch erst nach einer Minute. `ok` sagt, ob ein Backup ankäme, sonst "
+        "steht in `message`, warum nicht."
+    ),
+)
+async def check_backup(backup: BackupDep) -> CheckOut:
+    try:
+        await backup.check()
+    except (BackupError, HelperError) as exc:
+        return CheckOut(ok=False, message=str(exc))
+    return CheckOut(ok=True, message="")
+
+
+@router.post(
     "",
     status_code=status.HTTP_202_ACCEPTED,
     summary="Backup jetzt machen",
     description=(
-        "Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die "
-        "Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter "
-        "`last` und kommt als Ereignis (`backup_finished` oder `backup_failed`)."
+        "Probiert zuerst die Freigabe aus und sichert dann Datenbank, Konfiguration und "
+        "Zugangsdaten als eine Datei darauf, die Regelung läuft weiter. Antwortet sofort; das "
+        "Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder "
+        "`backup_failed`)."
     ),
     responses={409: {"description": "Läuft schon oder ist nicht eingerichtet."}},
 )

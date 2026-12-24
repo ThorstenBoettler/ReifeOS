@@ -21,6 +21,9 @@ copies are deleted again. Where to (``protocol``, ``share``, ``options``), under
 how many to keep is stored as setting ``backup``; the result is an event (``backup_finished``
 or ``backup_failed``), which the messages can report.
 
+Before it packs anything, the service lets the helper try the share out: a wrong password or
+a NAS that is off shows at once, not after minutes of copying (0.10.1).
+
 An SMB share needs a user and a password (:class:`ShareLogin`). They are not in the database
 but with the other access data (:mod:`reifeos.notify.credentials`).
 """
@@ -67,6 +70,8 @@ SNAPSHOT_NAME: Final = ".backup.sqlite3"
 ARCHIVE_NAME: Final = ".backup.tar.gz"
 STORE_TIMEOUT_S: Final = 3600.0
 """A slow WLAN and a big database: give it an hour."""
+CHECK_TIMEOUT_S: Final = 150.0
+"""Mounting may take a minute, unmounting too if the NAS goes away in between."""
 SPACE_MARGIN: Final = 16 * 1024 * 1024
 FINISHED_KIND: Final = "backup_finished"
 FAILED_KIND: Final = "backup_failed"
@@ -360,13 +365,25 @@ class Backup:
         """Start a backup in the background; :class:`BackupError` if it cannot start."""
         if self.running:
             raise BackupError("Es läuft schon ein Backup.")
+        config, login = await self._ready()
+        self._task = asyncio.create_task(self.run(config, login), name="backup")
+
+    async def _ready(self) -> tuple[BackupSettings, ShareLogin | None]:
+        """The settings and the login; :class:`BackupError` if something is missing."""
         config = await self.settings()
         if config.share is None:
             raise BackupError("Das Backup ist noch nicht eingerichtet (Freigabe fehlt).")
         login = await self.login() if config.protocol == "smb" else None
         if config.protocol == "smb" and login is None:
             raise BackupError("Für die SMB-Freigabe fehlen Benutzer und Passwort.")
-        self._task = asyncio.create_task(self.run(config, login), name="backup")
+        return config, login
+
+    async def check(self) -> None:
+        """Try the share out: mount it, write a small file, delete it. :class:`BackupError`
+        or :class:`HelperError` say why a backup would not arrive."""
+        if self.running:
+            raise BackupError("Es läuft gerade ein Backup, geprüft wird erst danach wieder.")
+        await self._check(*await self._ready())
 
     async def wait(self) -> BackupResult | None:
         """The running backup's result (for tests and the end of the service)."""
@@ -443,6 +460,7 @@ class Backup:
     async def _run(self, config: BackupSettings, login: ShareLogin | None) -> dict[str, Any]:
         snapshot = self.work_dir / SNAPSHOT_NAME
         packed = self.work_dir / ARCHIVE_NAME
+        await self._check(config, login)  # nothing is copied for a NAS that takes nothing
         try:
             size = await asyncio.to_thread(self._pack, snapshot, packed)
             return await self._store(config, login, packed, size)
@@ -450,19 +468,26 @@ class Backup:
             for path in (snapshot, packed):
                 await asyncio.to_thread(path.unlink, missing_ok=True)
 
-    async def _store(
-        self, config: BackupSettings, login: ShareLogin | None, packed: Path, size: int
-    ) -> dict[str, Any]:
+    def _share_args(self, config: BackupSettings, login: ShareLogin | None) -> dict[str, Any]:
         args: dict[str, Any] = {
             "protocol": config.protocol,
             "share": config.share,
             "options": config.options,
             "name": config.file_name(self.host),
-            "keep": config.keep,
-            "size": size,
         }
         if login is not None:
             args |= {"user": login.user, "password": login.password}
+        return args
+
+    async def _check(self, config: BackupSettings, login: ShareLogin | None) -> None:
+        logger.info("Backup: checking %s", config.share)
+        args = self._share_args(config, login)
+        await self.helper.call("backup.check", args, timeout_s=CHECK_TIMEOUT_S)
+
+    async def _store(
+        self, config: BackupSettings, login: ShareLogin | None, packed: Path, size: int
+    ) -> dict[str, Any]:
+        args = self._share_args(config, login) | {"keep": config.keep, "size": size}
         logger.info("Backup: storing %d bytes on %s", size, config.share)
         fd = os.open(packed, os.O_RDONLY)  # the client closes it once sent
         result = await self.helper.call("backup.store", args, fds=[fd], timeout_s=STORE_TIMEOUT_S)

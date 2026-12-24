@@ -10,6 +10,9 @@ else sees it), writes the file under a temporary name, renames it once all bytes
 there, deletes the oldest backups of the same name beyond the number to keep and unmounts
 the share again. An SMB share takes a user and a password, see :mod:`reifeos.helper.smb`.
 
+:meth:`BackupStore.check` does the same with a tiny file and removes it again. It shows
+within seconds whether a backup would arrive (0.10.1).
+
 As in Pi-Ager: an NFS share is ``host:/path`` with NFS version 3 unless the options say
 otherwise, the file is called ``<name>_<YYYY-MM-DD-HHMMSS>``, the oldest beyond
 ``keep`` are deleted. Differences: a data backup instead of a copy of the whole SD card
@@ -24,12 +27,12 @@ import logging
 import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, Final
 
 from reifeos.helper import checks, smb
-from reifeos.helper.base import MissingProgramError, Outcome, Runner, run_program
+from reifeos.helper.base import MissingProgramError, Outcome, Runner, SlowProgramError, run_program
 from reifeos.helper.protocol import HelperError, InvalidRequestError
 
 logger = logging.getLogger(__name__)
@@ -38,7 +41,10 @@ MOUNT_DIR: Final = Path("/run/reifeos-helper/share")
 SUFFIX: Final = ".tar.gz"
 CHUNK: Final = 1024 * 1024
 MOUNT_TIMEOUT_S: Final = 60.0
+CHECK_MOUNT_TIMEOUT_S: Final = 45.0
+"""Somebody waits for the answer, and a proxy in front of the service often gives up after 60 s."""
 FILE_MODE: Final = 0o640
+TEST_TEXT: Final = b"ReifeOS tests the share for its backup. This file can be deleted.\n"
 ALWAYS: Final = ("nosuid", "nodev", "noexec")
 NFS_DENIED: Final = (
     "Auf der Freigabe darf der Pi nicht schreiben. Das NAS sieht ihn meist als "
@@ -47,6 +53,11 @@ NFS_DENIED: Final = (
 SMB_DENIED: Final = (
     "Auf der Freigabe darf der Benutzer nicht schreiben. Er braucht auf dem NAS "
     "Schreibrechte für diese Freigabe."
+)
+NO_ANSWER: Final = "Das NAS antwortet nicht."
+KEPT_FILE: Final = (
+    "Auf der Freigabe lässt sich schreiben, aber nichts umbenennen oder löschen. Das braucht "
+    "ReifeOS für seine eigenen Backups."
 )
 
 
@@ -71,7 +82,10 @@ def _mount_reason(text: str) -> str:
     if "no such file or directory" in lowered:
         return "Die Freigabe gibt es auf dem NAS so nicht."
     if "timed out" in lowered or "no route" in lowered or "unreachable" in lowered:
-        return "Das NAS antwortet nicht."
+        return NO_ANSWER
+    if "temporarily unavailable" in lowered or "failed to resolve" in lowered:
+        # what mount.nfs says when the name of the NAS is not known
+        return "Das NAS ist unter diesem Namen im Netz nicht zu finden. Geht es mit der IP-Adresse?"
     if "helper program" in lowered or "wrong fs type" in lowered:
         return "Auf dem Pi fehlt NFS (Paket nfs-common)."
     return "Die NFS-Freigabe ließ sich nicht einhängen: " + text
@@ -80,6 +94,8 @@ def _mount_reason(text: str) -> str:
 def _write_error(exc: OSError) -> HelperError:
     if exc.errno in (errno.ENOSPC, errno.EDQUOT):
         return HelperError("Auf der Freigabe ist kein Platz mehr.")
+    if exc.errno == errno.EROFS:
+        return HelperError("Die Freigabe ist auf dem NAS nur zum Lesen freigegeben.")
     return HelperError(f"Schreiben auf die Freigabe ging nicht: {exc.strerror}")
 
 
@@ -101,19 +117,27 @@ class BackupStore:
         self.mount_dir = mount_dir
         self.now = now
 
-    def _prepare(self) -> None:
+    @contextlib.contextmanager
+    def _mounted(self, mount: Callable[[], None]) -> Iterator[None]:
         self.mount_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         if os.path.ismount(self.mount_dir):
             self._unmount()
+        mount()
+        try:
+            yield
+        finally:
+            self._unmount()
 
-    def _mount_nfs(self, share: str, options: str) -> None:
+    def _mount_nfs(self, share: str, options: str, timeout: float) -> None:
         # -n: the mount lives only in the helper's own mount namespace (systemd
         # PrivateMounts=yes), so it does not belong in /run/mount/utab
         args = ["mount", "-n", "-t", "nfs", "-o", options, share, str(self.mount_dir)]
         try:
-            done = self.run(args, MOUNT_TIMEOUT_S)
+            done = self.run(args, timeout)
         except MissingProgramError:
             raise HelperError("mount fehlt auf diesem System.") from None
+        except SlowProgramError:  # NFS 4 waits in the kernel for a NAS that is off
+            raise HelperError(NO_ANSWER) from None
         if not done.ok:
             raise HelperError(_mount_reason(done.reason()))
 
@@ -160,12 +184,22 @@ class BackupStore:
                 removed.append(old)
         return removed
 
-    def _mounter(self, args: dict[str, Any]) -> tuple[str, Callable[[], None], str]:
-        """The checked share, how to mount it and what to say if it is not writable."""
+    def _mounter(
+        self, args: dict[str, Any], *, once: bool = False
+    ) -> tuple[str, Callable[[], None], str]:
+        """The checked share, how to mount it and what to say if it is not writable.
+
+        With ``once`` an NFS server gets one try; otherwise ``mount.nfs`` keeps trying for two
+        minutes.
+        """
         if checks.protocol(args.get("protocol", "nfs")) == "nfs":
             share = checks.share(args.get("share"))
             options = mount_options(checks.mount_options(args.get("options", "")))
-            return share, lambda: self._mount_nfs(share, options), NFS_DENIED
+            timeout = MOUNT_TIMEOUT_S
+            if once:
+                options += ",retry=0"
+                timeout = CHECK_MOUNT_TIMEOUT_S
+            return share, lambda: self._mount_nfs(share, options, timeout), NFS_DENIED
         share = checks.smb_share(args.get("share"))
         wanted = checks.smb_options(args.get("options", ""))
         user = checks.smb_user(args.get("user"))
@@ -184,6 +218,40 @@ class BackupStore:
 
         return share, mount, SMB_DENIED
 
+    def _try_out(self, target: Path, denied: str) -> None:
+        """Write a small file and remove it again."""
+        try:
+            # one left over from a check that was cut off is used again
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+            fd = os.open(target, flags, FILE_MODE)
+        except PermissionError:
+            raise HelperError(denied) from None
+        except OSError as exc:
+            raise _write_error(exc) from None
+        try:
+            os.write(fd, TEST_TEXT)
+            os.fsync(fd)
+        except OSError as exc:
+            with contextlib.suppress(OSError):
+                target.unlink()
+            raise _write_error(exc) from None
+        finally:
+            os.close(fd)
+        try:
+            target.unlink()
+        except OSError as exc:
+            logger.warning("Could not delete the test file %s: %s", target.name, exc)
+            raise HelperError(KEPT_FILE) from None
+
+    def check(self, args: dict[str, Any], fds: list[int]) -> Outcome:
+        """Whether a backup with these settings would arrive; the reason if not."""
+        share, mount, denied = self._mounter(args, once=True)
+        name = checks.backup_name(args.get("name"))
+        logger.info("Checking %s", share)
+        with self._mounted(mount):
+            self._try_out(self.mount_dir / f".{name}.test", denied)
+        return Outcome({"share": share})
+
     def store(self, args: dict[str, Any], fds: list[int]) -> Outcome:
         share, mount, denied = self._mounter(args)
         name = checks.backup_name(args.get("name"))
@@ -193,9 +261,7 @@ class BackupStore:
             raise InvalidRequestError("Das Backup fehlt (eine geöffnete Datei).")
         final = name + time.strftime("_%Y-%m-%d-%H%M%S", self.now()) + SUFFIX
         logger.info("Storing backup %s on %s", final, share)
-        self._prepare()
-        mount()
-        try:
+        with self._mounted(mount):
             part = self.mount_dir / f".{final}.part"
             try:
                 written = self._copy(fds[0], part, denied)
@@ -209,7 +275,5 @@ class BackupStore:
                     part.unlink()
                 raise
             removed = self._remove_old(name, keep)
-        finally:
-            self._unmount()
         logger.info("Backup %s stored, %d bytes, %d old ones deleted", final, size, len(removed))
         return Outcome({"file": final, "bytes": size, "removed": removed})

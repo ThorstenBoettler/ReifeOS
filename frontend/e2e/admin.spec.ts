@@ -256,13 +256,16 @@ test('system: the backup goes onto an SMB share with a user and a password', asy
   await panel.getByLabel('Benutzer').fill('reifeos')
   await panel.getByRole('button', { name: 'Speichern' }).click()
   await expect(panel).toContainText('Backup-Einstellungen gespeichert.')
+  // the simulator has no system helper: neither the check nor the backup can work
+  await expect(panel).toContainText(
+    'Die Verbindung klappt noch nicht: Der Systemhelfer läuft nicht',
+  )
 
   await page.reload()
   await expect(panel.getByLabel('Freigabe', { exact: true })).toHaveValue('//nas.local/backup')
   await expect(panel.getByLabel('Benutzer')).toHaveValue('reifeos')
   await expect(panel.getByLabel('Passwort')).toHaveValue('')
   await expect(panel).toContainText('Gespeichert. Leer lassen, um es zu behalten.')
-  // the simulator has no system helper: the backup starts and says so
   await panel.getByRole('button', { name: 'Backup jetzt' }).click()
   await expect(panel).toContainText('Der Systemhelfer läuft nicht')
   expect(problems).toEqual([])

@@ -26,6 +26,7 @@ from reifeos.backup import (
 from reifeos.core.events import EventLog
 from reifeos.db import Database, history, settings
 from reifeos.helper.client import HelperClient
+from reifeos.helper.protocol import HelperError
 from reifeos.notify.credentials import CredentialStore
 
 SHARE = "192.168.1.10:/volume1/backup"
@@ -167,11 +168,11 @@ async def test_backup(backup: Backup, system: RunningHelper, db: Database) -> No
     restored.close()
     # nothing stays behind on the SD card
     assert sorted(p.name for p in db.path.parent.iterdir() if p.name.startswith(".backup")) == []
-    mount = system.fake.ran("mount")
-    assert mount == [
-        ["mount", "-n", "-t", "nfs", "-o", "nosuid,nodev,noexec,nfsvers=3,nolock,soft", SHARE,
-         str(system.share)]
-    ]  # fmt: skip
+    options = "nosuid,nodev,noexec,nfsvers=3,nolock,soft"
+    assert system.fake.ran("mount") == [
+        ["mount", "-n", "-t", "nfs", "-o", used, SHARE, str(system.share)]
+        for used in (options + ",retry=0", options)  # first the check, then the backup
+    ]
     finished = await _events(db, "backup_finished")
     assert [e.message for e in finished] == [result.message]
 
@@ -200,12 +201,8 @@ async def test_backup_onto_an_smb_share(backup: Backup, system: RunningHelper) -
     result = await backup.wait()
     assert result is not None
     assert result.ok, result.message
-    assert system.smb_mounts == [
-        (
-            "//nas/backup",
-            b"ip=192.168.1.10,user=reifeos,domain=FIRMA,iocharset=utf8,soft,pass=geheim",
-        )
-    ]
+    data = b"ip=192.168.1.10,user=reifeos,domain=FIRMA,iocharset=utf8,soft,pass=geheim"
+    assert system.smb_mounts == [("//nas/backup", data)] * 2  # the check and the backup
     assert not system.fake.ran("mount")
     assert system.fake.ran("umount")
     assert result.file is not None
@@ -213,6 +210,38 @@ async def test_backup_onto_an_smb_share(backup: Backup, system: RunningHelper) -
         packed = archive.extractfile("credentials.json")
         assert packed is not None
         assert json.load(packed)["backup"] == {"user": "FIRMA\\reifeos", "password": "geheim"}
+
+
+async def test_a_share_that_does_not_work_stops_the_backup_before_it_packs(
+    backup: Backup, system: RunningHelper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def pack(snapshot: Path, packed: Path) -> int:
+        raise AssertionError("packed for a share that does not work")
+
+    monkeypatch.setattr(backup, "_pack", pack)
+    await backup.configure(BackupSetup(share=SHARE))
+    system.fake.on("mount", returncode=32, stderr="mount.nfs: access denied by server")
+    await backup.start()
+    result = await backup.wait()
+    assert result is not None
+    assert result.message.startswith("Das NAS verweigert den Zugriff.")
+
+
+async def test_check(backup: Backup, system: RunningHelper) -> None:
+    with pytest.raises(BackupError, match="nicht eingerichtet"):
+        await backup.check()
+    await backup.configure(BackupSetup(share=SHARE))
+    await backup.check()
+    assert _names(system.share) == []
+    assert len(system.fake.ran("umount")) == 1
+    system.fake.on("mount", returncode=32, stderr="mount.nfs: Connection timed out")
+    with pytest.raises(HelperError, match="Das NAS antwortet nicht"):
+        await backup.check()
+    system.fake.on("mount")
+    await backup.start()
+    with pytest.raises(BackupError, match="läuft gerade ein Backup"):
+        await backup.check()
+    await backup.wait()
 
 
 async def test_no_backup_without_a_share(backup: Backup) -> None:

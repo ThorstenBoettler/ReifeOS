@@ -15,6 +15,7 @@ import pytest
 
 from fakesystem import FakeSystem
 from reifeos.helper.backup import BackupStore, mount_options
+from reifeos.helper.base import SlowProgramError
 from reifeos.helper.protocol import HelperError, InvalidRequestError
 
 WHEN = time.struct_time((2026, 12, 22, 13, 5, 9, 1, 356, 0))
@@ -110,6 +111,67 @@ def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -
     ]  # fmt: skip
 
 
+def test_check(store: BackupStore, fake: FakeSystem, share: Path) -> None:
+    (share / ".ReifeOS.test").write_bytes(b"left over from a check that was cut off")
+    (share / "ReifeOS_2026-12-20-010000.tar.gz").write_bytes(b"old")
+    assert store.check(ARGS, []).result == {"share": ARGS["share"]}
+    assert [p.name for p in share.iterdir()] == ["ReifeOS_2026-12-20-010000.tar.gz"]
+    [mount, umount] = fake.calls
+    assert mount[5] == "nosuid,nodev,noexec,nfsvers=3,nolock,soft,retry=0"
+    assert umount == ["umount", "-n", str(share)]
+
+
+def test_check_needs_the_right_to_delete(
+    store: BackupStore, fake: FakeSystem, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(path: Path) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    with pytest.raises(HelperError, match="nichts umbenennen oder löschen"):
+        store.check(ARGS | SMB, [])
+    assert fake.ran("umount")
+
+
+def test_check_on_a_full_share_leaves_nothing_behind(
+    store: BackupStore, share: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(fd: int) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "fsync", full)
+    with pytest.raises(HelperError, match="kein Platz mehr"):
+        store.check(ARGS | SMB, [])
+    assert list(share.iterdir()) == []
+
+
+def test_check_on_a_read_only_share(store: BackupStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    def read_only(path: Path, flags: int, mode: int) -> int:
+        raise OSError(errno.EROFS, "Read-only file system")
+
+    monkeypatch.setattr(os, "open", read_only)
+    with pytest.raises(HelperError, match="nur zum Lesen"):
+        store.check(ARGS, [])
+
+
+def test_a_mount_that_hangs(store: BackupStore, fake: FakeSystem) -> None:
+    def hang(command: list[str]) -> None:
+        raise SlowProgramError("mount ist nach 60 s nicht fertig geworden.")
+
+    fake.on("mount", effect=hang)
+    with pytest.raises(HelperError, match="Das NAS antwortet nicht"):
+        store.check(ARGS | {"options": "soft,vers=4.2"}, [])
+    assert not fake.ran("umount")
+
+
+def test_check_says_why_not(store: BackupStore, fake: FakeSystem) -> None:
+    fake.on("mount", returncode=32, stderr="mount.nfs: Connection timed out")
+    with pytest.raises(HelperError, match="antwortet nicht"):
+        store.check(ARGS, [])
+    with pytest.raises(InvalidRequestError):
+        store.check(ARGS | {"name": "../x"}, [])
+
+
 @pytest.mark.parametrize(
     ("stderr", "message"),
     [
@@ -117,6 +179,8 @@ def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -
         ("mount.nfs: mounting x:/y failed, reason given by server: No such file or directory",
          "gibt es auf dem NAS so nicht"),
         ("mount.nfs: Connection timed out", "antwortet nicht"),
+        ("mount.nfs: Resource temporarily unavailable for x:/y on /run/x", "nicht zu finden"),
+        ("mount.nfs: Failed to resolve server x: Name or service not known", "nicht zu finden"),
         ("mount: /run/x: bad option; for several filesystems (e.g. nfs, cifs) you might need a "
          "/sbin/mount.<type> helper program.", "nfs-common"),
         ("mount.nfs: something odd", "ließ sich nicht einhängen: mount.nfs: something odd"),
@@ -177,6 +241,8 @@ def test_a_share_without_write_access(
     try:
         with pytest.raises(HelperError, match=message):
             store.store(ARGS | change, [backup])
+        with pytest.raises(HelperError, match=message):
+            store.check(ARGS | change, [])
     finally:
         share.chmod(0o700)
 

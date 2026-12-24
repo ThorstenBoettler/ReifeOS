@@ -230,9 +230,9 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   `push.ts` prüft, ob der Browser das kann (HTTPS, am iPhone nur als App).
 - **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
   verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Backup auf eine
-  NFS- oder SMB-Freigabe (das Passwort wie bei den Kanälen, nie wieder angezeigt), Neustart und
-  Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die Teile das, der
-  Neustart bleibt bedienbar.
+  NFS- oder SMB-Freigabe (das Passwort wie bei den Kanälen, nie wieder angezeigt; nach dem
+  Speichern prüft die Seite gleich die Verbindung), Neustart und Herunterfahren. Ohne
+  Systemhelfer (am PC mit dem Simulator) sagen die Teile das, der Neustart bleibt bedienbar.
 - **Waagen** (`ScalesView.vue`, `src/components/scales/`): je Waage das Gewicht, der
   Verlust seit Programmstart (erster Wert der ersten Stunde aus dem Verlauf), Tara mit
   Rückfrage, Pi-Agers Assistent in drei Schritten und „Werte eintragen“ für Referenzwert

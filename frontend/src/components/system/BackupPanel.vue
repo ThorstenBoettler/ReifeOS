@@ -3,7 +3,8 @@
   The backup onto a share of the NAS (Pi-Ager's "backup"), decided in step 3.5: only the
   data (database, configuration, access data) while the cabinet keeps running, no image of
   the SD card. Where it goes, how many to keep, and a backup now. The share is NFS, which
-  trusts the address of the Pi, or SMB with a user and a password (0.10.0).
+  trusts the address of the Pi, or SMB with a user and a password (0.10.0). Saving tries the
+  share out at once (0.10.1); the settings stay even if the NAS is off right now.
 -->
 <script setup lang="ts">
 import { HardDriveUpload, Save } from '@lucide/vue'
@@ -14,6 +15,7 @@ import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
 import ChoiceGroup from '@/components/form/ChoiceGroup.vue'
 import NumberInput from '@/components/form/NumberInput.vue'
+import type { Outcome } from '@/components/form/outcome'
 import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import TextField from '@/components/form/TextField.vue'
 import { useAction } from '@/components/form/useAction'
@@ -53,6 +55,8 @@ const form = ref<Form>({
 })
 const saving = useAction()
 const running = useAction()
+const checking = ref(false)
+const checked = ref<Outcome | null>(null)
 let poll: ReturnType<typeof setTimeout> | undefined
 
 function formOf(backup: BackupOut): Form {
@@ -109,7 +113,8 @@ function choose(protocol: Protocol): void {
 }
 
 async function save(): Promise<void> {
-  await saving.run(async () => {
+  checked.value = null
+  const saved = await saving.run(async () => {
     const login = {
       user: form.value.user.trim() || null,
       password: form.value.password || (passwordKept.value ? KEPT : ''),
@@ -125,9 +130,27 @@ async function save(): Promise<void> {
     take(unwrap(await api.PUT('/api/system/backup', { body })))
     return t('system.backup.saved')
   })
+  if (saved && state.value?.settings.share) await check()
+}
+
+/** Tries the stored share out and says whether a backup would arrive. */
+async function check(): Promise<void> {
+  checking.value = true
+  try {
+    const { ok, message } = unwrap(await api.POST('/api/system/backup/check'))
+    checked.value = ok
+      ? { ok, text: t('system.backup.checkOk') }
+      : { ok, text: t('system.backup.checkFailed', { message }) }
+  } catch (error) {
+    const message = describeError(error)
+    checked.value = { ok: false, text: t('system.backup.checkFailed', { message }) }
+  } finally {
+    checking.value = false
+  }
 }
 
 async function start(): Promise<void> {
+  checked.value = null
   await running.run(async () => {
     take(unwrap(await api.POST('/api/system/backup')), true)
   })
@@ -218,7 +241,7 @@ const last = computed(() => {
           <button
             type="submit"
             class="btn"
-            :disabled="!changed || saving.busy.value"
+            :disabled="!changed || saving.busy.value || checking"
             data-test="backup-save"
           >
             <Save aria-hidden="true" />
@@ -227,7 +250,9 @@ const last = computed(() => {
           <button
             type="button"
             class="btn primary"
-            :disabled="!state.settings.share || state.running || changed || running.busy.value"
+            :disabled="
+              !state.settings.share || state.running || changed || running.busy.value || checking
+            "
             data-test="backup-start"
             @click="start"
           >
@@ -237,6 +262,8 @@ const last = computed(() => {
         </div>
         <p v-if="changed" class="hint">{{ t('system.backup.saveFirst') }}</p>
         <OutcomeLine :outcome="saving.outcome.value" />
+        <p v-if="checking" class="hint" role="status">{{ t('system.backup.checking') }}</p>
+        <OutcomeLine :outcome="checked" />
         <OutcomeLine :outcome="running.outcome.value" />
         <OutcomeLine v-if="!state.running" :outcome="last" />
       </form>

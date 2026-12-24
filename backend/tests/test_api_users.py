@@ -61,6 +61,7 @@ FOR_ADMINS = {
     ("GET", "/api/system/backup"),
     ("PUT", "/api/system/backup"),
     ("POST", "/api/system/backup"),
+    ("POST", "/api/system/backup/check"),
     ("GET", "/api/system/update"),
     ("POST", "/api/system/update"),
     ("POST", "/api/system/update/check"),
