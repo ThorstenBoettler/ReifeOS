@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   The page "Hardware": what of Pi-Ager's settings and admin pages is about the parts in
-  the cabinet. Humidity correction, meat probes, the current sensor and the door switch
-  wait in the bar for unsaved changes; new firmware goes onto the display at once (after a
-  question).
+  the cabinet. Humidity correction, the warning of the MiThermometer, meat probes, the
+  current sensor and the door switch wait in the bar for unsaved changes; new firmware goes
+  onto the display at once (after a question).
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
@@ -24,6 +24,9 @@ import {
   store,
   SWITCH_ACTIONS,
   useHardwareText,
+  usesMiThermometer,
+  WARN_AFTER_MAX,
+  WARN_AFTER_MIN,
   type HardwareDraft,
   type HardwareOut,
   type ProbeType,
@@ -58,7 +61,7 @@ async function load(): Promise<void> {
     ])
     types.value = unwrap(probeTypes)
     hardware.value = unwrap(parts)
-    take(draftOf(unwrap(calibrations), unwrap(settings).values.switch))
+    take(draftOf(unwrap(calibrations), unwrap(settings).values))
   } catch (error) {
     loadError.value = describeError(error)
   }
@@ -102,6 +105,10 @@ function humidityNow(sensor: string): number | null {
 
 function setOffset(sensor: string, value: number | null): void {
   if (draft.value && value !== null) draft.value.offsets[sensor] = value
+}
+
+function setWarnAfter(value: number | null): void {
+  if (draft.value && value !== null) draft.value.warnAfterMin = Math.round(value)
 }
 
 const meat = computed(() => live.status?.meat ?? [])
@@ -163,6 +170,35 @@ const switchOptions = (light: 'light' | 'uv') =>
             <p v-if="humidityNow(sensor) !== null" class="hint">
               {{ t('hardware.offsets.now', { value: format.humidity(humidityNow(sensor)!) }) }}
             </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="hardware && usesMiThermometer(hardware.settings)"
+        class="panel"
+        aria-labelledby="mithermometer-title"
+        data-test="mithermometer"
+      >
+        <div class="panel-h">
+          <h2 id="mithermometer-title">{{ t('hardware.mithermometer.title') }}</h2>
+        </div>
+        <p class="about">{{ t('hardware.mithermometer.about') }}</p>
+        <div class="rows">
+          <div class="row">
+            <label class="label" for="warn-after">{{
+              t('hardware.mithermometer.warnAfter')
+            }}</label>
+            <NumberInput
+              id="warn-after"
+              :model-value="draft.warnAfterMin"
+              :label="t('hardware.mithermometer.warnAfter')"
+              :min="WARN_AFTER_MIN"
+              :max="WARN_AFTER_MAX"
+              unit="min"
+              @update:model-value="setWarnAfter"
+            />
+            <p class="hint">{{ t('hardware.mithermometer.range') }}</p>
           </div>
         </div>
       </section>

@@ -859,6 +859,14 @@ export default {
       climate_external: 'Outside sensor',
       now: 'measures {value} % now (with correction)',
     },
+    mithermometer: {
+      title: 'Outside sensor over Bluetooth',
+      about:
+        'If nothing arrives from the MiThermometer for this long, ReifeOS reports “Sensor failed”. It keeps controlling with the last values for at most 2 minutes, then without outside values, even if the report comes later.',
+      warnAfter: 'Report a failure after',
+      changed: 'Report a failure after {to} instead of {from} min',
+      range: '1 minute to 24 hours (1440 min), 2 is usual.',
+    },
     probes: {
       title: 'Meat probes',
       about: 'Which probe is plugged into which input. Each type has its own curve.',

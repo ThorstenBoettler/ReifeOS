@@ -22,6 +22,7 @@ from reifeos.control import edit, program_commands
 from reifeos.control import settings as control_settings
 from reifeos.control.monitoring_settings import (
     BuzzerSettings,
+    MiThermometerSettings,
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
@@ -47,6 +48,8 @@ class SettingsValues(BaseModel):
     compressor_check: CompressorCheckSettings | None
     """``null``: the compressor is not checked."""
     monitoring: MonitoringSettings
+    mithermometer: MiThermometerSettings
+    """When a silent MiThermometer (outside sensor over Bluetooth) is reported."""
     switch: SwitchSettings
     buzzer: BuzzerSettings
     notifications: NotificationSettings
@@ -82,6 +85,7 @@ class SettingsChange(BaseModel):
     defrost: dict[str, Any] | None = None
     compressor_check: dict[str, Any] | None = None
     monitoring: dict[str, Any] | None = None
+    mithermometer: dict[str, Any] | None = Field(default=None, examples=[{"warn_after_min": 30}])
     switch: dict[str, Any] | None = None
     buzzer: dict[str, Any] | None = None
     notifications: dict[str, Any] | None = Field(
@@ -103,6 +107,7 @@ def _read(conn: sqlite3.Connection) -> SettingsOut:
             setup.defrost_problem,
             setup.compressor_check_problem,
             setup.monitoring_problem,
+            setup.mithermometer_problem,
             setup.switch_problem,
             setup.buzzer_problem,
             setup.notifications_problem,
@@ -127,8 +132,8 @@ async def get_settings(cabinet: CabinetDep) -> SettingsOut:
     summary="Einstellungen ändern",
     description=(
         "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer "
-        "Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `switch`, "
-        "`buzzer` und `notifications` darf nur ein Admin ändern."
+        "Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. "
+        "`mithermometer`, `switch`, `buzzer` und `notifications` darf nur ein Admin ändern."
     ),
     responses={
         403: {"description": "Die Rolle reicht für diese Einstellungen nicht."},

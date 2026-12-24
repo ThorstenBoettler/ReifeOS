@@ -20,6 +20,7 @@ from reifeos.hardware import (
     Relay,
     SensorError,
     SensorStartingError,
+    SensorWaitingError,
 )
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
 from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControl, write_control
@@ -309,6 +310,57 @@ async def test_a_starting_sensor_is_no_failure(
     assert [(e.kind, e.severity, e.data) for e in events] == [
         ("sensor_failed", "warning", {"sensor": "climate_external"})
     ]
+
+
+async def test_a_silent_sensor_has_no_value_but_fails_only_later(
+    db: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The MiThermometer between its last values and the time set for the warning."""
+
+    class Thermometer:
+        def __init__(self) -> None:
+            self.error: SensorError | None = None
+
+        async def read(self) -> ClimateReading:
+            if self.error is not None:
+                raise self.error
+            return ClimateReading(17.8, 59.9)
+
+    def failed() -> set[str]:
+        return set(core.status.failed_sensors)
+
+    def external() -> ClimateReading | None:
+        return core.status.climate_external
+
+    caplog.set_level(logging.INFO, "reifeos.core.core")
+    cabinet = SimulatedCabinet(meat_probe_count=0, scale_count=0)
+    simulated = build_simulated_hardware(cabinet, display=False, camera=False)
+    thermometer = Thermometer()
+    core = make_core(dataclasses.replace(simulated, climate_external=thermometer), db)
+    for silence in (1, 2):  # each silence is in the log once
+        thermometer.error = None
+        await core.measure_once()
+        assert external() == ClimateReading(17.8, 59.9)
+        thermometer.error = SensorWaitingError("Seit 121 s keine Daten")
+        for _ in range(5):
+            await core.measure_once()
+        assert external() is None
+        assert failed() == set()
+        assert caplog.text.count("Waiting for climate_external") == silence
+    assert await db.read(history.events) == []
+
+    thermometer.error = SensorError("Seit 30 min keine Daten")
+    for _ in range(3):
+        await core.measure_once()
+    assert failed() == {"climate_external"}
+    thermometer.error = SensorWaitingError("Seit 31 min keine Daten")  # a longer time was set
+    await core.measure_once()
+    assert failed() == {"climate_external"}  # failed until it measures again
+    thermometer.error = None
+    await core.measure_once()
+    assert failed() == set()
+    events = await db.read(history.events)
+    assert [e.kind for e in events] == ["sensor_recovered", "sensor_failed"]
 
 
 async def test_humidity_offset_keeps_the_battery_of_the_mithermometer(db: Database) -> None:

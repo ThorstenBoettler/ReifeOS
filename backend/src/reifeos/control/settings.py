@@ -18,9 +18,10 @@ under ``defrost`` (:class:`DefrostSettings`), the check of the compressor with t
 current sensor under ``compressor_check`` (:class:`CompressorCheckSettings`).
 
 The monitoring, the switch and the buzzer (step 2.7) are stored under ``monitoring``,
-``switch`` and ``buzzer`` (:mod:`reifeos.control.monitoring_settings`).
+``switch`` and ``buzzer`` (:mod:`reifeos.control.monitoring_settings`), the time until a
+silent MiThermometer is reported under ``mithermometer`` (0.9.0; not in Pi-Ager).
 
-All of them come from the Pi-Ager import (:func:`settings_from_piager`,
+All the others come from the Pi-Ager import (:func:`settings_from_piager`,
 :func:`timers_from_piager`, :func:`defrost_from_piager`,
 :func:`compressor_check_from_piager`, :func:`monitoring_from_piager`,
 :func:`switch_from_piager`, :func:`buzzer_from_piager`). A database that was imported
@@ -42,6 +43,7 @@ from reifeos.control.monitoring_settings import (
     BeepPatternSettings,
     BuzzerSettings,
     EventKind,
+    MiThermometerSettings,
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
@@ -57,6 +59,7 @@ TIMERS_KEY = "timers"
 DEFROST_KEY = "defrost"
 COMPRESSOR_CHECK_KEY = "compressor_check"
 MONITORING_KEY = "monitoring"
+MITHERMOMETER_KEY = "mithermometer"
 SWITCH_KEY = "switch"
 BUZZER_KEY = "buzzer"
 NOTIFICATIONS_KEY = "notifications"
@@ -770,6 +773,9 @@ class ControlSetup:
     monitoring: MonitoringSettings | None = None
     """``None``: nothing stored or imported, the monitoring runs with the defaults."""
     monitoring_problem: str = ""
+    mithermometer: MiThermometerSettings | None = None
+    """``None``: nothing stored, a silent MiThermometer is reported after the default time."""
+    mithermometer_problem: str = ""
     switch: SwitchSettings | None = None
     """``None``: the switch does nothing with light and UV light."""
     switch_problem: str = ""
@@ -808,6 +814,9 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
     monitoring, monitoring_problem = _load_optional(
         stored, MONITORING_KEY, MonitoringSettings, monitoring_from_piager, "die Überwachung"
     )
+    mithermometer, mithermometer_problem = _load_optional(
+        stored, MITHERMOMETER_KEY, MiThermometerSettings, lambda _: None, "das MiThermometer"
+    )
     switch, switch_problem = _load_optional(
         stored, SWITCH_KEY, SwitchSettings, switch_from_piager, "den Schalter"
     )
@@ -832,6 +841,8 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
         compressor_check_problem=check_problem,
         monitoring=monitoring,
         monitoring_problem=monitoring_problem,
+        mithermometer=mithermometer,
+        mithermometer_problem=mithermometer_problem,
         switch=switch,
         switch_problem=switch_problem,
         buzzer=buzzer,

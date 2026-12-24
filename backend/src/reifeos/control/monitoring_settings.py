@@ -2,11 +2,12 @@
 """Settings of the monitoring, the switch, the buzzer (step 2.7) and the messages (3.4).
 
 Stored like the control settings in the settings table, under ``monitoring``
-(:class:`MonitoringSettings`), ``switch`` (:class:`SwitchSettings`), ``buzzer``
-(:class:`BuzzerSettings`) and ``notifications`` (:class:`NotificationSettings`, without
-any access data: those are in a file of their own, :mod:`reifeos.notify.credentials`).
-The defaults are those of a new Pi-Ager 4.1.3; the Pi-Ager import brings the cabinet's
-own values (:mod:`reifeos.control.settings`).
+(:class:`MonitoringSettings`), ``mithermometer`` (:class:`MiThermometerSettings`),
+``switch`` (:class:`SwitchSettings`), ``buzzer`` (:class:`BuzzerSettings`) and
+``notifications`` (:class:`NotificationSettings`, without any access data: those are in a
+file of their own, :mod:`reifeos.notify.credentials`). The defaults are those of a new
+Pi-Ager 4.1.3; the Pi-Ager import brings the cabinet's own values
+(:mod:`reifeos.control.settings`).
 """
 
 from enum import StrEnum
@@ -71,6 +72,19 @@ class MonitoringSettings(_Model):
             ),
             shutdown_on_battery_low=self.shutdown_on_battery_low,
         )
+
+
+class MiThermometerSettings(_Model):
+    """When the MiThermometer (the outside sensor over Bluetooth) counts as failed."""
+
+    warn_after_min: int = Field(default=2, ge=1, le=1440)
+    """Without a packet for this many minutes comes the event ``sensor_failed``; Pi-Ager
+    has a fixed 2 minutes (``Mi_Timeout``). The control stops using the last values after
+    2 minutes at the latest, whatever is set here."""
+
+    @property
+    def warn_after_s(self) -> float:
+        return self.warn_after_min * 60.0
 
 
 class SwitchSettings(_Model):

@@ -216,6 +216,34 @@ describe('the page "Hardware"', () => {
     ])
   })
 
+  it('sets when a silent MiThermometer is reported', async () => {
+    serve()
+    await open()
+    const field = app.get('[data-test=mithermometer] input')
+    expect((field.element as HTMLInputElement).value).toBe('2')
+    await field.setValue('30')
+    await field.trigger('blur')
+    await flushPromises()
+    const bar = app.get('[data-test=unsaved]')
+    expect(plain(bar.text())).toContain('Nicht gespeichert: Ausfall melden nach 30 statt 2 min')
+    await bar.get('button.primary').trigger('click')
+    await flushPromises()
+    const writes = calls.filter((call) => call.method !== 'GET')
+    expect(writes.map((call) => [call.method, call.path, call.body])).toEqual([
+      ['PATCH', '/api/settings', { mithermometer: { warn_after_min: 30 }, program_phase: false }],
+    ])
+  })
+
+  it.each([
+    { external_sensor: false },
+    { external_sensor_type: 'sht3x', mithermometer: 'ATC_800BF3' },
+  ])('has no Bluetooth panel without the MiThermometer (%o)', async (changes) => {
+    serve(hardware(changes))
+    await open()
+    expect(app.find('[data-test=offset-climate]').exists()).toBe(true)
+    expect(app.find('[data-test=mithermometer]').exists()).toBe(false)
+  })
+
   it('changes the parts and waits until ReifeOS runs again', async () => {
     serve()
     await open()

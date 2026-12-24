@@ -31,9 +31,15 @@ class SensorError(Exception):
     """A sensor could not be read (missing, bus error, checksum error, implausible value)."""
 
 
-class SensorStartingError(SensorError):
-    """No value yet, but the sensor is still starting up: the core does not count it as a
-    failure (the MiThermometer in its first minutes after the start of the service)."""
+class SensorWaitingError(SensorError):
+    """No value right now, but that is no failure yet: the core leaves the value empty and
+    does not count it (the MiThermometer while nothing was received for less than the time
+    set for the warning)."""
+
+
+class SensorStartingError(SensorWaitingError):
+    """No value yet, the sensor is still starting up (the MiThermometer in its first
+    minutes after the start of the service)."""
 
 
 class HardwareUnavailableError(RuntimeError):

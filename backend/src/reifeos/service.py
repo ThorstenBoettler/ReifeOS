@@ -20,6 +20,7 @@ from reifeos.control.alarms import Alarms
 from reifeos.control.monitoring import Monitor
 from reifeos.control.monitoring_settings import (
     BuzzerSettings,
+    MiThermometerSettings,
     MonitoringSettings,
     NotificationSettings,
 )
@@ -29,6 +30,7 @@ from reifeos.core.events import EventLog
 from reifeos.db import Database, calibrations, history, users
 from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware import Camera, create_hardware
+from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.helper.client import HelperClient
 from reifeos.netwatch import NetworkWatch
 from reifeos.notify.channels import Channels
@@ -103,6 +105,9 @@ async def run(
                 )
             )
             setup = await db.read(control_settings.load)
+            if isinstance(hardware.climate_external, MiThermometer):
+                times = setup.mithermometer or MiThermometerSettings()
+                hardware.climate_external.warn_after_s = times.warn_after_s
             alarms = Alarms(
                 hardware.buzzer,
                 (setup.buzzer or BuzzerSettings()).beep_patterns(),
@@ -202,6 +207,7 @@ async def run(
                 logger.warning("The control is stopped; start it with: reifeos control start")
             problems = (
                 setup.monitoring_problem,
+                setup.mithermometer_problem,
                 setup.switch_problem,
                 setup.buzzer_problem,
                 setup.notifications_problem,

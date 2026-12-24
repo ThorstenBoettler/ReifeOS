@@ -3,6 +3,18 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.9.0 (24.12.2026)
+
+### Neu
+
+- Für den Außensensor über Bluetooth (MiThermometer) lässt sich einstellen, ab wann ein Ausfall
+  gemeldet wird: Unter „Hardware“ > „Außensensor über Bluetooth“ steht „Ausfall melden nach“,
+  von 1 Minute bis 24 Stunden. Ändern darf das nur ein Admin, und es gilt sofort, ohne Neustart.
+  Ohne Änderung bleibt es bei 2 Minuten wie bisher.
+- Die Zeit verschiebt nur die Meldung. Mit den letzten Werten des Thermometers regelt ReifeOS
+  weiterhin höchstens 2 Minuten weiter; danach bleiben die Außenwerte leer, bis es wieder sendet.
+- Nach einem Neustart wartet ReifeOS genauso lange auf das erste Signal, mindestens 2 Minuten.
+
 ## 0.8.2 (24.12.2026)
 
 ### Behoben
