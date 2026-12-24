@@ -2,15 +2,15 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Datei usr/local/bin/pi-ager_backup.sh.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""Store a backup on an NFS share (step 3.5).
+"""Store a backup on an NFS or SMB share (step 3.5, SMB since 0.10.0).
 
 The service packs the backup (:mod:`reifeos.backup`) and hands it over as an open file
 descriptor with its size. The helper mounts the share in its own mount namespace (nobody
 else sees it), writes the file under a temporary name, renames it once all bytes are
-there, deletes the oldest backups of the same
-name beyond the number to keep and unmounts the share again.
+there, deletes the oldest backups of the same name beyond the number to keep and unmounts
+the share again. An SMB share takes a user and a password, see :mod:`reifeos.helper.smb`.
 
-As in Pi-Ager: the share is ``host:/path`` with NFS version 3 unless the options say
+As in Pi-Ager: an NFS share is ``host:/path`` with NFS version 3 unless the options say
 otherwise, the file is called ``<name>_<YYYY-MM-DD-HHMMSS>``, the oldest beyond
 ``keep`` are deleted. Differences: a data backup instead of a copy of the whole SD card
 (the control keeps running, decided for ReifeOS), ``nosuid,nodev,noexec`` always and
@@ -28,18 +28,26 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
-from reifeos.helper import checks
+from reifeos.helper import checks, smb
 from reifeos.helper.base import MissingProgramError, Outcome, Runner, run_program
 from reifeos.helper.protocol import HelperError, InvalidRequestError
 
 logger = logging.getLogger(__name__)
 
-MOUNT_DIR: Final = Path("/run/reifeos-helper/nfs")
+MOUNT_DIR: Final = Path("/run/reifeos-helper/share")
 SUFFIX: Final = ".tar.gz"
 CHUNK: Final = 1024 * 1024
 MOUNT_TIMEOUT_S: Final = 60.0
 FILE_MODE: Final = 0o640
 ALWAYS: Final = ("nosuid", "nodev", "noexec")
+NFS_DENIED: Final = (
+    "Auf der Freigabe darf der Pi nicht schreiben. Das NAS sieht ihn meist als "
+    "Benutzer nobody (root squash): Die Freigabe muss für ihn beschreibbar sein."
+)
+SMB_DENIED: Final = (
+    "Auf der Freigabe darf der Benutzer nicht schreiben. Er braucht auf dem NAS "
+    "Schreibrechte für diese Freigabe."
+)
 
 
 def mount_options(options: list[str]) -> str:
@@ -69,6 +77,12 @@ def _mount_reason(text: str) -> str:
     return "Die NFS-Freigabe ließ sich nicht einhängen: " + text
 
 
+def _write_error(exc: OSError) -> HelperError:
+    if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+        return HelperError("Auf der Freigabe ist kein Platz mehr.")
+    return HelperError(f"Schreiben auf die Freigabe ging nicht: {exc.strerror}")
+
+
 class BackupStore:
     """The backup action of the helper."""
 
@@ -78,15 +92,21 @@ class BackupStore:
         *,
         mount_dir: Path = MOUNT_DIR,
         now: Callable[[], time.struct_time] = time.localtime,
+        smb_mount: smb.Mount = smb.kernel_mount,
+        smb_resolve: smb.Resolve = smb.resolve,
     ) -> None:
         self.run = run
+        self.smb_mount = smb_mount
+        self.smb_resolve = smb_resolve
         self.mount_dir = mount_dir
         self.now = now
 
-    def _mount(self, share: str, options: str) -> None:
+    def _prepare(self) -> None:
         self.mount_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         if os.path.ismount(self.mount_dir):
             self._unmount()
+
+    def _mount_nfs(self, share: str, options: str) -> None:
         # -n: the mount lives only in the helper's own mount namespace (systemd
         # PrivateMounts=yes), so it does not belong in /run/mount/utab
         args = ["mount", "-n", "-t", "nfs", "-o", options, share, str(self.mount_dir)]
@@ -103,16 +123,15 @@ class BackupStore:
             logger.warning("umount failed (%s), unmounting lazily", done.reason())
             self.run(["umount", "-n", "-l", str(self.mount_dir)], MOUNT_TIMEOUT_S)
 
-    def _copy(self, source: int, target: Path) -> int:
+    def _copy(self, source: int, target: Path, denied: str) -> int:
         try:
             fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, FILE_MODE)
         except PermissionError:
-            raise HelperError(
-                "Auf der Freigabe darf der Pi nicht schreiben. Das NAS sieht ihn meist als "
-                "Benutzer nobody (root squash): Die Freigabe muss für ihn beschreibbar sein."
-            ) from None
+            raise HelperError(denied) from None
         except FileExistsError:
             raise HelperError(f"{target.name} gibt es auf der Freigabe schon.") from None
+        except OSError as exc:
+            raise _write_error(exc) from None
         written = 0
         try:
             while chunk := os.read(source, CHUNK):
@@ -123,9 +142,7 @@ class BackupStore:
                     written += count
             os.fsync(fd)
         except OSError as exc:
-            if exc.errno == errno.ENOSPC:
-                raise HelperError("Auf der Freigabe ist kein Platz mehr.") from None
-            raise HelperError(f"Schreiben auf die Freigabe ging nicht: {exc.strerror}") from None
+            raise _write_error(exc) from None
         finally:
             os.close(fd)
         return written
@@ -143,21 +160,45 @@ class BackupStore:
                 removed.append(old)
         return removed
 
+    def _mounter(self, args: dict[str, Any]) -> tuple[str, Callable[[], None], str]:
+        """The checked share, how to mount it and what to say if it is not writable."""
+        if checks.protocol(args.get("protocol", "nfs")) == "nfs":
+            share = checks.share(args.get("share"))
+            options = mount_options(checks.mount_options(args.get("options", "")))
+            return share, lambda: self._mount_nfs(share, options), NFS_DENIED
+        share = checks.smb_share(args.get("share"))
+        wanted = checks.smb_options(args.get("options", ""))
+        user = checks.smb_user(args.get("user"))
+        password = checks.smb_password(args.get("password", ""))
+
+        def mount() -> None:
+            smb.mount_share(
+                share,
+                self.mount_dir,
+                user,
+                password,
+                wanted,
+                mount=self.smb_mount,
+                find=self.smb_resolve,
+            )
+
+        return share, mount, SMB_DENIED
+
     def store(self, args: dict[str, Any], fds: list[int]) -> Outcome:
-        share = checks.share(args.get("share"))
-        options = mount_options(checks.mount_options(args.get("options", "")))
+        share, mount, denied = self._mounter(args)
         name = checks.backup_name(args.get("name"))
         keep = checks.keep(args.get("keep"))
         size = checks.size(args.get("size"))
         if len(fds) != 1:
             raise InvalidRequestError("Das Backup fehlt (eine geöffnete Datei).")
         final = name + time.strftime("_%Y-%m-%d-%H%M%S", self.now()) + SUFFIX
-        logger.info("Storing backup %s on %s (%s)", final, share, options)
-        self._mount(share, options)
+        logger.info("Storing backup %s on %s", final, share)
+        self._prepare()
+        mount()
         try:
             part = self.mount_dir / f".{final}.part"
             try:
-                written = self._copy(fds[0], part)
+                written = self._copy(fds[0], part, denied)
                 if written != size:
                     raise HelperError(
                         f"Das Backup kam nicht vollständig an ({written} von {size} Bytes)."

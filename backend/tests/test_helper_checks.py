@@ -48,6 +48,65 @@ def test_mount_options_come_from_a_fixed_list() -> None:
             checks.mount_options(bad)
 
 
+@pytest.mark.parametrize(
+    ("share", "stored"),
+    [
+        ("//192.168.1.10/backup", "//192.168.1.10/backup"),
+        ("//fritz.box/fritz.nas/Reife Schrank/", "//fritz.box/fritz.nas/Reife Schrank"),
+        (r"\\NAS\Backup$\Käse", "//NAS/Backup$/Käse"),
+        (" smb://nas.local/backup ", "//nas.local/backup"),
+    ],
+)
+def test_good_smb_shares(share: str, stored: str) -> None:
+    assert checks.smb_share(share) == stored
+
+
+@pytest.mark.parametrize(
+    "share",
+    [
+        "nas:/volume1/backup",
+        "nas/backup",
+        "//nas",
+        "//nas/",
+        "///backup",
+        "//-o/backup",
+        "//nas/a,uid=0",
+        "//nas/a/../b",
+        "//nas//b",
+        "//nas/a\nb",
+        "//me:pw@nas/backup",
+        "http://nas/backup",
+        5,
+    ],
+)
+def test_bad_smb_shares(share: object) -> None:
+    with pytest.raises(InvalidRequestError, match=r"SMB-Freigabe"):
+        checks.smb_share(share)
+
+
+def test_smb_login() -> None:
+    assert checks.smb_user(" reifeos ") == "reifeos"
+    assert checks.smb_user("FIRMA\\reifeos") == "FIRMA\\reifeos"
+    for bad in ("", "a,vers=1.0", "a\nb", "\\x", "x\\", "a\\b\\c", "x" * 129, None):
+        with pytest.raises(InvalidRequestError, match="Benutzer"):
+            checks.smb_user(bad)
+    assert checks.smb_password(' a,b"=ü ') == ' a,b"=ü '
+    assert checks.smb_password("") == ""
+    for bad in ("a\nb", "a\x00", "x" * 257, None):
+        with pytest.raises(InvalidRequestError, match="Passwort"):
+            checks.smb_password(bad)
+
+
+def test_smb_options_come_from_a_list_of_their_own() -> None:
+    assert checks.smb_options("soft, vers=3.0,noserverino") == ["soft", "vers=3.0", "noserverino"]
+    for bad in ("nolock", "vers=1.0", "guest", "credentials=/etc/x", "ip=1.2.3.4", "sec=none"):
+        with pytest.raises(InvalidRequestError):
+            checks.smb_options(bad)
+    assert [checks.protocol(name) for name in ("nfs", "smb")] == ["nfs", "smb"]
+    with pytest.raises(InvalidRequestError, match="nfs oder smb"):
+        checks.protocol("ftp")
+
+
 @pytest.mark.parametrize("name", ["ReifeOS", "reifeos-test", "Pi.Ager_2"])
 def test_good_backup_names(name: str) -> None:
     assert checks.backup_name(name) == name

@@ -1039,8 +1039,8 @@ Macs mit Intel-Prozessor gibt es sie nur bis Version 48, dort nimmt uv diese.
 
 ### Systemhelfer: Netzwerk, Uhr, Neustart, Backup, Display-Firmware (Schritt 3.5)
 
-Manches darf nur root: WLAN einrichten, die Uhr stellen, den Pi neu starten, ein
-NFS-Laufwerk einhängen. Pi-Ager erlaubt dafür dem Webserver per sudo ein Skript, das
+Manches darf nur root: WLAN einrichten, die Uhr stellen, den Pi neu starten, eine
+Freigabe im Netz einhängen. Pi-Ager erlaubt dafür dem Webserver per sudo ein Skript, das
 seine Eingaben ungeprüft an die Shell gibt. In ReifeOS hat der Dienst weder sudo noch
 Root-Rechte (seine Unit hat `NoNewPrivileges=yes`, sudo ginge also gar nicht). Diese
 Aufgaben erledigt ein eigener kleiner Helfer, `reifeos-helper` (`src/reifeos/helper/`):
@@ -1052,14 +1052,14 @@ Aufgaben erledigt ein eigener kleiner Helfer, `reifeos-helper` (`src/reifeos/hel
 - Er kennt nur feste Aktionen und prüft jede Eingabe selbst (WLAN-Name, Passwort, Land,
   Zeitzone, Freigabe, Mount-Optionen aus einer festen Liste). Programme startet er ohne
   Shell; Passwörter stehen nie auf einer Befehlszeile, sondern in den Profilen von
-  NetworkManager (nur für root lesbar). Dateien bekommt er als offenen Dateideskriptor,
+  NetworkManager (nur für root lesbar) oder gehen direkt an den Kernel (SMB). Dateien bekommt er als offenen Dateideskriptor,
   nie als Pfad.
 - Immer nur eine Änderung zugleich. Was die Verbindung kappt (WLAN wechseln, Hotspot,
   Neustart), beantwortet er zuerst und tut es dann.
 - [`deploy/reifeos-helper.service`](deploy/reifeos-helper.service) gibt ihm nur die
   Fähigkeiten, die er braucht (einhängen, WLAN-Land, Port unter 1024 für NFS), das
   Dateisystem nur lesend außer den NetworkManager-Profilen und dem, was `raspi-config`
-  für das WLAN-Land schreibt. Das NFS-Laufwerk ist nur für ihn eingehängt.
+  für das WLAN-Land schreibt. Die Freigabe ist nur für ihn eingehängt.
 
 Ohne Helfer (am PC mit dem Simulator) antworten die Endpunkte mit 503. Fehler des Systems
 kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht“ als 409.
@@ -1098,13 +1098,13 @@ schicken (`{"time": 1766400000}`); solange die Uhr über das Internet gestellt w
 der Helfer das ab (409).
 
 **Backup** (entschieden am 22.12.2026: nur die Daten, im laufenden Betrieb): eine Datei
-`<Name>_JJJJ-MM-TT-HHMMSS.tar.gz` auf einer NFS-Freigabe mit einer geprüften Kopie der
+`<Name>_JJJJ-MM-TT-HHMMSS.tar.gz` auf einer NFS- oder SMB-Freigabe mit einer geprüften Kopie der
 Datenbank (SQLite-Backup, die Regelung läuft weiter), der Konfiguration
 `/etc/reifeos/reifeos.toml`, den Zugangsdaten `credentials.json` und einer kleinen
 Beschreibung (`manifest.json`). Weil die Zugangsdaten mit drin sind, sollte die Freigabe
 nicht für alle im Netz lesbar sein. Pi-Ager kopiert dagegen die ganze SD-Karte mit `dd` und
-hält dafür stundenlang die Regelung an. Einstellungen in `PUT /api/system/backup`: `share`
-(`192.168.1.10:/volume1/backup`), `options` (Standard `soft`; `nosuid,nodev,noexec` gelten
+hält dafür stundenlang die Regelung an. Einstellungen in `PUT /api/system/backup`: `protocol`
+(`nfs` oder `smb`), `share` (`192.168.1.10:/volume1/backup` oder `//192.168.1.10/backup`), `options` (Standard `soft`; `nosuid,nodev,noexec` gelten
 immer, ohne `nfsvers` NFS-Version 3 wie bei Pi-Ager), `name` (sonst `ReifeOS-<Hostname>`),
 `keep` (3: so viele Backups bleiben, ältere löscht der Helfer). Der Pi-Ager-Import übernimmt
 die Freigabe aus `config_nfs_backup`. Die Archivdatei entsteht zuerst im Datenordner und
@@ -1112,6 +1112,16 @@ wird danach gelöscht; dafür prüft der Dienst vorher den freien Platz. Auf der
 sie bis zum Schluss `.<Name>.part` und wird erst umbenannt, wenn sie ganz angekommen ist.
 Das Ergebnis kommt als Ereignis `backup_finished` oder `backup_failed` und lässt sich wie
 jedes andere melden.
+
+**Freigabe mit Benutzer und Passwort** (0.10.0): NFS kennt keine Anmeldung mit Passwort, das NAS
+vertraut der Adresse des Pi. SMB, die normale Freigabe von NAS und Windows, verlangt `user` (bei
+Bedarf `DOMÄNE\Name`) und `password`. Beides steht in `credentials.json` im Abschnitt `backup`,
+nicht in der Datenbank; die API zeigt das Passwort als `***`, zurückgeschickt bleibt es erhalten.
+SMB spricht der Linux-Kernel selbst (Modul `cifs`). Der Helfer ruft dafür `mount(2)` direkt auf
+(`helper/smb.py`) statt `mount.cifs`: Das spart das Paket `cifs-utils` und zwei weitere
+Root-Fähigkeiten, und das Passwort steht weder in einer Datei für `mount.cifs` noch auf einer
+Befehlszeile. SMB 1 geht nicht, es ist unsicher; das NAS braucht mindestens 2.1. Geprüft ist das
+mit dem echten Helfer samt Unit gegen Samba 4.22 in einer virtuellen Maschine (Kernel 6.17).
 
 **Verbaute Komponenten** (entschieden am 22.12.2026: im Browser änderbar): `PUT
 /api/system/hardware` nimmt die geänderten Schlüssel aus `[hardware]` (`sensor_type`,
@@ -1266,7 +1276,7 @@ mitschickt.
 | `display_pages.py` | eigene Seiten auf dem Display; `display_canvas.py` zeichnet sie, `qr.py` den QR-Code |
 | `report/` | Reifeprotokoll: Inhalt aus der Datenbank (`data.py`), Aufbau der Seiten (`layout.py`), PDF schreiben (`pdf.py`), Schrift Archivo mit Lizenz (`fonts/`) |
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
-| `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup aufs NFS-Laufwerk (`nfs.py`); dazu der Client für den Dienst (`client.py`) |
+| `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup auf die Freigabe (`backup.py`), SMB einhängen (`smb.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |
 | `timelapse.py` | Timelapse: in festen Abständen Licht an, Bild aufnehmen, ablegen; beginnt und endet mit dem Reifeprogramm |
 | `firmware.py` | Display-Firmware aufspielen: die passende von ReifeOS oder eine aus dem Browser |

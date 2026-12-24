@@ -285,9 +285,22 @@ export default {
     backup: {
       title: 'Backup',
       about:
-        'Saves the database, configuration and access data onto an NFS share while the cabinet keeps running.',
-      share: 'NFS share',
-      shareHint: 'Server and path, e.g. nas.local:/volume1/backup. Empty: no backup.',
+        'Saves the database, configuration and access data onto a network share, e.g. on a NAS, while the cabinet keeps running.',
+      protocol: 'Kind of share',
+      protocols: { nfs: 'NFS', smb: 'SMB (Windows share)' },
+      protocolHints: {
+        nfs: 'No login, the NAS allows the address of the Pi.',
+        smb: 'With a user and a password.',
+      },
+      share: 'Share',
+      shareHints: {
+        nfs: 'Server and path, e.g. nas.local:/volume1/backup. Empty: no backup.',
+        smb: 'Server and name of the share, e.g. //nas.local/backup, a folder may follow. Empty: no backup.',
+      },
+      user: 'User',
+      userHint: 'A user on the NAS who may write to the share.',
+      password: 'Password',
+      passwordKept: 'Stored. Leave empty to keep it.',
       name: 'File name',
       nameHint: 'Empty: as suggested above.',
       keep: 'Number to keep',

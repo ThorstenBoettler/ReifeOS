@@ -3,6 +3,21 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.10.0 (24.12.2026)
+
+### Neu
+
+- Das Backup geht jetzt auch auf eine Freigabe mit Benutzer und Passwort: Unter „System“ >
+  „Backup“ gibt es neben NFS die Art „SMB (Windows-Freigabe)“. Das ist die normale Freigabe von
+  Synology, QNAP, TrueNAS, FRITZ!Box und Windows. NFS selbst kennt kein Passwort und bleibt, wie
+  es war.
+- Die Freigabe heißt zum Beispiel `//nas.local/backup`, auch mit einem Ordner dahinter. Die
+  Schreibweisen von Windows (`\\nas\backup`) und vom Mac (`smb://nas/backup`) gehen auch.
+- Das Passwort liegt nicht in der Datenbank, sondern bei den anderen Zugangsdaten, die nur der
+  Dienst lesen darf. Die Seite zeigt es nie wieder an. Leer gelassen bleibt das gespeicherte.
+- Klappt es nicht, steht der Grund dabei: Anmeldung abgelehnt, Freigabe gibt es nicht, Benutzer
+  darf nicht schreiben, kein Platz mehr oder NAS nicht erreichbar.
+
 ## 0.9.0 (24.12.2026)
 
 ### Neu

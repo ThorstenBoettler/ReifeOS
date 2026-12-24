@@ -92,7 +92,7 @@
             "type": "boolean"
           },
           "settings": {
-            "$ref": "#/components/schemas/BackupSettings"
+            "$ref": "#/components/schemas/BackupView"
           }
         },
         "required": [
@@ -104,9 +104,9 @@
         "title": "BackupOut",
         "type": "object"
       },
-      "BackupSettings": {
+      "BackupSetup": {
         "additionalProperties": false,
-        "description": "Where the backup goes (as Pi-Ager's table ``config_nfs_backup``).",
+        "description": "The same as the API takes it: an SMB share needs a user.",
         "properties": {
           "keep": {
             "default": 3,
@@ -131,6 +131,20 @@
             "title": "Options",
             "type": "string"
           },
+          "password": {
+            "default": "",
+            "title": "Password",
+            "type": "string"
+          },
+          "protocol": {
+            "default": "nfs",
+            "enum": [
+              "nfs",
+              "smb"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
           "share": {
             "anyOf": [
               {
@@ -141,9 +155,87 @@
               }
             ],
             "title": "Share"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
           }
         },
-        "title": "BackupSettings",
+        "title": "BackupSetup",
+        "type": "object"
+      },
+      "BackupView": {
+        "additionalProperties": false,
+        "description": "The settings and the login together, as the API shows them.",
+        "properties": {
+          "keep": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Keep",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "options": {
+            "default": "soft",
+            "title": "Options",
+            "type": "string"
+          },
+          "password": {
+            "default": "",
+            "title": "Password",
+            "type": "string"
+          },
+          "protocol": {
+            "default": "nfs",
+            "enum": [
+              "nfs",
+              "smb"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
+          }
+        },
+        "title": "BackupView",
         "type": "object"
       },
       "BeepPatternSettings": {
@@ -4446,7 +4538,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.9.0"
+    "version": "0.10.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7137,7 +7229,7 @@
         ]
       },
       "post": {
-        "description": "Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die NFS-Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).",
+        "description": "Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).",
         "operationId": "start_backup_api_system_backup_post",
         "responses": {
           "202": {
@@ -7174,13 +7266,13 @@
         ]
       },
       "put": {
-        "description": "Wohin: `share` als Adresse:/Pfad der NFS-Freigabe (`null`: kein Backup), `options` aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, ohne `nfsvers` Version 3), `name` als Anfang des Dateinamens, `keep` wie viele Backups bleiben.",
+        "description": "Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben.",
         "operationId": "put_backup_api_system_backup_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BackupSettings"
+                "$ref": "#/components/schemas/BackupSetup"
               }
             }
           },
@@ -7204,17 +7296,10 @@
             "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Ein Wert ist ungültig, oder „***“ ohne gespeichertes Passwort."
           },
           "500": {
-            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+            "description": "Die Datei mit den Zugangsdaten lässt sich nicht schreiben."
           }
         },
         "security": [

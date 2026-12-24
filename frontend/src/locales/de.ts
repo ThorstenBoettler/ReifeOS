@@ -288,9 +288,22 @@ export default {
     backup: {
       title: 'Backup',
       about:
-        'Sichert Datenbank, Konfiguration und Zugangsdaten auf eine NFS-Freigabe, während der Schrank weiterläuft.',
-      share: 'NFS-Freigabe',
-      shareHint: 'Server und Pfad, z. B. nas.local:/volume1/backup. Leer: kein Backup.',
+        'Sichert Datenbank, Konfiguration und Zugangsdaten auf eine Freigabe im Netz, z. B. auf einem NAS, während der Schrank weiterläuft.',
+      protocol: 'Art der Freigabe',
+      protocols: { nfs: 'NFS', smb: 'SMB (Windows-Freigabe)' },
+      protocolHints: {
+        nfs: 'Ohne Anmeldung, das NAS erlaubt die Adresse des Pi.',
+        smb: 'Mit Benutzer und Passwort.',
+      },
+      share: 'Freigabe',
+      shareHints: {
+        nfs: 'Server und Pfad, z. B. nas.local:/volume1/backup. Leer: kein Backup.',
+        smb: 'Server und Name der Freigabe, z. B. //nas.local/backup, auch mit Ordner dahinter. Leer: kein Backup.',
+      },
+      user: 'Benutzer',
+      userHint: 'Ein Benutzer auf dem NAS, der auf die Freigabe schreiben darf.',
+      password: 'Passwort',
+      passwordKept: 'Gespeichert. Leer lassen, um es zu behalten.',
       name: 'Dateiname',
       nameHint: 'Leer: wie oben angedeutet.',
       keep: 'Anzahl behalten',

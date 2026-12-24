@@ -25,6 +25,7 @@ TIMESTAMP_MIN: Final = 1704067200
 TIMESTAMP_MAX: Final = 4102444800
 """2100-01-01 00:00 UTC."""
 KEEP_MAX: Final = 100
+PROTOCOLS: Final = ("nfs", "smb")
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _HEX_KEY = re.compile(r"[0-9a-fA-F]{64}")
@@ -33,6 +34,11 @@ _COUNTRY = re.compile(r"[A-Z]{2}")
 _SHARE = re.compile(
     r"(?P<host>\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?):(?P<path>/.*)"
 )
+_SMB_SHARE = re.compile(
+    r"//(?P<host>[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?P<path>(?:/[^/]+)+)"
+)
+_SMB_FORBIDDEN = re.compile(r'[",:;*?<>|\x00-\x1f\x7f]')
+"""Not allowed in the name of a share or folder, by SMB or (the comma) by the kernel."""
 _BACKUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _ZONE = re.compile(r"[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+){0,2}")
 
@@ -76,6 +82,40 @@ MOUNT_NUMBERS: Final[Mapping[str, tuple[int, int]]] = {
     "rsize": (1024, 1048576),
     "wsize": (1024, 1048576),
     "actimeo": (0, 3600),
+}
+
+SMB_USER_MAX: Final = 128
+SMB_PASSWORD_MAX: Final = 256
+SMB_FLAGS: Final = frozenset(
+    {
+        "soft",
+        "hard",
+        "rw",
+        "noatime",
+        "nosuid",
+        "nodev",
+        "noexec",
+        "serverino",
+        "noserverino",
+        "nobrl",
+        "noperm",
+        "nostrictsync",
+        "seal",
+        "sign",
+    }
+)
+SMB_CHOICES: Final[Mapping[str, frozenset[str]]] = {
+    "vers": frozenset({"2.1", "3", "3.0", "3.02", "3.1.1"}),
+    "sec": frozenset({"ntlmssp", "ntlmsspi"}),
+    "cache": frozenset({"none", "strict", "loose"}),
+}
+"""Without SMB 1: it is insecure, and a NAS that knows nothing else is very old."""
+SMB_NUMBERS: Final[Mapping[str, tuple[int, int]]] = {
+    "port": (1, 65535),
+    "rsize": (4096, 8388608),
+    "wsize": (4096, 8388608),
+    "actimeo": (0, 3600),
+    "echo_interval": (1, 600),
 }
 
 
@@ -137,6 +177,14 @@ def connection_name(value: object) -> str:
     return name
 
 
+def protocol(value: object) -> str:
+    """How the NAS offers the share: ``nfs`` or ``smb``."""
+    name = _text(value, "Die Art der Freigabe")
+    if name not in PROTOCOLS:
+        raise InvalidRequestError("Die Art der Freigabe ist nfs oder smb.")
+    return name
+
+
 def share(value: object) -> str:
     """An NFS share as ``host:/path``, the host as name or IP address."""
     text = _text(value, "Die NFS-Freigabe")
@@ -149,8 +197,66 @@ def share(value: object) -> str:
     return text
 
 
+def smb_share(value: object) -> str:
+    """An SMB share as ``//host/share`` or ``//host/share/folder``.
+
+    Also takes it as Windows (``\\\\host\\share``) and macOS (``smb://host/share``) show it.
+    """
+    text = _text(value, "Die SMB-Freigabe").strip()
+    if text.lower().startswith("smb://"):
+        text = text[4:]
+    text = text.replace("\\", "/").rstrip("/")
+    match = _SMB_SHARE.fullmatch(text)
+    folders = match["path"].split("/")[1:] if match is not None else []
+    if not folders or _SMB_FORBIDDEN.search(text) or {".", ".."} & set(folders):
+        raise InvalidRequestError(
+            "Die SMB-Freigabe sieht aus wie //Adresse/Freigabe, zum Beispiel //192.168.1.10/backup."
+        )
+    return text
+
+
+def smb_user(value: object) -> str:
+    """A user of the NAS, with a domain in front if it needs one: ``DOMAIN\\name``."""
+    user = _text(value, "Der Benutzer für die SMB-Freigabe").strip()
+    domain, separator, name = user.partition("\\")
+    if not user or len(user) > SMB_USER_MAX or (separator and not (domain and name)):
+        raise InvalidRequestError(
+            f"Der Benutzer für die SMB-Freigabe hat 1 bis {SMB_USER_MAX} Zeichen."
+        )
+    if "," in user or "\\" in name or _CONTROL.search(user):
+        raise InvalidRequestError(
+            "Der Benutzer für die SMB-Freigabe darf kein Komma und keine Steuerzeichen enthalten."
+        )
+    return user
+
+
+def smb_password(value: object) -> str:
+    """The password of that user; may be empty, as for a guest."""
+    password = _text(value, "Das Passwort für die SMB-Freigabe")
+    if len(password) > SMB_PASSWORD_MAX or _CONTROL.search(password):
+        raise InvalidRequestError(
+            f"Das Passwort für die SMB-Freigabe hat bis zu {SMB_PASSWORD_MAX} Zeichen, "
+            "keine Steuerzeichen."
+        )
+    return password
+
+
 def mount_options(value: object) -> list[str]:
     """Comma separated NFS mount options, each from a fixed list."""
+    return _options(value, MOUNT_FLAGS, MOUNT_CHOICES, MOUNT_NUMBERS)
+
+
+def smb_options(value: object) -> list[str]:
+    """Comma separated SMB mount options, each from a fixed list."""
+    return _options(value, SMB_FLAGS, SMB_CHOICES, SMB_NUMBERS)
+
+
+def _options(
+    value: object,
+    flags: frozenset[str],
+    choices: Mapping[str, frozenset[str]],
+    numbers: Mapping[str, tuple[int, int]],
+) -> list[str]:
     text = _text(value, "Die Mount-Optionen")
     options = []
     for option in (part.strip() for part in text.split(",")):
@@ -158,14 +264,13 @@ def mount_options(value: object) -> list[str]:
             continue
         name, has_value, setting = option.partition("=")
         if not has_value:
-            if name not in MOUNT_FLAGS:
+            if name not in flags:
                 raise InvalidRequestError(f"Die Mount-Option „{option}“ ist nicht erlaubt.")
-        elif name in MOUNT_CHOICES:
-            if setting not in MOUNT_CHOICES[name]:
-                choices = ", ".join(sorted(MOUNT_CHOICES[name]))
-                raise InvalidRequestError(f"{name} kann sein: {choices}.")
-        elif name in MOUNT_NUMBERS:
-            low, high = MOUNT_NUMBERS[name]
+        elif name in choices:
+            if setting not in choices[name]:
+                raise InvalidRequestError(f"{name} kann sein: {', '.join(sorted(choices[name]))}.")
+        elif name in numbers:
+            low, high = numbers[name]
             if not setting.isdigit() or not low <= int(setting) <= high:
                 raise InvalidRequestError(f"{name} ist eine Zahl von {low} bis {high}.")
         else:

@@ -28,11 +28,11 @@ from pathlib import Path
 from typing import Any, Final
 
 from reifeos import __version__
+from reifeos.helper.backup import BackupStore
 from reifeos.helper.base import Outcome
 from reifeos.helper.hardware import HardwareConfig
 from reifeos.helper.journal import Journal
 from reifeos.helper.network import Network
-from reifeos.helper.nfs import BackupStore
 from reifeos.helper.protocol import (
     MAX_FDS,
     MAX_MESSAGE,

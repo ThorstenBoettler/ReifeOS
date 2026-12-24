@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The backup onto an NFS share (Pi-Ager's "backup"), decided in step 3.5: only the data
-  (database, configuration, access data) while the cabinet keeps running, no image of the
-  SD card. Where it goes, how many to keep, and a backup now.
+  The backup onto a share of the NAS (Pi-Ager's "backup"), decided in step 3.5: only the
+  data (database, configuration, access data) while the cabinet keeps running, no image of
+  the SD card. Where it goes, how many to keep, and a backup now. The share is NFS, which
+  trusts the address of the Pi, or SMB with a user and a password (0.10.0).
 -->
 <script setup lang="ts">
 import { HardDriveUpload, Save } from '@lucide/vue'
@@ -11,6 +12,7 @@ import { useI18n } from 'vue-i18n'
 
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
+import ChoiceGroup from '@/components/form/ChoiceGroup.vue'
 import NumberInput from '@/components/form/NumberInput.vue'
 import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import TextField from '@/components/form/TextField.vue'
@@ -20,12 +22,20 @@ import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 
 type BackupOut = components['schemas']['BackupOut']
+type Protocol = NonNullable<BackupOut['settings']['protocol']>
 interface Form {
+  protocol: Protocol
   share: string
+  user: string
+  password: string
   options: string
   name: string
   keep: number | null
 }
+
+/** Stands for the stored password; sent back, it stays. */
+const KEPT = '***'
+const NO_LOGIN = { user: '', password: '' }
 
 const { t } = useI18n()
 const format = useFormat()
@@ -33,7 +43,14 @@ const describeError = useErrorText()
 
 const state = ref<BackupOut | null>(null)
 const problem = ref<string | null>(null)
-const form = ref<Form>({ share: '', options: 'soft', name: '', keep: 3 })
+const form = ref<Form>({
+  protocol: 'nfs',
+  share: '',
+  ...NO_LOGIN,
+  options: 'soft',
+  name: '',
+  keep: 3,
+})
 const saving = useAction()
 const running = useAction()
 let poll: ReturnType<typeof setTimeout> | undefined
@@ -41,7 +58,10 @@ let poll: ReturnType<typeof setTimeout> | undefined
 function formOf(backup: BackupOut): Form {
   const settings = backup.settings
   return {
+    protocol: settings.protocol ?? 'nfs',
     share: settings.share ?? '',
+    user: settings.user ?? '',
+    password: '',
     options: settings.options ?? 'soft',
     name: settings.name ?? '',
     keep: settings.keep ?? 3,
@@ -68,10 +88,36 @@ onBeforeUnmount(() => clearTimeout(poll))
 
 const changed = computed(() => state.value !== null && !same(form.value, formOf(state.value)))
 
+const protocols = computed(() =>
+  (['nfs', 'smb'] as const).map((value) => ({
+    value,
+    label: t(`system.backup.protocols.${value}`),
+    hint: t(`system.backup.protocolHints.${value}`),
+  })),
+)
+const smb = computed(() => form.value.protocol === 'smb')
+const passwordKept = computed(() => state.value?.settings.password === KEPT)
+
+/** Share, login and options of one kind mean nothing to the other: start empty, or with
+ * what is stored for that kind. */
+function choose(protocol: Protocol): void {
+  if (protocol === form.value.protocol || state.value === null) return
+  const stored = formOf(state.value)
+  const { share, user, options } =
+    stored.protocol === protocol ? stored : { share: '', user: '', options: 'soft' }
+  form.value = { ...form.value, protocol, share, user, options, password: '' }
+}
+
 async function save(): Promise<void> {
   await saving.run(async () => {
+    const login = {
+      user: form.value.user.trim() || null,
+      password: form.value.password || (passwordKept.value ? KEPT : ''),
+    }
     const body = {
+      protocol: form.value.protocol,
       share: form.value.share.trim() || null,
+      ...(smb.value ? login : { user: null, password: '' }),
       options: form.value.options.trim() || 'soft',
       name: form.value.name.trim() || null,
       keep: form.value.keep ?? 3,
@@ -114,13 +160,35 @@ const last = computed(() => {
       <p class="hint">{{ t('system.backup.about') }}</p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <form v-if="state" class="form" @submit.prevent="save">
+        <ChoiceGroup
+          :model-value="form.protocol"
+          :label="t('system.backup.protocol')"
+          :options="protocols"
+          @update:model-value="choose"
+        />
         <TextField
           id="backup-share"
           v-model="form.share"
           :label="t('system.backup.share')"
-          placeholder="nas.local:/volume1/backup"
-          :hint="t('system.backup.shareHint')"
+          :placeholder="smb ? '//nas.local/backup' : 'nas.local:/volume1/backup'"
+          :hint="t(`system.backup.shareHints.${form.protocol}`)"
         />
+        <div v-if="smb" class="login">
+          <TextField
+            id="backup-user"
+            v-model="form.user"
+            :label="t('system.backup.user')"
+            :hint="t('system.backup.userHint')"
+          />
+          <TextField
+            id="backup-password"
+            v-model="form.password"
+            type="password"
+            autocomplete="new-password"
+            :label="t('system.backup.password')"
+            :hint="passwordKept ? t('system.backup.passwordKept') : ''"
+          />
+        </div>
         <div class="pair">
           <TextField
             id="backup-name"
@@ -198,6 +266,13 @@ const last = computed(() => {
   gap: 14px;
 }
 
+.login {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 14px;
+}
+
 .keep {
   display: grid;
   align-content: start;
@@ -211,7 +286,8 @@ const last = computed(() => {
 }
 
 @media (width < 560px) {
-  .pair {
+  .pair,
+  .login {
     grid-template-columns: 1fr;
   }
 }

@@ -838,12 +838,12 @@ export interface paths {
         get: operations["get_backup_state_api_system_backup_get"];
         /**
          * Backup einrichten
-         * @description Wohin: `share` als Adresse:/Pfad der NFS-Freigabe (`null`: kein Backup), `options` aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, ohne `nfsvers` Version 3), `name` als Anfang des Dateinamens, `keep` wie viele Backups bleiben.
+         * @description Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben.
          */
         put: operations["put_backup_api_system_backup_put"];
         /**
          * Backup jetzt machen
-         * @description Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die NFS-Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).
+         * @description Sichert Datenbank, Konfiguration und Zugangsdaten als eine Datei auf die Freigabe, die Regelung läuft weiter. Antwortet sofort; das Ergebnis steht unter `last` und kommt als Ereignis (`backup_finished` oder `backup_failed`).
          */
         post: operations["start_backup_api_system_backup_post"];
         delete?: never;
@@ -1378,13 +1378,13 @@ export interface components {
             last: components["schemas"]["LastBackup"] | null;
             /** Running */
             running: boolean;
-            settings: components["schemas"]["BackupSettings"];
+            settings: components["schemas"]["BackupView"];
         };
         /**
-         * BackupSettings
-         * @description Where the backup goes (as Pi-Ager's table ``config_nfs_backup``).
+         * BackupSetup
+         * @description The same as the API takes it: an SMB share needs a user.
          */
-        BackupSettings: {
+        BackupSetup: {
             /**
              * Keep
              * @default 3
@@ -1397,8 +1397,54 @@ export interface components {
              * @default soft
              */
             options: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+            /**
+             * Protocol
+             * @default nfs
+             * @enum {string}
+             */
+            protocol: "nfs" | "smb";
             /** Share */
             share?: string | null;
+            /** User */
+            user?: string | null;
+        };
+        /**
+         * BackupView
+         * @description The settings and the login together, as the API shows them.
+         */
+        BackupView: {
+            /**
+             * Keep
+             * @default 3
+             */
+            keep: number;
+            /** Name */
+            name?: string | null;
+            /**
+             * Options
+             * @default soft
+             */
+            options: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+            /**
+             * Protocol
+             * @default nfs
+             * @enum {string}
+             */
+            protocol: "nfs" | "smb";
+            /** Share */
+            share?: string | null;
+            /** User */
+            user?: string | null;
         };
         /**
          * BeepPatternSettings
@@ -5718,7 +5764,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BackupSettings"];
+                "application/json": components["schemas"]["BackupSetup"];
             };
         };
         responses: {
@@ -5745,16 +5791,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Ein Wert ist ungültig, oder „***“ ohne gespeichertes Passwort. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
-            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            /** @description Die Datei mit den Zugangsdaten lässt sich nicht schreiben. */
             500: {
                 headers: {
                     [name: string]: unknown;

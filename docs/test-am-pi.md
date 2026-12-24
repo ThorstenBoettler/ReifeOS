@@ -2693,3 +2693,33 @@ nicht anfassen, der Ausfall wird mit ausgeschaltetem Bluetooth nachgestellt.
    Erwartet: Binnen etwa 2 Minuten ist der Außenwert wieder da, dazu das Ereignis, dass der
    Sensor wieder misst.
 5. Die gewünschte Zeit einstellen.
+
+## Version 0.10.0: Backup auf eine Freigabe mit Benutzer und Passwort
+
+Vorher auf dem NAS: eine Freigabe (zum Beispiel `backup`) und ein Benutzer mit Passwort, der
+darauf schreiben darf. SMB muss eingeschaltet sein, mindestens in Version 2.1 (bei Synology unter
+*Systemsteuerung* > *Dateidienste* > *SMB*, bei der FRITZ!Box unter *Heimnetz* > *USB / Speicher*).
+
+1. Den Pi auf 0.10.0 bringen und kurz nachsehen, dass der Kernel SMB kann:
+
+   ```sh
+   modinfo -F description cifs
+   ```
+
+   Erwartet: eine Zeile mit „VFS to access SMB3 servers …“. Ein zusätzliches Paket braucht es nicht.
+2. Unter *System* > *Backup* „SMB (Windows-Freigabe)“ wählen. Erwartet: Benutzer und Passwort
+   erscheinen, die Freigabe ist leer. Eintragen, zum Beispiel `//192.168.1.10/backup`, und
+   *Speichern*. Erwartet: Das Passwortfeld ist wieder leer, darunter „Gespeichert. Leer lassen, um
+   es zu behalten.“
+3. *Backup jetzt*. Erwartet: „Letztes Backup …“ mit Dateiname und Größe, und die Datei liegt auf
+   dem NAS.
+4. Ein falsches Passwort speichern und noch einmal sichern. Erwartet: „Das NAS lehnt die Anmeldung
+   ab …“. Danach das richtige wieder eintragen.
+5. Wer bisher NFS benutzt hat: zurück auf NFS stellen und sichern. Erwartet: Es geht wie vorher.
+
+Das Passwort steht nur in `credentials.json` (nur für den Dienst lesbar), nicht in der Datenbank
+und nicht im Protokoll. Details, falls das Einhängen scheitert, nennt der Kernel:
+
+```sh
+sudo dmesg | grep CIFS | tail
+```

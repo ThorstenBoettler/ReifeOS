@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Storing a backup on an NFS share in the system helper (step 3.5)."""
+"""Storing a backup on an NFS or SMB share in the system helper (step 3.5)."""
 
 import contextlib
+import errno
+import logging
 import os
 import stat
 import threading
@@ -12,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from fakesystem import FakeSystem
-from reifeos.helper.nfs import BackupStore, mount_options
+from reifeos.helper.backup import BackupStore, mount_options
 from reifeos.helper.protocol import HelperError, InvalidRequestError
 
 WHEN = time.struct_time((2026, 12, 22, 13, 5, 9, 1, 356, 0))
@@ -23,6 +25,8 @@ ARGS = {
     "keep": 2,
     "size": 2_100_000,
 }
+
+SMB = {"protocol": "smb", "share": "//nas/backup", "user": "reifeos", "password": "geheim"}
 
 
 @pytest.fixture
@@ -40,7 +44,13 @@ def fake() -> FakeSystem:
 
 @pytest.fixture
 def store(fake: FakeSystem, share: Path) -> BackupStore:
-    return BackupStore(fake, mount_dir=share, now=lambda: WHEN)
+    return BackupStore(
+        fake,
+        mount_dir=share,
+        now=lambda: WHEN,
+        smb_mount=lambda source, target, flags, data: None,
+        smb_resolve=lambda host: ["192.168.1.10"],
+    )
 
 
 def _pipe(data: bytes) -> Iterator[int]:
@@ -121,6 +131,33 @@ def test_mount_problems(
     assert not fake.ran("umount")
 
 
+def test_store_on_an_smb_share(
+    store: BackupStore, fake: FakeSystem, share: Path, backup: int
+) -> None:
+    mounts: list[tuple[str, Path, bytes]] = []
+    store.smb_mount = lambda source, target, flags, data: mounts.append((source, target, data))
+    (share / "ReifeOS_2026-12-20-010000.tar.gz").write_bytes(b"old")
+    result = store.store(ARGS | SMB | {"keep": 1}, [backup]).result
+    assert result["removed"] == ["ReifeOS_2026-12-20-010000.tar.gz"]
+    assert [p.name for p in share.iterdir()] == ["ReifeOS_2026-12-22-130509.tar.gz"]
+    data = b"ip=192.168.1.10,user=reifeos,iocharset=utf8,soft,pass=geheim"
+    assert mounts == [("//nas/backup", share, data)]
+    assert fake.calls == [["umount", "-n", str(share)]]
+
+
+def test_the_password_stays_out_of_the_log(
+    store: BackupStore, backup: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    def refuse(source: str, target: Path, flags: int, data: bytes) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    store.smb_mount = refuse
+    with caplog.at_level(logging.DEBUG), pytest.raises(HelperError, match="lehnt die Anmeldung"):
+        store.store(ARGS | SMB, [backup])
+    assert "//nas/backup" in caplog.text
+    assert "geheim" not in caplog.text
+
+
 def test_an_incomplete_backup_leaves_nothing_behind(
     store: BackupStore, fake: FakeSystem, share: Path
 ) -> None:
@@ -132,11 +169,14 @@ def test_an_incomplete_backup_leaves_nothing_behind(
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root may write anywhere")
-def test_a_share_without_write_access(store: BackupStore, share: Path, backup: int) -> None:
+@pytest.mark.parametrize(("change", "message"), [({}, "nobody"), (SMB, "Schreibrechte")])
+def test_a_share_without_write_access(
+    store: BackupStore, share: Path, backup: int, change: dict[str, str], message: str
+) -> None:
     share.chmod(0o500)
     try:
-        with pytest.raises(HelperError, match="nobody"):
-            store.store(ARGS, [backup])
+        with pytest.raises(HelperError, match=message):
+            store.store(ARGS | change, [backup])
     finally:
         share.chmod(0o700)
 
@@ -150,6 +190,11 @@ def test_the_arguments_are_checked_before_mounting(
         {"name": "../x"},
         {"keep": 0},
         {"size": 0},
+        {"protocol": "ftp"},
+        SMB | {"share": "192.168.1.10:/volume1/backup"},
+        SMB | {"user": "x,vers=1.0"},
+        SMB | {"password": None},
+        SMB | {"options": "nolock"},
     ):
         with pytest.raises(InvalidRequestError):
             store.store(ARGS | change, [backup])
