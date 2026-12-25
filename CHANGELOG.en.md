@@ -3,6 +3,14 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.24.0 (26.12.2026)
+
+### New
+
+- The user manual is now available in English too, with pictures of its own. ReifeOS shows it in the
+  language of the interface: the German one in German, otherwise the English one.
+- If you change the language while reading, you stay in the same chapter.
+
 ## 0.23.0 (26.12.2026)
 
 ### New

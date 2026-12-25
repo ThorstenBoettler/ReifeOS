@@ -4,6 +4,14 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.24.0 (26.12.2026)
+
+### Neu
+
+- Das Benutzerhandbuch gibt es jetzt auch auf Englisch, mit eigenen Bildern. ReifeOS zeigt es in der
+  Sprache, auf die die Oberfläche gestellt ist: auf Deutsch das deutsche, sonst das englische.
+- Wer beim Lesen die Sprache umstellt, bleibt im selben Kapitel.
+
 ## 0.23.0 (26.12.2026)
 
 ### Neu

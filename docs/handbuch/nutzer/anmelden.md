@@ -76,7 +76,8 @@ dabei abgemeldet, in diesem bleibt man angemeldet.
 
 Dieses Handbuch ist in ReifeOS eingebaut. Am Computer steht „Benutzerhandbuch“ links unten in der
 Leiste, am Handy unter „Mehr“. Dort passt es zur installierten Version und ist auch ohne Internet
-da, zum Beispiel im Hotspot des Pi.
+da, zum Beispiel im Hotspot des Pi. Ist die Oberfläche nicht auf Deutsch gestellt, erscheint es
+auf Englisch.
 
 ## Was ist neu
 

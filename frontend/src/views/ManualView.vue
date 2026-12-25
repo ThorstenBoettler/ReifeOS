@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The user manual from `docs/handbuch/`: the first page with all chapters, and the chapters.
-  It is part of the app, so it is there without internet, and in the window of the installed
-  app the way back is there too.
+  The user manual from `docs/handbuch/`: the first page with all chapters, and the chapters, in
+  German or in English like the interface. It is part of the app, so it is there without
+  internet, and in the window of the installed app the way back is there too.
 -->
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
@@ -12,7 +12,7 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import ChapterList from '@/components/manual/ChapterList.vue'
 import ChapterText from '@/components/manual/ChapterText.vue'
-import { chapterOf, prepareChapter, slugOf } from '@/components/manual/chapters'
+import { chapterOf, manualLanguage, prepareChapter, slugOf } from '@/components/manual/chapters'
 
 defineOptions({ beforeRouteEnter: prepareChapter, beforeRouteUpdate: prepareChapter })
 
@@ -20,8 +20,9 @@ const route = useRoute()
 const { t, locale } = useI18n()
 
 const slug = computed(() => slugOf(route))
-const chapter = computed(() => chapterOf(slug.value))
-const groups = computed(() => chapterOf('')?.groups ?? [])
+const language = computed(() => manualLanguage(locale.value))
+const chapter = computed(() => chapterOf(slug.value, language.value))
+const groups = computed(() => chapterOf('', language.value)?.groups ?? [])
 const order = computed(() => groups.value.flatMap((group) => group.chapters))
 const place = computed(() => order.value.findIndex((entry) => entry.slug === slug.value))
 const previous = computed(() => order.value[place.value - 1])
@@ -31,26 +32,23 @@ const next = computed(() => order.value[place.value + 1])
 <template>
   <div v-if="chapter" class="manual">
     <article class="panel page" data-test="manual">
-      <p v-if="locale !== 'de'" class="hint" data-test="manual-german">
-        {{ t('manual.germanOnly') }}
-      </p>
       <RouterLink v-if="slug" to="/manual" class="up" data-test="manual-up">
         <ChevronLeft aria-hidden="true" />{{ t('manual.all') }}
       </RouterLink>
-      <div lang="de">
+      <div :lang="language">
         <h2 v-if="slug" class="title">{{ chapter.title }}</h2>
-        <ChapterText :key="slug" :html="chapter.html" />
+        <ChapterText :key="`${language}/${slug}`" :html="chapter.html" />
       </div>
       <nav v-if="previous || next" class="pager" :aria-label="t('manual.pager')">
         <RouterLink v-if="slug && previous" :to="`/manual/${previous.slug}`" rel="prev">
-          <ChevronLeft aria-hidden="true" /><span lang="de">{{ previous.title }}</span>
+          <ChevronLeft aria-hidden="true" /><span :lang="language">{{ previous.title }}</span>
         </RouterLink>
         <RouterLink v-if="next" :to="`/manual/${next.slug}`" class="next" rel="next">
-          <span lang="de">{{ next.title }}</span><ChevronRight aria-hidden="true" />
+          <span :lang="language">{{ next.title }}</span><ChevronRight aria-hidden="true" />
         </RouterLink>
       </nav>
     </article>
-    <ChapterList class="list" :groups="groups" />
+    <ChapterList class="list" :groups="groups" :lang="language" />
   </div>
 </template>
 
@@ -64,10 +62,6 @@ const next = computed(() => order.value[place.value + 1])
 
 .page {
   padding: 20px 28px 24px;
-}
-
-.hint {
-  margin-bottom: 14px;
 }
 
 .up {

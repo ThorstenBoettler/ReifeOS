@@ -49,7 +49,8 @@ hineinpasst, liegt unter „Mehr“. Die Liste der Seiten steht in
 
 Das [Benutzerhandbuch](../handbuch/README.md) (`/manual`) ist eingebaut: Der Bau macht aus jedem
 Kapitel fertiges HTML ([`manual.ts`](../../frontend/scripts/manual.ts)) und nimmt die Bilder mit. Es
-passt darum zur installierten Version und ist ohne Internet da.
+passt darum zur installierten Version und ist ohne Internet da. Ist die Oberfläche nicht auf Deutsch,
+zeigt sie die [englische Fassung](../handbuch/en/README.md).
 
 ### Wie Daten in die Seite kommen
 

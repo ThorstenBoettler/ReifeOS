@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, type Router } from 'vue-router'
 
 import App from '@/App.vue'
+import { manualLanguage } from '@/components/manual/chapters'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
 import { fakeApi, loggedInAs } from '@/testing/fakeApi'
@@ -38,7 +39,7 @@ beforeEach(() => {
   fakeApi({
     // the manual is for everyone, also for who may only look
     'GET /api/auth': loggedInAs('viewer', 'Paul'),
-    'GET /api/system': [200, { version: '0.23.0', hardware: 'simulator', started_at: 0 }],
+    'GET /api/system': [200, { version: '0.24.0', hardware: 'simulator', started_at: 0 }],
   })
 })
 
@@ -92,12 +93,22 @@ describe('user manual', () => {
     expect(app.find('[data-test=manual]').exists()).toBe(true)
   })
 
-  it('says in other languages that it is in German', async () => {
-    await open('/manual', 'en')
+  it('is in the language of the interface, and changes with it on the same page', async () => {
+    await open('/manual/nutzer/waagen', 'en')
+    const manual = () => app.get('[data-test=manual]')
     expect(app.get('.topbar h1').text()).toBe('User manual')
-    expect(app.get('[data-test=manual-german]').text()).toContain('only available in German')
-    app.unmount()
-    await open('/manual')
-    expect(app.find('[data-test=manual-german]').exists()).toBe(false)
+    expect(manual().get('h2').text()).toBe('Scales and target weight')
+    expect(manual().get('[lang=en] .text').text()).toContain('target weight')
+    expect(app.get('.chapters section[lang=en] h2').text()).toBe('For users')
+
+    await app.get('[data-test=language-de]').trigger('click')
+    expect(router.currentRoute.value.path).toBe('/manual/nutzer/waagen')
+    expect(manual().get('h2').text()).toBe('Waagen und Zielgewicht')
+    expect(manual().get('[lang=de] .text').text()).toContain('Zielgewicht')
+    expect(app.get('.chapters section[lang=de] h2').text()).toBe('Für Nutzer')
+  })
+
+  it('is in English for an uploaded language', () => {
+    expect(['de', 'en', 'fr', 'pt-BR'].map(manualLanguage)).toEqual(['de', 'en', 'en', 'en'])
   })
 })

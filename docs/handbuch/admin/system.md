@@ -41,7 +41,7 @@ und das automatische Backup brauchen die richtige.
   sich mit „Fehlende Texte“ nachholen. Ausführlich steht das unter [Sprachdatei: ReifeOS in
   weiteren Sprachen](../../sprachdatei.md).
 
-Dieses Handbuch gibt es nur auf Deutsch.
+Dieses Handbuch gibt es auf Deutsch und Englisch. Das Display am Schrank spricht nur Deutsch.
 
 ## Neustart und Herunterfahren
 

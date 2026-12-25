@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * Builds the user manual (`docs/handbuch/`) into the interface: every chapter becomes a
- * module with its text as HTML, its pictures become files of the build. The app needs no
- * Markdown reader for it, and the manual is there without internet and fits the version.
+ * Builds the user manual (`docs/handbuch/`, in English in `en/`) into the interface: every
+ * chapter becomes a module with its text as HTML, its pictures become files of the build. The
+ * app needs no Markdown reader for it, and the manual is there without internet and fits the
+ * version.
  */
 import { readFileSync } from 'node:fs'
-import { dirname, posix, relative, resolve } from 'node:path'
+import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { Marked, type Token, type Tokens } from 'marked'
@@ -15,6 +16,8 @@ import type { Chapter, ChapterGroup } from '../src/components/manual/types'
 
 /** The manual in the repository, outside of `frontend/`. */
 export const MANUAL = fileURLToPath(new URL('../../docs/handbuch', import.meta.url))
+/** The English one: the same files again, so that a chapter has one address in both. */
+const ENGLISH = resolve(MANUAL, 'en')
 const REPOSITORY = fileURLToPath(new URL('../..', import.meta.url))
 /** What a chapter links to outside of the manual is not on the Pi. */
 const ONLINE = 'https://github.com/ThorstenBoettler/ReifeOS/blob/main/'
@@ -50,6 +53,11 @@ export function webpSize(data: Buffer): [width: number, height: number] {
   throw new Error('not a WebP picture')
 }
 
+/** The folder of the manual a file belongs to, German or English; none for other files. */
+function manualOf(file: string): string | undefined {
+  return [ENGLISH, MANUAL].find((folder) => resolve(file).startsWith(folder + sep))
+}
+
 /** Where a link leads in the app: another chapter (`/manual/...`) or GitHub. */
 function target(href: string, file: string): string {
   if (/^[a-z]+:/i.test(href) || href.startsWith('#')) return href
@@ -57,10 +65,12 @@ function target(href: string, file: string): string {
   const linked = resolve(dirname(file), decodeURI(path))
   readFileSync(linked) // a link into nowhere stops the build
   const hash = anchor === undefined ? '' : `#${anchor}`
-  const chapter = posix.normalize(relative(MANUAL, linked).replaceAll('\\', '/'))
-  if (chapter.startsWith('../')) {
+  const folder = manualOf(linked)
+  if (folder === undefined) {
     return ONLINE + relative(REPOSITORY, linked).replaceAll('\\', '/') + hash
   }
+  if (folder !== manualOf(file)) throw new Error(`${file}: ${href} is in another language`)
+  const chapter = relative(folder, linked).replaceAll('\\', '/')
   if (!chapter.endsWith('.md')) throw new Error(`${file}: ${href} is not a chapter`)
   return `/manual/${chapter.replace(/(^README)?\.md$/, '')}`.replace(/\/$/, '') + hash
 }
@@ -154,7 +164,7 @@ export function buildChapter(markdown: string, file: string): Built {
   return {
     title: heading.text,
     html: marked.parser(rest),
-    groups: resolve(file) === resolve(MANUAL, 'README.md') ? groups(tokens, file) : [],
+    groups: basename(file) === 'README.md' ? groups(tokens, file) : [],
     pictures,
   }
 }

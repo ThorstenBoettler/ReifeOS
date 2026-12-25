@@ -87,8 +87,8 @@ Runde. Eine Anweisung, die passt:
 
 ## Was nicht übersetzt wird
 
-- Das Protokoll des Dienstes unter „Ereignisse“ > „Protokoll“ und „Was ist neu“: Beides ist bei
-  einer hochgeladenen Sprache englisch.
+- Das Protokoll des Dienstes unter „Ereignisse“ > „Protokoll“, „Was ist neu“ und das
+  Benutzerhandbuch: Sie sind bei einer hochgeladenen Sprache englisch.
 - Eigene Namen und Texte, etwa von Programmen, Phasen und Benutzern.
 - Das Display am Schrank, die Beschreibung der API und die Kommandozeile.
 - Das Reifeprotokoll als PDF hat nur westeuropäische Buchstaben. Andere verlieren dort ihren Akzent
