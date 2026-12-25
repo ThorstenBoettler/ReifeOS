@@ -12,16 +12,11 @@ import pytest
 from helpertest import installed
 from reifeos.config import ApiSettings, Settings, UpdateSettings
 from reifeos.helper.base import Completed
-from reifeos.update.job import (
-    SERVICE,
-    AlreadyRunningError,
-    UpdateJob,
-    UpdateRequest,
-    system_files,
-)
+from reifeos.update.job import UpdateJob, UpdateRequest, system_files
 from reifeos.update.layout import Layout
 from reifeos.update.releases import Releases
 from reifeos.update.status import Stage, read_status
+from reifeos.update.system import SERVICE, AlreadyRunningError
 from test_update_bundle import make_bundle
 from test_update_releases import FakeGitHub
 

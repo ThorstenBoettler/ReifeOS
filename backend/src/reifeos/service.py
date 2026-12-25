@@ -39,6 +39,7 @@ from reifeos.notify.channels import Channels
 from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import mqtt_values
 from reifeos.notify.notifier import Notifier
+from reifeos.restore.service import Restore
 from reifeos.timelapse import TimelapseRecorder
 from reifeos.translate import Language
 from reifeos.update.watch import UpdateWatch
@@ -200,6 +201,17 @@ async def run(
                 )
                 update = UpdateWatch(db, events, settings.update)
                 core.add_task(TaskSpec("update", update.run))
+                restore = Restore(
+                    db,
+                    settings.data_dir,
+                    backup,
+                    helper,
+                    events,
+                    config_file=config_file,
+                    update_running=update.is_running,
+                )
+                await restore.prepare()
+                core.add_task(TaskSpec("restore", restore.run))
                 await _add_api(
                     cabinet,
                     db,
@@ -212,6 +224,7 @@ async def run(
                     config_file,
                     timelapse,
                     update,
+                    restore,
                 )
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
@@ -308,6 +321,7 @@ async def _add_api(
     config_file: Path | None = None,
     timelapse: TimelapseRecorder | None = None,
     update: UpdateWatch | None = None,
+    restore: Restore | None = None,
 ) -> None:
     context = ApiContext(
         db=db,
@@ -325,6 +339,7 @@ async def _add_api(
         hardware_settings=settings.hardware,
         config_file=config_file,
         update=update,
+        restore=restore,
     )
     server = ApiServer(create_app(context), settings.api, events)
     cabinet.core.add_task(TaskSpec("api", server.run))

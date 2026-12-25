@@ -25,6 +25,8 @@ export const useAuthStore = defineStore('auth', () => {
   const user = shallowRef<Account | null>(null)
   /** The user is logging out and on the way to the login (useLogout). */
   const leaving = ref(false)
+  /** A backup is being restored: everyone has to log in again after it. */
+  const restoring = ref(false)
   const known = computed(() => passwordSet.value !== null)
 
   /** Whether the role of the user is at least `needed`. */
@@ -53,6 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** `name` only if {@link nameNeeded}. */
   async function login(password: string, name?: string): Promise<void> {
     unwrap(await api.POST('/api/auth/login', { body: name ? { name, password } : { password } }))
+    restoring.value = false
     await refresh()
   }
 
@@ -81,6 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
     loggedIn,
     user,
     leaving,
+    restoring,
     known,
     may,
     mayOperate,

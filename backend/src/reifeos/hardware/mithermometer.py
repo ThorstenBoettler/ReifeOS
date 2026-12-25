@@ -378,8 +378,10 @@ class MiThermometer:
                 silence = self._clock() - max(started, self._heard_at or started)
                 if silence > RESCAN_AFTER_S:
                     # once per silence, not every minute while the thermometer is away
-                    log = logger.debug if self._silent else logger.info
-                    log("No packet from the %s for %.0f s, scanning anew", self.name, silence)
+                    level = logging.DEBUG if self._silent else logging.INFO
+                    logger.log(
+                        level, "No packet from the %s for %.0f s, scanning anew", self.name, silence
+                    )
                     self._silent = True
                     return
         finally:

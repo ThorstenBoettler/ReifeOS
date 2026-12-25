@@ -53,6 +53,24 @@ def lines_of_the_code() -> Iterator[tuple[str, str]]:
             yield where, str(template.value)
 
 
+def test_every_logger_is_called_where_it_stands() -> None:
+    """``log = logger.info if new else logger.debug`` hides its line from the search:
+    ``logger.log(level, ...)`` does the same."""
+    hidden = []
+    for path in sorted(SOURCE.rglob("*.py")):
+        nodes = list(ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+        called = {id(node.func) for node in nodes if isinstance(node, ast.Call)}
+        hidden += [
+            f"{path.relative_to(SOURCE)}:{node.lineno}"
+            for node in nodes
+            if isinstance(node, ast.Attribute)
+            and ast.unparse(node.value) == "logger"
+            and node.attr in LEVELS
+            and id(node) not in called
+        ]
+    assert hidden == []
+
+
 def test_every_line_has_its_german() -> None:
     """A new or changed line of the log needs its German in reifeos/logtexts.py."""
     lines = list(lines_of_the_code())

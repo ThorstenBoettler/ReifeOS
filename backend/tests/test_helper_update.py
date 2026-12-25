@@ -51,6 +51,15 @@ def test_one_update_at_a_time(tmp_path: Path) -> None:
     assert not fake.ran("systemd-run")
 
 
+def test_not_while_a_backup_is_being_restored(tmp_path: Path) -> None:
+    fake = FakeSystem().on("systemctl", "is-active", returncode=3)
+    fake.on("systemctl", "is-active", "--quiet", "reifeos-restore.service", returncode=0)
+    with pytest.raises(HelperError, match="wird gerade ein Backup eingespielt") as caught:
+        updater(tmp_path, fake, "0.8.0").start({"version": "0.8.1"}, [])
+    assert caught.value.kind is Kind.CONFLICT
+    assert not fake.ran("systemd-run")
+
+
 def test_an_installation_before_0_8_cannot(tmp_path: Path) -> None:
     fake = FakeSystem()
     helper = updater(tmp_path, fake, "0.8.0")

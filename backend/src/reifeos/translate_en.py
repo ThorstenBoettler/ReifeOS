@@ -345,6 +345,29 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
             "Update to {new} failed: {reason}. ReifeOS {old} is running again."
         ),
     },
+    # --- restoring a backup ------------------------------------------------------------------
+    "restore_started": {
+        "{backup:t} wird eingespielt (im Browser gestartet).": (
+            "{backup} is being restored (started in the browser)."
+        )
+    },
+    "restore_finished": {"{backup:t} eingespielt.": "{backup} restored."},
+    "restore_failed": {
+        "{backup:t} nicht eingespielt ({reason:t}), und der Weg zurück hat nicht ganz geklappt: "
+        "{problems}. Bitte nachsehen: journalctl -u reifeos-restore": (
+            "{backup} not restored ({reason}), and the way back did not work completely: "
+            "{problems}. Please check: journalctl -u reifeos-restore"
+        ),
+        "{backup:t} nicht eingespielt: {reason:t}. ReifeOS läuft weiter wie bisher.": (
+            "{backup} not restored: {reason}. ReifeOS keeps running as before."
+        ),
+    },
+    "restore_rolled_back": {
+        "{backup:t} nicht eingespielt: {reason:t}. ReifeOS läuft wieder mit dem Stand von "
+        "vorher.": (
+            "{backup} not restored: {reason}. ReifeOS is running again with the data from before."
+        )
+    },
 }
 EVENTS["temperature_high"] = EVENTS["temperature_low"]
 
@@ -797,6 +820,92 @@ PHRASES: Final[dict[str, str]] = {
     "Das Display {problem:t} (Antwort {answer}).": "The display {problem} (answer {answer}).",
     "nimmt die Firmware nicht an": "does not accept the firmware",
     "hat nach {sent} Bytes abgebrochen": "stopped after {sent} bytes",
+    # --- restoring a backup --------------------------------------------------------------------
+    "Backup vom {time:d}": "Backup from {time}",
+    "Lesen von der Freigabe ging nicht: {error}": "Reading from the share failed: {error}",
+    "Das NAS lässt den Pi die Dateien auf der Freigabe nicht lesen.": (
+        "The NAS does not let the Pi read the files on the share."
+    ),
+    "{name} gibt es auf der Freigabe nicht mehr.": "{name} is no longer on the share.",
+    "Auf der SD-Karte ist zu wenig Platz für dieses Backup.": (
+        "There is not enough space on the SD card for this backup."
+    ),
+    "Auf der SD-Karte ist zu wenig Platz für dieses Backup ({free:n} frei, {needed:n} nötig).": (
+        "There is not enough space on the SD card for this backup ({free} free, {needed} needed)."
+    ),
+    "Schreiben auf die SD-Karte ging nicht: {error}": "Writing to the SD card failed: {error}",
+    "Das ist kein Backup von ReifeOS.": "This is not a backup from ReifeOS.",
+    "Dieses Backup hat ein Format, das diese Version nicht kennt ({format}).": (
+        "This backup has a format this version does not know ({format})."
+    ),
+    "Die Backup-Datei ist beschädigt oder unvollständig.": (
+        "The backup file is damaged or incomplete."
+    ),
+    "Dieses Backup ist von ReifeOS {version}, hier läuft {current}. Bitte zuerst ReifeOS "
+    "aktualisieren.": (
+        "This backup is from ReifeOS {version}, {current} is running here. Please update ReifeOS "
+        "first."
+    ),
+    "Die Datenbank im Backup lässt sich nicht auf den Stand von ReifeOS {version} bringen: "
+    "{error}": (
+        "The database in the backup cannot be brought up to date for ReifeOS {version}: {error}"
+    ),
+    "In diesem Backup gibt es keinen Benutzer, der sich anmelden könnte.": (
+        "There is no user in this backup who could log in."
+    ),
+    "Es wird schon ein Backup geladen.": "A backup is already being loaded.",
+    "Es wird gerade ein Backup geladen.": "A backup is being loaded.",
+    "Es wird schon ein Backup eingespielt.": "A backup is already being restored.",
+    "Es wird gerade ein Backup eingespielt.": "A backup is being restored.",
+    "Es läuft gerade ein Backup.": "A backup is running.",
+    "Es läuft gerade ein Backup, die Liste kommt erst danach.": (
+        "A backup is running, the list is available after it."
+    ),
+    "Es läuft gerade ein Update.": "An update is running.",
+    "Es liegt kein geprüftes Backup bereit ({file} fehlt)": (
+        "There is no checked backup ({file} is missing)"
+    ),
+    "Es liegt kein geprüftes Backup bereit": "There is no checked backup",
+    "Es liegt kein geprüftes Backup bereit.": "There is no checked backup.",
+    "{file} im Backup ist zu groß": "{file} in the backup is too large",
+    "Die Konfiguration im Backup ist ungültig: {error:t}": (
+        "The configuration in the backup is not valid: {error}"
+    ),
+    "Die Konfiguration im Backup ändert {keys}, das geht nur direkt auf dem Pi": (
+        "The configuration in the backup changes {keys}, that only works directly on the Pi"
+    ),
+    "Die Konfiguration aus dem Backup lässt sich nicht übernehmen.": (
+        "The configuration from the backup cannot be used."
+    ),
+    "Die Dateien ließen sich nicht ersetzen: {error}": "The files could not be replaced: {error}",
+    "Der Stand von vorher ließ sich nicht zurückholen: {error}": (
+        "The data from before could not be brought back: {error}"
+    ),
+    "Es läuft schon ein Update, oder ein Backup wird gerade eingespielt": (
+        "An update is already running, or a backup is being restored"
+    ),
+    "Das Einspielen von Backups ist in diesem Dienst nicht eingerichtet.": (
+        "Restoring backups is not set up in this service."
+    ),
+    "Einspielen geht nur auf einem Pi, auf dem ReifeOS installiert ist (mit {path}).": (
+        "Restoring only works on a Pi where ReifeOS is installed (with {path})."
+    ),
+    "Die Datei für das Backup fehlt (eine geöffnete Datei).": (
+        "The file for the backup is missing (an open file)."
+    ),
+    "Eine Backup-Datei endet auf .tar.gz und liegt direkt in der Freigabe.": (
+        "A backup file ends in .tar.gz and lies directly in the share."
+    ),
+    "Der Name der Backup-Datei": "The name of the backup file",
+    "Das Einspielen ließ sich nicht starten: {error}": "Restoring could not be started: {error}",
+    "Einspielen wird vorbereitet": "Preparing to restore",
+    "Halte ReifeOS an": "Stopping ReifeOS",
+    "Spiele das Backup ein": "Restoring the backup",
+    "Tauschen der Daten": "Replacing the data",
+    "Starte ReifeOS und prüfe, ob es läuft": "Starting ReifeOS and checking whether it runs",
+    "Fehler: {reason:t}. Hole den Stand von vorher zurück": (
+        "Error: {reason}. Bringing back the data from before"
+    ),
     # --- updates --------------------------------------------------------------------------------
     "{program} fehlt auf diesem System": "{program} is missing on this system",
     "{program} ist nach {seconds} s nicht fertig geworden": (

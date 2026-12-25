@@ -41,6 +41,7 @@ from reifeos.helper.protocol import (
     decode,
     encode,
 )
+from reifeos.helper.restore import Restorer
 from reifeos.helper.timedate import Clock
 from reifeos.helper.update import Updater
 from reifeos.logsetup import setup_logging, use_language
@@ -73,6 +74,7 @@ def actions(
     hardware: HardwareConfig,
     journal: Journal,
     updater: Updater,
+    restorer: Restorer,
 ) -> dict[str, Action]:
     return {
         "ping": Action(lambda args, fds: Outcome({"version": __version__}), changes=False),
@@ -92,10 +94,14 @@ def actions(
         "system.poweroff": Action(clock.poweroff, changes=True),
         "backup.check": Action(backup.check, changes=True),
         "backup.store": Action(backup.store, changes=True, takes_files=True),
+        # both mount the share, and only one can be mounted at a time
+        "backup.list": Action(backup.files, changes=True),
+        "backup.fetch": Action(backup.fetch, changes=True, takes_files=True),
         "hardware.status": Action(hardware.status, changes=False),
         "hardware.configure": Action(hardware.configure, changes=True),
         "log.read": Action(journal.read, changes=False),
         "update.start": Action(updater.start, changes=True),
+        "restore.start": Action(restorer.start, changes=True),
     }
 
 
@@ -336,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="reifeos-helper",
         description=(
             "ReifeOS-Systemhelfer: WLAN, Hotspot, Uhr, Neustart, Backup, verbaute Komponenten, "
-            "Protokoll, Update (läuft als root)."
+            "Protokoll, Update, Backup einspielen (läuft als root)."
         ),
     )
     parser.add_argument(
@@ -361,7 +367,15 @@ def main(argv: list[str] | None = None) -> int:
         listener.bind(str(unnamed))
         listener.listen(8)
         unnamed.replace(path)
-    table = actions(Network(), Clock(), BackupStore(), HardwareConfig(), Journal(), Updater())
+    table = actions(
+        Network(),
+        Clock(),
+        BackupStore(),
+        HardwareConfig(),
+        Journal(),
+        Updater(),
+        Restorer(),
+    )
     helper = Helper(table, allowed_uids=_allowed(args.user), idle_s=args.idle)
     try:
         with listener:

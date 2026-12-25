@@ -14,6 +14,7 @@ from reifeos.helper.client import HelperClient
 from reifeos.helper.hardware import HardwareConfig
 from reifeos.helper.journal import Journal
 from reifeos.helper.network import Network
+from reifeos.helper.restore import Restorer
 from reifeos.helper.server import Helper, actions
 from reifeos.helper.timedate import Clock
 from reifeos.helper.update import Updater
@@ -152,6 +153,7 @@ def running_helper(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
         ),
         Journal(fake),
         Updater(fake, layout=layout, prefix=layout.version_dir("0.8.0"), config_file=config),
+        Restorer(fake, prefix=layout.version_dir("0.8.0"), config_file=config),
     )
     helper = Helper(table, allowed_uids=None, idle_s=60.0, change_wait_s=0.5, poll_s=0.02)
     path = socket_dir / "helper.sock"

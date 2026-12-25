@@ -9,6 +9,7 @@ import { api, onForbidden, onSessionLost } from '@/api/client'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
 import { watchSession } from '@/session'
+import { useAuthStore } from '@/stores/auth'
 import { NOT_LOGGED_IN } from '@/stores/live'
 import { fakeApi, loggedInAs, LOGGED_OUT, type Answer } from '@/testing/fakeApi'
 import { fakeSocket, type FakeSocket } from '@/testing/fakeSocket'
@@ -68,6 +69,24 @@ describe('end of the session', () => {
     late(NO_SESSION)
     await atLogin()
     expect(router.currentRoute.value.query).toEqual({ next: '/' })
+    app.unmount()
+  })
+
+  it('says at the login that a backup was restored', async () => {
+    const app = await open('/')
+    void api.GET('/api/events')
+    await flushPromises()
+    useAuthStore().restoring = true
+    loggedIn = false
+    late(NO_SESSION)
+    await atLogin()
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ next: '/', restored: '1' })
+    await vi.waitFor(() =>
+      expect(app.get('[data-test=login-restored]').text()).toContain(
+        'ReifeOS läuft jetzt mit dem Backup.',
+      ),
+    )
     app.unmount()
   })
 

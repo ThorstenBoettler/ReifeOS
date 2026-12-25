@@ -268,7 +268,7 @@ test('system: find a WLAN and connect, with the helper as a stand-in', async ({ 
 test('system: the backup goes onto an SMB share with a user and a password', async ({ page }) => {
   const problems = complaints(page)
   await page.goto('/settings/system')
-  const panel = page.getByRole('region', { name: 'Backup' })
+  const panel = page.getByRole('region', { name: 'Backup', exact: true })
   await expect(panel.getByLabel('Benutzer')).toHaveCount(0)
   await panel.getByRole('radio', { name: /SMB/ }).click()
   await panel.getByLabel('Freigabe', { exact: true }).fill('\\\\nas.local\\backup')
@@ -367,5 +367,108 @@ test('system: install a new version, with GitHub and the update as stand-ins', a
   await dialog.getByRole('button', { name: 'Aktualisieren' }).click()
   await expect(panel.getByRole('status')).toHaveText('ReifeOS 99.0.0 wird installiert …')
   expect(sent).toEqual({ version: '99.0.0' })
+  expect(problems).toEqual([])
+})
+
+test('system: put back a backup of the NAS, with the NAS and the restart as stand-ins', async ({
+  page,
+}) => {
+  const problems = complaints(page)
+  const json = (body: unknown, status = 200) => ({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+  const at = Math.floor(new Date(2026, 11, 24, 3, 0).getTime() / 1000)
+  const name = 'ReifeOS-reifeschrank_2026-12-24-030000_auto.tar.gz'
+  const state = {
+    impossible: '',
+    phase: 'idle',
+    source: null as null | string,
+    file: null as null | string,
+    received: 0,
+    total: null as null | number,
+    problem: '',
+    contents: null as null | Record<string, unknown>,
+    running: false,
+    last: null as null | Record<string, unknown>,
+  }
+  const sent: unknown[] = []
+  let restarted = false
+  await page.route('**/api/system/restore/files', (route) =>
+    route.fulfill(json({ files: [{ name, bytes: 9_400_000, at, auto: true }] })),
+  )
+  await page.route('**/api/system/restore/fetch', (route) => {
+    sent.push(route.request().postDataJSON())
+    const loading = { ...state, phase: 'loading', source: 'nas', file: name, total: 9_400_000 }
+    Object.assign(state, {
+      phase: 'ready',
+      source: 'nas',
+      file: name,
+      contents: {
+        created_at: at,
+        host: 'reifeschrank',
+        version: '0.11.1',
+        users: ['Anna'],
+        measured_from: at - 86_400,
+        measured_to: at,
+        control: true,
+        program: null,
+        program_phase: null,
+        program_phases: 0,
+        credentials: true,
+        config: 'same',
+        config_changes: [],
+      },
+    })
+    return route.fulfill(json(loading, 202))
+  })
+  await page.route('**/api/system/restore', (route) => {
+    if (route.request().method() === 'POST') {
+      sent.push(route.request().postDataJSON())
+      state.running = true
+      return route.fulfill(json(state, 202))
+    }
+    // the backup does not know this login
+    if (restarted) return route.fulfill(json({ detail: 'Nicht angemeldet' }, 401))
+    return route.fulfill(json(state))
+  })
+
+  await page.goto('/settings/system')
+  const panel = page.getByRole('region', { name: 'Backup einspielen' })
+  await panel.getByRole('button', { name: 'Vom NAS auswählen' }).click()
+  await panel.getByRole('button', { name: /24\.12\.2026.*03:00/ }).click()
+  await expect(panel).toContainText('Geprüftes Backup')
+  await expect(panel).toContainText('auf „reifeschrank“ mit ReifeOS 0.11.1')
+  await panel.getByRole('button', { name: 'Dieses Backup einspielen' }).click()
+  const dialog = page.getByRole('alertdialog', { name: /Backup vom 24\.12\.2026/ })
+  await expect(dialog).toContainText('Alle müssen sich neu anmelden')
+  await dialog.getByRole('button', { name: 'Einspielen' }).click()
+  await expect(panel.getByRole('status')).toHaveText('Einspielen startet …')
+  expect(sent).toEqual([{ name, bytes: 9_400_000 }, { config: false }])
+  await page.route('**/api/auth', (route) =>
+    route.fulfill(json({ password_set: true, name_needed: false, logged_in: false, user: null })),
+  )
+  restarted = true
+  await expect(page).toHaveURL(/\/login\?/)
+  await expect(page.locator('[data-test=login-restored]')).toContainText(
+    'ReifeOS läuft jetzt mit dem Backup.',
+  )
+  expect(problems).toEqual([])
+})
+
+test('system: a file that is no backup is refused by the service', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/system')
+  const panel = page.getByRole('region', { name: 'Backup einspielen' })
+  // the simulator is not a Pi with ReifeOS installed: looking at a backup works, no more
+  await expect(panel.locator('[data-test=restore-impossible]')).toBeVisible()
+  await panel.locator('input[type=file]').setInputFiles({
+    name: 'urlaub.tar.gz',
+    mimeType: 'application/gzip',
+    buffer: Buffer.from('nur ein Text'),
+  })
+  await expect(panel.getByRole('alert')).toContainText('Dieses Backup geht nicht')
+  await expect(panel.getByRole('button', { name: 'Datei auswählen' })).toBeEnabled()
   expect(problems).toEqual([])
 })

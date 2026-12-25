@@ -9,7 +9,7 @@ ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Ei
 ### Neu
 
 - Das Protokoll des Dienstes gibt es jetzt auf Deutsch und Englisch. Bisher war es ein Gemisch aus
-  beidem. Das gilt auch für den Systemhelfer und für Updates.
+  beidem. Das gilt auch für den Systemhelfer, für Updates und für das Einspielen von Backups.
 
 ### Geändert
 
@@ -23,6 +23,20 @@ ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Ei
 
 - „Nur Warnungen und Fehler“ im Protokoll zeigt jetzt auch die Warnungen und Fehler des
   Systemhelfers.
+
+## 0.17.0 (25.12.2026)
+
+### Neu
+
+- Ein Backup lässt sich jetzt im Browser zurückholen, unter „System“ > „Backup einspielen“. Du
+  wählst eines der Backups auf dem NAS oder eine Datei von deinem Gerät. Das geht auch auf einem
+  neuen Pi, zum Beispiel wenn die SD-Karte kaputt war.
+- ReifeOS prüft das Backup zuerst und zeigt, was darin ist: von wann es ist, wer sich damit
+  anmelden kann, welche Messwerte und welches Reifeprogramm. Ersetzt wird erst etwas, wenn du es
+  bestätigst. Dafür hält ReifeOS ein bis zwei Minuten an.
+- Läuft ReifeOS mit dem Backup nicht, kommt der Stand von vorher von selbst zurück.
+- Nach dem Einspielen melden sich alle neu an, mit Benutzer und Passwort aus dem Backup.
+  Timelapses sind in keinem Backup, die auf dem Pi bleiben.
 
 ## 0.16.0 (25.12.2026)
 

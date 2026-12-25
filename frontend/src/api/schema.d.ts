@@ -1107,6 +1107,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Geladenes Backup und das letzte Einspielen
+         * @description Laden, Prüfen und Einspielen laufen im Hintergrund; hier steht, wie weit sie sind. Ist `phase` `ready`, steht unter `contents`, was in dem Backup ist.
+         */
+        get: operations["get_restore_state_api_system_restore_get"];
+        put?: never;
+        /**
+         * Das geladene Backup einspielen
+         * @description Antwortet sofort. ReifeOS hält dann an, ersetzt Datenbank und Zugangsdaten durch die aus dem Backup und startet wieder, das dauert ein bis zwei Minuten. Läuft es damit nicht, kommt der Stand von vorher zurück. Danach muss sich jeder neu anmelden, mit Benutzer und Passwort aus dem Backup. Timelapses bleiben, wie sie auf dem Pi sind. Ergebnis unter `last` und als Ereignis (`restore_finished`, `restore_failed` oder `restore_rolled_back`).
+         */
+        post: operations["start_restore_api_system_restore_post"];
+        /** Das geladene Backup verwerfen */
+        delete: operations["discard_restore_api_system_restore_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/restore/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ein Backup vom NAS laden und prüfen
+         * @description Antwortet sofort und ändert noch nichts: Das Backup kommt auf die SD-Karte und wird geprüft, die Regelung läuft weiter.
+         */
+        post: operations["fetch_restore_api_system_restore_fetch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/restore/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backups auf dem NAS
+         * @description Alle Backups auf der Freigabe aus `PUT /api/system/backup`, das neueste zuerst, auch die von einem Pi mit anderem Namen. Bei einem NAS, das nicht antwortet, dauert es bis zu einer Minute.
+         */
+        get: operations["get_restore_files_api_system_restore_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/restore/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Eine Backup-Datei hochladen und prüfen
+         * @description Die Datei (`….tar.gz`, wie sie auf dem NAS liegt) kommt als Inhalt der Anfrage (`application/octet-stream`). Antwortet, sobald sie angekommen ist, und ändert noch nichts: Sie wird geprüft, die Regelung läuft weiter.
+         *
+         *     Mit curl: `curl -b cookies.txt -T backup.tar.gz 'http://<pi>:8080/api/system/restore/upload?name=backup.tar.gz'`
+         */
+        put: operations["upload_restore_api_system_restore_upload_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/time": {
         parameters: {
             query?: never;
@@ -1881,6 +1968,16 @@ export interface components {
              */
             on_s: number;
         };
+        /** FetchIn */
+        FetchIn: {
+            /** Bytes */
+            bytes?: number | null;
+            /**
+             * Name
+             * @example ReifeOS-schrank_2026-12-25-030000_auto.tar.gz
+             */
+            name: string;
+        };
         /** FirmwareOut */
         FirmwareOut: {
             /** Connected */
@@ -2568,6 +2665,114 @@ export interface components {
             url: string;
             /** Version */
             version: string;
+        };
+        /**
+         * RestoreContents
+         * @description What is in the backup, to look at before it replaces everything.
+         */
+        RestoreContents: {
+            /**
+             * Config
+             * @enum {string}
+             */
+            config: "missing" | "same" | "different" | "unusable";
+            /** Config Changes */
+            config_changes: string[];
+            /** Control */
+            control: boolean;
+            /** Created At */
+            created_at: number;
+            /** Credentials */
+            credentials: boolean;
+            /** Host */
+            host: string;
+            /** Measured From */
+            measured_from: number | null;
+            /** Measured To */
+            measured_to: number | null;
+            /** Program */
+            program: string | null;
+            /** Program Phase */
+            program_phase: number | null;
+            /** Program Phases */
+            program_phases: number;
+            /** Users */
+            users: string[];
+            /** Version */
+            version: string;
+        };
+        /** RestoreFile */
+        RestoreFile: {
+            /** At */
+            at: number;
+            /** Auto */
+            auto: boolean;
+            /** Bytes */
+            bytes: number;
+            /** Name */
+            name: string;
+        };
+        /** RestoreFiles */
+        RestoreFiles: {
+            /** Files */
+            files: components["schemas"]["RestoreFile"][];
+        };
+        /** RestoreIn */
+        RestoreIn: {
+            /**
+             * Config
+             * @default false
+             */
+            config: boolean;
+        };
+        /** RestoreOut */
+        RestoreOut: {
+            contents: components["schemas"]["RestoreContents"] | null;
+            /** File */
+            file: string | null;
+            /** Impossible */
+            impossible: string;
+            /** Impossible En */
+            impossible_en: string;
+            last: components["schemas"]["RestoreStatusOut"] | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "idle" | "loading" | "checking" | "ready";
+            /** Problem */
+            problem: string;
+            /** Problem En */
+            problem_en: string;
+            /** Received */
+            received: number;
+            /** Running */
+            running: boolean;
+            /** Source */
+            source: ("nas" | "upload") | null;
+            /** Total */
+            total: number | null;
+        };
+        /** RestoreStatusOut */
+        RestoreStatusOut: {
+            /** Created At */
+            created_at: number | null;
+            /** Message */
+            message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "prepare" | "switch" | "check" | "done" | "failed" | "rolled_back";
+            /** Started At */
+            started_at: number;
+            /** Updated At */
+            updated_at: number;
         };
         /**
          * Role
@@ -6771,6 +6976,388 @@ export interface operations {
             };
             /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_restore_state_api_system_restore_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_restore_api_system_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es läuft gerade ein Backup, ein Update oder ein Einspielen. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es ist kein Backup geladen, oder hier geht das nicht. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    discard_restore_api_system_restore_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es wird gerade geladen, geprüft oder eingespielt. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fetch_restore_api_system_restore_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es wird schon ein Backup geladen, gemacht oder eingespielt. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Auf der SD-Karte ist zu wenig Platz. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_restore_files_api_system_restore_files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreFiles"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es ist keine Freigabe eingerichtet, oder es läuft ein Backup. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_restore_api_system_restore_upload_put: {
+        parameters: {
+            query?: {
+                /** @description Name der Datei, zum Anzeigen */
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOut"];
+                };
+            };
+            /** @description Die Übertragung brach ab. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es wird schon ein Backup geladen, gemacht oder eingespielt. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Es kam keine Datei an. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Auf der SD-Karte ist zu wenig Platz. */
+            507: {
                 headers: {
                     [name: string]: unknown;
                 };

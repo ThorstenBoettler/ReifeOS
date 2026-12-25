@@ -138,6 +138,7 @@ GERMAN: Final = {
     "Phase %d of %r not applied: %s": "Phase %d von %r nicht übernommen: %s",
     # --- hardware ------------------------------------------------------------------------
     "%s: packets in the format Custom again": "%s: wieder Pakete im Format Custom",
+    "No packet from the %s for %.0f s, scanning anew": ("Kein Paket vom %s seit %.0f s, suche neu"),
     "Bluetooth scan for the %s runs again": "Bluetooth-Suche nach dem %s läuft wieder",
     "Bluetooth scan for the %s started": "Bluetooth-Suche nach dem %s gestartet",
     "Bluetooth scan for the %s failed, trying again: %s": (
@@ -264,8 +265,45 @@ GERMAN: Final = {
     "umount failed (%s), unmounting lazily": "umount fehlgeschlagen (%s), hänge verzögert aus",
     "Could not delete the test file %s: %s": "Die Testdatei %s ließ sich nicht löschen: %s",
     "Could not delete the old backup %s: %s": "Das alte Backup %s ließ sich nicht löschen: %s",
+    "Listing the backups on %s": "Liste die Backups auf %s auf",
+    "Only the newest %d of %d backups listed": "Nur die neuesten %d von %d Backups aufgelistet",
+    "Fetching backup %s from %s": "Hole Backup %s von %s",
+    "Backup %s fetched, %d bytes": "Backup %s geholt, %d Bytes",
     "Cannot resolve %s: %s": "%s ist im Netz nicht zu finden: %s",
     "Mounting %s at %s failed: %s": "Einhängen von %s über %s fehlgeschlagen: %s",
+    # --- restoring a backup --------------------------------------------------------------
+    "Not a readable backup: %s": "Kein lesbares Backup: %s",
+    "Passing over %r in the backup": "Übergehe %r im Backup",
+    "Backup not usable: %s": "Backup nicht brauchbar: %s",
+    "Checking the backup failed": "Prüfen des Backups fehlgeschlagen",
+    "The database in the backup is not usable: %s": (
+        "Die Datenbank im Backup ist nicht brauchbar: %s"
+    ),
+    "The database in the backup is damaged: %s": "Die Datenbank im Backup ist beschädigt: %s",
+    "The access data in the backup are not usable: %s": (
+        "Die Zugangsdaten im Backup sind nicht brauchbar: %s"
+    ),
+    "The configuration in the backup is not usable: %s": (
+        "Die Konfiguration im Backup ist nicht brauchbar: %s"
+    ),
+    "The configuration in the backup has another %s": (
+        "Die Konfiguration im Backup hat einen anderen Wert für %s"
+    ),
+    "Putting back a backup started (unit %s)": "Einspielen eines Backups gestartet (Unit %s)",
+    "Restore %s: %s": "Einspielen %s: %s",
+    "Restore failed": "Einspielen fehlgeschlagen",
+    "Restore failed after stopping the service": (
+        "Einspielen nach dem Anhalten des Dienstes fehlgeschlagen"
+    ),
+    "The database that goes is not in order: %s": (
+        "Die bisherige Datenbank ist nicht in Ordnung: %s"
+    ),
+    "Nothing taken over from the database that goes: %s": (
+        "Aus der bisherigen Datenbank wurde nichts übernommen: %s"
+    ),
+    "Could not note that the restore was taken back: %s": (
+        "Dass das Einspielen zurückgenommen ist, ließ sich nicht festhalten: %s"
+    ),
     # --- timelapse -----------------------------------------------------------------------
     "Stored timelapse settings are invalid, the defaults apply: %s": (
         "Die gespeicherten Timelapse-Einstellungen sind ungültig, es gelten die Vorgaben: %s"
@@ -354,6 +392,7 @@ GERMAN: Final = {
     "systemctl %s failed: %s": "systemctl %s fehlgeschlagen: %s",
     # --- updates -------------------------------------------------------------------------
     "Update to %s started (unit %s)": "Update auf %s gestartet (Unit %s)",
+    "Update %s: %s": "Update %s: %s",
     "Update failed": "Update fehlgeschlagen",
     "Update failed after stopping the service": (
         "Update nach dem Anhalten des Dienstes fehlgeschlagen"

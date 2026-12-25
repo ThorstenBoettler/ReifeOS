@@ -966,6 +966,34 @@
         "title": "FanTimerSettings",
         "type": "object"
       },
+      "FetchIn": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "name": {
+            "examples": [
+              "ReifeOS-schrank_2026-12-25-030000_auto.tar.gz"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FetchIn",
+        "type": "object"
+      },
       "FirmwareOut": {
         "properties": {
           "connected": {
@@ -2923,6 +2951,341 @@
           "size"
         ],
         "title": "ReleaseOut",
+        "type": "object"
+      },
+      "RestoreContents": {
+        "description": "What is in the backup, to look at before it replaces everything.",
+        "properties": {
+          "config": {
+            "enum": [
+              "missing",
+              "same",
+              "different",
+              "unusable"
+            ],
+            "title": "Config",
+            "type": "string"
+          },
+          "config_changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Config Changes",
+            "type": "array"
+          },
+          "control": {
+            "title": "Control",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "credentials": {
+            "title": "Credentials",
+            "type": "boolean"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "measured_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured From"
+          },
+          "measured_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured To"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "program_phase": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program Phase"
+          },
+          "program_phases": {
+            "title": "Program Phases",
+            "type": "integer"
+          },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Users",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "host",
+          "version",
+          "users",
+          "measured_from",
+          "measured_to",
+          "control",
+          "program",
+          "program_phase",
+          "program_phases",
+          "credentials",
+          "config",
+          "config_changes"
+        ],
+        "title": "RestoreContents",
+        "type": "object"
+      },
+      "RestoreFile": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "auto": {
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "bytes",
+          "at",
+          "auto"
+        ],
+        "title": "RestoreFile",
+        "type": "object"
+      },
+      "RestoreFiles": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RestoreFile"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "RestoreFiles",
+        "type": "object"
+      },
+      "RestoreIn": {
+        "properties": {
+          "config": {
+            "default": false,
+            "title": "Config",
+            "type": "boolean"
+          }
+        },
+        "title": "RestoreIn",
+        "type": "object"
+      },
+      "RestoreOut": {
+        "properties": {
+          "contents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreContents"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "impossible": {
+            "title": "Impossible",
+            "type": "string"
+          },
+          "impossible_en": {
+            "title": "Impossible En",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreStatusOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "enum": [
+              "idle",
+              "loading",
+              "checking",
+              "ready"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "problem_en": {
+            "title": "Problem En",
+            "type": "string"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "nas",
+                  "upload"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "impossible",
+          "impossible_en",
+          "phase",
+          "source",
+          "file",
+          "received",
+          "total",
+          "problem",
+          "problem_en",
+          "contents",
+          "running",
+          "last"
+        ],
+        "title": "RestoreOut",
+        "type": "object"
+      },
+      "RestoreStatusOut": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "message_en": {
+            "description": "``message`` in English; German where there is no translation.",
+            "readOnly": true,
+            "title": "Message En",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "prepare",
+              "switch",
+              "check",
+              "done",
+              "failed",
+              "rolled_back"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "created_at",
+          "stage",
+          "started_at",
+          "updated_at",
+          "message_en"
+        ],
+        "title": "RestoreStatusOut",
         "type": "object"
       },
       "Role": {
@@ -8255,6 +8618,321 @@
           }
         ],
         "summary": "Pi neu starten",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/restore": {
+      "delete": {
+        "operationId": "discard_restore_api_system_restore_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Es wird gerade geladen, geprüft oder eingespielt."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Das geladene Backup verwerfen",
+        "tags": [
+          "System"
+        ]
+      },
+      "get": {
+        "description": "Laden, Prüfen und Einspielen laufen im Hintergrund; hier steht, wie weit sie sind. Ist `phase` `ready`, steht unter `contents`, was in dem Backup ist.",
+        "operationId": "get_restore_state_api_system_restore_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Geladenes Backup und das letzte Einspielen",
+        "tags": [
+          "System"
+        ]
+      },
+      "post": {
+        "description": "Antwortet sofort. ReifeOS hält dann an, ersetzt Datenbank und Zugangsdaten durch die aus dem Backup und startet wieder, das dauert ein bis zwei Minuten. Läuft es damit nicht, kommt der Stand von vorher zurück. Danach muss sich jeder neu anmelden, mit Benutzer und Passwort aus dem Backup. Timelapses bleiben, wie sie auf dem Pi sind. Ergebnis unter `last` und als Ereignis (`restore_finished`, `restore_failed` oder `restore_rolled_back`).",
+        "operationId": "start_restore_api_system_restore_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Es läuft gerade ein Backup, ein Update oder ein Einspielen."
+          },
+          "422": {
+            "description": "Es ist kein Backup geladen, oder hier geht das nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Das geladene Backup einspielen",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/restore/fetch": {
+      "post": {
+        "description": "Antwortet sofort und ändert noch nichts: Das Backup kommt auf die SD-Karte und wird geprüft, die Regelung läuft weiter.",
+        "operationId": "fetch_restore_api_system_restore_fetch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Es wird schon ein Backup geladen, gemacht oder eingespielt."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          },
+          "507": {
+            "description": "Auf der SD-Karte ist zu wenig Platz."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Ein Backup vom NAS laden und prüfen",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/restore/files": {
+      "get": {
+        "description": "Alle Backups auf der Freigabe aus `PUT /api/system/backup`, das neueste zuerst, auch die von einem Pi mit anderem Namen. Bei einem NAS, das nicht antwortet, dauert es bis zu einer Minute.",
+        "operationId": "get_restore_files_api_system_restore_files_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Es ist keine Freigabe eingerichtet, oder es läuft ein Backup."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Backups auf dem NAS",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/system/restore/upload": {
+      "put": {
+        "description": "Die Datei (`….tar.gz`, wie sie auf dem NAS liegt) kommt als Inhalt der Anfrage (`application/octet-stream`). Antwortet, sobald sie angekommen ist, und ändert noch nichts: Sie wird geprüft, die Regelung läuft weiter.\n\nMit curl: `curl -b cookies.txt -T backup.tar.gz 'http://<pi>:8080/api/system/restore/upload?name=backup.tar.gz'`",
+        "operationId": "upload_restore_api_system_restore_upload_put",
+        "parameters": [
+          {
+            "description": "Name der Datei, zum Anzeigen",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Name der Datei, zum Anzeigen",
+              "maxLength": 255,
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Die Übertragung brach ab."
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Es wird schon ein Backup geladen, gemacht oder eingespielt."
+          },
+          "422": {
+            "description": "Es kam keine Datei an."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "507": {
+            "description": "Auf der SD-Karte ist zu wenig Platz."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Eine Backup-Datei hochladen und prüfen",
         "tags": [
           "System"
         ]
