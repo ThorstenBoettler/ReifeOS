@@ -2836,3 +2836,35 @@ Den Pi auf 0.16.0 bringen.
    letzten Seite. Name und Kommentare des Programms sind unverändert.
 2. Die Sprache auf *DE* stellen und denselben Lauf noch einmal speichern. Erwartet:
    `Reifeprotokoll <Name> <Datum>.pdf` mit demselben Inhalt auf Deutsch.
+
+## Version 0.17.0: Backup einspielen
+
+Den Pi auf 0.17.0 bringen. Unter *System* > *Backup* steht die Freigabe von vorher, auf dem NAS liegt
+mindestens ein Backup. Das Einspielen hält ReifeOS jedes Mal ein bis zwei Minuten an, darum nur am
+Test-Pi.
+
+1. *Backup jetzt*, damit es einen frischen Stand gibt. Danach unter *Einstellungen* einen Sollwert
+   ändern, zum Beispiel die Luftfeuchtigkeit um 1 %.
+2. *System* > *Backup einspielen* > *Vom NAS auswählen*. Erwartet: die Backups vom NAS, das neueste
+   oben, automatische mit „automatisch“.
+3. Das von eben antippen. Erwartet: „Lade …“, „Das Backup wird geprüft …“, dann „Geprüftes Backup“
+   mit Zeitpunkt, Benutzern, Messwerten und Reifeprogramm. Die Regelung läuft dabei weiter.
+4. *Dieses Backup einspielen* und bestätigen. Erwartet: Die Seite zeigt die Schritte, nach ein bis
+   zwei Minuten kommt die Anmeldung mit „ReifeOS läuft jetzt mit dem Backup.“. Nach dem Anmelden
+   steht der Sollwert wieder wie vor der Änderung, und unter *Ereignisse* steht „Backup vom …
+   eingespielt.“.
+5. Eine Backup-Datei vom NAS auf den Mac kopieren und mit *Datei auswählen* laden, einmal am Mac und
+   einmal am Handy. Erwartet: dasselbe wie in Schritt 3. Mit *Verwerfen* passiert weiter nichts.
+6. Irgendeine andere Datei auswählen, zum Beispiel ein Foto. Erwartet: „Dieses Backup geht nicht:
+   Das ist kein Backup von ReifeOS.“
+7. Zurück zum Stand vor Schritt 4, von Hand:
+
+   ```sh
+   sudo systemctl stop reifeos
+   sudo -u reifeos reifeos restore undo
+   sudo systemctl start reifeos
+   ```
+
+   Erwartet: „Stand von vor dem Einspielen zurückgeholt“, und der geänderte Sollwert ist wieder da.
+
+Klappt das Einspielen nicht, sagt `journalctl -u reifeos-restore`, warum.

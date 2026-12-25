@@ -294,3 +294,124 @@ def test_the_arguments_are_checked_before_mounting(
     with pytest.raises(InvalidRequestError, match="Backup fehlt"):
         store.store(ARGS, [])
     assert fake.calls == []
+
+
+# --- the way back (0.17.0) ----------------------------------------------------------------------
+
+
+def _put(share: Path, name: str, data: bytes = b"tar", changed_at: float = 1_798_000_000) -> Path:
+    file = share / name
+    file.write_bytes(data)
+    os.utime(file, (changed_at, changed_at))
+    return file
+
+
+def test_the_backups_on_the_share(
+    store: BackupStore, fake: FakeSystem, share: Path, berlin: None
+) -> None:
+    _put(share, "ReifeOS_2026-12-22-130509.tar.gz", b"12345")
+    _put(share, "ReifeOS_2026-12-24-030000_auto.tar.gz")
+    _put(share, "old-pi_2026-12-23-120000.tar.gz")  # made by a Pi with another name
+    _put(share, "before the sausages.tar.gz", changed_at=1_800_000_000)
+    _put(share, "holiday.jpg")
+    _put(share, ".ReifeOS_2026-12-25-030000.tar.gz.part")
+    (share / "folder.tar.gz").mkdir()
+    (share / "link.tar.gz").symlink_to("/etc/shadow")
+
+    result = store.files(ARGS, []).result
+    assert result == {
+        "files": [
+            {"name": "before the sausages.tar.gz", "bytes": 3, "at": 1_800_000_000, "auto": False},
+            {
+                "name": "ReifeOS_2026-12-24-030000_auto.tar.gz",
+                "bytes": 3,
+                "at": 1_798_077_600,
+                "auto": True,
+            },
+            {
+                "name": "old-pi_2026-12-23-120000.tar.gz",
+                "bytes": 3,
+                "at": 1_798_023_600,
+                "auto": False,
+            },
+            {
+                "name": "ReifeOS_2026-12-22-130509.tar.gz",
+                "bytes": 5,
+                "at": 1_797_941_109,
+                "auto": False,
+            },
+        ]
+    }
+    assert [call[0] for call in fake.calls] == ["mount", "umount"]
+
+
+def test_a_share_with_very_many_backups(store: BackupStore, share: Path) -> None:
+    """The answer of the helper has a limit: the oldest are left out."""
+    for number in range(700):
+        _put(share, f"{'x' * 100}_{number:03}.tar.gz", changed_at=1_798_000_000 + number)
+    files = store.files(ARGS, []).result["files"]
+    assert 100 < len(files) < 700
+    assert files[0]["name"].endswith("_699.tar.gz")
+
+
+def test_fetch_a_backup(store: BackupStore, share: Path, tmp_path: Path) -> None:
+    data = os.urandom(3_000_000)
+    _put(share, "ReifeOS_2026-12-22-130509.tar.gz", data)
+    target = tmp_path / "incoming"
+    with target.open("wb") as file:
+        args = {**ARGS, "file": "ReifeOS_2026-12-22-130509.tar.gz"}
+        assert store.fetch(args, [file.fileno()]).result == {"bytes": len(data)}
+    assert target.read_bytes() == data
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        None,
+        7,
+        "",
+        ".tar.gz",
+        "../reifeos.tar.gz",
+        "a/b.tar.gz",
+        "/etc/shadow",
+        "x.zip",
+        "x\0.tar.gz",
+    ],
+)
+def test_fetch_takes_only_the_name_of_a_backup(
+    store: BackupStore, fake: FakeSystem, name: object
+) -> None:
+    with pytest.raises(InvalidRequestError):
+        store.fetch({**ARGS, "file": name}, [1])
+    assert fake.calls == []
+
+
+def test_fetch_what_is_not_there(store: BackupStore, share: Path, tmp_path: Path) -> None:
+    (share / "link.tar.gz").symlink_to("/etc/passwd")
+    with (tmp_path / "incoming").open("wb") as file:
+        with pytest.raises(HelperError, match=r"gone\.tar\.gz gibt es auf der Freigabe nicht mehr"):
+            store.fetch({**ARGS, "file": "gone.tar.gz"}, [file.fileno()])
+        with pytest.raises(HelperError, match="Lesen von der Freigabe ging nicht"):
+            store.fetch({**ARGS, "file": "link.tar.gz"}, [file.fileno()])
+    assert (tmp_path / "incoming").stat().st_size == 0
+
+
+def test_fetch_onto_a_full_card(
+    store: BackupStore, share: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _put(share, "x.tar.gz", bytes(1000))
+
+    def full(fd: int) -> os.statvfs_result:
+        return os.statvfs_result((4096, 4096, 100, 1, 1, 0, 0, 0, 0, 255))
+
+    monkeypatch.setattr(os, "fstatvfs", full)
+    with (
+        (tmp_path / "incoming").open("wb") as file,
+        pytest.raises(HelperError, match="SD-Karte ist zu wenig Platz"),
+    ):
+        store.fetch({**ARGS, "file": "x.tar.gz"}, [file.fileno()])
+
+
+def test_fetch_needs_an_open_file(store: BackupStore, share: Path) -> None:
+    with pytest.raises(InvalidRequestError, match="geöffnete Datei"):
+        store.fetch({**ARGS, "file": "x.tar.gz"}, [])

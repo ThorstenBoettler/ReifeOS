@@ -52,18 +52,22 @@ class UpdateStatus:
         return json.dumps(asdict(self), ensure_ascii=False)
 
 
-def write_status(path: Path, status: UpdateStatus) -> None:
+def replace_text(path: Path, text: str) -> None:
     """Replace the file in one step, so the service never reads half of it."""
     tmp = path.with_name(path.name + ".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(status.to_json(), encoding="utf-8")
+        tmp.write_text(text, encoding="utf-8")
         tmp.chmod(0o644)
         tmp.replace(path)
     except OSError as exc:
         logger.warning("Could not write %s: %s", path, exc)
         with contextlib.suppress(OSError):
             tmp.unlink()
+
+
+def write_status(path: Path, status: UpdateStatus) -> None:
+    replace_text(path, status.to_json())
 
 
 def read_status(path: Path) -> UpdateStatus | None:

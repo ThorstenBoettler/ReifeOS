@@ -1121,6 +1121,12 @@ kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht�
 | `POST /api/system/reboot`, `POST /api/system/poweroff` | Neustart, Herunterfahren (nach 2 s) |
 | `GET`, `PUT`, `POST /api/system/backup` | Backup einrichten, Stand, jetzt sichern |
 | `POST /api/system/backup/check` | Verbindung zur Freigabe prüfen, ohne zu sichern |
+| `GET /api/system/restore` | Backup einspielen: was bereitliegt, wie weit es ist, wie das letzte Mal ausging |
+| `GET /api/system/restore/files` | die Backups auf der Freigabe, das neueste zuerst |
+| `POST /api/system/restore/fetch` | eines davon holen und prüfen: `name`, `bytes` aus der Liste |
+| `PUT /api/system/restore/upload?name=...` | eine Datei aus dem Browser prüfen, sie ist der Inhalt der Anfrage |
+| `DELETE /api/system/restore` | das geprüfte Backup verwerfen |
+| `POST /api/system/restore` | das geprüfte Backup einspielen: `config` (auch die Konfiguration übernehmen) |
 | `PUT /api/system/hardware`, `GET .../hardware/change` | Verbaute Komponenten in `/etc/reifeos/reifeos.toml` (Schritt 4.6) |
 | `GET`, `PUT /api/display/firmware` | Display-Firmware aufspielen, Fortschritt |
 | `GET /api/system/log` | die letzten Zeilen aus dem Journal des Dienstes oder des Helfers (Schritt 4.7) |
@@ -1192,6 +1198,41 @@ SMB spricht der Linux-Kernel selbst (Modul `cifs`). Der Helfer ruft dafür `moun
 Root-Fähigkeiten, und das Passwort steht weder in einer Datei für `mount.cifs` noch auf einer
 Befehlszeile. SMB 1 geht nicht, es ist unsicher; das NAS braucht mindestens 2.1. Geprüft ist das
 mit dem echten Helfer samt Unit gegen Samba 4.22 in einer virtuellen Maschine (Kernel 6.17).
+
+**Backup einspielen** (0.17.0, `restore/`): Das Backup kommt von der Freigabe oder als Datei aus
+dem Browser. Ersetzt wird erst etwas, wenn es geprüft ist und ein Admin es bestätigt.
+
+1. **Holen:** Der Helfer hängt die Freigabe nur lesend ein und schreibt die Datei in einen
+   Dateideskriptor des Dienstes, oder der Browser schickt sie. Sie landet in
+   `<data_dir>/restore/`, nie im Speicher.
+2. **Prüfen**, während die Regelung weiterläuft: Der Dienst packt nur die vier bekannten Dateien
+   aus (`reifeos.sqlite3`, `reifeos.toml`, `credentials.json`, `manifest.json`), prüft die
+   Datenbank und bringt sie auf den Stand der laufenden Version. Ein Backup aus einer neueren
+   Version lehnt er ab, ebenso eines ohne Benutzer mit Passwort: Danach käme niemand mehr hinein.
+   Die Seite zeigt, was darin ist.
+3. **Tauschen:** Der Helfer startet die systemd-Unit `reifeos-restore` (Logs:
+   `journalctl -u reifeos-restore`). Sie hält den Dienst an (alle Relais aus), legt die bisherigen
+   Daten nach `restore/before/`, die aus dem Backup an ihre Stelle und startet den Dienst wieder.
+4. **Nachsehen:** Läuft er 30 s ohne Neustart und antwortet die API, ist es fertig. Sonst kommen
+   die Daten von vorher zurück, und das Ereignis „Backup nicht eingespielt“ sagt warum.
+
+Was nicht aus dem Backup kommt: Timelapses (die Bilder sind in keinem Backup, also bleiben die auf
+dem Pi samt ihrer Liste), Anmeldungen (alle müssen sich neu anmelden) und der Plan für das nächste
+automatische Backup. Fehlen im Backup die Zugangsdaten, bleiben die auf dem Pi. Die Konfiguration
+`reifeos.toml` kommt nur mit, wenn man es wählt. Eine, die `data_dir` oder die Quelle der Updates
+ändert, nimmt ReifeOS nicht an, denn der Tausch läuft als root.
+
+Die Daten von vorher bleiben bis zum nächsten Einspielen liegen. Von Hand zurück:
+
+```sh
+sudo systemctl stop reifeos
+sudo -u reifeos reifeos restore undo
+sudo systemctl start reifeos
+```
+
+Eine übernommene Konfiguration nimmt das nicht zurück, die alte liegt als `reifeos.toml.bak`
+daneben. Einspielen geht nur auf einem Pi, auf dem ReifeOS installiert ist; am PC lässt sich ein
+Backup nur prüfen.
 
 **Verbaute Komponenten** (entschieden am 22.12.2026: im Browser änderbar): `PUT
 /api/system/hardware` nimmt die geänderten Schlüssel aus `[hardware]` (`sensor_type`,
@@ -1330,13 +1371,17 @@ Live-Werte nimmt der Dienst nur von Seiten unter derselben Adresse an; hinter ei
 auf einem anderen Port erkennt er die eigene Seite an `X-Forwarded-Proto`, das NPM
 mitschickt.
 
+Ein Backup als Datei einspielen („System“ > „Backup einspielen“) geht über den Proxy nur, wenn er
+so große Anfragen durchlässt. In nginx sind das mit `client_max_body_size` ohne eigenen Wert 1 MB,
+in NPM lässt sich der Wert unter „Advanced“ setzen. Direkt unter der Adresse des Pi geht es immer.
+
 ## Aufbau
 
 | Modul | Aufgabe |
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`) und Einspielen (`restore.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `translate.py` | Ereignisse, Nachrichten und Fehler auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
@@ -1347,9 +1392,10 @@ mitschickt.
 | `display_pages.py` | eigene Seiten auf dem Display; `display_canvas.py` zeichnet sie, `qr.py` den QR-Code |
 | `report/` | Reifeprotokoll: Inhalt aus der Datenbank (`data.py`), Aufbau der Seiten (`layout.py`), Texte, Zahlen und Daten auf Deutsch und Englisch (`words.py`), PDF schreiben (`pdf.py`), Schrift Archivo mit Lizenz (`fonts/`) |
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
-| `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup auf die Freigabe (`backup.py`), SMB einhängen (`smb.py`); dazu der Client für den Dienst (`client.py`) |
+| `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup auf die Freigabe und von dort holen (`backup.py`), das Einspielen starten (`restore.py`), SMB einhängen (`smb.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer, von Hand oder automatisch |
 | `backup_plan.py` | Wann das nächste automatische Backup fällig ist |
+| `restore/` | Backup einspielen: holen und prüfen im Dienst (`service.py`), auspacken (`archive.py`), Datenbank prüfen und auf den Stand bringen (`staged.py`), der Ablauf als root in eigener Unit (`job.py`), der Tausch der Dateien und der Weg zurück (`swap.py`), `reifeos restore` (`cli.py`) |
 | `timelapse.py` | Timelapse: in festen Abständen Licht an, Bild aufnehmen, ablegen; beginnt und endet mit dem Reifeprogramm |
 | `firmware.py` | Display-Firmware aufspielen: die passende von ReifeOS oder eine aus dem Browser |
 | `piager_files.py` | Pi-Agers Display-Firmware für jedes Modell, aus `display_data/pi-ager/` |

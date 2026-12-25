@@ -37,6 +37,7 @@ export function useFormat() {
         minute: '2-digit',
       }),
       date: new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }),
+      dateTime: new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }),
       size: SIZES.map(({ unit, bytes }) => ({
         bytes,
         format: new Intl.NumberFormat(locale.value, {
@@ -75,5 +76,7 @@ export function useFormat() {
     },
     /** 27.12.2026 */
     date: (seconds: number) => formats.value.date.format(seconds * 1000),
+    /** 27.12.2026, 14:00 */
+    dateTime: (seconds: number) => formats.value.dateTime.format(seconds * 1000),
   }
 }

@@ -90,6 +90,10 @@ UNRELATED_EVENTS: Final = frozenset(
         "update_finished",
         "update_failed",
         "update_rolled_back",
+        "restore_started",
+        "restore_finished",
+        "restore_failed",
+        "restore_rolled_back",
     }
 )
 """Events that say nothing about the meat."""

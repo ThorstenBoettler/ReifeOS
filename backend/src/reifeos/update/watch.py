@@ -123,6 +123,9 @@ class UpdateWatch:
             and self.clock() - status.updated_at < STALE_S
         )
 
+    async def is_running(self) -> bool:
+        return self.running(await self.last())
+
     def waiting(self, status: UpdateStatus | None) -> bool:
         """Started here a moment ago, and *status* is still the one from before the start
         (the update needs a few seconds before it writes its own)."""

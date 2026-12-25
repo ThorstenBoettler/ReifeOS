@@ -170,7 +170,7 @@ def edit_section(text: str, changes: Mapping[str, Value], section: str = SECTION
     return "\n".join(lines) + "\n"
 
 
-def _write(path: Path, data: bytes, like: os.stat_result) -> None:
+def replace_file(path: Path, data: bytes, like: os.stat_result) -> None:
     """Replace ``path`` with ``data`` in one step, with the owner and rights of ``like``."""
     temporary = path.with_name(f".{path.name}.neu")
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -259,8 +259,8 @@ class HardwareConfig:
         except ValidationError as exc:
             raise InvalidRequestError(describe(exc)) from None
         try:
-            _write(self.backup_file, before, info)
-            _write(self.config_file, text.encode("utf-8"), info)
+            replace_file(self.backup_file, before, info)
+            replace_file(self.config_file, text.encode("utf-8"), info)
         except OSError as exc:
             raise HelperError(f"{self.config_file} ließ sich nicht schreiben: {exc}") from None
         logger.info("[%s] changed: %s", SECTION, ", ".join(sorted(changes)))
@@ -282,7 +282,7 @@ class HardwareConfig:
             reason += "."
         logger.warning("The service did not start with the new parts: %s", reason)
         try:
-            _write(self.config_file, before, info)
+            replace_file(self.config_file, before, info)
         except OSError as exc:
             self._record(
                 False,

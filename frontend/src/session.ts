@@ -13,7 +13,8 @@ export function watchSession(router: Router): void {
     // A logout ends the live connection and what is still being loaded too, but it goes to
     // the login by itself, and without the way back to this page.
     if (!here.meta.public && !auth.leaving) {
-      void router.replace({ name: 'login', query: { next: here.fullPath } })
+      const restored = auth.restoring ? { restored: '1' } : {}
+      void router.replace({ name: 'login', query: { next: here.fullPath, ...restored } })
     }
   })
 
