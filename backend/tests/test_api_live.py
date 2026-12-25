@@ -348,6 +348,38 @@ async def test_a_viewer_watches_and_learns_a_new_role_at_once(live_api: Live) ->
     assert closed == Closed(live.NOT_LOGGED_IN_CODE, NOT_LOGGED_IN)
 
 
+async def test_a_role_changed_before_the_page_connected_arrives_too(live_api: Live) -> None:
+    """The page asks who is logged in first and connects once it is shown (or again after a
+    break); what changed in between came with neither."""
+    api = live_api.api
+    async with api.login_as("viewer") as viewer:
+        assert (await viewer.get("/api/auth")).json()["user"]["role"] == "viewer"
+        changed = await api.client.patch("/api/users/2", json={"role": "user"})
+        assert changed.status_code == 200, changed.text
+        async with connect(live_api.port, f"{COOKIE}={viewer.cookies[COOKIE]}") as client:
+            account = await client.message("account")
+    assert account == {"id": 2, "name": "viewer", "role": "user"}
+
+
+async def test_a_role_changed_while_something_else_is_sent_is_not_missed(
+    live_api: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both wake the connection only once."""
+    monkeypatch.setattr(live, "SETTLE_S", 0.2)
+    api = live_api.api
+    async with (
+        api.login_as("viewer") as viewer,
+        connect(live_api.port, f"{COOKIE}={viewer.cookies[COOKIE]}") as client,
+    ):
+        await client.message("status")
+        await api.context.events.emit("defrost_started", "info", "Abtauen bis 8 °C")
+        await asyncio.sleep(0.1)
+        await api.client.patch("/api/users/2", json={"role": "user"})
+        async with asyncio.timeout(live.SESSION_CHECK_S / 10):
+            account = await client.message("account")
+    assert account["role"] == "user"
+
+
 async def test_a_long_connection_keeps_the_session_in_use(
     live_api: Live, monkeypatch: pytest.MonkeyPatch
 ) -> None:

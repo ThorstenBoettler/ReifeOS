@@ -19,6 +19,11 @@ ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Ei
   mit diesen herunter.
 - Weitere Sprachen sind im Backup enthalten und lassen sich jederzeit ersetzen oder löschen.
 
+### Behoben
+
+- Bekommt ein Benutzer eine neue Rolle, während seine Seite gerade lädt oder keine Verbindung hat,
+  zeigt sie danach trotzdem die richtigen Knöpfe. Bisher musste er sie neu laden.
+
 ## 0.20.0 (25.12.2026)
 
 ### Neu

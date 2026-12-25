@@ -18,6 +18,11 @@ What changes in ReifeOS from version to version. The interface shows this file i
   only these.
 - More languages are part of the backup, and you can replace or delete them at any time.
 
+### Fixed
+
+- If a user gets a new role while their page is loading or has no connection, it shows the right
+  buttons afterwards all the same. Until now they had to reload it.
+
 ## 0.20.0 (25.12.2026)
 
 ### New

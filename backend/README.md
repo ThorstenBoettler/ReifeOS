@@ -1010,7 +1010,7 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
 | `status` | sofort nach dem Verbinden, dann bei jeder Änderung: jede Messrunde, jedes Relais, Schalter und USV, Licht-Taste, Einstellungen, Programme, Störungen | wie `GET /api/status`; ein unveränderter Status kommt nicht noch einmal |
 | `event` | jedes neue Ereignis | wie ein Eintrag von `GET /api/events` (`id` ist `null`, wenn die Datenbank es nicht speichern konnte) |
 | `measurement` | jeder gespeicherte Messwert (alle `store_interval_s`) | eine Zeile des Verlaufs, um ein Diagramm aus `GET /api/history/measurements` fortzusetzen |
-| `account` | der angemeldete Benutzer hat einen neuen Namen oder eine neue Rolle | `id`, `name` und `role`, wie `user` in `GET /api/auth` |
+| `account` | sofort nach dem Verbinden, dann wenn der angemeldete Benutzer einen neuen Namen oder eine neue Rolle hat | `id`, `name` und `role`, wie `user` in `GET /api/auth` |
 
 - Ausprobieren: angemeldet `http://reifeos-test.local:8080/api/live/view` öffnen. Die
   Seite zeigt den Status, färbt jede Änderung kurz gelb und listet die Nachrichten. Sie ist
