@@ -214,6 +214,26 @@ async def test_routing_changes_take_effect_at_once(setup: Setup) -> None:
     assert setup.senders[MessageChannel.EMAIL].calls == 0
 
 
+async def test_messages_in_english(setup: Setup) -> None:
+    """The language is a setting; what the service stores stays German."""
+    setup.notifier.routing = setup.notifier.routing.model_copy(update={"language": "en"})
+    email = setup.senders[MessageChannel.EMAIL]
+    setup.senders[MessageChannel.PUSHOVER].failures = 5
+    text = "Die Stromversorgung ist ausgefallen."
+    async with running(setup.notifier):
+        await setup.events.emit("power_failed", "alarm", text)
+        await until(lambda: len(email.sent) == 1)
+        await until(lambda: setup.senders[MessageChannel.PUSHOVER].calls == 3)
+    await setup.notifier.test(Channel.EMAIL)
+    assert [message.title for _, message in email.sent] == ["Power failure", "Test message"]
+    assert email.sent[0][1].text == "The power supply has failed."
+    assert {message.language for _, message in email.sent} == {"en"}
+    [stored] = await setup.stored_events("power_failed")
+    assert stored.message == text
+    [failed] = await setup.stored_events("notification_failed")
+    assert failed.message.startswith("Pushover: „Stromausfall“ nicht zugestellt, 3 Versuche: ")
+
+
 async def test_test_message(setup: Setup, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="reifeos.notify.notifier")
     email = setup.senders[MessageChannel.EMAIL]
@@ -413,6 +433,12 @@ async def test_mqtt_follows_its_access_data(setup: Setup) -> None:
             await until(lambda: notifier.mqtt_connected is True)
             await setup.events.emit("power_failed", "alarm", "Strom weg")
             await fake.wait_for(lambda: events_on(fake, "schrank/status/event") == ["power_failed"])
+
+            notifier.routing = notifier.routing.model_copy(update={"language": "en"})
+            await setup.events.emit("service_stopped", "info", "ReifeOS beendet.")
+            await fake.wait_for(
+                lambda: any("ReifeOS stopped." in text for text in fake.payloads("schrank/event"))
+            )
 
             await notifier.configure(Channel.MQTT, mqtt.model_copy(update={"topic": "reife"}))
             await fake.wait_for(lambda: bool(fake.payloads("reife/status/online")))

@@ -5,6 +5,8 @@ import sqlite3
 from importlib import resources
 
 from fastapi import APIRouter, Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import HTMLResponse
 
@@ -28,7 +30,7 @@ from reifeos.api import (
     update,
     users,
 )
-from reifeos.api.common import database_failed
+from reifeos.api.common import database_failed, invalid, refused
 from reifeos.api.context import ApiContext
 from reifeos.api.portal import PortalRedirect
 from reifeos.api.web import METHODS, PACKAGE_DIR, WebInterface
@@ -48,8 +50,11 @@ So geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst
 `POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das
 Sitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.
 
-Fehler kommen als `{"detail": "..."}` mit dem Grund auf Deutsch. Ändert ein Aufruf
-etwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).
+Fehler kommen als `{"detail": "...", "detail_en": "..."}` mit dem Grund auf Deutsch und auf
+Englisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je
+Eintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.
+Meldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`
+daneben (`message` und `message_en`). Zeiten sind Unix-Sekunden (UTC).
 
 Live-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse
 und gespeicherte Messwerte, sobald sie sich ändern, jeweils als
@@ -76,6 +81,8 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
     )
     app.state.context = context
     app.add_exception_handler(sqlite3.Error, database_failed)
+    app.add_exception_handler(HTTPException, refused)
+    app.add_exception_handler(RequestValidationError, invalid)
     app.add_middleware(PortalRedirect)
     app.router.add_route(DOCS_URL, docs, include_in_schema=False)
     app.include_router(auth.public_router)

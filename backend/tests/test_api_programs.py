@@ -57,7 +57,7 @@ async def test_names_are_unique_and_trimmed(api: CabinetApi) -> None:
     await create(api, {**SALAMI, "name": "  Salami  "})
     response = await api.client.post("/api/programs", json=SALAMI)
     assert response.status_code == 409
-    assert response.json() == {"detail": "Es gibt schon ein Reifeprogramm „Salami“."}
+    assert response.json()["detail"] == "Es gibt schon ein Reifeprogramm „Salami“."
 
 
 @pytest.mark.parametrize(
@@ -84,7 +84,7 @@ async def test_unknown_programs(api: CabinetApi) -> None:
     for method in ("GET", "PUT", "DELETE"):
         response = await api.client.request(method, "/api/programs/7", json=SALAMI)
         assert response.status_code == 404, method
-        assert response.json() == {"detail": "Ein Reifeprogramm mit der Nummer 7 gibt es nicht."}
+        assert response.json()["detail"] == "Ein Reifeprogramm mit der Nummer 7 gibt es nicht."
 
 
 async def test_update(api: CabinetApi) -> None:
@@ -144,7 +144,7 @@ async def test_start_follow_and_stop(api: CabinetApi) -> None:
 
     again = await api.client.post("/api/program-run", json={"program_id": program["id"]})
     assert again.status_code == 409
-    assert again.json() == {"detail": "Es läuft schon „Salami“. Erst anhalten."}
+    assert again.json()["detail"] == "Es läuft schon „Salami“. Erst anhalten."
 
     runner._wake.clear()
     response = await api.client.delete("/api/program-run")
@@ -159,7 +159,7 @@ async def test_start_follow_and_stop(api: CabinetApi) -> None:
 
     response = await api.client.delete("/api/program-run")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Es läuft kein Reifeprogramm."}
+    assert response.json()["detail"] == "Es läuft kein Reifeprogramm."
     assert (await api.client.get("/api/program-run")).json()["id"] == stopped["id"]
 
 
@@ -178,7 +178,7 @@ async def test_a_start_that_does_not_exist(
         "/api/program-run", json={"program_id": program["id"], **start}
     )
     assert response.status_code == 422
-    assert response.json() == {"detail": detail}
+    assert response.json()["detail"] == detail
     assert await api.db.read(program_runs.running) is None
 
 

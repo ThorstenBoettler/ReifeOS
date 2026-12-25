@@ -23,6 +23,7 @@ from reifeos.control.monitoring import (
 )
 from reifeos.control.switch import SwitchAction, SwitchRule
 from reifeos.notify.channels import MessageChannel
+from reifeos.translate import Language
 
 
 class _Model(BaseModel):
@@ -182,6 +183,8 @@ class NotificationSettings(_Model):
 
     events: dict[EventKind, list[MessageChannel]] = Field(default_factory=dict)
     """Event -> the channels that report it; the channel needs its access data too."""
+    language: Language = "de"
+    """The language of the messages, the same on every channel."""
 
     @field_validator("events")
     @classmethod

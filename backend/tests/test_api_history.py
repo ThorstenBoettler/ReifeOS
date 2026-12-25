@@ -161,7 +161,7 @@ async def test_acknowledge_events(api: CabinetApi) -> None:
     assert (await api.client.post(f"/api/events/{ids[0]}/acknowledge")).status_code == 204
     missing = await api.client.post("/api/events/999/acknowledge")
     assert missing.status_code == 404
-    assert missing.json() == {"detail": "Ein Ereignis 999 gibt es nicht."}
+    assert missing.json()["detail"] == "Ein Ereignis 999 gibt es nicht."
     unseen = (await api.client.get("/api/events", params={"open": True})).json()
     assert ids[0] not in [e["id"] for e in unseen]
     assert {ids[1], ids[2]} <= {e["id"] for e in unseen}

@@ -111,7 +111,7 @@ async def test_what_a_role_may_not_do_answers_403(api: CabinetApi, role: Role) -
                 assert response.status_code not in {401, 403}, (method, path, response.text)
             else:
                 assert response.status_code == 403, (method, path, response.text)
-                assert response.json() == {"detail": permissions.REFUSED[needed]}
+                assert response.json()["detail"] == permissions.REFUSED[needed]
 
 
 async def test_a_viewer_changes_nothing_in_the_cabinet(api: CabinetApi) -> None:
@@ -137,7 +137,7 @@ async def test_a_user_operates_but_leaves_hardware_and_notifications(api: Cabine
             both = {"climate": {"setpoint_temperature": 5}, part: {}}
             refused = await user.patch("/api/settings", json=both)
             assert refused.status_code == 403
-            assert refused.json() == {"detail": "Das darf nur ein Admin."}
+            assert refused.json()["detail"] == "Das darf nur ein Admin."
         values = (await user.get("/api/settings")).json()["values"]
         assert values["climate"]["setpoint_temperature"] == 14
     assert (await api.client.patch("/api/settings", json={"buzzer": {}})).status_code == 200
@@ -174,7 +174,7 @@ async def test_add_users_and_log_in_with_the_name(api: CabinetApi) -> None:
         ):
             wrong = await login(**body)
             assert wrong.status_code == 401
-            assert wrong.json() == {"detail": "Der Benutzername oder das Passwort ist falsch."}
+            assert wrong.json()["detail"] == "Der Benutzername oder das Passwort ist falsch."
         api.wall.now += 60
         assert (await login(name="anna", password="Salami4567")).status_code == 204
         assert (await phone.get("/api/auth")).json() == {
@@ -202,10 +202,10 @@ async def test_what_a_new_user_and_a_change_must_not_have(
 ) -> None:
     good = {"name": "Anna", "role": "viewer", "password": PASSWORD}
     refused = await api.client.post("/api/users", json={**good, **change})
-    assert (refused.status_code, refused.json()) == (status, {"detail": detail})
+    assert (refused.status_code, refused.json()["detail"]) == (status, detail)
     assert (await api.client.post("/api/users", json=good)).status_code == 201
     refused = await api.client.patch("/api/users/2", json=change)
-    assert (refused.status_code, refused.json()) == (status, {"detail": detail})
+    assert (refused.status_code, refused.json()["detail"]) == (status, detail)
     unknown_role = await api.client.post("/api/users", json={**good, "role": "root"})
     assert unknown_role.status_code == 422
 
@@ -263,10 +263,10 @@ async def test_a_deleted_user_is_out_at_once(api: CabinetApi) -> None:
     assert (await api.client.get("/api/auth")).json()["name_needed"] is False
     (event,) = await api.events("user_removed")
     assert event.message == "Benutzer „user“ gelöscht von „admin“"
-    gone = {"detail": "Diesen Benutzer gibt es nicht (mehr)."}
-    assert (await api.client.delete("/api/users/2")).json() == gone
+    gone = "Diesen Benutzer gibt es nicht (mehr)."
+    assert (await api.client.delete("/api/users/2")).json()["detail"] == gone
     missing = await api.client.patch("/api/users/2", json={"role": "admin"})
-    assert (missing.status_code, missing.json()) == (404, gone)
+    assert (missing.status_code, missing.json()["detail"]) == (404, gone)
 
 
 async def test_nobody_locks_themselves_or_everyone_out(api: CabinetApi) -> None:

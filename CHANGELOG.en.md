@@ -3,6 +3,16 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.15.0 (25.12.2026)
+
+### New
+
+- Notifications are now available in English too. You choose the language under “Notifications” >
+  “Language of the messages”. It applies to every channel: email, Pushover, Telegram, WhatsApp,
+  browser push and MQTT. If you choose nothing, they stay in German.
+- When the interface is set to English, the error messages are in English too, for example for a
+  wrong password, the WLAN, the backup and the update.
+
 ## 0.14.0 (25.12.2026)
 
 ### New

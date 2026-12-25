@@ -82,7 +82,7 @@ async def test_a_wrong_wlan_is_refused_before_the_helper(
     calls = len(system.fake.calls)
     response = await api.client.put("/api/system/network/wifi", json=body)
     assert response.status_code == 422
-    assert response.json() == {"detail": detail}
+    assert response.json()["detail"] == detail
     assert "geheim" not in response.text
     if "country" not in body:  # the list of countries may only be on the Pi
         assert len(system.fake.calls) == calls
@@ -136,13 +136,13 @@ async def test_clock(api: CabinetApi, system: RunningHelper) -> None:
 
     response = await api.client.put("/api/system/time", json={"time": 100})
     assert response.status_code == 422
-    assert response.json() == {"detail": "Die Zeit muss zwischen 2024 und 2100 liegen."}
+    assert response.json()["detail"] == "Die Zeit muss zwischen 2024 und 2100 liegen."
 
     online = TIMEDATE.replace("NTPSynchronized=no", "NTPSynchronized=yes")
     system.fake.on("timedatectl", "show", stdout=online)
     response = await api.client.put("/api/system/time", json={"time": 1766403600})
     assert response.status_code == 409
-    assert response.json() == {"detail": "Die Uhr wird schon über das Internet gestellt (NTP)."}
+    assert response.json()["detail"] == "Die Uhr wird schon über das Internet gestellt (NTP)."
 
 
 async def test_time_zone(api: CabinetApi, system: RunningHelper) -> None:
@@ -176,7 +176,8 @@ async def test_without_the_helper(api: CabinetApi, socket_dir: Path) -> None:
     response = await api.client.get("/api/system/network")
     assert response.status_code == 503
     assert response.json() == {
-        "detail": "Der Systemhelfer ist in diesem Dienst nicht eingerichtet."
+        "detail": "Der Systemhelfer ist in diesem Dienst nicht eingerichtet.",
+        "detail_en": "The system helper is not set up in this service.",
     }
     api.context.helper = HelperClient(str(socket_dir / "missing.sock"))
     response = await api.client.post("/api/system/reboot")

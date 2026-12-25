@@ -159,15 +159,20 @@ im Ordner `backend/` mit `uv run ruff format ../image` und `uv run ruff check ..
 ## Texte in zwei Sprachen
 
 Die Oberfläche gibt es auf Deutsch und Englisch. Ihre eigenen Texte stehen in
-`frontend/src/locales/de.ts` und `en.ts`. Die Texte der Ereignisse schreibt der Dienst auf
-Deutsch, das Englische dazu steht in `backend/src/reifeos/translate_en.py`:
+`frontend/src/locales/de.ts` und `en.ts`. Was der Dienst schreibt, also Ereignisse,
+Fehlermeldungen und Benachrichtigungen, schreibt er auf Deutsch, das Englische dazu steht in
+`backend/src/reifeos/translate_en.py`:
 
-- Wer ein Ereignis oder einen Grund darin neu schreibt oder ändert, trägt dort den englischen
-  Text nach. `backend/tests/test_translate.py` nennt jeden, der fehlt.
+- Wer einen solchen Text neu schreibt oder ändert, trägt dort den englischen nach.
+  `backend/tests/test_translate.py` nennt jeden, der fehlt.
 - Der bisherige deutsche Text bleibt mit seiner Übersetzung stehen: In der Datenbank liegen
   noch Ereignisse mit dem alten Wortlaut.
-- Nur `message_en` und die CSV-Datei mit `lang=en` sind übersetzt. Datenbank, Journal,
-  Benachrichtigungen und MQTT bleiben Deutsch.
+- Fehler der API laufen über `problem()` oder eine Ausnahme, dann kommt `detail_en` von selbst
+  dazu. Ein neues Feld mit einem Text des Dienstes bekommt eines mit `_en` daneben (die Klasse
+  `Said` in `api/common.py` macht das für `message`), und die Oberfläche wählt mit
+  `useServiceText()`.
+- Datenbank, Journal und Kommandozeile bleiben Deutsch. Die Sprache der Benachrichtigungen ist
+  eine Einstellung (`notifications.language`).
 
 ## Code aus Pi-Ager übernehmen
 

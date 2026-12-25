@@ -4,6 +4,16 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.15.0 (25.12.2026)
+
+### Neu
+
+- Benachrichtigungen gibt es jetzt auch auf Englisch. Die Sprache wählst du unter
+  „Benachrichtigungen“ > „Sprache der Nachrichten“. Sie gilt für alle Kanäle, also E-Mail,
+  Pushover, Telegram, WhatsApp, Browser-Push und MQTT. Ohne Auswahl bleiben sie auf Deutsch.
+- Steht die Oberfläche auf Englisch, sind auch die Fehlermeldungen englisch, zum Beispiel bei
+  einem falschen Passwort, beim WLAN, beim Backup und beim Update.
+
 ## 0.14.0 (25.12.2026)
 
 ### Neu

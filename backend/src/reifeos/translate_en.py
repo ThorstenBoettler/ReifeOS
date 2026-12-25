@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The English of the event texts, see :mod:`reifeos.translate` for the placeholders.
+"""The English of the texts, see :mod:`reifeos.translate` for the placeholders.
 
 A text that changes gets a new entry and the old one stays: events with it are still in the
 databases (those are marked with the last version that wrote them). The first template that
@@ -12,6 +12,14 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
     # --- the service -----------------------------------------------------------------------
     "service_started": {"ReifeOS {version} gestartet.": "ReifeOS {version} started."},
     "service_stopped": {"ReifeOS beendet.": "ReifeOS stopped."},
+    "test": {
+        "Diese Nachricht hat ReifeOS zum Test geschickt. Wenn sie ankommt, stimmen die "
+        "Zugangsdaten.": (
+            "ReifeOS sent this message as a test. If it arrives, the access data is right."
+        ),
+        "Diese Nachricht hat ReifeOS zum Test geschickt. Browser-Push funktioniert auf diesem "
+        "Gerät.": "ReifeOS sent this message as a test. Browser push works on this device.",
+    },
     "api_unavailable": {
         "Die API kann {address} nicht öffnen ({error}), neuer Versuch alle {seconds} s": (
             "The API cannot open {address} ({error}), trying again every {seconds} s"
@@ -271,8 +279,8 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
     "user_removed": {"Benutzer „{name}“ gelöscht von „{by}“": "User “{name}” deleted by “{by}”"},
     # --- system ------------------------------------------------------------------------------
     "network_changed": {
-        "WLAN „{ssid}“ gewählt (im Browser).": "Wi-Fi “{ssid}” chosen (in the browser).",
-        "WLAN „{ssid}“ vergessen (im Browser).": "Wi-Fi “{ssid}” forgotten (in the browser).",
+        "WLAN „{ssid}“ gewählt (im Browser).": "WLAN “{ssid}” chosen (in the browser).",
+        "WLAN „{ssid}“ vergessen (im Browser).": "WLAN “{ssid}” forgotten (in the browser).",
         "Hotspot „{ssid}“ eingerichtet (im Browser).": (
             "Hotspot “{ssid}” set up (in the browser)."
         ),
@@ -403,6 +411,7 @@ PHRASES: Final[dict[str, str]] = {
     "Update installiert": "Update installed",
     "Update fehlgeschlagen": "Update failed",
     "Update zurückgenommen": "Update rolled back",
+    "Testnachricht": "Test message",
     # --- curing programs and settings ---------------------------------------------------------
     "Neue Werte: {changes:c}": "New values: {changes}",
     "Die Werte bleiben gleich.": "The values stay the same.",
@@ -910,5 +919,516 @@ PHRASES: Final[dict[str, str]] = {
         "The ReifeOS package for {version} is missing in the update file"
     ),
     "{first} oder {second} fehlt": "{first} or {second} is missing",
+    # --- the API: login and users --------------------------------------------------------------
+    "nicht angemeldet": "not logged in",
+    "Das Passwort ist falsch.": "The password is wrong.",
+    "Der Benutzername oder das Passwort ist falsch.": "The user name or the password is wrong.",
+    "Das bisherige Passwort ist falsch.": "The current password is wrong.",
+    "Das Passwort ist schon gesetzt. Ändern geht nach dem Login oder auf dem Pi mit reifeos "
+    "password.": (
+        "The password is already set. Change it after the login, or on the Pi with reifeos "
+        "password."
+    ),
+    "Es ist noch kein Passwort gesetzt: erst POST /api/auth/setup oder auf dem Pi reifeos "
+    "password.": (
+        "No password is set yet: first POST /api/auth/setup, or reifeos password on the Pi."
+    ),
+    "Es gibt mehrere Benutzer: Bitte gib auch deinen Benutzernamen an.": (
+        "There are several users: please enter your user name too."
+    ),
+    "Zu viele falsche Passwörter, wieder möglich in {seconds} s.": (
+        "Too many wrong passwords, try again in {seconds} s."
+    ),
+    "Das Passwort braucht mindestens {count} Zeichen.": (
+        "The password needs at least {count} characters."
+    ),
+    "Das Passwort darf höchstens {count} Zeichen haben.": (
+        "The password may have at most {count} characters."
+    ),
+    "Das Passwort darf nicht nur aus Leerzeichen bestehen.": (
+        "The password must not consist of spaces only."
+    ),
+    "Das dürfen nur Benutzer mit der Rolle User oder Admin.": (
+        "Only users with the role User or Admin may do this."
+    ),
+    "Das darf nur ein Admin.": "Only an admin may do this.",
+    "Der Benutzername darf nicht leer sein.": "The user name must not be empty.",
+    "Der Benutzername darf nicht mit einem Leerzeichen beginnen oder enden.": (
+        "The user name must not begin or end with a space."
+    ),
+    "Der Benutzername darf höchstens {count} Zeichen haben.": (
+        "The user name may have at most {count} characters."
+    ),
+    "Der Benutzername darf nur druckbare Zeichen enthalten.": (
+        "The user name may contain only printable characters."
+    ),
+    "Einen Benutzer „{name}“ gibt es schon.": "There is already a user “{name}”.",
+    "Mehr als {count} Benutzer gehen nicht.": "More than {count} users are not possible.",
+    "Diesen Benutzer gibt es nicht (mehr).": "This user does not exist (any more).",
+    "Es muss mindestens einen Admin geben.": "There must be at least one admin.",
+    "Die eigene Rolle kann nur ein anderer Admin ändern.": (
+        "Only another admin can change your own role."
+    ),
+    "Das eigene Konto kann nur ein anderer Admin löschen.": (
+        "Only another admin can delete your own account."
+    ),
+    "Das eigene Passwort änderst du unter „Mein Konto“.": (
+        "Change your own password under “My account”."
+    ),
+    # --- the API: parts that are missing here ----------------------------------------------------
+    "Der Schrank ist nicht verbunden.": "The cabinet is not connected.",
+    "Der Systemhelfer ist in diesem Dienst nicht eingerichtet.": (
+        "The system helper is not set up in this service."
+    ),
+    "Das Backup ist in diesem Dienst nicht eingerichtet.": (
+        "The backup is not set up in this service."
+    ),
+    "Updates sind in diesem Dienst nicht eingerichtet.": (
+        "Updates are not set up in this service."
+    ),
+    "Timelapses sind in diesem Dienst nicht eingerichtet.": (
+        "Timelapses are not set up in this service."
+    ),
+    "Die Benachrichtigungen laufen nicht.": "The notifications are not running.",
+    "Es ist keine Webcam eingerichtet.": "No webcam is set up.",
+    "Es ist kein Nextion-Display eingerichtet.": "No Nextion display is set up.",
+    "Kein Systemhelfer": "No system helper",
+    "Die Datenbank meldet einen Fehler, es wurde nichts geändert: {error}": (
+        "The database reports an error, nothing was changed: {error}"
+    ),
+    "Der Anfang muss vor dem Ende liegen.": "The start must be before the end.",
+    "Ein Ereignis {number} gibt es nicht.": ("There is no event with the number {number}."),
+    # --- the API: control and curing programs ----------------------------------------------------
+    "Keine Änderung angegeben.": "No change given.",
+    "Eine Einstellung „{name}“ gibt es nicht, nur: {names}.": (
+        "There is no setting “{name}”, only: {names}."
+    ),
+    "{name:f}: erwartet wird ein JSON-Objekt, z. B. {example}.": (
+        "{name}: a JSON object is expected, e.g. {example}."
+    ),
+    "{field:f}: mindestens eine Zeile nötig": "{field}: at least one row is needed",
+    "{field:f}: Solltemperaturen müssen aufsteigend sein": (
+        "{field}: the set temperatures must rise from row to row"
+    ),
+    "temperature_low muss kleiner als temperature_high sein": (
+        "temperature_low must be less than temperature_high"
+    ),
+    "unbekannte Tonfolge {name} (vorhanden: {names})": (
+        "unknown beep pattern {name} (there are: {names})"
+    ),
+    "Tonfolge ohne Zahlen: {values}": "Beep pattern without numbers: {values}",
+    "Tonfolge {name}: {error}": "Beep pattern {name}: {error}",
+    "{field:f}: Pi-Ager kennt nur 0, 1 und 2, nicht {value}": (
+        "{field}: Pi-Ager only knows 0, 1 and 2, not {value}"
+    ),
+    "Die gespeicherten Einstellungen für {what:t} sind ungültig: {problem:t}": (
+        "The stored settings for {what} are not valid: {problem}"
+    ),
+    "die Zeitsteuerung": "the timers",
+    "das Abtauen": "defrosting",
+    "die Prüfung des Kompressors": "the check of the compressor",
+    "die Überwachung": "the monitoring",
+    "das MiThermometer": "the MiThermometer",
+    "den Schalter": "the switch",
+    "den Summer": "the buzzer",
+    "die Benachrichtigungen": "the notifications",
+    "Es läuft kein Reifeprogramm, in dessen Phase die Werte gespeichert werden könnten. Nichts "
+    "wurde gespeichert.": (
+        "No curing program is running in whose phase the values could be stored. Nothing was saved."
+    ),
+    "In einer Phase gehen höchstens {limit} °C. Nichts wurde gespeichert.": (
+        "A phase can have {limit} °C at most. Nothing was saved."
+    ),
+    "Ein Reifeprogramm mit der Nummer {number} gibt es nicht.": (
+        "There is no curing program with the number {number}."
+    ),
+    "Einen Reifeprozess mit der Nummer {number} gibt es nicht.": (
+        "There is no curing run with the number {number}."
+    ),
+    "Es gibt schon ein Reifeprogramm „{name}“.": "There is already a curing program “{name}”.",
+    "„{name}“ läuft gerade in Phase {phase}. Solange es läuft, braucht es mindestens {count} "
+    "Phasen.": (
+        "“{name}” is running in phase {phase}. As long as it runs, it needs at least {count} "
+        "phases."
+    ),
+    "„{name}“ läuft gerade, und die Phasen passen nicht zu den Einstellungen: {problem:t}": (
+        "“{name}” is running, and the phases do not fit the settings: {problem}"
+    ),
+    "„{name}“ passt nicht zu den Einstellungen: {problem:t}": (
+        "“{name}” does not fit the settings: {problem}"
+    ),
+    "Es läuft kein Reifeprogramm.": "No curing program is running.",
+    "Es läuft schon ein Reifeprogramm.": "A curing program is already running.",
+    "Es läuft schon „{name}“. Erst anhalten.": "“{name}” is already running. Stop it first.",
+    "Es läuft schon „{name}“ ({position:t}).": "“{name}” is already running ({position}).",
+    "gestartet ab Phase {phase}, Stunde {hour}": "started from phase {phase}, hour {hour}",
+    "Phase {phase} von {phases}, Stunde {hour}": "phase {phase} of {phases}, hour {hour}",
+    "„{name}“ hat keine Phasen.": "“{name}” has no phases.",
+    "Phase {phase} gibt es nicht, „{name}“ hat {phases:t}.": (
+        "There is no phase {phase}, “{name}” has {phases}."
+    ),
+    "1 Phase": "1 phase",
+    "{count} Phasen": "{count} phases",
+    "Stunde {hour} gibt es nicht, Phase {phase} hat {hours}.": (
+        "There is no hour {hour}, phase {phase} has {hours}."
+    ),
+    "Ohne Regelungseinstellungen läuft kein Programm: {problem:t}": (
+        "Without control settings no program runs: {problem}"
+    ),
+    "Phase {phase}: {problem:t}": "Phase {phase}: {problem}",
+    # --- the API: calibrations -------------------------------------------------------------------
+    "Einen Klimasensor „{name}“ gibt es nicht.": "There is no climate sensor “{name}”.",
+    "Kanal {channel} gibt es nicht, der MCP3204 hat Kanal 1 bis 4.": (
+        "There is no channel {channel}, the MCP3204 has the channels 1 to 4."
+    ),
+    "Typ {type} unbekannt, die Liste zeigt: reifeos probes types": (
+        "Unknown type {type}, reifeos probes types shows the list"
+    ),
+    "{name} ist ein Stromsensor, den misst ReifeOS nur an Kanal {channel} (wie Pi-Ager).": (
+        "{name} is a current sensor, ReifeOS reads it on channel {channel} only (like Pi-Ager)."
+    ),
+    "Der Referenzwert darf nicht 0 sein.": "The reference unit must not be 0.",
+    "Das Gewicht muss größer als 0 g sein.": "The weight must be more than 0 g.",
+    "Waage {number} gibt es nicht, es ist keine eingerichtet.": (
+        "There is no scale {number}, none is set up."
+    ),
+    "Waage {number} gibt es nicht, nur {first} bis {last}.": (
+        "There is no scale {number}, only {first} to {last}."
+    ),
+    "Waage {number} gibt es nicht, nur {numbers}.": ("There is no scale {number}, only {numbers}."),
+    "Waage {number} lässt sich hier nicht kalibrieren (Simulator).": (
+        "Scale {number} cannot be calibrated here (simulator)."
+    ),
+    "Erst die leere Waage {number} tarieren, dann das Gewicht auflegen und innerhalb von "
+    "{minutes} Minuten kalibrieren.": (
+        "First tare the empty scale {number}, then put the weight on it and calibrate within "
+        "{minutes} minutes."
+    ),
+    "Mit und ohne Gewicht kam dasselbe heraus. Lag das Gewicht auf? Nichts geändert.": (
+        "The result was the same with and without the weight. Was the weight on the scale? "
+        "Nothing changed."
+    ),
+    "Die Pi-Ager-Einstellungen für {what:t} lassen sich nicht übernehmen: {problem:t}": (
+        "Pi-Ager's settings for {what} cannot be taken over: {problem}"
+    ),
+    "{problem:t} Nichts geändert.": "{problem} Nothing changed.",
+    # --- the API: notifications ------------------------------------------------------------------
+    "Dieses Gerät ist nicht in der Liste.": "This device is not in the list.",
+    "{channel:t} ist nicht eingerichtet.": "{channel} is not set up.",
+    "Es gibt noch keinen Schlüssel für Browser-Push.": "There is no key for browser push yet.",
+    "Mehr als {count} Geräte gehen nicht.": "More than {count} devices are not possible.",
+    "{fields}: kein gespeicherter Wert vorhanden": "{fields}: there is no stored value",
+    "nur der Name oder die Adresse des Servers, ohne http:// und Pfad": (
+        "only the name or the address of the server, without http:// and path"
+    ),
+    "„{text}“ ist keine E-Mail-Adresse": "“{text}” is not an email address",
+    "sender oder username muss eine E-Mail-Adresse sein": (
+        "sender or username must be an email address"
+    ),
+    "„{text}“ ist keine Chat-ID wie 491511234567@c.us": (
+        "“{text}” is not a chat ID like 491511234567@c.us"
+    ),
+    "„{text}“ ist keine Gruppen-ID wie 123456789-1620000000": (
+        "“{text}” is not a group ID like 123456789-1620000000"
+    ),
+    "„{text}“ ist keine Telefonnummer": "“{text}” is not a phone number",
+    "Die Telefonnummer „{text}“ braucht die Ländervorwahl, etwa 4915112345678": (
+        "The phone number “{text}” needs the country code, e.g. 4915112345678"
+    ),
+    "„{text}“ ist zu kurz oder zu lang für eine Telefonnummer": (
+        "“{text}” is too short or too long for a phone number"
+    ),
+    "kein öffentlicher P-256-Schlüssel": "not a public P-256 key",
+    "kein Geheimnis mit 16 Bytes": "not a secret of 16 bytes",
+    "ohne # und +": "without # and +",
+    "Verschlüsselung zum Broker gescheitert: {error}": "Encryption to the broker failed: {error}",
+    "Der Broker antwortet nicht binnen {seconds} s": (
+        "The broker does not answer within {seconds} s"
+    ),
+    "Der Broker lehnt die Verbindung ab: {reason:t}": (
+        "The broker refuses the connection: {reason}"
+    ),
+    "Benutzername oder Passwort falsch": "user name or password wrong",
+    "nicht berechtigt": "not authorized",
+    "Broker nicht bereit": "broker not ready",
+    "Client-ID abgelehnt": "client ID refused",
+    "Die Nachricht ging nicht hinaus: {error}": "The message did not go out: {error}",
+    "Der Broker bestätigt die Nachricht nicht binnen {seconds} s": (
+        "The broker does not confirm the message within {seconds} s"
+    ),
+    # --- the API: display and timelapse ----------------------------------------------------------
+    "Es ist kein Display verbunden.": "No display is connected.",
+    "Es wird schon Firmware aufgespielt.": "Firmware is already being installed.",
+    "Es kam keine Datei an.": "No file arrived.",
+    "Die Übertragung brach ab.": "The transfer broke off.",
+    "Die Firmware ist größer als {size} MB.": "The firmware is larger than {size} MB.",
+    "Diese Firmware gibt es für das Modell dieses Displays nicht.": (
+        "There is no such firmware for the model of this display."
+    ),
+    "Die ZIP-Datei ist kaputt ({error}).": "The ZIP file is broken ({error}).",
+    "Die ZIP-Datei ließ sich nicht entpacken ({error}).": (
+        "The ZIP file could not be unpacked ({error})."
+    ),
+    "Die ZIP-Datei muss genau eine .tft-Datei enthalten (bei Pi-Ager: pi-ager.tft).": (
+        "The ZIP file must contain exactly one .tft file (from Pi-Ager: pi-ager.tft)."
+    ),
+    "Das ist keine Firmware für ein Nextion-Display.": (
+        "This is not a firmware for a Nextion display."
+    ),
+    "Die Firmware-Datei ist beschädigt.": "The firmware file is damaged.",
+    "Die Firmware-Datei ist nicht vollständig.": "The firmware file is not complete.",
+    "Diese Firmware ist nicht die von Pi-Ager. Nimm Pi-Agers unveränderte pi-ager.tft.": (
+        "This firmware is not the one from Pi-Ager. Take Pi-Ager's unchanged pi-ager.tft."
+    ),
+    "Diese Firmware lässt sich nicht umbauen. Es geht mit Pi-Agers pi-ager.tft für Displays mit "
+    "K oder T im Namen (zum Beispiel NX3224K028).": (
+        "This firmware cannot be rebuilt. It works with Pi-Ager's pi-ager.tft for displays with "
+        "K or T in the name (for example NX3224K028)."
+    ),
+    "In dieser Firmware ist kein Platz für die Seiten von ReifeOS. Nimm Pi-Agers unveränderte "
+    "pi-ager.tft.": (
+        "There is no room in this firmware for the pages of ReifeOS. Take Pi-Ager's unchanged "
+        "pi-ager.tft."
+    ),
+    "Eine Timelapse mit der Nummer {number} gibt es nicht.": (
+        "There is no timelapse with the number {number}."
+    ),
+    "Dieses Bild gibt es nicht.": "This picture does not exist.",
+    "Diese Timelapse wird nicht mehr aufgenommen.": "This timelapse is no longer being recorded.",
+    "Diese Timelapse wird gerade aufgenommen. Beende sie zuerst.": (
+        "This timelapse is being recorded. End it first."
+    ),
+    "Es wird schon eine Timelapse aufgenommen. Beende sie zuerst.": (
+        "A timelapse is already being recorded. End it first."
+    ),
+    # --- the API: backup -------------------------------------------------------------------------
+    "Benutzer und Passwort gibt es nur bei SMB, NFS kennt keine.": (
+        "Only SMB has user and password, NFS knows none."
+    ),
+    "Es ist noch kein Passwort gespeichert.": "No password is stored yet.",
+    "Für das automatische Backup fehlt die Freigabe.": (
+        "The share for the automatic backup is missing."
+    ),
+    "Für eine SMB-Freigabe fehlt der Benutzer.": "The user for an SMB share is missing.",
+    "Die Art der Freigabe ist nfs oder smb.": "The kind of share is nfs or smb.",
+    "Die NFS-Freigabe sieht aus wie Adresse:/Pfad, zum Beispiel 192.168.1.10:/volume1/backup.": (
+        "The NFS share looks like address:/path, for example 192.168.1.10:/volume1/backup."
+    ),
+    "Die SMB-Freigabe sieht aus wie //Adresse/Freigabe, zum Beispiel //192.168.1.10/backup.": (
+        "The SMB share looks like //address/share, for example //192.168.1.10/backup."
+    ),
+    "Der Benutzer für die SMB-Freigabe hat 1 bis {count} Zeichen.": (
+        "The user for the SMB share has 1 to {count} characters."
+    ),
+    "Der Benutzer für die SMB-Freigabe darf kein Komma und keine Steuerzeichen enthalten.": (
+        "The user for the SMB share must not contain a comma or control characters."
+    ),
+    "Das Passwort für die SMB-Freigabe hat bis zu {count} Zeichen, keine Steuerzeichen.": (
+        "The password for the SMB share has up to {count} characters, no control characters."
+    ),
+    "Die Mount-Option „{option}“ ist nicht erlaubt.": "The mount option “{option}” is not allowed.",
+    "{name} kann sein: {choices}.": "{name} can be: {choices}.",
+    "{name} ist eine Zahl von {low} bis {high}.": "{name} is a number from {low} to {high}.",
+    "Der Name des Backups hat bis zu 64 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Minus "
+    "und Unterstrich, vorne kein Satzzeichen.": (
+        "The name of the backup has up to 64 characters: letters without accents, digits, dot, "
+        "hyphen and underscore, no punctuation at the start."
+    ),
+    "Aufheben lassen sich 1 bis {count} Backups.": "You can keep 1 to {count} backups.",
+    "„auto“ ist ja oder nein.": "“auto” is yes or no.",
+    "Die Größe der Datei fehlt.": "The size of the file is missing.",
+    "Das Backup fehlt (eine geöffnete Datei).": "The backup is missing (an open file).",
+    "{what:t} fehlt oder ist kein Text.": "{what} is missing or not a text.",
+    "{name} muss true oder false sein.": "{name} must be true or false.",
+    "Der WLAN-Name": "The WLAN name",
+    "Das WLAN-Passwort": "The WLAN password",
+    "Das Land": "The country",
+    "Der Name der Verbindung": "The name of the connection",
+    "Die Art der Freigabe": "The kind of share",
+    "Die NFS-Freigabe": "The NFS share",
+    "Die SMB-Freigabe": "The SMB share",
+    "Der Benutzer für die SMB-Freigabe": "The user for the SMB share",
+    "Das Passwort für die SMB-Freigabe": "The password for the SMB share",
+    "Die Mount-Optionen": "The mount options",
+    "Der Name des Backups": "The name of the backup",
+    "Die Zeitzone": "The time zone",
+    # --- the API: network and clock --------------------------------------------------------------
+    "Ein WLAN-Name hat 1 bis {count} Bytes.": "A WLAN name has 1 to {count} bytes.",
+    "Der WLAN-Name enthält Steuerzeichen.": "The WLAN name contains control characters.",
+    "Das WLAN-Passwort braucht {low} bis {high} Zeichen.": (
+        "The WLAN password needs {low} to {high} characters."
+    ),
+    "Das WLAN-Passwort darf nur Buchstaben ohne Umlaute, Ziffern, Leerzeichen und die üblichen "
+    "Sonderzeichen enthalten.": (
+        "The WLAN password may contain only letters without accents, digits, spaces and the "
+        "usual special characters."
+    ),
+    "Das Land ist ein Code aus zwei Großbuchstaben, zum Beispiel DE.": (
+        "The country is a code of two capital letters, for example DE."
+    ),
+    "{code} ist kein Ländercode nach ISO 3166.": "{code} is not a country code of ISO 3166.",
+    "Den Namen der Verbindung gibt es so nicht.": "There is no connection with this name.",
+    "Der Pi hat kein WLAN (wlan0).": "The Pi has no WLAN (wlan0).",
+    "nmcli fehlt: Ist NetworkManager installiert?": (
+        "nmcli is missing: is NetworkManager installed?"
+    ),
+    "NetworkManager meldet: {error}": "NetworkManager reports: {error}",
+    "NetworkManager nimmt das Profil nicht: {error}": (
+        "NetworkManager does not accept the profile: {error}"
+    ),
+    "Die Suche nach WLANs ging nicht: {error}": "The search for WLANs did not work: {error}",
+    "Während der Hotspot läuft, kann der Pi nicht nach WLANs suchen.": (
+        "The Pi cannot search for WLANs while the hotspot is running."
+    ),
+    "Das WLAN lässt sich nicht einschalten: {error}": "The WLAN cannot be switched on: {error}",
+    "Das WLAN-Land lässt sich hier nicht setzen.": "The WLAN country cannot be set here.",
+    "Das WLAN-Land ließ sich nicht setzen: {error}": "The WLAN country could not be set: {error}",
+    "Ein WLAN „{name}“ ist nicht gespeichert.": "There is no stored WLAN “{name}”.",
+    "Über „{name}“ ist der Pi gerade verbunden. Erst ein anderes WLAN verbinden.": (
+        "The Pi is connected through “{name}” right now. Connect another WLAN first."
+    ),
+    "Der Hotspot ist noch nicht eingerichtet.": "The hotspot is not set up yet.",
+    "Hotspot aus.": "Hotspot off.",
+    "Kein bekanntes WLAN in Reichweite.": "No known WLAN in range.",
+    "Keine WLAN-Suche möglich: {error:t}": "No search for WLANs possible: {error}",
+    "Hotspot läuft, Adresse {address}.": "The hotspot is running, address {address}.",
+    "Verbunden mit „{name}“.": "Connected to “{name}”.",
+    "{problem:t} Zurück auf „{name}“.": "{problem} Back on “{name}”.",
+    "Das WLAN-Passwort stimmt nicht.": "The WLAN password is wrong.",
+    "Das WLAN „{name}“ ist nicht in Reichweite.": "The WLAN “{name}” is out of range.",
+    "Keine Verbindung binnen {seconds} s.": "No connection within {seconds} s.",
+    "Die Uhr wird schon über das Internet gestellt (NTP).": (
+        "The clock is already set over the internet (NTP)."
+    ),
+    "Die Zeit fehlt (Unix-Sekunden).": "The time is missing (Unix seconds).",
+    "Die Zeit muss zwischen 2024 und 2100 liegen.": "The time must be between 2024 and 2100.",
+    "Die Zeitzone „{name}“ gibt es nicht.": "There is no time zone “{name}”.",
+    "timedatectl meldet: {error:t}": "timedatectl reports: {error}",
+    "Unbekanntes Protokoll: {name}.": "Unknown log: {name}.",
+    "lines: 1 bis {count}.": "lines: 1 to {count}.",
+    "warnings: true oder false.": "warnings: true or false.",
+    "journalctl meldet: {error:t}": "journalctl reports: {error}",
+    "Exit-Code {code}": "exit code {code}",
+    # --- the API: the installed components -------------------------------------------------------
+    "{name:f} braucht einen Wert.": "{name} needs a value.",
+    "Im Browser geht das nur, wenn ReifeOS mit {path} läuft (hier: {here}). Bitte die Datei von "
+    "Hand ändern.": (
+        "In the browser this only works if ReifeOS runs with {path} (here: {here}). Please "
+        "change the file by hand."
+    ),
+    "Es ist keine Änderung angegeben.": "No change is given.",
+    "{name} lässt sich nicht im Browser ändern.": "{name} cannot be changed in the browser.",
+    "{name}: ungültiger Wert.": "{name}: not a valid value.",
+    "{path} ist nicht lesbar: {error}": "{path} is not readable: {error}",
+    "{path} ließ sich nicht schreiben: {error}": "{path} could not be written: {error}",
+    "[hardware] in {path} ist keine Tabelle.": "[hardware] in {path} is not a table.",
+    "{path} ist anders aufgebaut als erwartet und bleibt unverändert. Bitte auf dem Pi von Hand "
+    "ändern.": (
+        "{path} is structured differently than expected and stays unchanged. Please change it "
+        "by hand on the Pi."
+    ),
+    "ReifeOS läuft mit den neuen Komponenten.": "ReifeOS is running with the new components.",
+    "ReifeOS ist mit den neuen Komponenten nicht angelaufen: {reason:t} Die alten Komponenten "
+    "gelten wieder.": (
+        "ReifeOS did not start with the new components: {reason} The old components are back."
+    ),
+    "ReifeOS ist mit den neuen Komponenten nicht angelaufen: {reason:t} Auch mit den alten "
+    "Komponenten startet ReifeOS nicht, bitte auf dem Pi nachsehen: journalctl -u reifeos": (
+        "ReifeOS did not start with the new components: {reason} ReifeOS does not start with "
+        "the old components either, please look on the Pi: journalctl -u reifeos"
+    ),
+    "{reason:t} Die alte Konfiguration ließ sich nicht zurückschreiben: {error}": (
+        "{reason} The old configuration could not be written back: {error}"
+    ),
+    "{field:f} = {address} passt nicht zu {sensor}, möglich ist {choices}.": (
+        "{field} = {address} does not fit {sensor}, possible is {choices}."
+    ),
+    "Das MiThermometer hat keine I2C-Adresse: external_sensor_address bitte weglassen.": (
+        "The MiThermometer has no I2C address: please leave out external_sensor_address."
+    ),
+    "Innen- und Außensensor haben beide die I2C-Adresse {address}. Einer braucht eine andere "
+    "Adresse (sensor_address bzw. external_sensor_address), wie bei Pi-Ager z. B. SHT3x-mod mit "
+    "0x45.": (
+        "The sensors in the cabinet and outside both have the I2C address {address}. One needs "
+        "another address (sensor_address or external_sensor_address), as with Pi-Ager e.g. "
+        "SHT3x-mod with 0x45."
+    ),
+    "Mit current_sensor = true ist Kanal 4 des MCP3204 der Stromsensor, wie bei Pi-Ager. Dann "
+    "gehen höchstens 3 Fleischfühler (meat_probes = 3).": (
+        "With current_sensor = true, channel 4 of the MCP3204 is the current sensor, as with "
+        "Pi-Ager. Then there can be 3 meat probes at most (meat_probes = 3)."
+    ),
+    'Mit external_sensor_type = "mithermometer" fehlt mithermometer, der Name wie im '
+    'Pi-Ager-Webinterface, z. B. mithermometer = "ATC_800BF3".': (
+        'With external_sensor_type = "mithermometer", mithermometer is missing, the name as in '
+        'the web interface of Pi-Ager, e.g. mithermometer = "ATC_800BF3".'
+    ),
+    "mithermometer = {name}: erwartet wird der Name wie im Pi-Ager-Webinterface (z. B. "
+    "ATC_800BF3) oder die Bluetooth-Adresse (z. B. A4:C1:38:80:0B:F3).": (
+        "mithermometer = {name}: the name as in the web interface of Pi-Ager is expected (e.g. "
+        "ATC_800BF3), or the Bluetooth address (e.g. A4:C1:38:80:0B:F3)."
+    ),
+    "real_mithermometer = true braucht unter [hardware] external_sensor = true, "
+    'external_sensor_type = "mithermometer" und mithermometer = "ATC_…".': (
+        "real_mithermometer = true needs under [hardware] external_sensor = true, "
+        'external_sensor_type = "mithermometer" and mithermometer = "ATC_…".'
+    ),
+    "trusted_proxies: {entry} ist keine IP-Adresse und kein Netz.": (
+        "trusted_proxies: {entry} is neither an IP address nor a network."
+    ),
+    "erwartet besitzer/name eines GitHub-Repositorys": (
+        "expected owner/name of a GitHub repository"
+    ),
+    # --- the API: updates ------------------------------------------------------------------------
+    "Es läuft schon ein Update.": "An update is already running.",
+    "ReifeOS {version} ist nicht neuer als {current}.": (
+        "ReifeOS {version} is not newer than {current}."
+    ),
+    "Kein Update möglich: {reason:t}.": "No update possible: {reason}.",
+    "ReifeOS läuft nicht aus einer installierten Version unter {path} (auf dem PC oder vor 0.8.0 "
+    "installiert)": (
+        "ReifeOS does not run from an installed version in {path} (on the PC, or installed "
+        "before 0.8.0)"
+    ),
+    "{path} zeigt nicht auf die laufende Version {version}": (
+        "{path} does not point to the running version {version}"
+    ),
+    "Erwartet eine Versionsnummer wie 0.8.1.": "A version number like 0.8.1 is expected.",
+    "Das Update ließ sich nicht starten: {error}": "The update could not be started: {error}",
+    "Update wird vorbereitet": "Preparing the update",
+    "Prüfe {file}": "Checking {file}",
+    "Lade ReifeOS {version} ({size:n} MB)": "Loading ReifeOS {version} ({size} MB)",
+    "Installiere ReifeOS {version} neben {old}": "Installing ReifeOS {version} next to {old}",
+    "ReifeOS {version} prüft die Konfiguration": "ReifeOS {version} checks the configuration",
+    "Halte ReifeOS {old} an und sichere die Datenbank": (
+        "Stopping ReifeOS {old} and copying the database"
+    ),
+    "ReifeOS {version} bringt die Datenbank auf den Stand": (
+        "ReifeOS {version} brings the database up to date"
+    ),
+    "Schalte auf ReifeOS {version} um": "Switching to ReifeOS {version}",
+    "Starte ReifeOS {version} und prüfe, ob es läuft": (
+        "Starting ReifeOS {version} and checking whether it runs"
+    ),
+    "Fehler: {reason:t}. Stelle ReifeOS {old} wieder her": (
+        "Error: {reason}. Restoring ReifeOS {old}"
+    ),
+    "Die Datenbank {path} fehlt": "The database {path} is missing",
+    "Die Datenbank ließ sich nicht sichern: {error:t}": (
+        "The database could not be copied: {error}"
+    ),
+    "Die Datenbank lässt sich nicht öffnen: {error}": "The database cannot be opened: {error}",
+    "Die Sicherung {path} ist fehlerhaft: {error}": "The copy {path} is faulty: {error}",
+    "Die Sicherung ließ sich nicht zurückspielen: {error}": (
+        "The copy could not be restored: {error}"
+    ),
+    "Die Datenbank hat Schema-Version {current}, diese ReifeOS-Version kennt nur bis {latest}. "
+    "Bitte die passende ReifeOS-Version installieren.": (
+        "The database has schema version {current}, this ReifeOS version only knows up to "
+        "{latest}. Please install the matching ReifeOS version."
+    ),
+    # --- values that are not valid: last, they fit many texts ------------------------------------
+    "Value error, {problem:t}": "{problem}",
+    "{field:f}: {problem:t}": "{field}: {problem}",
 }
-"""Texts inside others: reasons, places, titles."""
+"""Every other text: reasons, places and titles inside events, and the errors of the API."""

@@ -63,7 +63,7 @@ async def test_set_up_and_run_a_backup(api: CabinetApi, system: RunningHelper) -
     }
     response = await api.client.post("/api/system/backup")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Das Backup ist noch nicht eingerichtet (Freigabe fehlt)."}
+    assert response.json()["detail"] == "Das Backup ist noch nicht eingerichtet (Freigabe fehlt)."
 
     body = {
         "share": SHARE,
@@ -141,12 +141,20 @@ async def test_check_the_share(api: CabinetApi, system: RunningHelper) -> None:
     assert "nicht eingerichtet" in response.json()["message"]
 
     await api.client.put("/api/system/backup", json={"share": SHARE})
-    assert (await api.client.post(url)).json() == {"ok": True, "message": ""}
+    assert (await api.client.post(url)).json() == {
+        "ok": True,
+        "message": "",
+        "message_en": "",
+    }
     assert list(system.share.iterdir()) == []
 
     system.fake.on("mount", returncode=32, stderr="mount.nfs: Connection timed out")
     response = await api.client.post(url)
-    assert response.json() == {"ok": False, "message": "Das NAS antwortet nicht."}
+    assert response.json() == {
+        "ok": False,
+        "message": "Das NAS antwortet nicht.",
+        "message_en": "The NAS does not answer.",
+    }
     # a check is no backup: nothing to report
     assert (await api.client.get("/api/system/backup")).json()["last"] is None
     assert await api.events("backup_failed") == []
@@ -155,7 +163,7 @@ async def test_check_the_share(api: CabinetApi, system: RunningHelper) -> None:
 async def test_a_password_to_keep_must_be_there(api: CabinetApi) -> None:
     response = await api.client.put("/api/system/backup", json=SMB | {"password": "***"})
     assert response.status_code == 422
-    assert response.json() == {"detail": "Es ist noch kein Passwort gespeichert."}
+    assert response.json()["detail"] == "Es ist noch kein Passwort gespeichert."
     assert (await api.client.get("/api/system/backup")).json()["settings"]["share"] is None
 
 
@@ -167,7 +175,7 @@ async def test_a_lost_login_is_shown_and_named(api: CabinetApi, tmp_path: Path) 
     assert response.json()["settings"]["user"] is None
     response = await api.client.post("/api/system/backup")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Für die SMB-Freigabe fehlen Benutzer und Passwort."}
+    assert response.json()["detail"] == "Für die SMB-Freigabe fehlen Benutzer und Passwort."
 
 
 async def test_an_unreadable_file_is_not_overwritten(api: CabinetApi, tmp_path: Path) -> None:

@@ -10,7 +10,7 @@ import { MonitorUp, Upload } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { api, ApiError, errorMessage, unwrap } from '@/api/client'
+import { api, apiError, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
 import ChoiceGroup from '@/components/form/ChoiceGroup.vue'
 import ConfirmDialog from '@/components/form/ConfirmDialog.vue'
@@ -18,6 +18,7 @@ import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import { useAction } from '@/components/form/useAction'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useServiceText } from '@/composables/useServiceText'
 
 type FirmwareOut = components['schemas']['FirmwareOut']
 type Look = components['schemas']['NewLook']
@@ -28,6 +29,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const serviceText = useServiceText()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -89,7 +91,7 @@ async function sendFile(content: File): Promise<FirmwareOut> {
     body: content,
   })
   const body: unknown = await response.json().catch(() => undefined)
-  if (!response.ok) throw new ApiError(response.status, errorMessage(body, response.status))
+  if (!response.ok) throw apiError(response.status, body)
   return body as FirmwareOut
 }
 
@@ -144,7 +146,7 @@ const last = computed(() => {
     ok: done.ok,
     text: t(done.ok ? 'hardware.display.done' : 'hardware.display.failed', {
       when: format.dayTime(done.at),
-      message: done.message,
+      message: serviceText(done.message, done.message_en),
     }),
   }
 })

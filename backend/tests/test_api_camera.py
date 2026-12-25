@@ -51,14 +51,14 @@ async def test_the_reason_when_there_is_no_picture(
     camera.problem = "Keine Webcam unter /dev/video0 (eingesteckt?)."
     response = await api.client.get("/api/camera")
     assert response.status_code == 502
-    assert response.json() == {"detail": "Keine Webcam unter /dev/video0 (eingesteckt?)."}
+    assert response.json()["detail"] == "Keine Webcam unter /dev/video0 (eingesteckt?)."
     assert "No webcam picture: Keine Webcam unter /dev/video0" in caplog.text
 
 
 async def test_without_a_camera(api: CabinetApi) -> None:
     response = await api.client.get("/api/camera")
     assert response.status_code == 503
-    assert response.json() == {"detail": "Es ist keine Webcam eingerichtet."}
+    assert response.json()["detail"] == "Es ist keine Webcam eingerichtet."
 
 
 async def test_the_simulated_camera(api: CabinetApi) -> None:
@@ -70,7 +70,7 @@ async def test_the_simulated_camera(api: CabinetApi) -> None:
     cabinet.fail("camera")
     response = await api.client.get("/api/camera")
     assert response.status_code == 502
-    assert response.json() == {"detail": "Die simulierte Webcam ist ausgefallen."}
+    assert response.json()["detail"] == "Die simulierte Webcam ist ausgefallen."
 
 
 async def test_documented(api: CabinetApi) -> None:

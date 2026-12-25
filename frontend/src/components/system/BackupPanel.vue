@@ -25,6 +25,7 @@ import { useAction } from '@/components/form/useAction'
 import { same } from '@/composables/useDraft'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useServiceText } from '@/composables/useServiceText'
 
 type BackupOut = components['schemas']['BackupOut']
 type Protocol = NonNullable<BackupOut['settings']['protocol']>
@@ -49,6 +50,7 @@ const DAYS = 7
 const AT = '03:00'
 
 const { t } = useI18n()
+const serviceText = useServiceText()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -154,10 +156,11 @@ async function save(): Promise<void> {
 async function check(): Promise<void> {
   checking.value = true
   try {
-    const { ok, message } = unwrap(await api.POST('/api/system/backup/check'))
-    checked.value = ok
-      ? { ok, text: t('system.backup.checkOk') }
-      : { ok, text: t('system.backup.checkFailed', { message }) }
+    const answer = unwrap(await api.POST('/api/system/backup/check'))
+    const message = serviceText(answer.message, answer.message_en)
+    checked.value = answer.ok
+      ? { ok: true, text: t('system.backup.checkOk') }
+      : { ok: false, text: t('system.backup.checkFailed', { message }) }
   } catch (error) {
     const message = describeError(error)
     checked.value = { ok: false, text: t('system.backup.checkFailed', { message }) }
@@ -183,8 +186,10 @@ const last = computed(() => {
   if (!done) return null
   const what = t(done.auto ? 'system.backup.lastAuto' : 'system.backup.last')
   const when = format.dayTime(done.at)
-  if (!done.ok)
-    return { ok: false, text: t('system.backup.failed', { what, when, message: done.message }) }
+  if (!done.ok) {
+    const message = serviceText(done.message, done.message_en)
+    return { ok: false, text: t('system.backup.failed', { what, when, message }) }
+  }
   return {
     ok: true,
     text: t('system.backup.done', {

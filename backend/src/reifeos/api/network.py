@@ -13,7 +13,7 @@ from fastapi import APIRouter, Response, status
 from pydantic import BaseModel
 
 from reifeos.api.auth import Context
-from reifeos.api.common import HELPER_RESPONSES, HelperDep, ask, checked
+from reifeos.api.common import HELPER_RESPONSES, HelperDep, Said, ask, checked
 from reifeos.helper import checks
 
 router = APIRouter(prefix="/api/system/network", tags=["System"], responses=HELPER_RESPONSES)
@@ -70,12 +70,11 @@ class SavedWifi(BaseModel):
     """The WLAN chosen in ReifeOS (profile ``reifeos-wlan``)."""
 
 
-class NetworkChange(BaseModel):
+class NetworkChange(Said):
     action: str
     """``wifi`` or ``hotspot``."""
     target: str
     ok: bool
-    message: str
     at: int
 
 

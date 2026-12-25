@@ -170,10 +170,11 @@ export function makeSettings(program: string | null = null): Settings {
       ...structuredClone(VALUES),
       switch: {},
       buzzer: {},
-      notifications: { events: {} },
+      notifications: { language: 'de', events: {} },
     } as Settings['values'],
     source: 'database',
     problems: [],
+    problems_en: [],
     program,
   }
 }

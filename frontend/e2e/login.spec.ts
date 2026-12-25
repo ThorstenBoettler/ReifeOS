@@ -60,5 +60,9 @@ test('in English for an English browser', async ({ browser }) => {
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  // what the service says is in English too
+  await page.getByLabel('Password', { exact: true }).fill('Falsch123')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The password is wrong.')
   await context.close()
 })

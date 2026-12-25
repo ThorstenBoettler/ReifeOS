@@ -11,7 +11,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
-from reifeos.api.common import HELPER_RESPONSES, HelperDep, ask, checked, problem
+from reifeos.api.common import HELPER_RESPONSES, HelperDep, Said, ask, checked, problem
 from reifeos.config import (
     DEFAULT_CONFIG_PATH,
     SENSOR_ADDRESSES,
@@ -112,10 +112,9 @@ class HardwareChangeOut(BaseModel):
     """The service restarts after this many seconds."""
 
 
-class HardwareChangeResult(BaseModel):
+class HardwareChangeResult(Said):
     ok: bool
     """The service runs with the new parts; ``false``: the old ones are back."""
-    message: str
     keys: list[str]
     at: int
 

@@ -22,6 +22,7 @@ from reifeos.timelapse import (
     TimelapseRecorder,
     TimelapseSettings,
 )
+from reifeos.translate import phrase_text
 
 router = APIRouter(prefix="/api/timelapses", tags=["Webcam"], responses=RESPONSES)
 
@@ -83,6 +84,8 @@ class TimelapsesOut(BaseModel):
     """When its next picture is due."""
     problem: str | None
     """Why it gets no new picture right now."""
+    problem_en: str | None
+    """``problem`` in English."""
     timelapses: list[TimelapseOut]
     """All of them, the newest first, also the one that is being recorded."""
     free_bytes: int
@@ -111,12 +114,14 @@ async def _out(recorder: TimelapseRecorder) -> TimelapsesOut:
     next_at = None
     if going and recording is not None:
         next_at = recorder.next_at(recording, config, recorder.wall_clock())
+    trouble = recorder.problem if going else None
     return TimelapsesOut(
         settings=config,
         camera=recorder.camera is not None,
         recording=TimelapseOut.of(recording) if recording is not None else None,
         next_at=next_at,
-        problem=recorder.problem if going else None,
+        problem=trouble,
+        problem_en=phrase_text(trouble) if trouble is not None else None,
         timelapses=[TimelapseOut.of(timelapse) for timelapse in known],
         free_bytes=await recorder.free_bytes(),
         min_free_bytes=MIN_FREE_BYTES,
