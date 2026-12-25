@@ -31,8 +31,6 @@ from schema_picture import PICTURE, draw, read_schema
 
 DOCS: Final = Path(__file__).parents[2] / "docs" / "technik"
 CHAPTERS: Final = sorted(DOCS.glob("*.md"))
-COMING: Final = DOCS.parent / "handbuch" / "README.md"
-"""The user manual comes with a pull request of its own; until then links to it lead nowhere."""
 
 ROLES: Final = {Role.VIEWER: "Viewer", Role.USER: "User", Role.ADMIN: "Admin"}
 RELAYS: Final = {
@@ -155,8 +153,6 @@ def test_no_link_leads_nowhere(chapter: Path) -> None:
             continue
         name, _, anchor = link.partition("#")
         target = (chapter.parent / name).resolve() if name else chapter
-        if target == COMING and not target.exists():
-            continue
         if not target.exists() or (anchor and anchor not in _anchors(target)):
             broken.append(link)
     assert broken == []

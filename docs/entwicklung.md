@@ -236,3 +236,6 @@ Request auch das Kapitel dazu.
 - Bilder liegen als WebP in `docs/handbuch/bilder/`, höchstens 1600 Pixel breit. Sie zeigen einen
   simulierten Schrank mit erfundenen Namen, Adressen und Werten, nie einen echten.
 - Technik gehört in die READMEs und die übrige Dokumentation, nicht ins Handbuch.
+- Der Bau der Oberfläche nimmt das Handbuch mit auf (`frontend/README.md`). Ein neues Kapitel
+  gehört darum in die Tabelle auf der ersten Seite, Links auf Kapitel und Bilder sind relativ, und
+  an HTML geht nur `<img>` mit `src`, `alt` und `width`. Die Tests melden, was nicht passt.

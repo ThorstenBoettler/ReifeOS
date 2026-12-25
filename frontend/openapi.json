@@ -5504,7 +5504,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt, und den Texten für die Login-Seite unter\n„Sprachen“.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\", \"detail_en\": \"...\"}` mit dem Grund auf Deutsch und auf\nEnglisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je\nEintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.\nMeldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`\ndaneben (`message` und `message_en`). Nennt das Cookie `reifeos_language` eine hochgeladene\nSprache (zum Beispiel `fr`), stehen die Felder mit `_en` in dieser. Zeiten sind\nUnix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.22.0"
+    "version": "0.23.0"
   },
   "openapi": "3.1.0",
   "paths": {

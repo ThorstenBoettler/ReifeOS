@@ -4,6 +4,21 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.23.0 (26.12.2026)
+
+### Neu
+
+- ReifeOS hat ein Benutzerhandbuch. Es erklärt alle Funktionen mit Bildern, getrennt nach Nutzern und
+  Admins, von der SD-Karte bis zum Reifeprotokoll.
+- Das Handbuch ist in ReifeOS eingebaut: Am Computer steht „Benutzerhandbuch“ links unten in der
+  Leiste, am Handy unter „Mehr“. Es passt immer zur installierten Version und lässt sich ohne Internet
+  lesen, auch im Hotspot des Pi. Es ist auf Deutsch.
+
+### Geändert
+
+- Jede Seite beginnt jetzt oben, auch wenn die vorige weit nach unten gescrollt war. Mit „Zurück“ im
+  Browser kommst du wieder an die Stelle, an der du warst.
+
 ## 0.22.0 (25.12.2026)
 
 ### Neu

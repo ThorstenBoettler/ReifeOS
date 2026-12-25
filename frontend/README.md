@@ -12,6 +12,7 @@ liefert sie selbst aus, unter derselben Adresse wie die API
 | Lucide (`@lucide/vue`)            | Symbole, dieselben wie in den Mockups                    |
 | Archivo (`@fontsource-variable`)  | Schrift der Mockups, liegt im Paket statt bei Google     |
 | openapi-fetch, openapi-typescript | Aufrufe der API mit Typen aus ihrer OpenAPI-Beschreibung |
+| marked                            | liest beim Bau das Benutzerhandbuch (Markdown)           |
 | Vitest, Vue Test Utils, happy-dom | Tests einzelner Teile ohne Browser                       |
 | Playwright                        | Browsertests gegen den echten Dienst mit Simulator       |
 
@@ -284,6 +285,16 @@ Jede Seite von Pi-Ager hat ein Gegenstück:
   aus dem Repository, auf Englisch die `CHANGELOG.en.md`, beim Bau eingebaut. Gelesen werden nur Überschriften, Absätze, Listen,
   `Code` und **fett**; HTML aus der Datei kommt nicht auf die Seite. Zu erreichen über die
   Versionsnummer unten in der Seitenleiste, unter „System“ und unter „Mehr“.
+- **Benutzerhandbuch** (`ManualView.vue`, Teile in `src/components/manual/`): das
+  [Benutzerhandbuch](../docs/handbuch/README.md) aus dem Repository, unter `/manual` und
+  `/manual/nutzer/waagen`. `scripts/manual.ts` macht beim Bau aus jedem Kapitel ein Modul mit
+  fertigem HTML und übernimmt die Bilder. Im Browser gibt es darum keinen Markdown-Leser, jedes
+  Kapitel lädt erst beim Öffnen, und das Handbuch ist ohne Internet da. Links zwischen Kapiteln
+  bleiben in der App. Links auf andere Dateien des Repositorys führen zu GitHub und öffnen wie alle
+  fremden Seiten ein eigenes Fenster, denn die App auf dem Handy hat keinen Zurück-Knopf. Die Liste
+  der Kapitel kommt aus den Tabellen der ersten Seite. Zu erreichen ist es für jede Rolle über die
+  Seitenleiste, „Mehr“ und „System“. Es ist nur auf Deutsch da, in anderen Sprachen steht das
+  darüber.
 - **Sprache** (`LanguageSwitch.vue`): Deutsch oder Englisch, neben Hell/Dunkel in der
   Seitenleiste und unter „Mehr“. Ohne Wahl gilt die Sprache des Browsers. Die Wahl steht im
   Browser (`localStorage`). Pi-Agers gettext-Übersetzungen gehören zu seinen PHP-Seiten und

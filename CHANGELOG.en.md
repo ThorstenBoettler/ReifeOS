@@ -3,6 +3,21 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.23.0 (26.12.2026)
+
+### New
+
+- ReifeOS has a user manual. It explains all functions with pictures, one part for users and one for
+  admins, from the SD card to the ripening report.
+- The manual is built into ReifeOS: on the computer “User manual” is at the bottom left of the side
+  bar, on the phone under “More”. It always fits the installed version and can be read without
+  internet, in the hotspot of the Pi too. It is in German.
+
+### Changed
+
+- Every page now starts at its top, even if the one before was scrolled far down. “Back” in the
+  browser takes you to the place where you were.
+
 ## 0.22.0 (25.12.2026)
 
 ### New

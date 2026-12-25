@@ -42,9 +42,14 @@ Wer eine Seite nicht benutzen darf, sieht sie nicht im Menü. Entscheidend ist t
 | System | `/settings/system` | Admin |
 | Benutzer | `/settings/users` | Admin |
 
-Dazu kommen Anmeldung, Einrichtung nach dem ersten Start, das eigene Konto und „Was ist neu“. Ab 900
-Pixel Breite steht das Menü links, darunter unten als Leiste; was dort nicht hineinpasst, liegt unter
-„Mehr“. Die Liste der Seiten steht in [`navigation.ts`](../../frontend/src/navigation.ts).
+Dazu kommen Anmeldung, Einrichtung nach dem ersten Start, das eigene Konto, „Was ist neu“ und das
+Benutzerhandbuch. Ab 900 Pixel Breite steht das Menü links, darunter unten als Leiste; was dort nicht
+hineinpasst, liegt unter „Mehr“. Die Liste der Seiten steht in
+[`navigation.ts`](../../frontend/src/navigation.ts).
+
+Das [Benutzerhandbuch](../handbuch/README.md) (`/manual`) ist eingebaut: Der Bau macht aus jedem
+Kapitel fertiges HTML ([`manual.ts`](../../frontend/scripts/manual.ts)) und nimmt die Bilder mit. Es
+passt darum zur installierten Version und ist ohne Internet da.
 
 ### Wie Daten in die Seite kommen
 

@@ -143,6 +143,7 @@ export default {
     account: { title: 'Mein Konto', short: 'Konto' },
     more: { title: 'Mehr', short: 'Mehr' },
     changelog: { title: 'Was ist neu', short: 'Neu' },
+    manual: { title: 'Benutzerhandbuch', short: 'Handbuch' },
   },
   roles: {
     admin: {
@@ -1443,6 +1444,13 @@ export default {
     failed: 'Das Video ist nicht fertig geworden: {reason}',
     unsupported: 'Dieser Browser kann keine Videos erstellen. Nimm einen aktuellen Browser.',
     close: 'Schließen',
+  },
+  manual: {
+    start: 'Einstieg',
+    all: 'Alle Kapitel',
+    chapters: 'Kapitel des Benutzerhandbuchs',
+    pager: 'Weiterblättern',
+    germanOnly: 'Das Benutzerhandbuch gibt es nur auf Deutsch.',
   },
   changelog: {
     note: 'Was sich in ReifeOS von Version zu Version ändert.',
