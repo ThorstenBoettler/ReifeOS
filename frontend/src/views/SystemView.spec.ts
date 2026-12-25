@@ -63,12 +63,13 @@ function serve(
   check = { ok: true, message: '' },
   saved = {},
   language: Answer = [200, ENGLISH],
+  demo = false,
 ) {
   ;({ calls } = fakeApi({
     'GET /api/auth': loggedInAs('admin'),
     'GET /api/system': [
       200,
-      { version: '0.4.6', hardware: 'simulator', started_at: 1_765_900_000 },
+      { version: '0.4.6', hardware: 'simulator', demo, started_at: 1_765_900_000 },
     ],
     'GET /api/settings': [200, makeSettings()],
     'PATCH /api/settings': language,
@@ -168,6 +169,20 @@ async function type(id: string, value: string) {
 }
 
 describe('the page "System"', () => {
+  it('has no backup in the demo mode', async () => {
+    serve(true)
+    await open()
+    expect(app.find('[data-test=no-backup]').exists()).toBe(false)
+    app.unmount()
+
+    serve(true, undefined, undefined, undefined, true)
+    await open()
+    expect(app.get('[data-test=no-backup]').text()).toContain('macht ReifeOS keine Backups')
+    expect(app.text()).not.toContain('Backup einspielen')
+    expect(app.get('[data-test=hardware]').text()).toBe('Demo-Modus')
+    expect(calls.some((call) => /backup|restore/.test(call.path))).toBe(false)
+  })
+
   it('says that the system helper is missing', async () => {
     serve(false)
     await open()

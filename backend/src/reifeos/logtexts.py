@@ -111,6 +111,16 @@ GERMAN: Final = {
     "Database %s migrated to schema version %d": "Datenbank %s auf Schema-Version %d gebracht",
     "Database %s at schema version %d": "Datenbank %s hat Schema-Version %d",
     "Applying migration %04d_%s": "Führe Migration %04d_%s aus",
+    "The demo mode begins, its data are in %s": "Der Demo-Modus beginnt, seine Daten sind in %s",
+    "The demo mode goes on, its data are in %s": (
+        "Der Demo-Modus geht weiter, seine Daten sind in %s"
+    ),
+    "The demo mode is over, its data are removed": (
+        "Der Demo-Modus ist zu Ende, seine Daten sind gelöscht"
+    ),
+    "Could not remove the data of the demo mode: %s": (
+        "Die Daten des Demo-Modus ließen sich nicht löschen: %s"
+    ),
     # --- measuring, switching, events ----------------------------------------------------
     "Measured climate=%s external=%s meat=%s weights=%s current=%s": (
         "Gemessen: Klima=%s außen=%s Fleisch=%s Gewicht=%s Strom=%s"

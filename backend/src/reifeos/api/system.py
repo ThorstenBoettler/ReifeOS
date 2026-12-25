@@ -11,12 +11,13 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
-from reifeos.api.common import HELPER_RESPONSES, HelperDep, Said, ask, checked, problem
+from reifeos.api.common import DEMO, HELPER_RESPONSES, HelperDep, Said, ask, checked, problem
 from reifeos.config import (
     DEFAULT_CONFIG_PATH,
     SENSOR_ADDRESSES,
     ClimateSensorType,
     ExternalSensorType,
+    HardwareBackend,
 )
 from reifeos.helper import checks
 from reifeos.helper.hardware import validated
@@ -29,6 +30,8 @@ class SystemInfo(BaseModel):
     version: str
     hardware: str
     """``simulator`` or ``raspberry_pi``."""
+    demo: bool
+    """The demo mode is on: a simulated cabinet with data of its own."""
     started_at: int
     """When the service started, unix seconds."""
     hostname: str
@@ -44,6 +47,7 @@ async def get_system(ctx: Context) -> SystemInfo:
     return SystemInfo(
         version=ctx.version,
         hardware=ctx.hardware,
+        demo=ctx.demo,
         started_at=ctx.started_at,
         hostname=socket.gethostname(),
     )
@@ -114,7 +118,7 @@ class HardwareChangeOut(BaseModel):
 
 class HardwareChangeResult(Said):
     ok: bool
-    """The service runs with the new parts; ``false``: the old ones are back."""
+    """The service runs as changed; ``false``: it is as before again."""
     keys: list[str]
     at: int
 
@@ -131,11 +135,15 @@ class HardwareChangeResult(Said):
     ),
     responses={
         **HELPER_RESPONSES,
-        409: {"description": f"Der Dienst läuft nicht mit {DEFAULT_CONFIG_PATH}."},
+        409: {
+            "description": f"Der Dienst läuft nicht mit {DEFAULT_CONFIG_PATH} oder im Demo-Modus."
+        },
         422: {"description": "Die Komponenten passen so nicht zusammen, der Grund steht dabei."},
     },
 )
 async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> HardwareChangeOut:
+    if ctx.demo:  # they are those of the real cabinet
+        raise problem(status.HTTP_409_CONFLICT, DEMO)
     changes = body.model_dump(mode="json", exclude_unset=True)
     for key, value in changes.items():
         if value is None and key not in NULLABLE:
@@ -144,7 +152,19 @@ async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> Har
     differs = {key: value for key, value in changes.items() if current.get(key) != value}
     if not differs:
         return HardwareChangeOut(restarting=False, in_s=0)
-    checked(lambda _: validated(current, differs), None)
+    answer = await _configure(ctx, helper, differs)
+    await ctx.events.emit(
+        "hardware_changed",
+        "info",
+        f"Verbaute Komponenten geändert (im Browser): {', '.join(sorted(differs))}. "
+        "ReifeOS startet neu.",
+    )
+    return answer
+
+
+async def _configure(ctx: Context, helper: HelperDep, changes: dict[str, Any]) -> HardwareChangeOut:
+    """Have the helper write ``changes`` into ``[hardware]`` and restart the service."""
+    checked(lambda _: validated(ctx.hardware_settings.model_dump(mode="json"), changes), None)
     config = ctx.config_file
     if config is None or config.resolve() != DEFAULT_CONFIG_PATH.resolve():
         raise problem(
@@ -152,14 +172,54 @@ async def put_hardware(body: HardwareIn, helper: HelperDep, ctx: Context) -> Har
             f"Im Browser geht das nur, wenn ReifeOS mit {DEFAULT_CONFIG_PATH} läuft "
             f"(hier: {config or 'ohne Datei'}). Bitte die Datei von Hand ändern.",
         )
-    answer = await ask(helper, "hardware.configure", {"changes": differs})
-    await ctx.events.emit(
-        "hardware_changed",
-        "info",
-        f"Verbaute Komponenten geändert (im Browser): {', '.join(sorted(differs))}. "
-        "ReifeOS startet neu.",
-    )
+    if ctx.update is not None and await ctx.update.is_running():
+        raise problem(status.HTTP_409_CONFLICT, "Es läuft gerade ein Update.")
+    answer = await ask(helper, "hardware.configure", {"changes": changes})
     return HardwareChangeOut(restarting=True, in_s=float(answer["in_s"]))
+
+
+class DemoIn(BaseModel):
+    enabled: bool
+
+
+@router.put(
+    "/demo",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Demo-Modus ein- oder ausschalten; ReifeOS startet danach neu",
+    description=(
+        "Im Demo-Modus zeigt ReifeOS einen simulierten Schrank. Der echte wird so lange nicht "
+        "geregelt und nicht überwacht, seine Relais sind aus. Die Demo hat eigene Daten: eine "
+        "Kopie der Einstellungen, Programme und Benutzer mit leerem Verlauf. Beim Ausschalten "
+        "werden sie gelöscht, und es gelten wieder die Daten von vorher.\n\n"
+        'Steht in der Konfiguration `backend = "simulator"`, schaltet `false` auf '
+        '`backend = "raspberry_pi"` um; die Daten bleiben dabei.\n\n'
+        "Schreiben und Neustart wie bei `PUT /api/system/hardware`, das Ergebnis steht danach in "
+        "`GET /api/system/hardware/change`."
+    ),
+    responses={
+        **HELPER_RESPONSES,
+        409: {"description": f"Der Dienst läuft nicht mit {DEFAULT_CONFIG_PATH}."},
+        422: {"description": "Mit echter Hardware passen die Komponenten so nicht zusammen."},
+    },
+)
+async def put_demo(body: DemoIn, helper: HelperDep, ctx: Context) -> HardwareChangeOut:
+    now = ctx.hardware_settings
+    if body.enabled == now.simulated:
+        return HardwareChangeOut(restarting=False, in_s=0)
+    changes: dict[str, Any] = {}
+    if body.enabled or now.demo:
+        changes["demo"] = body.enabled
+    if not body.enabled and now.backend is not HardwareBackend.RASPBERRY_PI:
+        changes["backend"] = HardwareBackend.RASPBERRY_PI.value
+    answer = await _configure(ctx, helper, changes)
+    await ctx.events.emit(
+        "demo_mode",
+        "info",
+        "Demo-Modus eingeschaltet (im Browser). ReifeOS startet neu."
+        if body.enabled
+        else "Auf echte Hardware umgeschaltet (im Browser). ReifeOS startet neu.",
+    )
+    return answer
 
 
 @router.get(

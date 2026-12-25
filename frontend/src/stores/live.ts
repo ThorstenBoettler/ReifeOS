@@ -10,6 +10,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { reportSessionLost } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useAuthStore, type Account } from '@/stores/auth'
+import { useSystemStore } from '@/stores/system'
 
 export type Status = components['schemas']['Status']
 /** A stored measurement as the service sends it after every save (``measurement``). */
@@ -59,6 +60,8 @@ export const useLiveStore = defineStore('live', () => {
     current.addEventListener('open', () => {
       if (socket !== current) return
       state.value = 'open'
+      // it was away: maybe a restart with another cabinet, or a new version
+      if (failures > 0) void useSystemStore().reload()
       failures = 0
     })
     current.addEventListener('message', (event: MessageEvent) => {

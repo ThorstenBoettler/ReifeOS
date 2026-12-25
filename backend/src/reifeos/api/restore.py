@@ -9,6 +9,7 @@ from starlette.requests import ClientDisconnect
 
 from reifeos.api.auth import Context
 from reifeos.api.common import (
+    DEMO,
     HELPER_RESPONSES,
     HELPER_STATUS,
     RESPONSES,
@@ -30,6 +31,8 @@ NO_RESTORE = "Das Einspielen von Backups ist in diesem Dienst nicht eingerichtet
 
 
 def get_restore(ctx: Context) -> Restore:
+    if ctx.demo:
+        raise problem(status.HTTP_409_CONFLICT, DEMO)
     if ctx.restore is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_RESTORE)
     return ctx.restore

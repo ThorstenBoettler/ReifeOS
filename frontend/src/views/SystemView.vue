@@ -84,8 +84,16 @@ onMounted(() => {
     <TimePanel />
     <LanguagePanel />
     <LanguagesPanel />
-    <BackupPanel />
-    <RestorePanel />
+    <section v-if="system.demo" class="panel" aria-labelledby="no-backup-title">
+      <div class="panel-h">
+        <h2 id="no-backup-title">{{ t('system.backup.title') }}</h2>
+      </div>
+      <p class="no-backup" data-test="no-backup">{{ t('demo.noBackup') }}</p>
+    </section>
+    <template v-else-if="system.info">
+      <BackupPanel />
+      <RestorePanel />
+    </template>
     <UpdatePanel />
     <PowerPanel />
   </div>
@@ -122,6 +130,12 @@ dt {
   height: 14px;
   margin-left: 5px;
   vertical-align: -1px;
+}
+
+.no-backup {
+  margin: 0;
+  padding: 6px 20px 20px;
+  color: var(--ink-2);
 }
 
 .about {

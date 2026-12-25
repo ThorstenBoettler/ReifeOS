@@ -165,6 +165,63 @@ test('hardware: change the parts, ReifeOS restarts (helper as a stand-in)', asyn
   expect(problems).toEqual([])
 })
 
+test('hardware: demo mode on and off (helper as a stand-in)', async ({ page }) => {
+  const problems = complaints(page)
+  const json = (body: unknown, status = 200) => ({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+  const sent: { enabled: boolean }[] = []
+  let demo = false
+  let starts = 0
+  await page.route('**/api/system/demo', async (route) => {
+    const body = route.request().postDataJSON() as { enabled: boolean }
+    sent.push(body)
+    await route.fulfill(json({ restarting: true, in_s: 1 }, 202))
+    // the "new" service answers a moment later, as another cabinet
+    setTimeout(() => {
+      demo = body.enabled
+      starts += 1
+    }, 1500)
+  })
+  await page.route('**/api/system', async (route) => {
+    const info = (await (await route.fetch()).json()) as { started_at: number }
+    const hardware = demo ? 'simulator' : 'raspberry_pi'
+    await route.fulfill(json({ ...info, hardware, demo, started_at: info.started_at + starts }))
+  })
+  await page.route('**/api/system/hardware', async (route) => {
+    const parts = (await (await route.fetch()).json()) as { settings: object }
+    const settings = { ...parts.settings, backend: 'raspberry_pi', demo }
+    await route.fulfill(json({ ...parts, settings }))
+  })
+  await page.route('**/api/system/hardware/change', (route) => route.fulfill(json(null)))
+
+  await page.goto('/settings/hardware')
+  const banner = page.locator('[data-test=demo-banner]')
+  await expect(page.locator('[data-test=demo-state]')).toHaveText('aus')
+  await expect(banner).toHaveCount(0)
+  await page.getByRole('button', { name: 'Demo-Modus einschalten' }).click()
+  const question = page.getByRole('alertdialog', { name: 'Demo-Modus einschalten?' })
+  await expect(question).toContainText('bleiben aus')
+  await question.getByRole('button', { name: 'Demo-Modus einschalten' }).click()
+
+  // on every page then, with the way back
+  await expect(banner).toContainText('Dein Schrank wird nicht geregelt.', { timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'Ändern' })).toBeDisabled()
+  await page.goto('/')
+  await banner.getByRole('link', { name: 'Zum Ausschalten' }).click()
+  await page.getByRole('button', { name: 'Demo-Modus ausschalten' }).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Demo-Modus ausschalten' })
+    .click()
+  await expect(banner).toHaveCount(0, { timeout: 10_000 })
+  await expect(page.locator('[data-test=demo-state]')).toHaveText('aus')
+  expect(sent).toEqual([{ enabled: true }, { enabled: false }])
+  expect(problems).toEqual([])
+})
+
 test('hardware: without /etc/reifeos/reifeos.toml the parts stay in the file', async ({ page }) => {
   const problems = complaints(page)
   await page.goto('/settings/hardware')

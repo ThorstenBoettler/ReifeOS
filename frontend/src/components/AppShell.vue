@@ -5,11 +5,12 @@
 -->
 <script setup lang="ts">
 import { Bell, CircleUser, Cpu, LayoutGrid, LogOut, Tag } from '@lucide/vue'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import AppLogo from '@/components/AppLogo.vue'
+import DemoBanner from '@/components/DemoBanner.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
 import { useHardwareName } from '@/composables/useHardwareName'
@@ -36,6 +37,15 @@ const onOverview = computed(() => route.name === 'overview')
 const underMore = computed(() => !tabs.value.some((page) => page.name === route.name))
 
 onMounted(() => void system.load())
+
+// Switched to the simulated cabinet or back, here or in another browser: what the pages have
+// loaded is about the other one.
+watch(
+  () => system.info && `${system.info.hardware} ${system.demo}`,
+  (_, before) => {
+    if (before) window.location.reload()
+  },
+)
 </script>
 
 <template>
@@ -103,6 +113,7 @@ onMounted(() => void system.load())
     </nav>
 
     <div class="main">
+      <DemoBanner v-if="system.demo" />
       <header class="topbar">
         <h1>{{ title }}</h1>
         <!-- a page's own status and buttons (named view "actions" of its route) -->
@@ -349,6 +360,11 @@ main:focus {
     align-items: center;
     gap: 10px;
     padding: max(12px, env(safe-area-inset-top)) 20px 10px;
+  }
+
+  /* the banner of the demo mode above it keeps clear of the notch */
+  .demo ~ .appbar {
+    padding-top: 12px;
   }
 
   .appbar h1 {

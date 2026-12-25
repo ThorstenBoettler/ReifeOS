@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { onSessionLost } from '@/api/client'
+import { useSystemStore } from '@/stores/system'
+import { fakeApi, type Call } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
 
 import { liveUrl, NOT_LOGGED_IN, useLiveStore } from './live'
 
 let sockets: typeof FakeSocket
+let calls: Call[]
 
 describe('live connection', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     sockets = fakeSocket()
+    ;({ calls } = fakeApi({
+      'GET /api/system': [200, { version: '1', hardware: 'simulator', demo: true, started_at: 0 }],
+    }))
     vi.useFakeTimers()
   })
 
@@ -85,6 +92,19 @@ describe('live connection', () => {
     sockets.last.drop()
     vi.advanceTimersByTime(1000)
     expect(sockets.all).toHaveLength(7)
+  })
+
+  it('asks what the service is when it is back after a restart', async () => {
+    const live = useLiveStore()
+    live.acquire()
+    sockets.last.open()
+    expect(calls).toHaveLength(0)
+    sockets.last.drop()
+    vi.advanceTimersByTime(1000)
+    sockets.last.open()
+    await flushPromises()
+    expect(calls.map((call) => call.path)).toEqual(['/api/system'])
+    expect(useSystemStore().demo).toBe(true)
   })
 
   it('sends the browser to the login when the session is gone', () => {

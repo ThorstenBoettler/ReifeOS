@@ -111,3 +111,72 @@ async def test_only_with_the_usual_file(api: CabinetApi, system: RunningHelper) 
     response = await api.client.put("/api/system/hardware", json={"scales": 1})
     assert response.status_code == 409
     assert "anders.toml" in response.json()["detail"]
+
+
+def written(system: RunningHelper) -> tuple[bool, str]:
+    assert system.helper.wait_idle()
+    with system.config.open("rb") as file:
+        section = tomllib.load(file)["hardware"]
+    return section.get("demo", False), section["backend"]
+
+
+async def test_switches_the_demo_mode_on_and_off(api: CabinetApi, system: RunningHelper) -> None:
+    config = system.config
+    config.write_text(config.read_text().replace('"simulator"', '"raspberry_pi"', 1))
+    assert (await api.client.get("/api/system")).json()["demo"] is False
+    # it is off already
+    response = await api.client.put("/api/system/demo", json={"enabled": False})
+    assert response.json() == {"restarting": False, "in_s": 0.0}
+
+    response = await api.client.put("/api/system/demo", json={"enabled": True})
+    assert response.status_code == 202, response.text
+    assert response.json() == {"restarting": True, "in_s": 1.0}
+    assert written(system) == (True, "raspberry_pi")
+    assert system.fake.ran("systemctl", "restart", "reifeos.service")
+    change = (await api.client.get("/api/system/hardware/change")).json()
+    assert (change["ok"], change["message_en"]) == (True, "The demo mode is on.")
+    events = await api.events("demo_mode")
+    assert events[0].message.startswith("Demo-Modus eingeschaltet")
+
+    api.context.hardware_settings = HardwareSettings(
+        backend=HardwareBackend.RASPBERRY_PI, demo=True
+    )
+    assert (await api.client.get("/api/system")).json()["demo"] is True
+    response = await api.client.put("/api/system/demo", json={"enabled": False})
+    assert response.json()["restarting"] is True
+    assert written(system) == (False, "raspberry_pi")
+
+
+async def test_from_a_configured_simulator_to_the_real_hardware(
+    api: CabinetApi, system: RunningHelper
+) -> None:
+    api.context.hardware_settings = HardwareSettings()
+    response = await api.client.put("/api/system/demo", json={"enabled": True})
+    assert response.json()["restarting"] is False
+    response = await api.client.put("/api/system/demo", json={"enabled": False})
+    assert response.json()["restarting"] is True
+    assert written(system) == (False, "raspberry_pi")
+    events = await api.events("demo_mode")
+    assert events[0].message.startswith("Auf echte Hardware umgeschaltet")
+
+
+async def test_the_real_hardware_must_fit(api: CabinetApi, system: RunningHelper) -> None:
+    api.context.hardware_settings = HardwareSettings(current_sensor=True, meat_probes=4)
+    response = await api.client.put("/api/system/demo", json={"enabled": False})
+    assert response.status_code == 422, response.text
+    assert "höchstens 3 Fleischfühler" in response.json()["detail"]
+    assert not system.fake.ran("systemctl")
+
+
+async def test_what_the_demo_mode_does_not_allow(api: CabinetApi, system: RunningHelper) -> None:
+    api.context.hardware_settings = HardwareSettings(demo=True)
+    for method, path, body in (
+        ("PUT", "/api/system/hardware", {"scales": 2}),
+        ("GET", "/api/system/backup", None),
+        ("POST", "/api/system/backup", None),
+        ("GET", "/api/system/restore", None),
+    ):
+        response = await api.client.request(method, path, json=body)
+        assert response.status_code == 409, (method, path, response.text)
+        assert "Demo-Modus" in response.json()["detail"]
+    assert not system.fake.ran("systemctl")

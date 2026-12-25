@@ -958,6 +958,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Demo-Modus ein- oder ausschalten; ReifeOS startet danach neu
+         * @description Im Demo-Modus zeigt ReifeOS einen simulierten Schrank. Der echte wird so lange nicht geregelt und nicht überwacht, seine Relais sind aus. Die Demo hat eigene Daten: eine Kopie der Einstellungen, Programme und Benutzer mit leerem Verlauf. Beim Ausschalten werden sie gelöscht, und es gelten wieder die Daten von vorher.
+         *
+         *     Steht in der Konfiguration `backend = "simulator"`, schaltet `false` auf `backend = "raspberry_pi"` um; die Daten bleiben dabei.
+         *
+         *     Schreiben und Neustart wie bei `PUT /api/system/hardware`, das Ergebnis steht danach in `GET /api/system/hardware/change`.
+         */
+        put: operations["put_demo_api_system_demo_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/hardware": {
         parameters: {
             query?: never;
@@ -2050,6 +2074,11 @@ export interface components {
          * @enum {integer}
          */
         Dehumidification: 1 | 2 | 3;
+        /** DemoIn */
+        DemoIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /**
          * EmailChannel
          * @description An SMTP server and who gets the mail (Pi-Ager: one mail per recipient).
@@ -3357,6 +3386,8 @@ export interface components {
         };
         /** SystemInfo */
         SystemInfo: {
+            /** Demo */
+            demo: boolean;
             /** Hardware */
             hardware: string;
             /** Hostname */
@@ -6725,6 +6756,79 @@ export interface operations {
             };
         };
     };
+    put_demo_api_system_demo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareChangeOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mit echter Hardware passen die Komponenten so nicht zusammen. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das System hat die Änderung abgelehnt, der Grund steht dabei. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_hardware_api_system_hardware_get: {
         parameters: {
             query?: never;
@@ -6788,7 +6892,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml. */
+            /** @description Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml oder im Demo-Modus. */
             409: {
                 headers: {
                     [name: string]: unknown;

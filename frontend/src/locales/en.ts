@@ -206,6 +206,7 @@ export default {
     started: 'Service running since',
     simulator: 'Simulator',
     raspberryPi: 'Raspberry Pi',
+    demo: 'Demo mode',
     apiDocs: 'API documentation',
     reload: 'Reload',
     language: {
@@ -967,6 +968,37 @@ export default {
     lastDaySame: 'Unchanged in the last 24 hours',
     chart: { weight: 'Weight', forecast: 'Forecast', target: 'Target', at: '{time}: {g} g' },
   },
+  demo: {
+    title: 'Demo mode',
+    banner: 'All values are simulated. Your cabinet is not being controlled.',
+    toSwitch: 'Go to switch it off',
+    state: { off: 'off', on: 'on', simulator: 'Simulator' },
+    about: {
+      off: 'To try things out and to show ReifeOS: it shows a simulated cabinet instead of yours. That one gets a copy of your settings, programs and users, its history starts empty. Switching it off deletes all of that, and your cabinet goes on as it was before.',
+      on: 'ReifeOS shows a simulated cabinet with data of its own. You can try anything: switching it off deletes it, and everything is as it was before.',
+      simulator:
+        'ReifeOS runs with the simulator, as its configuration says. Here you switch to the real sensors and relays on the Raspberry Pi.',
+    },
+    warning: 'While it is on, all devices in the cabinet are off, and ReifeOS does not watch it.',
+    switch: {
+      off: 'Switch on demo mode',
+      on: 'Switch off demo mode',
+      simulator: 'Switch to real hardware',
+    },
+    confirmTitle: {
+      off: 'Switch on demo mode?',
+      on: 'Switch off demo mode?',
+      simulator: 'Switch to real hardware?',
+    },
+    confirmText: {
+      off: 'Cooling, heating, humidifying and fans in your cabinet go off and stay off until you switch off the demo mode again. There are no warnings meanwhile, and a running curing program pauses. With something hanging in the cabinet, better leave it off. ReifeOS restarts, which takes about half a minute.',
+      on: 'Everything from the demo mode is deleted. ReifeOS restarts, which takes about half a minute, and then works with your cabinet again, with the settings and data from before.',
+      simulator:
+        'ReifeOS restarts, which takes about half a minute, and then switches the real relays. Settings and history stay, including the simulated values. Should ReifeOS not start that way, the simulator applies again.',
+    },
+    noBackup:
+      'In demo mode ReifeOS makes no backups and restores none. Your real data stay as they are. Automatic backups go on once it is off.',
+  },
   hardware: {
     parts: {
       title: 'Components installed in the cabinet',
@@ -1001,6 +1033,8 @@ export default {
       restartTimeout:
         'ReifeOS is not back after 3 minutes. Please look on the Pi: journalctl -u reifeos',
       where: 'Kept in {file} on the Pi.',
+      notInDemo:
+        'These are the components of your cabinet. You can change them once the demo mode is off.',
     },
     offsets: {
       title: 'Humidity correction',

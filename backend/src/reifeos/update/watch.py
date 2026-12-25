@@ -28,6 +28,7 @@ from reifeos.update.changelog import CHANGELOG_EN, between
 from reifeos.update.layout import Layout
 from reifeos.update.releases import Release, ReleaseError, Releases
 from reifeos.update.status import STATUS_FILE, Stage, UpdateStatus, read_status
+from reifeos.update.system import DEMO_PROBLEM
 from reifeos.update.versions import is_newer, is_version
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,7 @@ class UpdateWatch:
         first_check_s: float = FIRST_CHECK_S,
         interval_s: float = CHECK_INTERVAL_S,
         poll_s: float = POLL_S,
+        demo: bool = False,
     ) -> None:
         self.db = db
         self.events = events
@@ -97,6 +99,7 @@ class UpdateWatch:
         self.first_check_s = first_check_s
         self.interval_s = interval_s
         self.poll_s = poll_s
+        self.demo = demo
         self.latest: Release | None = None
         self.checked_at: int | None = None
         self.check_error = ""
@@ -106,6 +109,8 @@ class UpdateWatch:
 
     def problem(self) -> str:
         """Why no update can be installed here, ``""`` if one can."""
+        if self.demo:
+            return DEMO_PROBLEM
         return self_update_problem(self.layout, self.prefix)
 
     async def last(self) -> UpdateStatus | None:

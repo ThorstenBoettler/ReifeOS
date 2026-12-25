@@ -9,12 +9,12 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from reifeos import __version__, systemd
+from reifeos import __version__, demo, systemd
 from reifeos.api import ApiContext, ApiServer, create_app
 from reifeos.api.web import PACKAGE_DIR
 from reifeos.backup import Backup
 from reifeos.cabinet import WATCH_INTERVAL_S, Cabinet
-from reifeos.config import HardwareBackend, Settings
+from reifeos.config import Settings
 from reifeos.control import ClimateStrategy, operation
 from reifeos.control import settings as control_settings
 from reifeos.control.alarms import Alarms
@@ -91,16 +91,19 @@ async def run(
     logger.info(
         "ReifeOS %s starting (hardware: %s, data: %s)",
         __version__,
-        settings.hardware.backend,
-        settings.data_dir,
+        settings.hardware.active_backend,
+        settings.state_dir,
     )
     with _stop_on_signals(stop):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
+        demo_begins = await asyncio.to_thread(demo.prepare, settings)
         async with Database(settings.database_path) as db:
-            on_pi = settings.hardware.backend is HardwareBackend.RASPBERRY_PI
+            on_pi = not settings.hardware.simulated
             # probe types and scale calibrations; the simulator does not need them
             stored = await db.read(calibrations.get_all) if on_pi else None
             hardware = create_hardware(settings, stored)
+            # only now: if the real hardware does not start, the demo mode goes on as it was
+            demo_ended = await asyncio.to_thread(demo.clear, settings)
             await db.write(
                 lambda conn: history.add_event(
                     conn,
@@ -110,6 +113,11 @@ async def run(
                     {"version": __version__},
                 )
             )
+            if demo_begins:
+                await db.write(demo.set_up)
+            if demo_begins or demo_ended:
+                message = demo.BEGINS if demo_begins else demo.ENDED
+                await db.write(lambda conn: history.add_event(conn, demo.EVENT, "info", message))
             setup = await db.read(control_settings.load)
             system = setup.system or SystemSettings()
             use_language(system.language)
@@ -189,34 +197,40 @@ async def run(
                         helper, lambda: _set_up(db), events, port=settings.api.port
                     )
                     core.add_task(TaskSpec("network", watch.run))
-                backup = Backup(
-                    db,
-                    settings.database_path,
-                    {"reifeos.toml": config_file, "credentials.json": settings.credentials_path},
-                    helper,
-                    events,
-                    credentials,
-                    version=__version__,
-                )
-                core.add_task(TaskSpec("backup", backup.keep_schedule))
                 firmware = (
                     DisplayFirmware(display, events, settings.database_path.parent)
                     if isinstance(display, FirmwareTarget)
                     else None
                 )
-                update = UpdateWatch(db, events, settings.update)
+                update = UpdateWatch(db, events, settings.update, demo=settings.hardware.demo)
                 core.add_task(TaskSpec("update", update.run))
-                restore = Restore(
-                    db,
-                    settings.data_dir,
-                    backup,
-                    helper,
-                    events,
-                    config_file=config_file,
-                    update_running=update.is_running,
-                )
-                await restore.prepare()
-                core.add_task(TaskSpec("restore", restore.run))
+                backup: Backup | None = None
+                restore: Restore | None = None
+                if not settings.hardware.demo:  # its data are nothing to keep or replace
+                    backup = Backup(
+                        db,
+                        settings.database_path,
+                        {
+                            "reifeos.toml": config_file,
+                            "credentials.json": settings.credentials_path,
+                        },
+                        helper,
+                        events,
+                        credentials,
+                        version=__version__,
+                    )
+                    core.add_task(TaskSpec("backup", backup.keep_schedule))
+                    restore = Restore(
+                        db,
+                        settings.data_dir,
+                        backup,
+                        helper,
+                        events,
+                        config_file=config_file,
+                        update_running=update.is_running,
+                    )
+                    await restore.prepare()
+                    core.add_task(TaskSpec("restore", restore.run))
                 await _add_api(
                     cabinet,
                     db,
@@ -321,7 +335,7 @@ async def _add_api(
     events: EventLog,
     settings: Settings,
     helper: HelperClient,
-    backup: Backup,
+    backup: Backup | None,
     firmware: DisplayFirmware | None,
     camera: Camera | None = None,
     config_file: Path | None = None,
@@ -335,7 +349,7 @@ async def _add_api(
         settings=settings.api,
         events=events,
         version=__version__,
-        hardware=settings.hardware.backend.value,
+        hardware=settings.hardware.active_backend.value,
         started_at=int(time.time()),
         cabinet=cabinet,
         helper=helper,

@@ -209,6 +209,7 @@ export default {
     started: 'Dienst läuft seit',
     simulator: 'Simulator',
     raspberryPi: 'Raspberry Pi',
+    demo: 'Demo-Modus',
     apiDocs: 'Beschreibung der API',
     reload: 'Neu laden',
     language: {
@@ -981,6 +982,37 @@ export default {
     lastDaySame: 'In den letzten 24 Stunden unverändert',
     chart: { weight: 'Gewicht', forecast: 'Vorhersage', target: 'Ziel', at: '{time}: {g} g' },
   },
+  demo: {
+    title: 'Demo-Modus',
+    banner: 'Alle Werte sind simuliert. Dein Schrank wird nicht geregelt.',
+    toSwitch: 'Zum Ausschalten',
+    state: { off: 'aus', on: 'an', simulator: 'Simulator' },
+    about: {
+      off: 'Zum Ausprobieren und Vorführen: ReifeOS zeigt einen simulierten Schrank statt deinem. Er bekommt eine Kopie deiner Einstellungen, Programme und Benutzer, der Verlauf fängt leer an. Beim Ausschalten wird das alles gelöscht und dein Schrank läuft mit dem Stand von vorher weiter.',
+      on: 'ReifeOS zeigt einen simulierten Schrank mit eigenen Daten. Du kannst alles ausprobieren: Beim Ausschalten wird es gelöscht, und es gilt wieder der Stand von vorher.',
+      simulator:
+        'ReifeOS läuft mit dem Simulator, so steht es in der Konfiguration. Hier schaltest du auf die echten Sensoren und Relais am Raspberry Pi um.',
+    },
+    warning: 'Solange er an ist, sind alle Geräte im Schrank aus, und ReifeOS überwacht ihn nicht.',
+    switch: {
+      off: 'Demo-Modus einschalten',
+      on: 'Demo-Modus ausschalten',
+      simulator: 'Auf echte Hardware umschalten',
+    },
+    confirmTitle: {
+      off: 'Demo-Modus einschalten?',
+      on: 'Demo-Modus ausschalten?',
+      simulator: 'Auf echte Hardware umschalten?',
+    },
+    confirmText: {
+      off: 'Kühlung, Heizung, Befeuchtung und Lüfter in deinem Schrank gehen aus und bleiben aus, bis du den Demo-Modus wieder ausschaltest. Warnungen kommen so lange keine, ein laufendes Reifeprogramm hält an. Hängt etwas im Schrank, schalte ihn besser nicht ein. ReifeOS startet neu, das dauert etwa eine halbe Minute.',
+      on: 'Alles aus dem Demo-Modus wird gelöscht. ReifeOS startet neu, das dauert etwa eine halbe Minute, und arbeitet dann wieder mit deinem Schrank, mit den Einstellungen und Daten von vorher.',
+      simulator:
+        'ReifeOS startet neu, das dauert etwa eine halbe Minute, und schaltet dann die echten Relais. Einstellungen und Verlauf bleiben, auch die simulierten Werte. Läuft ReifeOS so nicht an, gilt wieder der Simulator.',
+    },
+    noBackup:
+      'Im Demo-Modus macht ReifeOS keine Backups und spielt keine ein. Deine echten Daten bleiben, wie sie sind. Automatische Backups gehen weiter, sobald er aus ist.',
+  },
   hardware: {
     parts: {
       title: 'Verbaute Komponenten im Reifeschrank',
@@ -1015,6 +1047,8 @@ export default {
       restartTimeout:
         'ReifeOS ist nach 3 Minuten nicht wieder erreichbar. Bitte auf dem Pi nachsehen: journalctl -u reifeos',
       where: 'Steht in {file} auf dem Pi.',
+      notInDemo:
+        'Das sind die Komponenten deines Schranks. Ändern kannst du sie, sobald der Demo-Modus aus ist.',
     },
     offsets: {
       title: 'Feuchte-Korrektur',

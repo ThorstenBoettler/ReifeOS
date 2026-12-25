@@ -34,6 +34,10 @@ STEADY_S: Final = 30.0
 POLL_S: Final = 2.0
 
 
+DEMO_PROBLEM: Final = "der Demo-Modus ist an, bitte erst ausschalten"
+"""The data the update would save and bring up to date would be those of the demo."""
+
+
 class UpdateError(Exception):
     """A step failed; ``str()`` says why, in German."""
 

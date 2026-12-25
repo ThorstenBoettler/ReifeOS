@@ -3,6 +3,20 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.22.0 (25.12.2026)
+
+### New
+
+- “Hardware” has a demo mode to try things out and to show ReifeOS. ReifeOS then shows a simulated
+  cabinet with a copy of your settings, programs and users. An admin can switch it on and off,
+  ReifeOS restarts each time.
+- The demo mode has data of its own: nothing simulated gets into your history, and it sends no
+  notifications. Switching it off deletes all of it, and everything is as it was before.
+- While it is on, the real cabinet is neither controlled nor watched, all devices in it are off. A
+  notice at the top of every page says so. There are no backups and updates meanwhile.
+- If ReifeOS runs with the simulator from its configuration, you switch to the real hardware in the
+  same place. You no longer have to change the file on the Pi for that.
+
 ## 0.21.0 (25.12.2026)
 
 ### New

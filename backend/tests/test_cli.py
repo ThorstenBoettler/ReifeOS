@@ -46,6 +46,21 @@ def test_config_command_shows_effective_settings(
     assert f"# Datenbank: {tmp_path / 'state' / 'reifeos.sqlite3'}" in out
 
 
+def test_commands_say_that_their_data_are_those_of_the_demo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "reifeos.toml"
+    path.write_text('data_dir = "state"\n[hardware]\ndemo = true\n', encoding="utf-8")
+    assert main(["--config", str(path), "config"]) == 0
+    shown = capsys.readouterr()
+    assert f"# Datenbank: {tmp_path / 'state' / 'demo' / 'reifeos.sqlite3'}" in shown.out
+    assert "Der Demo-Modus ist an." in shown.err
+
+    path.write_text('data_dir = "state"\n', encoding="utf-8")
+    main(["--config", str(path), "config"])
+    assert "Demo-Modus" not in capsys.readouterr().err
+
+
 def test_missing_config_file_exits_with_config_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -114,7 +114,8 @@ async function send(): Promise<void> {
 // The simulator imitates the display unless [simulator] real_display drives a real one;
 // only a real display has a state and takes firmware.
 const absentText = computed(() =>
-  props.settings?.display === true && props.settings.backend === 'simulator'
+  props.settings?.display === true &&
+  (props.settings.backend === 'simulator' || props.settings.demo === true)
     ? t('hardware.display.simulated')
     : t('hardware.display.none'),
 )

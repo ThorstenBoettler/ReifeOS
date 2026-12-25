@@ -4,6 +4,22 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.22.0 (25.12.2026)
+
+### Neu
+
+- Unter „Hardware“ gibt es einen Demo-Modus zum Ausprobieren und Vorführen. ReifeOS zeigt dann
+  einen simulierten Schrank mit einer Kopie deiner Einstellungen, Programme und Benutzer. Ein- und
+  ausschalten kann ihn ein Admin, ReifeOS startet dafür jeweils neu.
+- Der Demo-Modus hat eigene Daten: In deinen Verlauf kommt nichts Simuliertes, und Nachrichten
+  verschickt er nicht. Beim Ausschalten wird alles daraus gelöscht, und es gilt wieder der Stand von
+  vorher.
+- Solange er an ist, wird der echte Schrank nicht geregelt und nicht überwacht, alle Geräte darin
+  sind aus. Darauf weist oben auf jeder Seite ein Hinweis hin. Backups und Updates gibt es so lange
+  nicht.
+- Läuft ReifeOS mit dem Simulator aus der Konfiguration, schaltest du an derselben Stelle auf die
+  echte Hardware um. Die Datei auf dem Pi musst du dafür nicht mehr ändern.
+
 ## 0.21.0 (25.12.2026)
 
 ### Neu

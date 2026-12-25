@@ -59,9 +59,12 @@ function hardware(changes: Record<string, unknown> = {}) {
 }
 
 let started = 1_765_900_000
+/** What the service runs as, for `GET /api/system`. */
+let runs = { hardware: 'raspberry_pi', demo: false }
 
 function serve(parts = hardware(), change: Handler = () => [202, { restarting: true, in_s: 1 }]) {
   started = 1_765_900_000
+  runs = { hardware: 'raspberry_pi', demo: false }
   const settings = makeSettings()
   ;(settings.values as Record<string, unknown>).switch = { light: 'open', uv: 'open' }
   ;({ calls } = fakeApi({
@@ -70,11 +73,9 @@ function serve(parts = hardware(), change: Handler = () => [202, { restarting: t
     'GET /api/calibrations/probe-types': [200, TYPES],
     'GET /api/settings': [200, settings],
     'GET /api/system/hardware': [200, parts],
-    'GET /api/system': () => [
-      200,
-      { version: '0.4.6', hardware: 'raspberry_pi', started_at: started },
-    ],
+    'GET /api/system': () => [200, { version: '0.4.6', ...runs, started_at: started }],
     'PUT /api/system/hardware': change,
+    'PUT /api/system/demo': change,
     'GET /api/system/hardware/change': [
       200,
       { ok: true, message: 'ReifeOS läuft mit den neuen Komponenten.', keys: ['scales'], at: 1 },
@@ -141,6 +142,7 @@ describe('the page "Hardware"', () => {
   it.each([
     [{}, 'Kein Display eingebaut.'],
     [{ backend: 'simulator', display: true }, 'Im Simulator ist das Display nur nachgebildet.'],
+    [{ demo: true, display: true }, 'Im Simulator ist das Display nur nachgebildet.'],
   ])('says why there is no display to ask (%o)', async (changes, text) => {
     serve(hardware(changes))
     await open()
@@ -318,5 +320,72 @@ describe('the page "Hardware"', () => {
     await flushPromises()
     expect(dialog.querySelector('[role=alert]')?.textContent).toContain('Im Browser geht das nur')
     expect(app.find('[data-test=parts-restarting]').exists()).toBe(false)
+  })
+
+  it('switches the demo mode on, after a warning, and loads everything anew', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    serve()
+    await open()
+    expect(app.find('[data-test=demo-banner]').exists()).toBe(false)
+    const panel = app.get('[data-test=demo]')
+    expect(panel.get('[data-test=demo-state]').text()).toBe('aus')
+    expect(panel.text()).toContain('sind alle Geräte im Schrank aus')
+
+    await panel.get('[data-test=demo-switch]').trigger('click')
+    await flushPromises()
+    const dialog = () => document.querySelector('[data-test=demo-dialog]') as HTMLElement
+    expect(dialog().textContent).toContain('Kühlung, Heizung, Befeuchtung und Lüfter')
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    ;(dialog().querySelector('[data-test=demo-dialog-confirm]') as HTMLElement).click()
+    await flushPromises()
+    const put = calls.find((call) => call.method === 'PUT')
+    expect([put?.path, put?.body]).toEqual(['/api/system/demo', { enabled: true }])
+    expect(dialog()).toBeNull()
+    expect(panel.find('[data-test=demo-restarting]').exists()).toBe(true)
+    expect((panel.get('[data-test=demo-switch]').element as HTMLButtonElement).disabled).toBe(true)
+
+    started += 40
+    runs = { hardware: 'simulator', demo: true }
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(app.get('[data-test=demo-banner]').text()).toContain('Alle Werte sind simuliert.')
+  })
+
+  it('stays as it was and says why if the service does not start that way', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    serve(hardware({ backend: 'simulator' }))
+    runs = { hardware: 'simulator', demo: false }
+    await open()
+    const panel = app.get('[data-test=demo]')
+    expect(panel.get('[data-test=demo-state]').text()).toBe('Simulator')
+    expect(panel.get('[data-test=demo-switch]').text()).toBe('Auf echte Hardware umschalten')
+    await panel.get('[data-test=demo-switch]').trigger('click')
+    await flushPromises()
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    ;(document.querySelector('[data-test=demo-dialog-confirm]') as HTMLElement).click()
+    await flushPromises()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ enabled: false })
+    started += 40
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(panel.find('[data-test=demo-restarting]').exists()).toBe(false)
+    expect(panel.find('.outcome-line').exists()).toBe(true)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('leaves the parts of the real cabinet alone in the demo mode', async () => {
+    serve(hardware({ demo: true }))
+    runs = { hardware: 'simulator', demo: true }
+    await open()
+    expect(app.get('[data-test=hardware-name]').text()).toBe('Demo-Modus')
+    expect(app.get('[data-test=parts] dd').text()).toBe('Demo-Modus')
+    expect((app.get('[data-test=parts-edit]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(app.get('[data-test=parts-demo]').text()).toContain('sobald der Demo-Modus aus ist')
+    expect(app.get('[data-test=demo-switch]').text()).toBe('Demo-Modus ausschalten')
+    // it is right here, so the banner does not link to it
+    expect(app.get('[data-test=demo-banner]').find('a').exists()).toBe(false)
   })
 })

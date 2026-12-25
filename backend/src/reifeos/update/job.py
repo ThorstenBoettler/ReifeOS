@@ -36,6 +36,7 @@ from reifeos.update.layout import Layout, LayoutError
 from reifeos.update.releases import ReleaseError, Releases
 from reifeos.update.status import STATE_DIR, Stage, UpdateStatus, write_status
 from reifeos.update.system import (
+    DEMO_PROBLEM,
     SERVICE_USER,
     RealSystem,
     ServiceControl,
@@ -153,6 +154,8 @@ class UpdateJob:
             self._to = request.version
             self._status(Stage.DOWNLOAD, "Update wird vorbereitet")
             try:
+                if self.settings.hardware.demo:
+                    raise UpdateError(DEMO_PROBLEM)
                 old = self._own_version()
                 bundle = self._fetch(request)
                 self._to = bundle.version

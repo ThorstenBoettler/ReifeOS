@@ -2957,3 +2957,29 @@ Den Pi auf 0.21.0 bringen.
 7. `sudo systemctl restart reifeos`. Erwartet: Die Sprache ist noch da.
 8. Systemsprache wieder auf *Deutsch* stellen und die Sprache löschen. Erwartet: Die Seite ist
    wieder deutsch.
+
+## Version 0.22.0: Demo-Modus
+
+Den Test-Pi auf 0.22.0 bringen, nicht den Schrank: Im Demo-Modus sind dort alle Geräte aus.
+
+1. *Hardware* öffnen. Erwartet: Unter „Verbaute Komponenten im Reifeschrank“ steht „Demo-Modus“.
+   Rechts steht „aus“, oder „Simulator“, wenn in `/etc/reifeos/reifeos.toml`
+   `backend = "simulator"` steht. In diesem Fall zuerst *Auf echte Hardware umschalten*. Erwartet:
+   Nach etwa einer halben Minute steht unter „Betrieb“ „Raspberry Pi mit echter Hardware“. Ohne
+   angeschlossene Sensoren meldet ReifeOS danach einen ausgefallenen Klimasensor, das ist richtig.
+2. *Demo-Modus einschalten* und bestätigen. Erwartet: Nach etwa einer halben Minute lädt die Seite
+   neu. Oben steht auf jeder Seite, auch am Handy, „Demo-Modus: Alle Werte sind simuliert.“
+   Angemeldet bist du noch. Hängt ein Display dran, zeigt es „ReifeOS ist beendet“.
+3. *Übersicht* und *Verlauf* ansehen. Erwartet: Die Werte beginnen bei etwa 20 °C und 55 % und
+   bewegen sich auf deine Sollwerte zu. Der Verlauf ist sonst leer, Programme und Einstellungen sind
+   da.
+4. Etwas ändern, zum Beispiel einen Sollwert, und ein Reifeprogramm starten.
+5. *System* öffnen. Erwartet: Statt „Backup“ und „Backup einspielen“ steht dort, dass es das im
+   Demo-Modus nicht gibt. Unter „Update“ steht „Kein Update möglich: der Demo-Modus ist an, bitte erst
+   ausschalten.“
+6. `sudo reboot`. Erwartet: Der Demo-Modus ist noch an, mit den Werten von vorher im Verlauf.
+7. `gpioinfo | grep reifeos`. Erwartet: keine Ausgabe, der Dienst hat keine Relais belegt.
+8. Unter *Hardware* den Demo-Modus ausschalten. Erwartet: Der Hinweis ist weg. Sollwert, Programme
+   und Verlauf sind wie vor Schritt 2, ohne simulierte Werte. Unter *Ereignisse* steht „Demo-Modus
+   beendet, es gelten wieder die Daten von vorher.“
+9. `sudo ls /var/lib/reifeos`. Erwartet: Es gibt keinen Ordner `demo` mehr.
