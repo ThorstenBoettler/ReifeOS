@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1010" width="1120" height="1010" role="img" aria-labelledby="titel beschreibung">
+  <title id="titel">Architektur von ReifeOS</title>
+  <desc id="beschreibung">Browser, Nachrichtendienste, MQTT-Broker, GitHub und NAS oben; in der Mitte der Raspberry Pi mit dem Dienst reifeos und dem Systemhelfer mit Root-Rechten; unten die Hardware im Reifeschrank.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #1D2A28; }
+    .bg { fill: #E7ECE6; }
+    .pi { fill: #DCE4DC; stroke: #B9C4BD; }
+    .dienst { fill: #F8FAF6; stroke: #8A2E3B; stroke-width: 2; }
+    .root { fill: #F3E4E5; stroke: #8A2E3B; stroke-width: 2; stroke-dasharray: 6 4; }
+    .kasten { fill: #F8FAF6; stroke: #B9C4BD; }
+    .teil { fill: #EFF3EE; stroke: #B9C4BD; }
+    .kern { fill: #FFFFFF; stroke: #53635F; stroke-width: 1.5; }
+    .chip { fill: #EFF3EE; stroke: #B9C4BD; }
+    .titel { font-size: 15px; font-weight: 650; }
+    .teilname { font-size: 14px; font-weight: 650; }
+    .gross { font-size: 17px; font-weight: 700; }
+    .klein { font-size: 13px; fill: #53635F; }
+    .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; fill: #53635F; }
+    .weg { fill: none; stroke: #53635F; stroke-width: 1.6; }
+    .wegtext { font-size: 12.5px; fill: #53635F; }
+  </style>
+  <defs><marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#53635F"/></marker></defs>
+  <rect class="bg" x="0" y="0" width="1120" height="1010" rx="0"/>
+
+  <!-- Außen: wer mit dem Pi spricht -->
+  <rect class="kasten" x="24" y="24" width="204" height="92" rx="8"/>
+  <text class="titel" x="38" y="49">Browser und Handy</text>
+  <text class="klein" x="38" y="69">Oberfläche mit Vue 3,</text>
+  <text class="klein" x="38" y="89">auch als App (PWA)</text>
+  <rect class="kasten" x="248" y="24" width="232" height="92" rx="8"/>
+  <text class="titel" x="262" y="49">Nachrichtendienste</text>
+  <text class="klein" x="262" y="69">E-Mail, Pushover, Telegram,</text>
+  <text class="klein" x="262" y="89">WhatsApp, Browser-Push</text>
+  <rect class="kasten" x="500" y="24" width="150" height="92" rx="8"/>
+  <text class="titel" x="514" y="49">MQTT-Broker</text>
+  <text class="klein" x="514" y="69">für Smart Home</text>
+  <text class="klein" x="514" y="89">und Dashboards</text>
+  <rect class="kasten" x="670" y="24" width="162" height="92" rx="8"/>
+  <text class="titel" x="684" y="49">GitHub</text>
+  <text class="klein" x="684" y="69">Releases mit neuen</text>
+  <text class="klein" x="684" y="89">Versionen</text>
+  <rect class="kasten" x="872" y="24" width="224" height="92" rx="8"/>
+  <text class="titel" x="886" y="49">NAS</text>
+  <text class="klein" x="886" y="69">Backups auf einer Freigabe</text>
+  <text class="klein" x="886" y="89">(SMB oder NFS)</text>
+
+  <!-- Der Raspberry Pi -->
+  <rect class="pi" x="24" y="172" width="1072" height="618" rx="14"/>
+  <text class="gross" x="100" y="200">Raspberry Pi Zero 2 W</text>
+  <text class="klein" x="294" y="200">64 Bit, 512 MB</text>
+
+  <!-- Der Dienst -->
+  <rect class="dienst" x="44" y="218" width="768" height="552" rx="12"/>
+  <text class="gross" x="100" y="246">Dienst reifeos</text>
+  <text class="klein" x="228" y="246">ein Prozess, ohne Root-Rechte</text>
+  <rect class="teil" x="64" y="264" width="212" height="104" rx="8"/>
+  <text class="titel" x="78" y="289">API und Oberfläche</text>
+  <text class="code" x="78" y="307">api/ · web/</text>
+  <text class="klein" x="78" y="327">REST und WebSocket,</text>
+  <text class="klein" x="78" y="347">Port 8080</text>
+  <rect class="teil" x="296" y="264" width="240" height="104" rx="8"/>
+  <text class="titel" x="310" y="289">Benachrichtigungen</text>
+  <text class="code" x="310" y="307">notify/</text>
+  <text class="klein" x="310" y="327">Warteschlange je Kanal,</text>
+  <text class="klein" x="310" y="347">MQTT-Verbindung</text>
+  <rect class="teil" x="556" y="264" width="236" height="104" rx="8"/>
+  <text class="titel" x="570" y="289">Nebenaufgaben</text>
+  <text class="code" x="570" y="307">update/ · backup · netwatch</text>
+  <text class="klein" x="570" y="327">Updates suchen, Backup-Plan,</text>
+  <text class="klein" x="570" y="347">Netzwächter, Timelapse</text>
+  <rect class="teil" x="64" y="408" width="212" height="84" rx="8"/>
+  <text class="titel" x="78" y="433">Schrank-Fassade</text>
+  <text class="klein" x="78" y="453">was Browser und Display</text>
+  <text class="klein" x="78" y="473">sehen und auslösen dürfen</text>
+  <rect class="teil" x="296" y="408" width="240" height="84" rx="8"/>
+  <text class="titel" x="310" y="433">Ereignisse und Live-Feed</text>
+  <text class="code" x="310" y="451">core/events · core/feed</text>
+  <text class="klein" x="310" y="471">melden jede Änderung weiter</text>
+  <rect class="teil" x="556" y="408" width="236" height="84" rx="8"/>
+  <text class="titel" x="570" y="433">Datenbankzugriff</text>
+  <text class="code" x="570" y="451">db/</text>
+  <text class="klein" x="570" y="471">eine schreibende Verbindung</text>
+  <rect class="kern" x="64" y="532" width="728" height="118" rx="8"/>
+  <text class="titel" x="78" y="557">Kern: messen, regeln, schalten, speichern</text>
+  <text class="code" x="776" y="557" text-anchor="end">core/ · control/</text>
+  <rect class="chip" x="78" y="574" width="122" height="30" rx="15"/>
+  <text class="klein" x="139.0" y="594" text-anchor="middle">Klimaregelung</text>
+  <rect class="chip" x="210" y="574" width="134" height="30" rx="15"/>
+  <text class="klein" x="277.0" y="594" text-anchor="middle">Lüfter, Licht, UV</text>
+  <rect class="chip" x="354" y="574" width="84" height="30" rx="15"/>
+  <text class="klein" x="396.0" y="594" text-anchor="middle">Abtauen</text>
+  <rect class="chip" x="448" y="574" width="128" height="30" rx="15"/>
+  <text class="klein" x="512.0" y="594" text-anchor="middle">Reifeprogramme</text>
+  <rect class="chip" x="586" y="574" width="108" height="30" rx="15"/>
+  <text class="klein" x="640.0" y="594" text-anchor="middle">Überwachung</text>
+  <text class="klein" x="78" y="632">Fällt der Klimasensor aus oder hängt die Messung, schaltet der Kern alle Relais ab.</text>
+  <rect class="teil" x="64" y="690" width="728" height="62" rx="8"/>
+  <text class="titel" x="78" y="715">Hardware-Schnittstellen</text>
+  <text class="code" x="776" y="715" text-anchor="end">hardware/</text>
+  <text class="klein" x="78" y="737">zwei Umsetzungen: Treiber für den Raspberry Pi oder simulierter Schrank</text>
+
+  <!-- Systemhelfer und Dateien -->
+  <rect class="root" x="872" y="218" width="204" height="222" rx="12"/>
+  <text class="gross" x="888" y="246">reifeos-helper</text>
+  <text class="klein" x="888" y="270">läuft als root, nur bei Bedarf</text>
+  <text class="klein" x="888" y="297">feste Liste von Aktionen:</text>
+  <text class="klein" x="888" y="318">WLAN, Hotspot, Uhr,</text>
+  <text class="klein" x="888" y="339">Neustart, NAS einhängen,</text>
+  <text class="klein" x="888" y="360">Konfiguration, Protokoll,</text>
+  <text class="klein" x="888" y="381">Update und Backup</text>
+  <text class="klein" x="888" y="402">einspielen starten</text>
+  <rect class="root" x="872" y="466" width="204" height="96" rx="12"/>
+  <text class="titel" x="888" y="492">Einmalige Aufgaben</text>
+  <text class="code" x="888" y="511">reifeos-update, -restore</text>
+  <text class="klein" x="888" y="531">tauschen die Version oder</text>
+  <text class="klein" x="888" y="549">die Daten aus</text>
+  <path class="kasten" d="M872 606v132c0 9 46 16 102 16s102-7 102-16V606"/>
+  <ellipse class="kasten" cx="974" cy="606" rx="102" ry="16"/>
+  <text class="titel" x="888" y="646">Dateien (SD-Karte)</text>
+  <text class="code" x="888" y="668">reifeos.sqlite3</text>
+  <text class="code" x="888" y="687">credentials.json</text>
+  <text class="code" x="888" y="706">timelapse/</text>
+  <text class="code" x="888" y="725">/etc/reifeos/reifeos.toml</text>
+
+  <!-- Der Schrank -->
+  <rect class="pi" x="24" y="840" width="1072" height="146" rx="14"/>
+  <text class="gross" x="44" y="868">Reifeschrank</text>
+  <rect class="kasten" x="44" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="105.0" y="918" text-anchor="middle">Klimasensor</text>
+  <text class="klein" x="105.0" y="941" text-anchor="middle">I2C-Bus 3</text>
+  <rect class="kasten" x="174" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="235.0" y="918" text-anchor="middle">8 Relais</text>
+  <text class="klein" x="235.0" y="941" text-anchor="middle">GPIO</text>
+  <rect class="kasten" x="304" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="365.0" y="918" text-anchor="middle">Fleischfühler</text>
+  <text class="klein" x="365.0" y="941" text-anchor="middle">MCP3204, SPI1</text>
+  <rect class="kasten" x="434" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="495.0" y="918" text-anchor="middle">Waagen</text>
+  <text class="klein" x="495.0" y="941" text-anchor="middle">HX711, GPIO</text>
+  <rect class="kasten" x="564" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="625.0" y="918" text-anchor="middle">Schalter, USV,</text>
+  <text class="klein" x="625.0" y="941" text-anchor="middle">Summer, GPIO</text>
+  <rect class="kasten" x="694" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="755.0" y="918" text-anchor="middle">Display</text>
+  <text class="klein" x="755.0" y="941" text-anchor="middle">Nextion, UART</text>
+  <rect class="kasten" x="824" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="885.0" y="918" text-anchor="middle">Webcam</text>
+  <text class="klein" x="885.0" y="941" text-anchor="middle">USB</text>
+  <rect class="kasten" x="954" y="884" width="122" height="82" rx="8"/>
+  <text class="teilname" x="1015.0" y="918" text-anchor="middle">MiThermometer</text>
+  <text class="klein" x="1015.0" y="941" text-anchor="middle">Bluetooth</text>
+
+  <!-- Wege -->
+  <path class="weg" d="M82 116V264" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <text class="wegtext" x="92" y="150">HTTP, WebSocket</text>
+  <path class="weg" d="M456 264V116" marker-end="url(#pfeil)"/>
+  <path class="weg" d="M520 264V116" marker-end="url(#pfeil)"/>
+  <path class="weg" d="M751 264V116" marker-end="url(#pfeil)"/>
+  <text class="wegtext" x="761" y="150">täglich nachsehen</text>
+  <path class="weg" d="M984 218V116" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <text class="wegtext" x="994" y="150">nur beim Backup</text>
+  <path class="weg" d="M170 368V408" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <path class="weg" d="M416 408V368" marker-end="url(#pfeil)"/>
+  <path class="weg" d="M296 450H276" marker-end="url(#pfeil)"/>
+  <path class="weg" d="M170 492V532" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <path class="weg" d="M416 532V492" marker-end="url(#pfeil)"/>
+  <path class="weg" d="M674 532V492" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <path class="weg" d="M428 650V690" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <text class="wegtext" x="438" y="674">Messwerte und Schaltbefehle</text>
+  <path class="weg" d="M428 752V840" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+  <text class="wegtext" x="438" y="814">Raspberry-Pi-Treiber</text>
+  <path class="weg" d="M812 316H872" marker-end="url(#pfeil)"/>
+  <text class="wegtext" x="842" y="300" text-anchor="middle">Unix-</text>
+  <text class="wegtext" x="842" y="336" text-anchor="middle">Socket</text>
+  <path class="weg" d="M974 440V466" marker-end="url(#pfeil)"/>
+  <path class="weg" d="M792 470H842V660H872" marker-end="url(#pfeil)" marker-start="url(#pfeil)"/>
+</svg>

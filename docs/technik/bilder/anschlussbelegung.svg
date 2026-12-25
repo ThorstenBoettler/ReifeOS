@@ -1,0 +1,304 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 990" width="1120" height="990" role="img" aria-labelledby="titel beschreibung">
+  <title id="titel">Anschlussbelegung am 40-poligen Stecker des Raspberry Pi</title>
+  <desc id="beschreibung">Links die ungeraden, rechts die geraden Pins, von oben gesehen mit Pin 1 oben links. Zu jedem Pin steht der GPIO und was daran hängt. Dieselben Angaben stehen im Kapitel als Tabelle.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #1D2A28; }
+    .bg { fill: #E7ECE6; }
+    .platine { fill: #CFDACF; stroke: #B9C4BD; }
+    .leiste { fill: #1D2A28; }
+    .kasten { fill: #F8FAF6; stroke: #B9C4BD; }
+    .gross { font-size: 17px; font-weight: 700; }
+    .titel { font-size: 15px; font-weight: 600; }
+    .klein { font-size: 13px; fill: #53635F; }
+    .gpio { font-size: 13px; fill: #53635F; }
+    .nr { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+    .nrdunkel { font-size: 12px; font-weight: 700; fill: #1D2A28; }
+    .linie { stroke: #B9C4BD; stroke-width: 1.5; }
+    .frei { font-size: 13px; fill: #80908B; }
+    .versorgung { fill: #B9C4BD; }
+    .leer { fill: #F8FAF6; stroke: #B9C4BD; }
+    .relais { fill: #8A2E3B; }
+    .klima { fill: #B86E12; }
+    .waage { fill: #6A4CE2; }
+    .mcp { fill: #1F6EA8; }
+    .display { fill: #1E7A33; }
+    .ein { fill: #FBB315; }
+  </style>
+  <rect class="bg" x="0" y="0" width="1120" height="990" rx="0"/>
+  <text class="gross" x="24" y="40">Anschlussbelegung am Raspberry Pi</text>
+  <text class="klein" x="24" y="62">von oben gesehen, Pin 1 oben links; gleich beim Zero 2 W und beim Pi 4</text>
+  <rect class="platine" x="400" y="84" width="320" height="756" rx="16"/>
+  <rect class="leiste" x="508" y="102" width="104" height="720" rx="10"/>
+  <line class="linie" x1="388" y1="129.5" x2="525" y2="129.5"/>
+  <circle class="versorgung" cx="538" cy="129.5" r="12"/>
+  <text class="nrdunkel" x="538" y="133.5" text-anchor="middle">1</text>
+  <text class="klein" x="376" y="134.5" text-anchor="end">Klimasensor, Waage 1</text>
+  <text class="gpio" x="500" y="125.5" text-anchor="end">3,3 V</text>
+  <line class="linie" x1="732" y1="129.5" x2="595" y2="129.5"/>
+  <circle class="versorgung" cx="582" cy="129.5" r="12"/>
+  <text class="nrdunkel" x="582" y="133.5" text-anchor="middle">2</text>
+  <text class="klein" x="744" y="134.5">Display, Relaismodul</text>
+  <text class="gpio" x="620" y="125.5">5 V</text>
+  <circle class="leer" cx="538" cy="164.5" r="12"/>
+  <text class="nrdunkel" x="538" y="168.5" text-anchor="middle">3</text>
+  <text class="frei" x="500" y="168.5" text-anchor="end">GPIO 2, frei</text>
+  <circle class="versorgung" cx="582" cy="164.5" r="12"/>
+  <text class="nrdunkel" x="582" y="168.5" text-anchor="middle">4</text>
+  <text class="frei" x="620" y="168.5">5 V</text>
+  <line class="linie" x1="388" y1="199.5" x2="525" y2="199.5"/>
+  <circle class="relais" cx="538" cy="199.5" r="12"/>
+  <text class="nr" x="538" y="203.5" text-anchor="middle">5</text>
+  <rect class="kasten" x="66" y="185.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="380" y="185.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="204.5" text-anchor="end">Heizung</text>
+  <text class="klein" x="78" y="204.5">Relaismodul</text>
+  <text class="gpio" x="500" y="195.5" text-anchor="end">GPIO 3</text>
+  <line class="linie" x1="732" y1="199.5" x2="595" y2="199.5"/>
+  <circle class="versorgung" cx="582" cy="199.5" r="12"/>
+  <text class="nrdunkel" x="582" y="203.5" text-anchor="middle">6</text>
+  <text class="klein" x="744" y="204.5">Display, Relaismodul, Waage 1</text>
+  <text class="gpio" x="620" y="195.5">GND</text>
+  <line class="linie" x1="388" y1="234.5" x2="525" y2="234.5"/>
+  <circle class="relais" cx="538" cy="234.5" r="12"/>
+  <text class="nr" x="538" y="238.5" text-anchor="middle">7</text>
+  <rect class="kasten" x="66" y="220.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="380" y="220.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="239.5" text-anchor="end">Kühlung</text>
+  <text class="klein" x="78" y="239.5">Relaismodul</text>
+  <text class="gpio" x="500" y="230.5" text-anchor="end">GPIO 4</text>
+  <line class="linie" x1="732" y1="234.5" x2="595" y2="234.5"/>
+  <circle class="display" cx="582" cy="234.5" r="12"/>
+  <text class="nr" x="582" y="238.5" text-anchor="middle">8</text>
+  <rect class="kasten" x="732" y="220.5" width="322" height="28" rx="6"/>
+  <rect class="display" x="732" y="220.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="239.5">RX des Displays</text>
+  <text class="klein" x="1042" y="239.5" text-anchor="end">Nextion-Display</text>
+  <text class="gpio" x="620" y="230.5">GPIO 14</text>
+  <line class="linie" x1="388" y1="269.5" x2="525" y2="269.5"/>
+  <circle class="versorgung" cx="538" cy="269.5" r="12"/>
+  <text class="nrdunkel" x="538" y="273.5" text-anchor="middle">9</text>
+  <text class="klein" x="376" y="274.5" text-anchor="end">Klimasensor</text>
+  <text class="gpio" x="500" y="265.5" text-anchor="end">GND</text>
+  <line class="linie" x1="732" y1="269.5" x2="595" y2="269.5"/>
+  <circle class="display" cx="582" cy="269.5" r="12"/>
+  <text class="nr" x="582" y="273.5" text-anchor="middle">10</text>
+  <rect class="kasten" x="732" y="255.5" width="322" height="28" rx="6"/>
+  <rect class="display" x="732" y="255.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="274.5">TX des Displays</text>
+  <text class="klein" x="1042" y="274.5" text-anchor="end">Nextion-Display</text>
+  <text class="gpio" x="620" y="265.5">GPIO 15</text>
+  <line class="linie" x1="388" y1="304.5" x2="525" y2="304.5"/>
+  <circle class="klima" cx="538" cy="304.5" r="12"/>
+  <text class="nr" x="538" y="308.5" text-anchor="middle">11</text>
+  <rect class="kasten" x="66" y="290.5" width="322" height="28" rx="6"/>
+  <rect class="klima" x="380" y="290.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="309.5" text-anchor="end">SDA</text>
+  <text class="klein" x="78" y="309.5">Klimasensor</text>
+  <text class="gpio" x="500" y="300.5" text-anchor="end">GPIO 17</text>
+  <line class="linie" x1="732" y1="304.5" x2="595" y2="304.5"/>
+  <circle class="relais" cx="582" cy="304.5" r="12"/>
+  <text class="nr" x="582" y="308.5" text-anchor="middle">12</text>
+  <rect class="kasten" x="732" y="290.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="732" y="290.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="309.5">Befeuchter</text>
+  <text class="klein" x="1042" y="309.5" text-anchor="end">Relaismodul</text>
+  <text class="gpio" x="620" y="300.5">GPIO 18</text>
+  <line class="linie" x1="388" y1="339.5" x2="525" y2="339.5"/>
+  <circle class="klima" cx="538" cy="339.5" r="12"/>
+  <text class="nr" x="538" y="343.5" text-anchor="middle">13</text>
+  <rect class="kasten" x="66" y="325.5" width="322" height="28" rx="6"/>
+  <rect class="klima" x="380" y="325.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="344.5" text-anchor="end">SCL</text>
+  <text class="klein" x="78" y="344.5">Klimasensor</text>
+  <text class="gpio" x="500" y="335.5" text-anchor="end">GPIO 27</text>
+  <line class="linie" x1="732" y1="339.5" x2="595" y2="339.5"/>
+  <circle class="versorgung" cx="582" cy="339.5" r="12"/>
+  <text class="nrdunkel" x="582" y="343.5" text-anchor="middle">14</text>
+  <text class="klein" x="744" y="344.5">Schalter</text>
+  <text class="gpio" x="620" y="335.5">GND</text>
+  <line class="linie" x1="388" y1="374.5" x2="525" y2="374.5"/>
+  <circle class="ein" cx="538" cy="374.5" r="12"/>
+  <text class="nrdunkel" x="538" y="378.5" text-anchor="middle">15</text>
+  <rect class="kasten" x="66" y="360.5" width="322" height="28" rx="6"/>
+  <rect class="ein" x="380" y="360.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="379.5" text-anchor="end">Schalter (Türkontakt)</text>
+  <text class="klein" x="78" y="379.5"></text>
+  <text class="gpio" x="500" y="370.5" text-anchor="end">GPIO 22</text>
+  <line class="linie" x1="732" y1="374.5" x2="595" y2="374.5"/>
+  <circle class="relais" cx="582" cy="374.5" r="12"/>
+  <text class="nr" x="582" y="378.5" text-anchor="middle">16</text>
+  <rect class="kasten" x="732" y="360.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="732" y="360.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="379.5">Abluft</text>
+  <text class="klein" x="1042" y="379.5" text-anchor="end">Relaismodul</text>
+  <text class="gpio" x="620" y="370.5">GPIO 23</text>
+  <line class="linie" x1="388" y1="409.5" x2="525" y2="409.5"/>
+  <circle class="versorgung" cx="538" cy="409.5" r="12"/>
+  <text class="nrdunkel" x="538" y="413.5" text-anchor="middle">17</text>
+  <text class="klein" x="376" y="414.5" text-anchor="end">MCP3204, Waage 2</text>
+  <text class="gpio" x="500" y="405.5" text-anchor="end">3,3 V</text>
+  <line class="linie" x1="732" y1="409.5" x2="595" y2="409.5"/>
+  <circle class="relais" cx="582" cy="409.5" r="12"/>
+  <text class="nr" x="582" y="413.5" text-anchor="middle">18</text>
+  <rect class="kasten" x="732" y="395.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="732" y="395.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="414.5">Umluft</text>
+  <text class="klein" x="1042" y="414.5" text-anchor="end">Relaismodul</text>
+  <text class="gpio" x="620" y="405.5">GPIO 24</text>
+  <line class="linie" x1="388" y1="444.5" x2="525" y2="444.5"/>
+  <circle class="waage" cx="538" cy="444.5" r="12"/>
+  <text class="nr" x="538" y="448.5" text-anchor="middle">19</text>
+  <rect class="kasten" x="66" y="430.5" width="322" height="28" rx="6"/>
+  <rect class="waage" x="380" y="430.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="449.5" text-anchor="end">Waage 2, DT</text>
+  <text class="klein" x="78" y="449.5">HX711</text>
+  <text class="gpio" x="500" y="440.5" text-anchor="end">GPIO 10</text>
+  <line class="linie" x1="732" y1="444.5" x2="595" y2="444.5"/>
+  <circle class="versorgung" cx="582" cy="444.5" r="12"/>
+  <text class="nrdunkel" x="582" y="448.5" text-anchor="middle">20</text>
+  <text class="klein" x="744" y="449.5">Waage 2</text>
+  <text class="gpio" x="620" y="440.5">GND</text>
+  <line class="linie" x1="388" y1="479.5" x2="525" y2="479.5"/>
+  <circle class="waage" cx="538" cy="479.5" r="12"/>
+  <text class="nr" x="538" y="483.5" text-anchor="middle">21</text>
+  <rect class="kasten" x="66" y="465.5" width="322" height="28" rx="6"/>
+  <rect class="waage" x="380" y="465.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="484.5" text-anchor="end">Waage 2, SCK</text>
+  <text class="klein" x="78" y="484.5">HX711</text>
+  <text class="gpio" x="500" y="475.5" text-anchor="end">GPIO 9</text>
+  <line class="linie" x1="732" y1="479.5" x2="595" y2="479.5"/>
+  <circle class="relais" cx="582" cy="479.5" r="12"/>
+  <text class="nr" x="582" y="483.5" text-anchor="middle">22</text>
+  <rect class="kasten" x="732" y="465.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="732" y="465.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="484.5">UV-Licht</text>
+  <text class="klein" x="1042" y="484.5" text-anchor="end">Relaismodul</text>
+  <text class="gpio" x="620" y="475.5">GPIO 25</text>
+  <line class="linie" x1="388" y1="514.5" x2="525" y2="514.5"/>
+  <circle class="ein" cx="538" cy="514.5" r="12"/>
+  <text class="nrdunkel" x="538" y="518.5" text-anchor="middle">23</text>
+  <rect class="kasten" x="66" y="500.5" width="322" height="28" rx="6"/>
+  <rect class="ein" x="380" y="500.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="519.5" text-anchor="end">USV: Akku schwach</text>
+  <text class="klein" x="78" y="519.5"></text>
+  <text class="gpio" x="500" y="510.5" text-anchor="end">GPIO 11</text>
+  <line class="linie" x1="732" y1="514.5" x2="595" y2="514.5"/>
+  <circle class="relais" cx="582" cy="514.5" r="12"/>
+  <text class="nr" x="582" y="518.5" text-anchor="middle">24</text>
+  <rect class="kasten" x="732" y="500.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="732" y="500.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="519.5">Licht</text>
+  <text class="klein" x="1042" y="519.5" text-anchor="end">Relaismodul</text>
+  <text class="gpio" x="620" y="510.5">GPIO 8</text>
+  <line class="linie" x1="388" y1="549.5" x2="525" y2="549.5"/>
+  <circle class="versorgung" cx="538" cy="549.5" r="12"/>
+  <text class="nrdunkel" x="538" y="553.5" text-anchor="middle">25</text>
+  <text class="klein" x="376" y="554.5" text-anchor="end">USV</text>
+  <text class="gpio" x="500" y="545.5" text-anchor="end">GND</text>
+  <line class="linie" x1="732" y1="549.5" x2="595" y2="549.5"/>
+  <circle class="relais" cx="582" cy="549.5" r="12"/>
+  <text class="nr" x="582" y="553.5" text-anchor="middle">26</text>
+  <rect class="kasten" x="732" y="535.5" width="322" height="28" rx="6"/>
+  <rect class="relais" x="732" y="535.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="554.5">Entfeuchter</text>
+  <text class="klein" x="1042" y="554.5" text-anchor="end">Relaismodul</text>
+  <text class="gpio" x="620" y="545.5">GPIO 7</text>
+  <circle class="leer" cx="538" cy="584.5" r="12"/>
+  <text class="nrdunkel" x="538" y="588.5" text-anchor="middle">27</text>
+  <text class="frei" x="500" y="588.5" text-anchor="end">GPIO 0, frei</text>
+  <circle class="leer" cx="582" cy="584.5" r="12"/>
+  <text class="nrdunkel" x="582" y="588.5" text-anchor="middle">28</text>
+  <text class="frei" x="620" y="588.5">GPIO 1, frei</text>
+  <line class="linie" x1="388" y1="619.5" x2="525" y2="619.5"/>
+  <circle class="waage" cx="538" cy="619.5" r="12"/>
+  <text class="nr" x="538" y="623.5" text-anchor="middle">29</text>
+  <rect class="kasten" x="66" y="605.5" width="322" height="28" rx="6"/>
+  <rect class="waage" x="380" y="605.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="624.5" text-anchor="end">Waage 1, DT</text>
+  <text class="klein" x="78" y="624.5">HX711</text>
+  <text class="gpio" x="500" y="615.5" text-anchor="end">GPIO 5</text>
+  <circle class="versorgung" cx="582" cy="619.5" r="12"/>
+  <text class="nrdunkel" x="582" y="623.5" text-anchor="middle">30</text>
+  <text class="frei" x="620" y="623.5">GND</text>
+  <line class="linie" x1="388" y1="654.5" x2="525" y2="654.5"/>
+  <circle class="waage" cx="538" cy="654.5" r="12"/>
+  <text class="nr" x="538" y="658.5" text-anchor="middle">31</text>
+  <rect class="kasten" x="66" y="640.5" width="322" height="28" rx="6"/>
+  <rect class="waage" x="380" y="640.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="659.5" text-anchor="end">Waage 1, SCK</text>
+  <text class="klein" x="78" y="659.5">HX711</text>
+  <text class="gpio" x="500" y="650.5" text-anchor="end">GPIO 6</text>
+  <circle class="leer" cx="582" cy="654.5" r="12"/>
+  <text class="nrdunkel" x="582" y="658.5" text-anchor="middle">32</text>
+  <text class="frei" x="620" y="658.5">GPIO 12, frei</text>
+  <line class="linie" x1="388" y1="689.5" x2="525" y2="689.5"/>
+  <circle class="ein" cx="538" cy="689.5" r="12"/>
+  <text class="nrdunkel" x="538" y="693.5" text-anchor="middle">33</text>
+  <rect class="kasten" x="66" y="675.5" width="322" height="28" rx="6"/>
+  <rect class="ein" x="380" y="675.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="694.5" text-anchor="end">Summer</text>
+  <text class="klein" x="78" y="694.5"></text>
+  <text class="gpio" x="500" y="685.5" text-anchor="end">GPIO 13</text>
+  <circle class="versorgung" cx="582" cy="689.5" r="12"/>
+  <text class="nrdunkel" x="582" y="693.5" text-anchor="middle">34</text>
+  <text class="frei" x="620" y="693.5">GND</text>
+  <line class="linie" x1="388" y1="724.5" x2="525" y2="724.5"/>
+  <circle class="mcp" cx="538" cy="724.5" r="12"/>
+  <text class="nr" x="538" y="728.5" text-anchor="middle">35</text>
+  <rect class="kasten" x="66" y="710.5" width="322" height="28" rx="6"/>
+  <rect class="mcp" x="380" y="710.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="729.5" text-anchor="end">DOUT (MISO)</text>
+  <text class="klein" x="78" y="729.5">MCP3204</text>
+  <text class="gpio" x="500" y="720.5" text-anchor="end">GPIO 19</text>
+  <line class="linie" x1="732" y1="724.5" x2="595" y2="724.5"/>
+  <circle class="mcp" cx="582" cy="724.5" r="12"/>
+  <text class="nr" x="582" y="728.5" text-anchor="middle">36</text>
+  <rect class="kasten" x="732" y="710.5" width="322" height="28" rx="6"/>
+  <rect class="mcp" x="732" y="710.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="729.5">CS</text>
+  <text class="klein" x="1042" y="729.5" text-anchor="end">MCP3204</text>
+  <text class="gpio" x="620" y="720.5">GPIO 16</text>
+  <line class="linie" x1="388" y1="759.5" x2="525" y2="759.5"/>
+  <circle class="ein" cx="538" cy="759.5" r="12"/>
+  <text class="nrdunkel" x="538" y="763.5" text-anchor="middle">37</text>
+  <rect class="kasten" x="66" y="745.5" width="322" height="28" rx="6"/>
+  <rect class="ein" x="380" y="745.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="368" y="764.5" text-anchor="end">Netzwächter: Strom weg</text>
+  <text class="klein" x="78" y="764.5"></text>
+  <text class="gpio" x="500" y="755.5" text-anchor="end">GPIO 26</text>
+  <line class="linie" x1="732" y1="759.5" x2="595" y2="759.5"/>
+  <circle class="mcp" cx="582" cy="759.5" r="12"/>
+  <text class="nr" x="582" y="763.5" text-anchor="middle">38</text>
+  <rect class="kasten" x="732" y="745.5" width="322" height="28" rx="6"/>
+  <rect class="mcp" x="732" y="745.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="764.5">DIN (MOSI)</text>
+  <text class="klein" x="1042" y="764.5" text-anchor="end">MCP3204</text>
+  <text class="gpio" x="620" y="755.5">GPIO 20</text>
+  <line class="linie" x1="388" y1="794.5" x2="525" y2="794.5"/>
+  <circle class="versorgung" cx="538" cy="794.5" r="12"/>
+  <text class="nrdunkel" x="538" y="798.5" text-anchor="middle">39</text>
+  <text class="klein" x="376" y="799.5" text-anchor="end">MCP3204, Netzwächter</text>
+  <text class="gpio" x="500" y="790.5" text-anchor="end">GND</text>
+  <line class="linie" x1="732" y1="794.5" x2="595" y2="794.5"/>
+  <circle class="mcp" cx="582" cy="794.5" r="12"/>
+  <text class="nr" x="582" y="798.5" text-anchor="middle">40</text>
+  <rect class="kasten" x="732" y="780.5" width="322" height="28" rx="6"/>
+  <rect class="mcp" x="732" y="780.5" width="8" height="28" rx="3"/>
+  <text class="titel" x="752" y="799.5">CLK (SCLK)</text>
+  <text class="klein" x="1042" y="799.5" text-anchor="end">MCP3204</text>
+  <text class="gpio" x="620" y="790.5">GPIO 21</text>
+  <text class="gross" x="24" y="882">Farben</text>
+  <rect class="relais" x="24" y="897" width="14" height="14" rx="3"/>
+  <text class="klein" x="46" y="909">Relaismodul</text>
+  <rect class="klima" x="400" y="897" width="14" height="14" rx="3"/>
+  <text class="klein" x="422" y="909">Klimasensor (I2C-Bus 3)</text>
+  <rect class="waage" x="740" y="897" width="14" height="14" rx="3"/>
+  <text class="klein" x="762" y="909">HX711 (Waagen)</text>
+  <rect class="mcp" x="24" y="925" width="14" height="14" rx="3"/>
+  <text class="klein" x="46" y="937">Fleischfühler und Stromsensor (MCP3204 an SPI1)</text>
+  <rect class="display" x="400" y="925" width="14" height="14" rx="3"/>
+  <text class="klein" x="422" y="937">Nextion-Display (UART)</text>
+  <rect class="ein" x="740" y="925" width="14" height="14" rx="3"/>
+  <text class="klein" x="762" y="937">Schalter, USV, Netzwächter, Summer</text>
+  <text class="klein" x="24" y="974">Nicht am Stecker: Webcam an USB, MiThermometer über Bluetooth. Relais schalten bei 0 V ein, Schalter, USV und Netzwächter melden bei 0 V.</text>
+</svg>
