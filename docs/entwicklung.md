@@ -171,6 +171,8 @@ Fehlermeldungen und Benachrichtigungen, schreibt er auf Deutsch, das Englische d
   dazu. Ein neues Feld mit einem Text des Dienstes bekommt eines mit `_en` daneben (die Klasse
   `Said` in `api/common.py` macht das für `message`), und die Oberfläche wählt mit
   `useServiceText()`.
+- Die Texte des Reifeprotokolls stehen in `report/words.py`: Im Aufbau der Seiten steht
+  `words("Phasen")`, in `ENGLISH` das Englische dazu. Auch hier nennt ein Test, was fehlt.
 - Datenbank, Journal und Kommandozeile bleiben Deutsch. Die Sprache der Benachrichtigungen ist
   eine Einstellung (`notifications.language`).
 

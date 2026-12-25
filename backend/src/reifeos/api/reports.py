@@ -23,6 +23,7 @@ from reifeos.api.common import RESPONSES, CabinetDep, problem
 from reifeos.db import program_runs
 from reifeos.db.program_runs import ProgramRun
 from reifeos.report import collect, render
+from reifeos.translate import Language
 
 router = APIRouter(prefix="/api/program-runs", tags=["Reifeprogramme"], responses=RESPONSES)
 
@@ -77,12 +78,15 @@ async def list_runs(
     return [RunSummary.of(run) for run in runs]
 
 
-def file_name(program_name: str, started_at: int) -> str:
+FILE_NAMES: Final[dict[Language, str]] = {"de": "Reifeprotokoll", "en": "Curing report"}
+
+
+def file_name(program_name: str, started_at: int, language: Language = "de") -> str:
     """``Reifeprotokoll Salami 2026-11-24.pdf``, without what file systems refuse."""
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]+', " ", program_name)
     name = " ".join(name.split()).strip(". ")[:60].rstrip()
     day = datetime.fromtimestamp(started_at).strftime("%Y-%m-%d")
-    return " ".join(part for part in ("Reifeprotokoll", name, day) if part) + ".pdf"
+    return " ".join(part for part in (FILE_NAMES[language], name, day) if part) + ".pdf"
 
 
 _PLAIN: Final = str.maketrans(
@@ -103,7 +107,8 @@ def attachment(name: str) -> str:
     description=(
         "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, "
         "Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, "
-        "ist es ein Zwischenstand. Der Pi braucht dafür einige Sekunden; es entsteht immer nur "
+        "ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, "
+        "wie sie eingegeben wurden. Der Pi braucht dafür einige Sekunden; es entsteht immer nur "
         "ein Protokoll zur gleichen Zeit."
     ),
     response_class=Response,
@@ -120,6 +125,7 @@ async def get_report(
         bool,
         Query(description="Jede einzelne Schaltung als Anhang, das können viele Seiten sein"),
     ] = False,
+    language: Annotated[Language, Query(alias="lang", description="Sprache des Protokolls")] = "de",
 ) -> Response:
     async with ctx.reports:
         report = await collect(
@@ -128,10 +134,11 @@ async def get_report(
             cabinet.wall_clock(),
             store_interval_s=cabinet.core.settings.store_interval_s,
             switchings=switchings,
+            language=language,
         )
         if report is None:
             raise problem(status.HTTP_404_NOT_FOUND, NOT_FOUND.format(id=run_id))
         pdf = await asyncio.to_thread(render, report, ctx.version, socket.gethostname())
-    name = file_name(report.run.program_name, report.start)
+    name = file_name(report.run.program_name, report.start, language)
     headers = {"Content-Disposition": attachment(name), "Cache-Control": "no-store"}
     return Response(pdf, media_type="application/pdf", headers=headers)

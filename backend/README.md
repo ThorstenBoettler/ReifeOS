@@ -358,6 +358,9 @@ und `program_phase`. Damit die Regelung davon nichts merkt:
   abgenommenes Stück nicht stört.
 - „Soll“ in der Tabelle der Phasen ist der Wert des Programms, außer jemand hat ihn während
   der Phase verstellt: Dann steht dort, was wirklich eingestellt war.
+- Das PDF gibt es auf Deutsch und Englisch (seit 0.16.0, `lang=de` oder `lang=en`), samt
+  Dateiname, Zahlen und Daten. Die Oberfläche fordert es in der Sprache an, in der sie gerade
+  steht. Name, Beschreibung und Kommentare des Programms stehen da, wie sie eingegeben wurden.
 
 Der Dienst speichert die Phase und die Stunden darin, wenn eine Stunde voll ist, und
 genau, wenn er stoppt. Nach einem Neustart läuft das Programm dort weiter. Die Zeit, in
@@ -837,7 +840,7 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 | `GET`, `PUT`, `DELETE /api/programs/{id}` | ein Programm lesen, ändern, löschen |
 | `GET`, `POST`, `DELETE /api/program-run` | laufendes (oder letztes) Programm mit Phase und Restzeit, starten, anhalten |
 | `GET /api/program-runs` | alle Läufe, der neueste zuerst, seitenweise (`before`) |
-| `GET /api/program-runs/{id}/report` | Reifeprotokoll des Laufs als PDF, mit `switchings=true` samt jeder einzelnen Schaltung (0.3.0) |
+| `GET /api/program-runs/{id}/report` | Reifeprotokoll des Laufs als PDF, mit `switchings=true` samt jeder einzelnen Schaltung (0.3.0), mit `lang=en` auf Englisch (0.16.0) |
 | `GET /api/calibrations` | Feuchte-Korrekturen, Fühlertypen, Waagen |
 | `GET /api/calibrations/probe-types` | die Fühlertypen wie Pi-Ager |
 | `PUT /api/calibrations/humidity/{sensor}` | Feuchte von `climate` oder `climate_external` korrigieren |
@@ -922,8 +925,8 @@ eine Sprache hätte. Dort ist sie eine Einstellung.
   dabei `1,5` als `1.5` und `24.12.2026` als `Dec 24, 2026`.
 - Eigene Namen (Programme, Benutzer, Dateien) und Fehlertexte, die von Python oder vom
   System kommen, bleiben, wie sie sind. Wofür es keine Übersetzung gibt, das steht auf
-  Deutsch da; es fehlt nie ein Ereignis oder ein Grund. Journal, Kommandozeile und das
-  Reifeprotokoll als PDF sind immer deutsch.
+  Deutsch da; es fehlt nie ein Ereignis oder ein Grund. Journal und Kommandozeile sind
+  immer deutsch.
 - `tests/test_translate.py` liest alle Texte aus dem Code und schlägt fehl, wenn einer keine
   Übersetzung hat.
 
@@ -1342,7 +1345,7 @@ mitschickt.
 | `notify/` | Benachrichtigungen und MQTT: Kanäle und ihre Zugangsdaten (`channels.py`), die Datei dafür (`credentials.py`), Betreff und Text (`routing.py`), Senden per E-Mail, Pushover, Telegram, OpenWA (`send.py`), Browser-Push (`webpush.py`, verschlüsselt in einem eigenen Prozess: `webpush_crypto.py`), MQTT mit Pi-Agers Topics (`mqtt.py`), Warteschlangen und Wiederholungen im Dienst (`notifier.py`) |
 | `display.py` | Display: Verbindung, welche Seiten zur Firmware passen; Seiten und Tasten wie Pi-Ager |
 | `display_pages.py` | eigene Seiten auf dem Display; `display_canvas.py` zeichnet sie, `qr.py` den QR-Code |
-| `report/` | Reifeprotokoll: Inhalt aus der Datenbank (`data.py`), Aufbau der Seiten (`layout.py`), PDF schreiben (`pdf.py`), Schrift Archivo mit Lizenz (`fonts/`) |
+| `report/` | Reifeprotokoll: Inhalt aus der Datenbank (`data.py`), Aufbau der Seiten (`layout.py`), Texte, Zahlen und Daten auf Deutsch und Englisch (`words.py`), PDF schreiben (`pdf.py`), Schrift Archivo mit Lizenz (`fonts/`) |
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup auf die Freigabe (`backup.py`), SMB einhängen (`smb.py`); dazu der Client für den Dienst (`client.py`) |
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer, von Hand oder automatisch |

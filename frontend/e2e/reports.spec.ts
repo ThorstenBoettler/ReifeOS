@@ -38,6 +38,13 @@ test('save the report of a finished run', async ({ page }) => {
   await page.getByRole('switch', { name: 'Jede einzelne Schaltung anhängen' }).click()
   const long = await report(page, 'Salami vom Vormonat')
   expect(long.data.length).toBeGreaterThan(short.data.length)
+
+  // the language of the page is the language of the report
+  await page.getByRole('radio', { name: 'English' }).click()
+  const english = await report(page, 'Salami vom Vormonat')
+  expect(english.name).toMatch(/^Curing report Salami vom Vormonat \d{4}-\d\d-\d\d\.pdf$/)
+  expect(english.data.includes('/Lang (en)')).toBe(true)
+  await page.getByRole('radio', { name: 'Deutsch' }).click()
   expect(problems).toEqual([])
 })
 

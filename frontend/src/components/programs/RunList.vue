@@ -14,6 +14,7 @@ import { nameFrom, save } from '@/components/events/download'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import type { Locale } from '@/i18n'
 import { useLive } from '@/stores/live'
 
 type Run = components['schemas']['RunSummary']
@@ -21,7 +22,7 @@ type Run = components['schemas']['RunSummary']
 const PAGE = 50
 const HOUR_S = 3600
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const format = useFormat()
 const describeError = useErrorText()
 const live = useLive()
@@ -100,11 +101,14 @@ async function download(run: Run): Promise<void> {
   made.value = failed.value = null
   try {
     const result = await api.GET('/api/program-runs/{run_id}/report', {
-      params: { path: { run_id: run.id }, query: { switchings: switchings.value } },
+      params: {
+        path: { run_id: run.id },
+        query: { switchings: switchings.value, lang: locale.value as Locale },
+      },
       parseAs: 'blob',
     })
     const pdf = unwrap<Blob>(result)
-    save(pdf, nameFrom(result.response) ?? `Reifeprotokoll ${run.id}.pdf`)
+    save(pdf, nameFrom(result.response) ?? `${t('reports.file')} ${run.id}.pdf`)
     made.value = run.program_name
   } catch (error) {
     failed.value = { id: run.id, text: describeError(error) }

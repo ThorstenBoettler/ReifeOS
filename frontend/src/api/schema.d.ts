@@ -718,7 +718,7 @@ export interface paths {
         };
         /**
          * Reifeprotokoll als PDF
-         * @description Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.
+         * @description Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, wie sie eingegeben wurden. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.
          */
         get: operations["get_report_api_program_runs__run_id__report_get"];
         put?: never;
@@ -5316,6 +5316,8 @@ export interface operations {
             query?: {
                 /** @description Jede einzelne Schaltung als Anhang, das können viele Seiten sein */
                 switchings?: boolean;
+                /** @description Sprache des Protokolls */
+                lang?: components["schemas"]["Language"];
             };
             header?: never;
             path: {
