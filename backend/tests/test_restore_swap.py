@@ -10,8 +10,10 @@ import pytest
 
 from reifeos import backup_plan
 from reifeos.backup_plan import Plan
+from reifeos.cli import main
 from reifeos.db import auth, program_runs, programs, settings, timelapses
 from reifeos.db.programs import Phase
+from reifeos.logsetup import language
 from reifeos.restore import swap as swap_module
 from reifeos.restore.archive import RestoreError
 from reifeos.restore.folder import RestoreFolder
@@ -61,6 +63,26 @@ def test_the_backup_takes_the_place_and_goes_again(folder: RestoreFolder) -> Non
     assert folder.credentials.read_text("utf-8") == OWN_CREDENTIALS
     assert not folder.before.exists()
     assert not undo(folder, JOB)  # nothing left to bring back
+
+
+@pytest.mark.parametrize("action", ["swap", "undo"])
+def test_the_command_writes_its_log_in_the_system_language(
+    folder: RestoreFolder, action: str
+) -> None:
+    if action == "undo":
+        swap(folder, JOB)
+    conn = open_database(folder.database)
+    settings.save(conn, {"system": {"language": "en"}})
+    conn.close()
+    config = folder.data_dir / "reifeos.toml"
+    config.write_text(f'data_dir = "{folder.data_dir}"\n', encoding="utf-8")
+
+    command = ["--config", str(config), "restore", action, "--job", str(JOB)]
+    assert main(command) == 0
+    assert language() == "en"
+    assert whose(folder.database) == ("Anna" if action == "swap" else "Berta")
+    # looking up the language leaves nothing beside the database that takes the place
+    assert not list(folder.data_dir.glob("*-wal"))
 
 
 def test_a_backup_without_access_data_leaves_those_on_the_pi(folder: RestoreFolder) -> None:

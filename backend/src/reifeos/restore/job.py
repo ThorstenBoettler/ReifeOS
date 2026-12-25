@@ -105,7 +105,8 @@ class RestoreJob:
             updated_at=int(self.system.now()),
         )
         bad = stage in {RestoreStage.FAILED, RestoreStage.ROLLED_BACK}
-        (logger.warning if bad else logger.info)("Restore %s: %s", stage.value, message)
+        level = logging.WARNING if bad else logging.INFO
+        logger.log(level, "Restore %s: %s", stage.value, message)
         write_status(self.status_file, status)
         return status
 

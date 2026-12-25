@@ -47,6 +47,7 @@ from reifeos.control.monitoring_settings import (
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
+    SystemSettings,
 )
 from reifeos.control.switch import SwitchAction
 from reifeos.control.timers import FanTimer, LightMode, LightTimer, TimerParameters
@@ -63,6 +64,7 @@ MITHERMOMETER_KEY = "mithermometer"
 SWITCH_KEY = "switch"
 BUZZER_KEY = "buzzer"
 NOTIFICATIONS_KEY = "notifications"
+SYSTEM_KEY = "system"
 CLIMATE_SENSORS = ("climate", "climate_external")
 SETPOINT_TEMPERATURE_MIN = -11
 SETPOINT_TEMPERATURE_MAX = 70
@@ -785,6 +787,9 @@ class ControlSetup:
     notifications: NotificationSettings | None = None
     """``None``: no event is reported to people (MQTT gets them all anyway)."""
     notifications_problem: str = ""
+    system: SystemSettings | None = None
+    """``None``: nothing stored, the service writes German."""
+    system_problem: str = ""
 
 
 def load(conn: sqlite3.Connection) -> ControlSetup:
@@ -830,6 +835,9 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
         notifications_from_piager,
         "die Benachrichtigungen",
     )
+    system, system_problem = _load_optional(
+        stored, SYSTEM_KEY, SystemSettings, lambda _: None, "das System"
+    )
     setup = ControlSetup(
         None,
         offsets,
@@ -849,6 +857,8 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
         buzzer_problem=buzzer_problem,
         notifications=notifications,
         notifications_problem=notifications_problem,
+        system=system,
+        system_problem=system_problem,
     )
     if CLIMATE_KEY in stored:
         try:

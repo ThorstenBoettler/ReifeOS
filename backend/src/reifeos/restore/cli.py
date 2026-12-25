@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from reifeos.config import DEFAULT_CONFIG_PATH, Settings
-from reifeos.logsetup import setup_logging
+from reifeos.logsetup import setup_logging, stored_language, use_language
 from reifeos.restore.folder import RestoreFolder
 
 EXIT_OK = 0
@@ -46,6 +46,7 @@ def restore_command(settings: Settings, config: Path | None, args: argparse.Name
 
     if args.restore_action == "run":
         return _run(settings, config or DEFAULT_CONFIG_PATH, with_config=args.with_config)
+    use_language(stored_language(settings.database_path))
     setup_logging(settings.log_level)
     folder = RestoreFolder(settings.data_dir)
     by_hand = args.job is None
@@ -91,6 +92,7 @@ def _run(settings: Settings, config_file: Path, *, with_config: bool) -> int:
     if os.geteuid() != 0:
         print("reifeos: Das Einspielen braucht root", file=sys.stderr)
         return EXIT_FAILURE
+    use_language(stored_language(settings.database_path))
     setup_logging(settings.log_level)
     try:
         status = RestoreJob(settings, config_file).run(with_config=with_config)

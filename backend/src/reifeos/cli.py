@@ -13,7 +13,7 @@ from reifeos import __version__
 from reifeos.config import DEFAULT_CONFIG_PATH, ConfigError, Settings, load_settings
 from reifeos.hardware import HardwareUnavailableError, Relay
 from reifeos.hardware.gpio import GpioRelayBoard
-from reifeos.logsetup import setup_logging
+from reifeos.logsetup import setup_logging, stored_language, use_language
 from reifeos.restore import cli as restore_cli
 from reifeos.update import cli as update_cli
 
@@ -375,6 +375,7 @@ def _add_io_parsers(commands: "argparse._SubParsersAction[argparse.ArgumentParse
 def _run(settings: Settings, config: Path | None) -> int:
     from reifeos.service import run
 
+    use_language(stored_language(settings.database_path))
     setup_logging(settings.log_level)
     if config is None and DEFAULT_CONFIG_PATH.is_file():
         config = DEFAULT_CONFIG_PATH

@@ -1141,6 +1141,7 @@ PHRASES: Final[dict[str, str]] = {
     "den Schalter": "the switch",
     "den Summer": "the buzzer",
     "die Benachrichtigungen": "the notifications",
+    "das System": "the system",
     "Es läuft kein Reifeprogramm, in dessen Phase die Werte gespeichert werden könnten. Nichts "
     "wurde gespeichert.": (
         "No curing program is running in whose phase the values could be stored. Nothing was saved."

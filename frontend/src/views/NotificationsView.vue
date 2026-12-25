@@ -1,17 +1,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   The page "Benachrichtigungen": everything of Pi-Ager's page of the same name. The
-  channels save one by one in their dialogs; which events go where, the language of the
-  messages and the beep sequences wait in the bar for unsaved changes, like the settings
-  of the control.
+  channels save one by one in their dialogs; which events go where and the beep sequences
+  wait in the bar for unsaved changes, like the settings of the control.
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
-import ChoiceGroup from '@/components/form/ChoiceGroup.vue'
 import type { Outcome } from '@/components/form/outcome'
 import UnsavedBar from '@/components/form/UnsavedBar.vue'
 import BeepPatterns from '@/components/notifications/BeepPatterns.vue'
@@ -22,19 +21,9 @@ import {
   type NotificationsOut,
 } from '@/components/notifications/channels'
 import EventRouting from '@/components/notifications/EventRouting.vue'
-import {
-  useDeliveryText,
-  type Delivery,
-  type MessageLanguage,
-} from '@/components/notifications/events'
+import { useDeliveryText, type Delivery } from '@/components/notifications/events'
 import { mergePatch, useDraft } from '@/composables/useDraft'
 import { useErrorText } from '@/composables/useErrorText'
-
-/** Each language in its own words, as in the switch for the interface. */
-const LANGUAGES: { value: MessageLanguage; label: string }[] = [
-  { value: 'de', label: 'Deutsch' },
-  { value: 'en', label: 'English' },
-]
 
 const { t } = useI18n()
 const describeError = useErrorText()
@@ -139,23 +128,13 @@ function drop(): void {
         <div class="panel-h">
           <h2 id="routing-title">{{ t('notifications.routing') }}</h2>
         </div>
-        <p class="about">{{ t('notifications.routingAbout') }}</p>
+        <p class="about">
+          {{ t('notifications.routingAbout') }} {{ t('notifications.language') }}
+          <RouterLink to="/settings/system" data-test="to-system-language">{{
+            t('notifications.toLanguage')
+          }}</RouterLink>
+        </p>
         <EventRouting :values="draft" :configured="configured" :routable="routable" />
-      </section>
-
-      <section class="panel" aria-labelledby="language-title">
-        <div class="panel-h">
-          <h2 id="language-title">{{ t('notifications.language') }}</h2>
-        </div>
-        <p class="about">{{ t('notifications.languageAbout') }}</p>
-        <ChoiceGroup
-          v-model="draft.notifications.language"
-          class="language"
-          :label="t('notifications.language')"
-          :options="LANGUAGES"
-          row
-          data-test="message-language"
-        />
       </section>
 
       <section class="panel" aria-labelledby="patterns-title">
@@ -189,10 +168,6 @@ function drop(): void {
   margin: 0;
   padding: 0 20px 8px;
   color: var(--ink-2);
-}
-
-.language {
-  padding: 4px 20px 18px;
 }
 
 .problem.panel {

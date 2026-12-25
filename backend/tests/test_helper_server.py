@@ -14,10 +14,12 @@ from typing import Any
 import pytest
 
 from reifeos import __version__
+from reifeos.helper import server
 from reifeos.helper.base import Outcome
 from reifeos.helper.client import HelperClient, HelperUnavailableError
 from reifeos.helper.protocol import HelperError, InvalidRequestError, Kind
 from reifeos.helper.server import Action, Helper, main, systemd_socket
+from reifeos.logsetup import use_language
 
 Start = Callable[..., HelperClient]
 
@@ -151,6 +153,21 @@ def test_only_allowed_users(start: Start) -> None:
         client.call_blocking("ping", {}, [], 5.0)
     allowed = start(TABLE, allowed_uids=frozenset({os.getuid()}))
     assert allowed.call_blocking("ping", {}, [], 5.0)
+
+
+def test_the_log_is_in_the_language_of_the_service(
+    start: Start, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Service and helper are two processes: the service sends its language along."""
+    client = start(TABLE)
+    seen: list[str] = []
+    monkeypatch.setattr(server, "use_language", seen.append)
+    client.call_blocking("ping", {}, [], 5.0)
+    use_language("en")
+    client.call_blocking("ping", {}, [], 5.0)
+    monkeypatch.setattr("reifeos.helper.client.language", lambda: "fr")
+    client.call_blocking("ping", {}, [], 5.0)
+    assert seen == ["de", "en"]
 
 
 def test_garbage_is_refused(start: Start) -> None:

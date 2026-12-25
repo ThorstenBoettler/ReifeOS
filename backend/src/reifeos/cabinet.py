@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ValidationError
 
-from reifeos import probetest
+from reifeos import logsetup, probetest
 from reifeos.control import describe, display_options, edit
 from reifeos.control import settings as control_settings
 from reifeos.control.alarms import Alarms
@@ -48,6 +48,7 @@ from reifeos.control.monitoring_settings import (
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
+    SystemSettings,
 )
 from reifeos.control.operation import is_running, start, stop
 from reifeos.control.program import changed_values, day_of, phase_values, with_values
@@ -343,7 +344,6 @@ class Cabinet:
             "changes": edit.changed_paths(before, after),
         }
         await self.core.events.emit("settings_changed", "info", message, data)
-        logger.info("Settings changed (%s): %s", source, text or "no change")
         return SettingsChange(changed, text)
 
     def _store_in_phase(
@@ -427,6 +427,11 @@ class Cabinet:
         notifications = new.get(control_settings.NOTIFICATIONS_KEY)
         if isinstance(notifications, NotificationSettings) and self.notifier is not None:
             self.notifier.routing = notifications
+        system = new.get(control_settings.SYSTEM_KEY)
+        if isinstance(system, SystemSettings):
+            logsetup.use_language(system.language)
+            if self.notifier is not None:
+                self.notifier.language = system.language
 
     # --- aging program (API) ------------------------------------------------------------
 

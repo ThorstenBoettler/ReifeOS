@@ -215,8 +215,8 @@ async def test_routing_changes_take_effect_at_once(setup: Setup) -> None:
 
 
 async def test_messages_in_english(setup: Setup) -> None:
-    """The language is a setting; what the service stores stays German."""
-    setup.notifier.routing = setup.notifier.routing.model_copy(update={"language": "en"})
+    """In the system language; what the service stores stays German."""
+    setup.notifier.language = "en"
     email = setup.senders[MessageChannel.EMAIL]
     setup.senders[MessageChannel.PUSHOVER].failures = 5
     text = "Die Stromversorgung ist ausgefallen."
@@ -434,7 +434,7 @@ async def test_mqtt_follows_its_access_data(setup: Setup) -> None:
             await setup.events.emit("power_failed", "alarm", "Strom weg")
             await fake.wait_for(lambda: events_on(fake, "schrank/status/event") == ["power_failed"])
 
-            notifier.routing = notifier.routing.model_copy(update={"language": "en"})
+            notifier.language = "en"
             await setup.events.emit("service_stopped", "info", "ReifeOS beendet.")
             await fake.wait_for(
                 lambda: any("ReifeOS stopped." in text for text in fake.payloads("schrank/event"))

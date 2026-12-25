@@ -19,7 +19,6 @@ import os
 import pwd
 import socket
 import struct
-import sys
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -45,6 +44,7 @@ from reifeos.helper.protocol import (
 from reifeos.helper.restore import Restorer
 from reifeos.helper.timedate import Clock
 from reifeos.helper.update import Updater
+from reifeos.logsetup import setup_logging, use_language
 
 logger = logging.getLogger("reifeos.helper")
 
@@ -142,6 +142,7 @@ class Helper:
         self._busy = 0
         self._busy_lock = threading.Lock()
         self._stopped = threading.Event()
+        self._ready_logged = False
 
     def stop(self) -> None:
         """End :meth:`serve` soon, without waiting for :attr:`idle_s`."""
@@ -217,6 +218,7 @@ class Helper:
                 refused = "Der Systemhelfer nimmt nur Anfragen des ReifeOS-Dienstes an."
                 self._answer(conn, {"ok": False, "kind": Kind.INVALID, "error": refused})
                 return None
+            self._follow_language(request)
             outcome, keep_lock = self._run(request, fds)
         finally:
             _close_all(fds)
@@ -238,6 +240,16 @@ class Helper:
                 self._release()
 
         return finish
+
+    def _follow_language(self, request: dict[str, Any]) -> None:
+        """Write the log in the language of the service: it sends its own with each request,
+        its settings are nothing the helper may read."""
+        wanted = request.get("language")
+        if wanted == "de" or wanted == "en":
+            use_language(wanted)
+        if not self._ready_logged:  # systemd starts the helper for the first request
+            self._ready_logged = True
+            logger.info("ReifeOS system helper %s ready", __version__)
 
     def _read(self, conn: socket.socket) -> tuple[dict[str, Any], list[int]]:
         data, fds, flags, _ = socket.recv_fds(conn, MAX_MESSAGE, MAX_FDS)
@@ -340,11 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--idle", type=float, default=IDLE_S, help="Ende nach so vielen Sekunden")
     parser.add_argument("--debug", action="store_true", help="ausführlich protokollieren")
     args = parser.parse_args(argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.debug else logging.INFO,
-        format="%(levelname)s %(name)s: %(message)s",
-        stream=sys.stderr,
-    )
+    setup_logging("DEBUG" if args.debug else "INFO")
     listener = systemd_socket()
     if listener is None:
         if args.socket is None:
@@ -369,7 +377,6 @@ def main(argv: list[str] | None = None) -> int:
         Restorer(),
     )
     helper = Helper(table, allowed_uids=_allowed(args.user), idle_s=args.idle)
-    logger.info("ReifeOS system helper %s ready", __version__)
     try:
         with listener:
             helper.serve(listener)

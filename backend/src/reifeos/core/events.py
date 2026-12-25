@@ -15,6 +15,7 @@ from reifeos.core.feed import Feed, LiveEvent
 from reifeos.db import Database, history
 from reifeos.db._common import JsonValue, now
 from reifeos.db.history import Severity
+from reifeos.logsetup import EVENT
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ class EventLog:
         message: str = "",
         data: dict[str, JsonValue] | None = None,
     ) -> None:
-        logger.log(_LOG_LEVEL[severity], "Event %s: %s %s", kind, message, data or "")
+        logger.log(_LOG_LEVEL[severity], EVENT, kind, message, data or "")
         ts = now()
         event_id: int | None = None
         try:

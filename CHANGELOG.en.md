@@ -3,6 +3,26 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.18.0 (25.12.2026)
+
+### New
+
+- The log of the service is now available in German and English. Until now it was a mix of both.
+  This includes the system helper, updates and restoring a backup.
+
+### Changed
+
+- “Language of the messages” is now called “System language” and is under “System”. It applies to
+  notifications and to the log, as soon as you choose it. Your choice so far is kept; if you choose
+  nothing, everything is in German.
+- What is already in the log stays as it is. Rare error texts from the system still come in
+  English.
+
+### Fixed
+
+- “Warnings and errors only” in the log now also shows the warnings and errors of the system
+  helper.
+
 ## 0.17.0 (25.12.2026)
 
 ### New

@@ -41,7 +41,8 @@ der Pi braucht dafür Internet.
 - Dienst: [`deploy/reifeos.service`](deploy/reifeos.service), läuft als Benutzer `reifeos`,
   wird nach einem Absturz und bei hängender Ereignisschleife (Watchdog, 30 s) neu gestartet
 - Logs: `journalctl -u reifeos` (nur Warnungen und Fehler: `journalctl -u reifeos -p warning`),
-  ohne SSH in der Oberfläche unter „Ereignisse“ → „Protokoll“. Raspberry Pi OS hält das
+  ohne SSH in der Oberfläche unter „Ereignisse“ → „Protokoll“, in der
+  [Systemsprache](#texte-auf-englisch). Raspberry Pi OS hält das
   Journal sonst nur im Speicher; `install.sh` legt es auf die SD-Karte (höchstens 64 MB,
   [`deploy/reifeos-journald.conf`](deploy/reifeos-journald.conf)), damit nach einem
   Absturz oder Stromausfall noch zu sehen ist, was davor war (`journalctl -b -1`).
@@ -258,8 +259,8 @@ sudo systemctl restart reifeos           # übernimmt die Änderung
 ```
 
 `settings set` ändert nur die genannten Werte (`climate`, `timers`, `defrost`,
-`compressor_check`, `monitoring`, `mithermometer`, `switch`, `buzzer` oder
-`notifications`), prüft sie wie jede andere Änderung und speichert sie als eigene
+`compressor_check`, `monitoring`, `mithermometer`, `switch`, `buzzer`, `notifications` oder
+`system`), prüft sie wie jede andere Änderung und speichert sie als eigene
 ReifeOS-Einstellung, die Vorrang vor dem Pi-Ager-Import hat. Die Zeiten der Timer stehen
 in Sekunden, wie bei Pi-Ager.
 
@@ -480,7 +481,7 @@ vergleichen Bits, Filter, Tara und Kalibrierung mit Pi-Agers Originalcode
 
 Seit Schritt 2.7 wacht der Dienst über den Schrank, wie Pi-Ager. Jede Meldung landet als
 Ereignis in der Datenbank (Tabelle `events`, die letzten zeigt `reifeos events`) und im
-Log (`journalctl -u reifeos | grep Event`); Benachrichtigungen per Mail, Pushover oder
+Log (`journalctl -u reifeos | grep -E "Event|Ereignis"`); Benachrichtigungen per Mail, Pushover oder
 Telegram kommen später dazu.
 
 - **Grenzwerte:** Liegt das Mittel der Temperatur (Pi-Ager: die letzten 40 Minuten, eine
@@ -817,7 +818,7 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
   nie aus Versehen offen. Ein Test ruft jeden Endpunkt mit jeder Rolle auf
   ([`tests/test_api_users.py`](tests/test_api_users.py)).
 - `PATCH /api/settings` darf ein User, aber nicht die Abschnitte `mithermometer`, `switch`,
-  `buzzer` und `notifications`.
+  `buzzer`, `notifications` und `system`.
 - Eine neue Rolle gilt sofort. Ein neues Passwort von einem Admin und das Löschen melden den
   Benutzer sofort überall ab, auch in offenen Live-Verbindungen.
 - Niemand sperrt alle aus: Die eigene Rolle und das eigene Konto kann nur ein anderer Admin
@@ -901,8 +902,8 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 
 ### Texte auf Englisch
 
-Der Dienst schreibt jedes Ereignis als fertigen deutschen Satz in die Datenbank und ins
-Journal, und dabei bleibt es. Für die englische Oberfläche übersetzt er beim Ausliefern:
+Der Dienst schreibt jedes Ereignis als fertigen deutschen Satz in die Datenbank, und dabei
+bleibt es. Für die englische Oberfläche übersetzt er beim Ausliefern:
 `message_en` steht neben `message`, in `GET /api/events` und bei jedem neuen Ereignis über
 `/api/live`. So sind auch Ereignisse aus der Zeit vor 0.14.0 auf Englisch zu lesen, und die
 Sprache wechselt ohne neue Abfrage.
@@ -916,8 +917,11 @@ Seit 0.15.0 gilt das für alles, was der Dienst der Oberfläche sagt:
 | Stand und Ergebnis von WLAN, Backup, Update, Display-Firmware, Komponenten und Timelapse | `message`, `problem`, `check_error` | dasselbe mit `_en` |
 | unbrauchbare Einstellungen (`GET /api/settings`) | `problems` | `problems_en` |
 
-Bei [Benachrichtigungen](#benachrichtigungen-und-mqtt-schritt-34) ist kein Browser dabei, der
-eine Sprache hätte. Dort ist sie eine Einstellung.
+Bei [Benachrichtigungen](#benachrichtigungen-und-mqtt-schritt-34) und im Protokoll des Dienstes
+(Journal) ist kein Browser dabei, der eine Sprache hätte. Für beide gilt seit 0.18.0 die
+**Systemsprache**: `{"system": {"language": "en"}}` in `PATCH /api/settings`, ohne Angabe `de`.
+Eine Änderung gilt sofort, was schon im Journal steht, bleibt. Die Migration 0009 übernimmt, was
+in 0.15.0 und 0.16.0 unter `notifications.language` stand.
 
 - Wie bei gettext ist der deutsche Text der Schlüssel. `translate_en.py` enthält zu jedem
   Ereignis (`EVENTS`, nach Art sortiert) und zu jedem anderen Text (`PHRASES`) den englischen,
@@ -925,8 +929,13 @@ eine Sprache hätte. Dort ist sie eine Einstellung.
   dabei `1,5` als `1.5` und `24.12.2026` als `Dec 24, 2026`.
 - Eigene Namen (Programme, Benutzer, Dateien) und Fehlertexte, die von Python oder vom
   System kommen, bleiben, wie sie sind. Wofür es keine Übersetzung gibt, das steht auf
-  Deutsch da; es fehlt nie ein Ereignis oder ein Grund. Journal und Kommandozeile sind
-  immer deutsch.
+  Deutsch da; es fehlt nie ein Ereignis oder ein Grund. Die Kommandozeile ist immer deutsch.
+- Zeilen fürs Journal stehen im Code auf Englisch, das Deutsche dazu in `logtexts.py`.
+  `logsetup.py` setzt beim Schreiben die Systemsprache ein, auch für die Teile einer Zeile, die
+  selbst Texte des Dienstes sind (Ereignisse, Gründe). Zeilen aus Bibliotheken (uvicorn, bleak)
+  und Tracebacks bleiben englisch. `reifeos-update` und `reifeos-restore` lesen die Sprache
+  aus der Datenbank, der Systemhelfer bekommt sie mit jeder Anfrage des Dienstes.
+  `tests/test_logtexts.py` schlägt fehl, wenn einer Zeile das Deutsche fehlt.
 - `tests/test_translate.py` liest alle Texte aus dem Code und schlägt fehl, wenn einer keine
   Übersetzung hat.
 
@@ -1011,8 +1020,8 @@ meldet eine Ausnahme und hält dann an; in ReifeOS gehen ein interner Fehler
 (`task_crashed`), ein ausgefallener Sensor und der sichere Zustand an die Kanäle aller
 aktiven Ausnahme-Zeilen.
 
-**Die Sprache der Nachrichten** steht in derselben Einstellung: `{"notifications": {"language":
-"en"}}`, ohne Angabe `de`. Sie gilt für Betreff, Text und Datum auf allen Kanälen, für die
+**Die Sprache der Nachrichten** ist die [Systemsprache](#texte-auf-englisch) (`system.language`).
+Sie gilt für Betreff, Text und Datum auf allen Kanälen, für die
 Testnachricht und bei MQTT für `message` in `<prefix>/event`. Die Namen der Ereignisse
 (`power_failed`) und die Topics bleiben, wie sie sind.
 
@@ -1356,7 +1365,7 @@ trusted_proxies = ["192.168.1.5"]   # Adresse, von der NPM den Pi erreicht
 ```
 
 Welche Adresse das ist, steht nach einer Anmeldung über den Proxy im Log:
-`journalctl -u reifeos | grep "Login from"` zeigt ohne diese Einstellung die Adresse des
+`journalctl -u reifeos | grep -E "Login of|Anmeldung von"` zeigt ohne diese Einstellung die Adresse des
 Proxys statt der des Browsers. Ein Netz geht auch (`"172.16.0.0/12"`). Danach den Dienst
 neu starten (`sudo systemctl restart reifeos`). Erst damit
 
@@ -1383,6 +1392,7 @@ in NPM lässt sich der Wert unter „Advanced“ setzen. Direkt unter der Adress
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`) und Einspielen (`restore.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `translate.py` | Ereignisse, Nachrichten und Fehler auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
+| `logsetup.py` | Protokoll im Journal oder Terminal, in der Systemsprache; das Deutsche zu jeder Zeile steht in `logtexts.py` |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |

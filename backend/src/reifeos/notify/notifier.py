@@ -41,7 +41,7 @@ from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import MqttPublisher, probe
 from reifeos.notify.routing import Message, message_for, probe_message, title_of
 from reifeos.notify.send import SENDERS, Sender, SendError
-from reifeos.translate import event_text
+from reifeos.translate import Language, event_text
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,7 @@ class Notifier:
         channels: Channels,
         routing: NotificationSettings,
         *,
+        language: Language = "de",
         events: EventLog | None = None,
         host: str | None = None,
         values: Callable[[], Mapping[str, str]] | None = None,
@@ -81,6 +82,8 @@ class Notifier:
         self.store = store
         self.channels = channels
         self.routing = routing
+        self.language: Language = language
+        """The system language, the same on every channel."""
         self.events = events
         """Where ``notification_failed`` goes; set once the event log exists."""
         self.host = host or socket.gethostname()
@@ -115,7 +118,7 @@ class Notifier:
     ) -> None:
         """Queue the event for its channels and send it to the broker (a listener)."""
         now = self._clock()
-        language = self.routing.language
+        language = self.language
         built: Message | None = None
         for channel in self.routing.channels_for(kind):
             if self.channels.get(Channel(channel)) is None:
@@ -231,7 +234,7 @@ class Notifier:
         config = self.channels.get(channel)
         if config is None:
             raise NotConfiguredError(f"{CHANNEL_NAMES[channel]} ist nicht eingerichtet.")
-        message = probe_message(channel, self.host, self._clock(), self.routing.language)
+        message = probe_message(channel, self.host, self._clock(), self.language)
         try:
             if isinstance(config, MqttChannel):
                 await asyncio.to_thread(self._probe_mqtt, config, self.host, message)

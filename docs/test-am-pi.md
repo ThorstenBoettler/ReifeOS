@@ -9,6 +9,11 @@ git pull
 backend/deploy/deploy.sh pi@reifeos-test.local
 ```
 
+Seit 0.18.0 schreibt der Dienst sein Protokoll in der Systemsprache, ab Werk auf Deutsch. Die
+Zeilen, die in den älteren Abschnitten als Erwartung stehen, haben noch den englischen
+Wortlaut, zum Beispiel `Relay light on (switch)` statt `Relais Licht an (Schalter)`. Die
+Suchbefehle finden beides.
+
 Am Test-Pi hängt nur Niederspannung. Es wird kein Gerät mit 230 V angeschlossen, die
 LEDs auf dem Relaismodul zeigen, was geschaltet wird.
 
@@ -461,7 +466,7 @@ sudo nano /etc/reifeos/reifeos.toml
 #   [core]       measure_interval_s = 0.1
 sudo systemctl start reifeos
 sudo -u reifeos reifeos program start dryaging2
-journalctl -u reifeos -f | grep "Event program"
+journalctl -u reifeos -f | grep -E "(Event|Ereignis) program"
 ```
 
 Erwartet, gleich nach dem Start:
@@ -583,7 +588,7 @@ sudo -u reifeos reifeos settings set climate '{"mode": 1}'
 sudo -u reifeos reifeos settings set monitoring '{"temperature_low": 12, "temperature_high": 15, "temperature_average_min": 1, "humidity_average_min": 1, "humidifier_check": true}'
 sudo -u reifeos reifeos simulate humidifier broken
 sudo systemctl start reifeos
-journalctl -u reifeos -f | grep -E "Event|Relay light|Buzzer|Shutdown"
+journalctl -u reifeos -f | grep -E "Event|Ereignis|Relay light|Relais Licht|Buzzer|Summer|Shutdown|Herunterfahren"
 ```
 
 Erwartet, gleich nach dem Start (der simulierte Schrank beginnt bei 20 °C, der Schalter
@@ -793,7 +798,7 @@ sudo nano /etc/reifeos/reifeos.toml
 #   [hardware]  backend = "raspberry_pi"
 #               meat_probes = 4     (mit current_sensor = true höchstens 3)
 sudo systemctl restart reifeos
-journalctl -u reifeos -f | grep -E "Measured|Fühler"
+journalctl -u reifeos -f | grep -E "Measured|Gemessen|Fühler"
 ```
 
 Fehlt einem Kanal der Typ, steht beim Start eine Warnung wie `Fühler 3 hat keinen Typ
@@ -896,7 +901,7 @@ sudo nano /etc/reifeos/reifeos.toml
 #   [hardware]  backend = "raspberry_pi"
 #               scales = 2
 sudo systemctl restart reifeos
-journalctl -u reifeos -f | grep -E "Measured|Waage"
+journalctl -u reifeos -f | grep -E "Measured|Gemessen|Waage"
 ```
 
 Alle 10 Sekunden steht eine Zeile mit `weights=(...)`, dieselben Werte wie bei
@@ -1153,7 +1158,7 @@ sudo nano /etc/reifeos/reifeos.toml
 #   log_level = "DEBUG"
 #   [simulator]  real_mithermometer = true
 sudo systemctl restart reifeos
-journalctl -u reifeos -f | grep -E "Measured|MiThermometer|Bluetooth|sensor_"
+journalctl -u reifeos -f | grep -E "Measured|Gemessen|MiThermometer|Bluetooth|sensor_"
 ```
 
 Direkt nach dem Start steht einmal `Reading climate_external failed: ... Noch keine
@@ -1405,7 +1410,7 @@ Nachricht angenommen; sie sollte gleich ankommen. Bei 502 steht in `detail`, war
 Beides steht auch im Journal, ohne Zugangsdaten:
 
 ```sh
-ssh pi@reifeos-test.local 'journalctl -u reifeos --since "-1h" --no-pager | grep "Test message"'
+ssh pi@reifeos-test.local 'journalctl -u reifeos --since "-1h" --no-pager | grep -E "Test message|Testnachricht"'
 ```
 
 Kommt eine E-Mail trotz 204 nicht an, hat der Mailserver sie angenommen: dann im Spam
@@ -2165,7 +2170,7 @@ Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hard
 3. Die Adresse, von der der Proxy kommt:
 
    ```sh
-   ssh pi@reifeos-test.local 'journalctl -u reifeos --since -10min | grep "Login from"'
+   ssh pi@reifeos-test.local 'journalctl -u reifeos --since -10min | grep -E "Login of|Anmeldung von"'
    ```
 
    Sie in `/etc/reifeos/reifeos.toml` eintragen (`sudo nano /etc/reifeos/reifeos.toml`).
@@ -2357,7 +2362,7 @@ Die Regelung darf davon nichts merken:
 
 ```sh
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos; sudo du -sh /var/lib/reifeos/timelapse'
-ssh pi@reifeos-test.local 'journalctl -u reifeos --since -1h --no-pager | grep -i -E "timelapse|watchdog|error"'
+ssh pi@reifeos-test.local 'journalctl -u reifeos --since -1h --no-pager | grep -i -E "timelapse|watchdog|error|fehler|fehlgeschlagen"'
 ```
 
 Erwartet: Speicher wie vorher (etwa 61 bis 70 MB) und keine Fehler.
@@ -2647,7 +2652,7 @@ Netz, sobald der Release 0.8.1 da ist, wie dort in den Schritten 7 bis 9.
 3. Weiter wie in „Version 0.7.0“ ab Schritt 4. Danach, wer mag, per SSH:
 
    ```sh
-   sudo journalctl -b -u reifeos-helper -g "WLAN on|hotspot" --no-pager
+   sudo journalctl -b -u reifeos-helper -g "WLAN on|WLAN ein|[Hh]otspot" --no-pager
    ```
 
    Erwartet: „Switching the WLAN on“ und „hotspot: ReifeOS-Einrichtung is up“.
@@ -2781,7 +2786,7 @@ beim nächsten Update von 0.11.2 (oder neuer) aus, am besten über mehrere Versi
 2. Aufklappen. Erwartet: Eine Überschrift je Version, die neueste oben, bis zur ersten nach der
    laufenden, auch Versionen ohne eigenen Release auf GitHub.
 3. Steht dort stattdessen „Neu in …“, ließ sich der Changelog nicht laden. Warum, sagt
-   `journalctl -u reifeos | grep "Only the text"`.
+   `journalctl -u reifeos | grep -E "Only the text|Nur der Text"`.
 
 ## Version 0.13.0: „Was ist neu“ auf Englisch
 
@@ -2791,7 +2796,7 @@ beim nächsten Update von 0.11.2 (oder neuer) aus, am besten über mehrere Versi
 2. Zurück auf *DE*. Erwartet: derselbe Inhalt auf Deutsch, ohne die Seite neu zu laden.
 3. Beim nächsten Update von 0.13.0 (oder neuer) aus: auf *EN* unter *System* > *Update*
    „Everything new since …“ aufklappen. Erwartet: der englische Text. Steht dort der deutsche,
-   sagt `journalctl -u reifeos | grep "No English notes"`, warum.
+   sagt `journalctl -u reifeos | grep -E "No English notes|Keine englischen"`, warum.
 
 ## Version 0.14.0: Ereignisse auf Englisch
 
@@ -2868,3 +2873,22 @@ Test-Pi.
    Erwartet: „Stand von vor dem Einspielen zurückgeholt“, und der geänderte Sollwert ist wieder da.
 
 Klappt das Einspielen nicht, sagt `journalctl -u reifeos-restore`, warum.
+
+## Version 0.18.0: Systemsprache für Nachrichten und Protokoll
+
+Den Pi auf 0.18.0 bringen.
+
+1. *System* öffnen. Erwartet: Unter der Uhrzeit steht „Systemsprache“. Gewählt ist, was vorher
+   unter *Benachrichtigungen* > „Sprache der Nachrichten“ stand, sonst *Deutsch*. Auf der Seite
+   *Benachrichtigungen* führt ein Link hierher.
+2. *Ereignisse* > *Protokoll* öffnen. Erwartet bei *Deutsch*: Die Zeilen seit dem Update sind
+   deutsch, zum Beispiel „ReifeOS ist bereit“ und „Relais Umluft an (Regelung)“. Ältere Zeilen
+   bleiben englisch.
+3. Unter *System* auf *English* stellen, dann das Licht ein- und ausschalten und das Protokoll
+   neu laden. Erwartet: Die neuen Zeilen sind englisch („Relay light on …“, „Event …“), ohne dass
+   der Dienst neu startet. Die Seite *Ereignisse* und die Oberfläche bleiben deutsch.
+4. Im Protokoll auf *Systemhelfer* umschalten und unter *System* nach einem WLAN suchen.
+   Erwartet: Auch die neuen Zeilen des Helfers sind englisch.
+5. Bei einem eingerichteten Kanal *Test senden*. Erwartet: Die Nachricht ist englisch.
+6. `sudo systemctl restart reifeos`. Erwartet: Schon die erste Zeile nach dem Neustart ist in der
+   gewählten Sprache. Danach die Systemsprache wieder auf *Deutsch* stellen.

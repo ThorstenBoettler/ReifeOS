@@ -132,7 +132,7 @@ export default {
     system: {
       title: 'System',
       short: 'System',
-      about: 'WLAN, hotspot, time, backup, restart and shutdown.',
+      about: 'WLAN, hotspot, time, system language, backup, restart and shutdown.',
     },
     users: {
       title: 'Users',
@@ -208,6 +208,15 @@ export default {
     raspberryPi: 'Raspberry Pi',
     apiDocs: 'API documentation',
     reload: 'Reload',
+    language: {
+      title: 'System language',
+      about:
+        'ReifeOS writes notifications, also over MQTT, and the log of the service in this language. What is in the log already stays as it is. The language of the interface is up to each browser.',
+      saved: {
+        de: 'Notifications and log are in German from now on.',
+        en: 'Notifications and log are in English from now on.',
+      },
+    },
     wifi: {
       title: 'WLAN',
       now: 'Connected to',
@@ -1152,10 +1161,8 @@ export default {
       program: 'Program and control',
       other: 'Other',
     },
-    language: 'Language of the messages',
-    languageAbout:
-      'Applies to every channel, including MQTT. The language of the interface is up to each browser.',
-    languageChange: { de: 'messages in German', en: 'messages in English' },
+    language: 'The messages come in the system language.',
+    toLanguage: 'Change it under “System”',
     patterns: 'Beep sequences of the buzzer',
     patternsAbout: 'How often the buzzer beeps, how long each beep lasts and the silence after it.',
     patternNames: { short: 'short', long: 'long' },
@@ -1218,7 +1225,7 @@ export default {
     log: {
       title: 'Log',
       about:
-        'What ReifeOS writes down for troubleshooting, the newest lines at the bottom. On the Pi: journalctl -u reifeos.',
+        'What ReifeOS writes down for troubleshooting, in the system language. The newest lines are at the bottom. On the Pi: journalctl -u reifeos.',
       reload: 'Reload',
       unit: 'Log of',
       units: { reifeos: 'ReifeOS', helper: 'System helper' },

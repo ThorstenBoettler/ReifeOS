@@ -225,12 +225,13 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   Passwörter und Schlüssel schickt der Dienst nur als `***`; das Feld bleibt leer, und
   leer gelassen schickt die Seite `***` zurück, dann behält der Dienst den alten Wert.
   Darunter die Tabelle „Welche Ereignisse wohin“ (`events.ts`, am Handy mit Symbolen
-  statt Spalten), die Sprache der Nachrichten und die Tonfolgen des Summers. Diese drei warten
+  statt Spalten) und die Tonfolgen des Summers. Diese beiden warten
   in der Leiste für ungespeicherte Änderungen, die Kanäle speichern sofort im Dialog. Browser-Push hat statt
   Zugangsdaten eine Liste von Geräten (`PushDialog.vue`): Jedes schaltet sich selbst ein, und
   `push.ts` prüft, ob der Browser das kann (HTTPS, am iPhone nur als App).
 - **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
-  verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Backup auf eine
+  verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Systemsprache für Nachrichten und
+  Protokoll (`LanguagePanel.vue`, gilt sofort), Backup auf eine
   NFS- oder SMB-Freigabe (das Passwort wie bei den Kanälen, nie wieder angezeigt; nach dem
   Speichern prüft die Seite gleich die Verbindung), auf Wunsch automatisch alle paar Tage,
   Neustart und Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die Teile das, der Neustart bleibt bedienbar.
@@ -349,7 +350,7 @@ Logo nötig).
 | `src/components/history/`       | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
 | `src/components/form/`          | Felder, Dialoge, Leiste für ungespeicherte Änderungen                |
 | `src/components/notifications/` | Kanäle, Browser-Push, Ereignisse je Kanal, Tonfolgen                 |
-| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Backup, Neustart                             |
+| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Systemsprache, Backup, Neustart              |
 | `src/components/account/`       | das eigene Passwort                                                  |
 | `src/components/users/`         | Benutzer anlegen und ändern                                          |
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |

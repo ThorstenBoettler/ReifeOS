@@ -9,6 +9,7 @@ import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
 import { loggedInAs, fakeApi, type Answer, type Call } from '@/testing/fakeApi'
 import { fakeSocket } from '@/testing/fakeSocket'
+import { makeSettings } from '@/testing/settings'
 
 let calls: Call[]
 let app: VueWrapper
@@ -54,13 +55,23 @@ const NETWORK = {
   last_change: null,
 }
 
-function serve(helper: boolean, check = { ok: true, message: '' }, saved = {}) {
+const ENGLISH = makeSettings()
+ENGLISH.values.system.language = 'en'
+
+function serve(
+  helper: boolean,
+  check = { ok: true, message: '' },
+  saved = {},
+  language: Answer = [200, ENGLISH],
+) {
   ;({ calls } = fakeApi({
     'GET /api/auth': loggedInAs('admin'),
     'GET /api/system': [
       200,
       { version: '0.4.6', hardware: 'simulator', started_at: 1_765_900_000 },
     ],
+    'GET /api/settings': [200, makeSettings()],
+    'PATCH /api/settings': language,
     'GET /api/system/network': helper ? [200, NETWORK] : NO_HELPER,
     'POST /api/system/network/scan': [
       200,
@@ -177,6 +188,30 @@ describe('the page "System"', () => {
       target: '_blank',
       rel: 'opener',
     })
+  })
+
+  it('sets the system language at once', async () => {
+    serve(true)
+    await open()
+    const choice = (value: string) =>
+      app.get(`[data-test=system-language] [data-test=choice-${value}]`)
+    expect(choice('de').attributes('data-state')).toBe('checked')
+    await choice('en').trigger('click')
+    await flushPromises()
+    const patch = calls.find((call) => call.method === 'PATCH')
+    expect(patch?.body).toEqual({ system: { language: 'en' }, program_phase: false })
+    expect(choice('en').attributes('data-state')).toBe('checked')
+    expect(app.text()).toContain('Benachrichtigungen und Protokoll sind ab jetzt englisch.')
+  })
+
+  it('keeps the system language when it cannot be saved', async () => {
+    serve(true, undefined, {}, [403, { detail: 'Das darf nur ein Admin.' }])
+    await open()
+    await app.get('[data-test=system-language] [data-test=choice-en]').trigger('click')
+    await flushPromises()
+    expect(app.text()).toContain('Das darf nur ein Admin.')
+    const german = app.get('[data-test=system-language] [data-test=choice-de]')
+    expect(german.attributes('data-state')).toBe('checked')
   })
 
   it('finds a WLAN and connects to it', async () => {

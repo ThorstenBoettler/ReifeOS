@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
   The page "System": what of Pi-Ager's page "Admin" is about the Pi itself. WLAN,
-  hotspot, clock, backup, updates, restart; version and hardware of the service on top.
+  hotspot, clock, system language, backup, updates, restart; version and hardware of the service on top.
 -->
 <script setup lang="ts">
 import { ExternalLink } from '@lucide/vue'
@@ -11,6 +11,7 @@ import { RouterLink } from 'vue-router'
 
 import BackupPanel from '@/components/system/BackupPanel.vue'
 import HotspotPanel from '@/components/system/HotspotPanel.vue'
+import LanguagePanel from '@/components/system/LanguagePanel.vue'
 import { useNetwork } from '@/components/system/network'
 import PowerPanel from '@/components/system/PowerPanel.vue'
 import RestorePanel from '@/components/system/RestorePanel.vue'
@@ -80,6 +81,7 @@ onMounted(() => {
       @reload="network.load"
     />
     <TimePanel />
+    <LanguagePanel />
     <BackupPanel />
     <RestorePanel />
     <UpdatePanel />

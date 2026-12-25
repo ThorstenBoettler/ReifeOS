@@ -141,8 +141,9 @@ class UpdateJob:
             started_at=self._started,
             updated_at=int(self.system.now()),
         )
-        log = logger.warning if stage in {Stage.FAILED, Stage.ROLLED_BACK} else logger.info
-        log("Update %s: %s", stage.value, message)
+        bad = stage in {Stage.FAILED, Stage.ROLLED_BACK}
+        level = logging.WARNING if bad else logging.INFO
+        logger.log(level, "Update %s: %s", stage.value, message)
         write_status(self.status_file, status)
         return status
 

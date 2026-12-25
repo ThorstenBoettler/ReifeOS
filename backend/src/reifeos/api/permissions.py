@@ -66,7 +66,7 @@ USER: Final[frozenset[Endpoint]] = frozenset(
         ("DELETE", "/api/timelapses/{timelapse_id}"),
     }
 )
-ADMIN_SETTINGS: Final = frozenset({"mithermometer", "switch", "buzzer", "notifications"})
+ADMIN_SETTINGS: Final = frozenset({"mithermometer", "switch", "buzzer", "notifications", "system"})
 """The parts of ``PATCH /api/settings`` that belong to the hardware and the notifications."""
 
 REFUSED: Final = {

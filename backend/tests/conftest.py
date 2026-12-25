@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 from reifeos import config
 from reifeos.db import Database
+from reifeos.logsetup import use_language
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +24,8 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> It
     """Keep tests independent of the machine they run on.
 
     - no REIFEOS_* or systemd variables leak in from the developer's shell or CI,
-    - an /etc/reifeos/reifeos.toml on the machine is never read.
+    - an /etc/reifeos/reifeos.toml on the machine is never read,
+    - a system language that a test before has set does not stay.
     """
     for name in list(os.environ):
         if name.startswith("REIFEOS_") or name in {
@@ -34,6 +36,7 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> It
         }:
             monkeypatch.delenv(name)
     monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", tmp_path / "missing" / "reifeos.toml")
+    use_language("de")
     yield
 
 
