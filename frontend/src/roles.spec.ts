@@ -69,6 +69,7 @@ async function open(role: Role, path: string) {
           kind: 'x',
           severity: 'alarm',
           message: 'Alarm',
+          message_en: 'Alarm',
           data: {},
           acknowledged_at: null,
         },

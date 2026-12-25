@@ -847,9 +847,9 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 | `POST /api/calibrations/scales/{n}/calibrate` | Waage mit bekanntem Gewicht kalibrieren (nach der Tara mit leerer Waage) |
 | `GET /api/history/measurements` | Messwerte für Diagramme, höchstens `points` Werte je Reihe |
 | `GET /api/history/relays` | je Relais der Anteil eingeschaltet, ebenso ausgedünnt |
-| `GET /api/events` | Ereignisse, die neuesten zuerst, seitenweise (`before`), `open=true` nur ungesehene |
+| `GET /api/events` | Ereignisse, die neuesten zuerst, seitenweise (`before`), `open=true` nur ungesehene; `message` auf Deutsch, `message_en` auf Englisch |
 | `POST /api/events/{id}/acknowledge`, `POST /api/events/acknowledge` | eins oder alle als gesehen markieren |
-| `GET /api/events/export` | alle Ereignisse als CSV-Datei, die neuesten zuerst (Schritt 4.7) |
+| `GET /api/events/export` | alle Ereignisse als CSV-Datei, die neuesten zuerst (Schritt 4.7), mit `lang=en` auf Englisch |
 
 - **Einstellungen ändern:** `PATCH /api/settings` nimmt je Einstellung ein Objekt, das in
   die gespeicherte gemischt wird (JSON Merge Patch): `{"climate": {"setpoint_temperature":
@@ -893,7 +893,26 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
   einmal aus der Datenbank; der Dienst hält nie alle im Speicher. Meldungen, die mit `=`,
   `+`, `-` oder `@` beginnen, bekommen ein `'` davor, damit eine Tabellenkalkulation sie
   nicht als Formel ausführt. Start und Ende des Dienstes stehen seit 4.7 mit Text in den
-  Ereignissen; ältere Einträge benennt die Oberfläche selbst.
+  Ereignissen; ältere Einträge benennt die Oberfläche selbst. Mit `?lang=en` heißt die Datei
+  `reifeos-events-JJJJ-MM-TT.csv`, Kopfzeile, Schwere und Meldungen sind englisch.
+
+### Ereignisse auf Englisch
+
+Der Dienst schreibt jedes Ereignis als fertigen deutschen Satz in die Datenbank, ins Journal
+und in die Benachrichtigungen, und dabei bleibt es. Für die englische Oberfläche übersetzt er
+beim Ausliefern: `message_en` steht neben `message`, in `GET /api/events` und bei jedem neuen
+Ereignis über `/api/live`. So sind auch Ereignisse aus der Zeit vor 0.14.0 auf Englisch zu
+lesen, und die Sprache wechselt ohne neue Abfrage.
+
+- Wie bei gettext ist der deutsche Text der Schlüssel. `translate_en.py` enthält zu jedem
+  Ereignis (`EVENTS`, nach Art sortiert) und zu jedem Grund, der darin vorkommt (`PHRASES`),
+  den englischen Text, mit Platzhaltern für Namen, Zahlen und Daten. `translate.py` setzt die
+  Werte ein und schreibt dabei `1,5` als `1.5` und `24.12.2026` als `Dec 24, 2026`.
+- Eigene Namen (Programme, Benutzer, Dateien) und Fehlertexte, die von Python oder vom
+  System kommen, bleiben, wie sie sind. Wofür es keine Übersetzung gibt, das steht auf
+  Deutsch da; es fehlt nie ein Ereignis.
+- `tests/test_translate.py` liest alle Texte aus dem Code und schlägt fehl, wenn einer keine
+  Übersetzung hat.
 
 ### Live-Daten (Schritt 3.3)
 
@@ -1297,6 +1316,7 @@ mitschickt.
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
+| `translate.py` | Ereignisse auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |

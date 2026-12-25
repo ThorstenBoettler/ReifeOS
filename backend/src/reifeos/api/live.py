@@ -55,6 +55,7 @@ from reifeos.api.operation import status_of
 from reifeos.cabinet import Cabinet
 from reifeos.core.feed import Item, LiveEvent, Watcher
 from reifeos.db.auth import Session
+from reifeos.translate import event_text
 
 logger = logging.getLogger(__name__)
 
@@ -105,9 +106,11 @@ def message(kind: str, data: str) -> str:
 
 
 def item_message(item: Item) -> str:
+    """What the browser gets; an event looks as in ``GET /api/events``."""
     kind = "event" if isinstance(item, LiveEvent) else "measurement"
     data = dataclasses.asdict(item)
     if isinstance(item, LiveEvent):
+        data["message_en"] = event_text(item.kind, item.message)
         data["acknowledged_at"] = None
     return message(kind, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

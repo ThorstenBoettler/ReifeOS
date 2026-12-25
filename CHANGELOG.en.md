@@ -3,6 +3,15 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.14.0 (25.12.2026)
+
+### New
+
+- When the interface is set to English, the events are now in English too. This includes all events
+  from before the update, and the file from “As CSV”.
+- Notifications, for example by email or push, still arrive in German. ReifeOS shows names you gave
+  yourself and rare error texts from the system just as they are.
+
 ## 0.13.0 (25.12.2026)
 
 ### New

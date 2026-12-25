@@ -132,12 +132,23 @@ async def test_events_newest_first_in_pages(api: CabinetApi) -> None:
         "kind": "test",
         "severity": "info",
         "message": "Nummer 4",
+        "message_en": "Nummer 4",
         "data": {"i": 4},
         "acknowledged_at": None,
     }
     rest = await api.client.get("/api/events", params={"before": first[-1]["id"]})
     assert [e["message"] for e in rest.json()][:3] == ["Nummer 2", "Nummer 1", "Nummer 0"]
     assert (await api.client.get("/api/events", params={"limit": 0})).status_code == 422
+
+
+async def test_events_in_english_too(api: CabinetApi) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        history.add_event(conn, "defrost_started", "info", "Abtauen bis 8,5 °C", ts=T0)
+
+    await api.db.write(write)
+    event = (await api.client.get("/api/events", params={"limit": 1})).json()[0]
+    assert event["message"] == "Abtauen bis 8,5 °C"
+    assert event["message_en"] == "Defrosting up to 8.5 °C"
 
 
 async def test_acknowledge_events(api: CabinetApi) -> None:
@@ -188,3 +199,24 @@ async def test_events_as_csv_file(api: CabinetApi, monkeypatch: pytest.MonkeyPat
         [local[1], "Alarm", "limit", "Temperatur zu hoch, 30,0 °C", ""],
         [local[0], "Info", "program_started", "Programm „Salami“ gestartet", ""],
     ]
+
+
+async def test_events_as_csv_file_in_english(api: CabinetApi) -> None:
+    def write(conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM events")
+        history.add_event(conn, "defrost_started", "info", "Abtauen bis 8,5 °C", ts=T0)
+        history.add_event(conn, "power_failed", "alarm", "Die Stromversorgung ist ausgefallen.")
+
+    await api.db.write(write)
+    response = await api.client.get("/api/events/export", params={"lang": "en"})
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="reifeos-events-'
+    )
+    rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
+    assert rows[0] == ["Time", "Severity", "Kind", "Message", "Seen"]
+    assert [row[1:] for row in rows[1:]] == [
+        ["Alarm", "power_failed", "The power supply has failed.", ""],
+        ["Info", "defrost_started", "Defrosting up to 8.5 °C", ""],
+    ]
+    wrong = await api.client.get("/api/events/export", params={"lang": "fr"})
+    assert wrong.status_code == 422

@@ -2792,3 +2792,18 @@ beim nächsten Update von 0.11.2 (oder neuer) aus, am besten über mehrere Versi
 3. Beim nächsten Update von 0.13.0 (oder neuer) aus: auf *EN* unter *System* > *Update*
    „Everything new since …“ aufklappen. Erwartet: der englische Text. Steht dort der deutsche,
    sagt `journalctl -u reifeos | grep "No English notes"`, warum.
+
+## Version 0.14.0: Ereignisse auf Englisch
+
+Den Pi auf 0.14.0 bringen.
+
+1. In der Seitenleiste (am Handy unter *Mehr*) die Sprache auf *EN* stellen und *Events* öffnen.
+   Erwartet: Alle Meldungen stehen auf Englisch da, auch die von vor dem Update, zum Beispiel
+   „ReifeOS stopped.“. Namen von Programmen, Benutzern und Dateien sind unverändert.
+2. Die Seite in einem zweiten Fenster offen lassen und unter *Overview* die Regelung mit *Stop*
+   anhalten und mit *Start* wieder starten. Erwartet: Beides erscheint sofort und auf Englisch.
+3. *As CSV*. Erwartet: Die Datei heißt `reifeos-events-….csv`, Kopfzeile und Meldungen sind
+   englisch.
+4. Die Sprache zurück auf *DE* stellen. Erwartet: Alle Ereignisse stehen sofort wieder auf
+   Deutsch da.
+5. Kommt in der Zeit eine Benachrichtigung aufs Handy, ist sie weiter auf Deutsch.

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, type Router } from 'vue-router'
 
 import App from '@/App.vue'
-import { makeI18n } from '@/i18n'
+import { makeI18n, type Locale } from '@/i18n'
 import { makeRouter } from '@/router'
 import { loggedInAs, fakeApi, type Answer, type Call } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
@@ -24,10 +24,14 @@ function event(id: number, severity = 'info', seen = false) {
     kind: 'test',
     severity,
     message: `Meldung ${id}`,
+    message_en: `Message ${id}`,
     data: {},
     acknowledged_at: seen ? TS + 1000 : null,
   }
 }
+
+/** An event that the service stored without a text. */
+const silent = { message: '', message_en: '' }
 
 let page: ReturnType<typeof event>[]
 
@@ -58,14 +62,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function open(path = '/events') {
+async function open(path = '/events', locale: Locale = 'de') {
   const pinia = createPinia()
   setActivePinia(pinia)
   router = makeRouter(createMemoryHistory())
   await router.push(path)
   app = mount(App, {
     attachTo: document.body,
-    global: { plugins: [pinia, router, makeI18n('de')] },
+    global: { plugins: [pinia, router, makeI18n(locale)] },
   })
   await flushPromises()
   sockets.last.open()
@@ -93,7 +97,9 @@ describe('the page "Ereignisse"', () => {
     await app.get('[data-test=events-acknowledge-all]').trigger('click')
     await flushPromises()
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain('POST /api/events/acknowledge')
-    expect(app.get('[data-test=events-export]').attributes('href')).toBe('/api/events/export')
+    expect(app.get('[data-test=events-export]').attributes('href')).toBe(
+      '/api/events/export?lang=de',
+    )
   })
 
   it('shows only the unseen ones and adds new ones as they come', async () => {
@@ -111,12 +117,28 @@ describe('the page "Ereignisse"', () => {
 
   it('names events that were stored without a text', async () => {
     page = [
-      { ...event(3), kind: 'service_stopped', message: '' },
-      { ...event(2), kind: 'service_started', message: '', data: { version: '0.1.0' } },
-      { ...event(1), kind: 'power_failed', message: '' },
+      { ...event(3), ...silent, kind: 'service_stopped' },
+      { ...event(2), ...silent, kind: 'service_started', data: { version: '0.1.0' } },
+      { ...event(1), ...silent, kind: 'power_failed' },
     ]
     await open()
     expect(messages()).toEqual(['ReifeOS beendet.', 'ReifeOS 0.1.0 gestartet.', 'Stromausfall'])
+  })
+
+  it('shows the events in English, also after a change of the language', async () => {
+    page = [event(3, 'alarm'), { ...event(2), ...silent, kind: 'power_failed' }]
+    await open('/events', 'en')
+    expect(messages()).toEqual(['Message 3', 'Power failure'])
+    expect(app.get('[data-test=events-export]').attributes('href')).toBe(
+      '/api/events/export?lang=en',
+    )
+    sockets.last.send('event', event(4))
+    await flushPromises()
+    expect(messages()[0]).toBe('Message 4')
+
+    await app.get('[data-test=language-de]').trigger('click')
+    await flushPromises()
+    expect(messages()).toEqual(['Meldung 4', 'Meldung 3', 'Stromausfall'])
   })
 
   it('loads older ones when there are more', async () => {
