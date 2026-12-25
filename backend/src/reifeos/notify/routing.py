@@ -49,6 +49,7 @@ EVENT_TITLES: Final[dict[str, str]] = {
     EventKind.UPDATE_FINISHED: "Update installiert",
     EventKind.UPDATE_FAILED: "Update fehlgeschlagen",
     EventKind.UPDATE_ROLLED_BACK: "Update zurückgenommen",
+    EventKind.WEIGHT_GOAL_REACHED: "Zielgewicht erreicht",
 }
 """The subject of a message per event, in German."""
 TEST_KIND: Final = "test"

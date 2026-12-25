@@ -49,6 +49,7 @@ export const EVENT_GROUPS: { key: string; kinds: EventKind[] }[] = [
       'program_finished',
       'program_stopped',
       'program_failed',
+      'weight_goal_reached',
       'control_started',
       'control_stopped',
     ],

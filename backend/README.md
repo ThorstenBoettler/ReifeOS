@@ -503,6 +503,13 @@ Daraus und aus dem Gewichtsverlauf rechnet ReifeOS vor, wann es voraussichtlich 
 - **Aufwand:** Gerechnet wird nur, wenn eine Oberfläche danach fragt, höchstens alle zehn
   Minuten. Gelesen wird in Stücken von sieben Tagen, damit andere Abfragen dazwischenkommen.
   Gespeichert ist nur das Ziel (Einstellung `weight_goals`), nie die Vorhersage.
+- **Nachricht** (ab 0.20.0): Ist ein Ziel erreicht, gibt es einmal das Ereignis
+  `weight_goal_reached`, auch über einen Neustart hinweg (`weight_goals_told` merkt sich, wofür es
+  schon kam). Der Dienst sieht alle zehn Minuten nach und rechnet nur, wenn in den letzten sechs
+  Stunden ein Gewicht bis zum Ziel herunter war. Das Gewicht der laufenden Stunde zählt erst,
+  wenn die nächste es bestätigt. War das Ziel beim Eingeben schon erreicht, kommt keine
+  Nachricht. Beim Update schaltet die Migration 0010 sie für alle Kanäle ein, die schon ein
+  anderes Ereignis melden.
 
 ## Überwachung, Schalter und Summer
 

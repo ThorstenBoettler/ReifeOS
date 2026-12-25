@@ -77,8 +77,7 @@ from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibratio
 from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
 from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.notify.notifier import Notifier
-from reifeos.weight_goals import WeightGoal, WeightGoals
-from reifeos.weight_goals import save as save_goal
+from reifeos.weight_goals import KEEP_S, WeightGoal, WeightGoals
 
 logger = logging.getLogger(__name__)
 
@@ -577,7 +576,7 @@ class Cabinet:
     async def set_weight_goal(self, number: int, goal: WeightGoal | None) -> None:
         """Store the target weight for what hangs on a scale, or remove it (``None``)."""
         self._scale(number)
-        if not await self.db.write(lambda conn: save_goal(conn, number, goal)):
+        if not await self.goals.store(number, goal):
             return
         if goal is None:
             await self.core.events.emit(
@@ -595,6 +594,33 @@ class Cabinet:
             f"{_comma(percent, 1)} % weniger als {_comma(goal.start_g, 0)} g",
             {"scale": number, "start_g": goal.start_g, "target_g": goal.target_g},
         )
+
+    async def watch_weight_goals(self) -> None:
+        """Tell when a target weight is reached (a task of the core)."""
+        while True:
+            await asyncio.sleep(KEEP_S)
+            await self.tell_reached_goals()
+
+    async def tell_reached_goals(self) -> None:
+        """One event per goal, whenever it happens and however often the service starts."""
+        for number, goal, outlook in await self.goals.newly_reached(len(self.core.hardware.scales)):
+            grams = goal.target_g if outlook.weight_g is None else outlook.weight_g
+            percent = (goal.start_g - grams) / goal.start_g * 100
+            await self.core.events.emit(
+                "weight_goal_reached",
+                "info",
+                f"Das Stück an Waage {number} wiegt noch {_comma(grams, 0)} g, "
+                f"{_comma(percent, 1)} % weniger als am Anfang. "
+                f"Das Zielgewicht war {_comma(goal.target_g, 0)} g.",
+                {
+                    "scale": number,
+                    "weight_g": round(grams, 1),
+                    "start_g": goal.start_g,
+                    "target_g": goal.target_g,
+                    "reached_at": outlook.reached_at,
+                },
+            )
+            await self.goals.told(number, goal)
 
     async def _calibrated(self, device: str, message: str, data: dict[str, JsonValue]) -> None:
         await self.core.events.emit(

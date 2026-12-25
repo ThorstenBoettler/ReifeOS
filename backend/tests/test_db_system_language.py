@@ -32,7 +32,7 @@ def test_the_language_of_the_messages_stays(
         migrate(conn, load_migrations()[:8])
         if before is not None:
             settings.save(conn, {"notifications": before}, 100)
-        migrate(conn)
+        migrate(conn, load_migrations()[:9])
         setup = control_settings.load(conn)
         assert (setup.notifications_problem, setup.system_problem) == ("", "")
         if before is None:

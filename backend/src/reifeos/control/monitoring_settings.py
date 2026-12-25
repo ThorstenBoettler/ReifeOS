@@ -150,6 +150,7 @@ class EventKind(StrEnum):
     UPDATE_FINISHED = "update_finished"
     UPDATE_FAILED = "update_failed"
     UPDATE_ROLLED_BACK = "update_rolled_back"
+    WEIGHT_GOAL_REACHED = "weight_goal_reached"
 
 
 DEFAULT_PATTERNS: Final = {

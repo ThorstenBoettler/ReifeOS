@@ -14,6 +14,7 @@ import FormDialog from '@/components/form/FormDialog.vue'
 import NumberInput from '@/components/form/NumberInput.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 import { useWeightGoalsStore } from '@/stores/weightGoals'
 
@@ -26,6 +27,7 @@ const format = useFormat()
 const describeError = useErrorText()
 const goals = useWeightGoalsStore()
 const live = useLiveStore()
+const auth = useAuthStore()
 
 const goal = computed(() => goals.of(props.number))
 /** Since when it hangs there; `null`: nothing does, the start is now. */
@@ -181,6 +183,8 @@ async function send(task: () => Promise<void>): Promise<void> {
         />
       </div>
     </div>
+    <!-- only an admin may open that page -->
+    <p v-if="auth.isAdmin" class="hint">{{ t('goals.message') }}</p>
     <button
       v-if="goal"
       type="button"

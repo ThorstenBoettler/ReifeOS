@@ -914,6 +914,8 @@ export default {
     set: 'Zielgewicht eingeben',
     change: 'Zielgewicht ändern',
     remove: 'Zielgewicht entfernen',
+    message:
+      'Eine Nachricht, sobald es erreicht ist, schaltest du unter „Benachrichtigungen“ ein und aus.',
     dialogTitle: 'Zielgewicht für Waage {n}',
     dialogText:
       'Aus dem Gewichtsverlauf rechnet ReifeOS vor, wann es voraussichtlich erreicht ist.',
@@ -1248,6 +1250,7 @@ export default {
     program_finished: 'Reifeprogramm beendet',
     program_stopped: 'Reifeprogramm angehalten',
     program_failed: 'Reifeprogramm abgebrochen',
+    weight_goal_reached: 'Zielgewicht erreicht',
     control_started: 'Regelung gestartet',
     control_stopped: 'Regelung angehalten',
     task_crashed: 'Interner Fehler im Dienst',

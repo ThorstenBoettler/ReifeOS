@@ -4,6 +4,19 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.20.0 (25.12.2026)
+
+### Neu
+
+- ReifeOS meldet sich, wenn ein Zielgewicht erreicht ist, einmal je Zielgewicht. Die Nachricht
+  geht an alle Kanäle, die du schon für andere Ereignisse nutzt. Ändern kannst du das unter
+  „Benachrichtigungen“ in der Zeile „Zielgewicht erreicht“, auch der Summer ist dort möglich.
+
+### Geändert
+
+- Als erreicht gilt ein Zielgewicht erst, wenn die nächste Stunde es bestätigt. So zählt es nicht,
+  wenn jemand das Stück kurz anhebt.
+
 ## 0.19.0 (25.12.2026)
 
 ### Neu

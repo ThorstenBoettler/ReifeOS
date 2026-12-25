@@ -3,6 +3,19 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.20.0 (25.12.2026)
+
+### New
+
+- ReifeOS tells you when a target weight is reached, once for each target weight. The message goes
+  to all channels that you already use for other events. You can change that under “Notifications”
+  in the row “Target weight reached”, where you can also choose the buzzer.
+
+### Changed
+
+- A target weight only counts as reached once the next hour confirms it. So it does not count when
+  somebody lifts the piece for a moment.
+
 ## 0.19.0 (25.12.2026)
 
 ### New
