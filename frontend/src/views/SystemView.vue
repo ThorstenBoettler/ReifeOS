@@ -61,6 +61,9 @@ onMounted(() => {
       </dl>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <p class="links">
+        <RouterLink to="/manual" data-test="system-manual">{{
+          t('pages.manual.title')
+        }}</RouterLink>
         <RouterLink to="/changelog" data-test="system-changelog">{{
           t('pages.changelog.title')
         }}</RouterLink>

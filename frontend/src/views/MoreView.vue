@@ -53,6 +53,11 @@ const groups = computed(() => {
       <LanguageSwitch labelled />
     </section>
 
+    <RouterLink to="/manual" class="panel news" data-test="more-manual">
+      <span>{{ t('pages.manual.title') }}</span>
+      <ChevronRight class="chevron" aria-hidden="true" />
+    </RouterLink>
+
     <RouterLink to="/changelog" class="panel news" data-test="more-changelog">
       <span>{{ t('pages.changelog.title') }}</span>
       <ChevronRight class="chevron" aria-hidden="true" />

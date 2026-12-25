@@ -2985,3 +2985,19 @@ Den Test-Pi auf 0.22.0 bringen, nicht den Schrank: Im Demo-Modus sind dort alle 
    und Verlauf sind wie vor Schritt 2, ohne simulierte Werte. Unter *Ereignisse* steht „Demo-Modus
    beendet, es gelten wieder die Daten von vorher.“
 9. `sudo ls /var/lib/reifeos`. Erwartet: Es gibt keinen Ordner `demo` mehr.
+
+## Version 0.23.0: Benutzerhandbuch in der Oberfläche
+
+Den Pi auf 0.23.0 bringen.
+
+1. Am Computer links unten *Benutzerhandbuch* öffnen. Erwartet: Die erste Seite mit Bild und zwei
+   Tabellen, „Für Nutzer“ und „Für Admins“. Ist das Fenster breit genug, stehen alle Kapitel auch
+   rechts daneben.
+2. Ein paar Kapitel öffnen, auch über Links im Text. Erwartet: Jedes beginnt oben, die Bilder sind
+   da. *Zurück* im Browser führt an die Stelle, an der du warst.
+3. Am Handy *Mehr* > *Benutzerhandbuch* öffnen, am besten in der App auf dem Startbildschirm.
+   Erwartet: Text, Tabellen und Bilder passen auf den Bildschirm. *Alle Kapitel* führt zurück.
+4. Im Kapitel *Installation* einen Link mit dem Pfeil nach rechts oben antippen. Erwartet: Er
+   öffnet sich in einem eigenen Fenster, ReifeOS bleibt dahinter offen.
+5. Wenn der Pi seinen Hotspot aufspannen kann: das Handy damit verbinden und das Handbuch öffnen.
+   Erwartet: Es ist ohne Internet vollständig da, mit Bildern.

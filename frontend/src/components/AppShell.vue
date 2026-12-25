@@ -4,7 +4,7 @@
   mockup, on the phone a bar at the top and the five tabs at the bottom.
 -->
 <script setup lang="ts">
-import { Bell, CircleUser, Cpu, LayoutGrid, LogOut, Tag } from '@lucide/vue'
+import { Bell, BookOpen, CircleUser, Cpu, LayoutGrid, LogOut, Tag } from '@lucide/vue'
 import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
@@ -89,6 +89,10 @@ watch(
           <CircleUser aria-hidden="true" />
           <span class="who">{{ auth.user.name }}</span>
           <span>{{ t(`roles.${auth.user.role}.name`) }}</span>
+        </RouterLink>
+        <RouterLink to="/manual" class="row manual" data-test="manual-line">
+          <BookOpen aria-hidden="true" />
+          <span>{{ t('pages.manual.title') }}</span>
         </RouterLink>
         <template v-if="system.info">
           <p class="row" data-test="hardware-name">
@@ -273,12 +277,14 @@ watch(
   gap: 6px;
 }
 
+.manual,
 .version,
 .account {
   color: inherit;
   text-decoration: none;
 }
 
+.manual:hover span,
 .version:hover span,
 .account:hover .who {
   text-decoration: underline;

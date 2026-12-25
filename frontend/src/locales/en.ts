@@ -142,6 +142,7 @@ export default {
     account: { title: 'My account', short: 'Account' },
     more: { title: 'More', short: 'More' },
     changelog: { title: "What's new", short: 'New' },
+    manual: { title: 'User manual', short: 'Manual' },
   },
   roles: {
     admin: {
@@ -1428,6 +1429,13 @@ export default {
     failed: 'The video did not get finished: {reason}',
     unsupported: 'This browser cannot make videos. Use a current browser.',
     close: 'Close',
+  },
+  manual: {
+    start: 'Start',
+    all: 'All chapters',
+    chapters: 'Chapters of the user manual',
+    pager: 'Previous and next chapter',
+    germanOnly: 'The user manual is only available in German.',
   },
   changelog: {
     note: 'What changes in ReifeOS from version to version.',

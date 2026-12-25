@@ -1,7 +1,7 @@
 {
   "name": "reifeos-frontend",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.23.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {
@@ -44,6 +44,7 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-vue": "^10.14.0",
     "happy-dom": "^21.0.4",
+    "marked": "^18.4.4",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
     "typescript": "~5.9",

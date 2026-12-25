@@ -58,10 +58,14 @@ export function safeNext(next: unknown): string {
   return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/'
 }
 
-/** ``more``: pages the tests add, before the next steps bring their own. */
+/**
+ * ``more``: pages the tests add. ``shown``: the app is on the page; the first navigation is
+ * through before that, when there is nothing to scroll yet.
+ */
 export function makeRouter(
   history: RouterHistory = createWebHistory(),
   more: RouteRecordRaw[] = [],
+  shown: Promise<void> = Promise.resolve(),
 ): Router {
   const router = createRouter({
     history,
@@ -105,9 +109,22 @@ export function makeRouter(
         component: () => import('@/views/ChangelogView.vue'),
         meta: { title: 'pages.changelog.title' },
       },
+      {
+        path: '/manual/:chapter(.*)*',
+        name: 'manual',
+        component: () => import('@/views/ManualView.vue'),
+        meta: { title: 'pages.manual.title' },
+      },
       ...more,
       { path: '/:unknown(.*)*', redirect: '/' },
     ],
+    // a new page starts at its top or at the heading of the link, "back" where it was
+    async scrollBehavior(to, from, saved) {
+      if (from === START_LOCATION) await shown
+      if (saved) return saved
+      if (to.hash) return { el: to.hash, top: 16 }
+      return to.path === from.path ? false : { top: 0 }
+    },
   })
 
   router.beforeEach(async (to, from): Promise<boolean | RouteLocationRaw> => {

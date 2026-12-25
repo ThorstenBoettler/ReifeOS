@@ -30,6 +30,7 @@ def web(tmp_path: Path) -> Path:
     (web / "assets" / "index-Ab12.js").write_bytes(SCRIPT)
     (web / "assets" / "index-Ab12.js.gz").write_bytes(gzip.compress(b"from the gzipped copy"))
     (web / "assets" / "index-Ab12.css").write_bytes(b"body{}")
+    (web / "assets" / "waagen-Ab12.webp").write_bytes(b"RIFF")
     return web
 
 
@@ -87,6 +88,9 @@ async def test_assets_are_kept_and_sent_gzipped(browser: httpx.AsyncClient) -> N
     assert response.content == b"body{}"
     assert response.headers["content-type"] == "text/css; charset=utf-8"
     assert "vary" not in response.headers  # no gzipped copy
+
+    response = await browser.get("/assets/waagen-Ab12.webp")
+    assert response.headers["content-type"] == "image/webp"
 
     response = await browser.get("/favicon.svg")
     assert response.headers["content-type"] == "image/svg+xml"

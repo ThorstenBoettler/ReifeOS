@@ -104,6 +104,65 @@ test('what is new, and English', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
+test('the user manual is in the app, chapter by chapter', async ({ page, baseURL }) => {
+  const problems = complaints(page)
+  const elsewhere: string[] = []
+  page.on('request', (request) => {
+    const url = request.url()
+    if (url.startsWith('http') && !url.startsWith(`${baseURL}/`)) elsewhere.push(url)
+  })
+  await page.goto('/')
+  const side = page.getByRole('navigation', { name: 'Seiten' })
+  await side.getByRole('link', { name: 'Benutzerhandbuch' }).click()
+  await expect(page).toHaveURL('/manual')
+  await expect(page.getByRole('heading', { name: 'Benutzerhandbuch', level: 1 })).toBeVisible()
+  const picture = page.getByRole('img', { name: 'Die Übersicht am Computer' })
+  // it is there, in the shape the page has kept free for it
+  const shape = () =>
+    picture.evaluate((img: HTMLImageElement) => [
+      img.naturalWidth / img.naturalHeight,
+      img.width / img.height,
+    ])
+  await expect.poll(async () => (await shape())[0]).toBeGreaterThan(0)
+  const [real, kept] = await shape()
+  expect(kept).toBeCloseTo(real ?? 0, 1)
+
+  // a link in the text far down, then back to the same place
+  const text = page.locator('[data-test=manual]')
+  await text.getByRole('link', { name: 'Backup', exact: true }).click()
+  await expect(page).toHaveURL('/manual/admin/backup')
+  await expect(page.getByRole('heading', { name: 'Backup', level: 2 })).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await page.goBack()
+  await expect(page).toHaveURL('/manual')
+  await expect(text.getByRole('link', { name: 'Backup', exact: true })).toBeInViewport()
+
+  // straight to a heading, as from a bookmark
+  await page.goto('/manual/admin/hardware#demo-modus')
+  await expect(page.getByRole('heading', { name: 'Demo-Modus' })).toBeInViewport()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+  expect(elsewhere).toEqual([])
+  expect(problems).toEqual([])
+})
+
+test('the user manual on the phone, under "Mehr"', async ({ page }) => {
+  const problems = complaints(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/more')
+  await page.getByRole('link', { name: 'Benutzerhandbuch' }).click()
+  await page.locator('[data-test=manual]').getByRole('link', { name: 'Hardware' }).click()
+  await expect(page.getByRole('heading', { name: 'Hardware', level: 2 })).toBeVisible()
+  // the pictures and tables stay within the screen
+  const [wide, screen] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    window.innerWidth,
+  ])
+  expect(wide).toBe(screen)
+  await page.getByRole('link', { name: 'Alle Kapitel' }).click()
+  await expect(page).toHaveURL('/manual')
+  expect(problems).toEqual([])
+})
+
 test('the description of the API opens in its own window and leads back', async ({
   page,
   context,

@@ -72,6 +72,12 @@ Ein Klick auf den eigenen Namen (links unten, am Handy unter „Mehr“) öffnet
 steht die eigene Rolle, und dort ändert man das eigene Passwort. In anderen Browsern wird man
 dabei abgemeldet, in diesem bleibt man angemeldet.
 
+## Das Handbuch in ReifeOS
+
+Dieses Handbuch ist in ReifeOS eingebaut. Am Computer steht „Benutzerhandbuch“ links unten in der
+Leiste, am Handy unter „Mehr“. Dort passt es zur installierten Version und ist auch ohne Internet
+da, zum Beispiel im Hotspot des Pi.
+
 ## Was ist neu
 
 Die Versionsnummer links unten, am Handy der Eintrag „Was ist neu“ unter „Mehr“, zeigt, was sich

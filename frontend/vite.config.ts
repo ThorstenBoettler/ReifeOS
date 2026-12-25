@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 
+import { MANUAL, manual } from './scripts/manual.ts'
 import de from './src/locales/de.ts'
 import en from './src/locales/en.ts'
 import { translatable } from './src/locales/texts.ts'
@@ -54,7 +55,7 @@ function emitTexts(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), inlineTouchIcon(), emitTexts()],
+  plugins: [vue(), inlineTouchIcon(), emitTexts(), manual()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
@@ -74,9 +75,10 @@ export default defineConfig({
   },
   server: {
     fs: {
-      // "Was ist neu" imports both changelogs from the main folder, outside this one
+      // the manual, and "Was ist neu" with both changelogs, come from outside this folder
       allow: [
         searchForWorkspaceRoot(process.cwd()),
+        MANUAL,
         // also as imported (?raw): Vitest's module cache skips the import analysis that would
         // otherwise let it through, and then fails with "Denied ID" once the file changes
         ...['../CHANGELOG.md', '../CHANGELOG.en.md'].flatMap((file) => {
