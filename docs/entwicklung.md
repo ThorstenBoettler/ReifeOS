@@ -18,7 +18,7 @@ Oberfläche zeigt sie in der Seitenleiste und unter „Was ist neu“.
 
 - **Fehlerbehebung:** die letzte Stelle hoch, 0.1.0 → 0.1.1.
 - **Neue Funktion:** die mittlere Stelle hoch und die letzte auf 0, 0.1.3 → 0.2.0.
-- **1.0.0** kommt mit der Inbetriebnahme nach dem Testlauf.
+- **1.0.0** ist die erste vollständige Version, mit Gesamtdokumentation und Benutzerhandbuch.
 - Nur Tests, Doku, CI oder Werkzeuge für die Entwicklung: keine neue Nummer.
 
 Der Pull Request setzt die Nummer selbst und schreibt ganz oben in
