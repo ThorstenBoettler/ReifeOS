@@ -36,7 +36,7 @@ ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Ei
 - Vor jedem Backup prüft ReifeOS zuerst die Verbindung zur Freigabe: verbinden, eine kleine
   Probedatei schreiben und wieder löschen. Erst danach entsteht die Backup-Datei. Stimmt etwas
   nicht, steht der Grund sofort da. Bisher fiel das erst auf, wenn die Datei fertig gepackt war.
-- Unter „System“ > „Backup“ prüft auch *Speichern* gleich die Verbindung und zeigt das Ergebnis.
+- Unter „System“ > „Backup“ prüft auch „Speichern“ gleich die Verbindung und zeigt das Ergebnis.
   Gespeichert wird in jedem Fall, auch wenn das NAS gerade aus ist.
 - Beides gilt für SMB und für NFS.
 
@@ -76,7 +76,7 @@ ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Ei
 
 ### Behoben
 
-- Nach dem Klick auf „Auf … aktualisieren“ zeigt die Seite *System* gleich „Update startet …“
+- Nach dem Klick auf „Auf … aktualisieren“ zeigt die Seite „System“ gleich „Update startet …“
   und danach die Schritte, der Knopf verschwindet. Bisher blieb der Knopf stehen und die
   Schritte kamen erst, wenn man die Seite verlassen hatte und zurückkam. Das passierte, wenn
   das letzte Update fehlgeschlagen war: Bis das neue Update seinen ersten Schritt meldet,

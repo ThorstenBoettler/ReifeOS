@@ -35,7 +35,7 @@ What changes in ReifeOS from version to version. The interface shows this file i
 - Before every backup, ReifeOS now checks the connection to the share first: connect, write a small
   test file and delete it again. Only then is the backup file made. If something is wrong, you see
   the reason right away. Until now this only showed once the file had been packed completely.
-- Under “System” > “Backup”, *Save* now checks the connection right away too and shows the result.
+- Under “System” > “Backup”, “Save” now checks the connection right away too and shows the result.
   The settings are saved in any case, even if the NAS is off at the moment.
 - Both apply to SMB and to NFS.
 
@@ -74,7 +74,7 @@ What changes in ReifeOS from version to version. The interface shows this file i
 
 ### Fixed
 
-- After a click on “Update to …”, the page *System* shows “Update starting …” right away and then
+- After a click on “Update to …”, the page “System” shows “Update starting …” right away and then
   the steps, and the button disappears. Until now the button stayed, and the steps only showed up
   after you had left the page and come back. This happened when the last update had failed: It takes
   a few seconds until the new update reports its first step, and until then the old result still
