@@ -270,7 +270,10 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   (`LogPanel.vue`) zeigt die letzten Zeilen aus dem Journal des Dienstes oder des
   Systemhelfers, auf Wunsch nur Warnungen und Fehler, und speichert sie als Textdatei. Das
   ersetzt Pi-Agers Seite „Logs“ und den Blick per SSH. Der Tab steht in der Adresse
-  (`/events?tab=log`, `src/components/PageTabs.vue`).
+  (`/events?tab=log`, `src/components/PageTabs.vue`). Auf Englisch zeigt die Seite
+  `message_en` statt `message` und lädt die CSV-Datei mit `lang=en`; die englischen Texte
+  schreibt der Dienst (siehe „Ereignisse auf Englisch“ in `backend/README.md`). Das Protokoll
+  bleibt Deutsch.
 - **Webcam** (`WebcamView.vue`): zwei Tabs. „Livebild“ (`src/components/webcam/LivePanel.vue`)
   zeigt ein Bild auf Knopfdruck oder alle 30 Sekunden (nur,
   solange die Seite sichtbar ist), speichern als JPEG, und daneben das Licht im Schrank wie
@@ -284,7 +287,8 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   Seitenleiste und unter „Mehr“. Ohne Wahl gilt die Sprache des Browsers. Die Wahl steht im
   Browser (`localStorage`). Pi-Agers gettext-Übersetzungen gehören zu seinen PHP-Seiten und
   passen nicht zu den neuen; die Texte sind darum neu geschrieben, Deutsch und Englisch in
-  `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben.
+  `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben. Die Texte der
+  Ereignisse kommen in beiden Sprachen vom Dienst.
 
 ## Timelapse
 

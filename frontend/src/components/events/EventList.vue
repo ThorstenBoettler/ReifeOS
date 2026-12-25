@@ -23,7 +23,7 @@ type Event = components['schemas']['EventOut']
 const PAGE = 100
 
 const i18n = useI18n()
-const { t } = i18n
+const { t, locale } = i18n
 const auth = useAuthStore()
 const format = useFormat()
 const describeError = useErrorText()
@@ -35,9 +35,11 @@ const more = ref(false)
 const loading = ref(false)
 const problem = ref<string | null>(null)
 
-/** Start and stop of the service were stored without a text before 4.7. */
+/** The service sends every text in German and English. Start and stop of the service were
+ * stored without a text before 4.7, some kinds never have one. */
 function text(event: Event): string {
-  if (event.message) return event.message
+  const message = locale.value === 'en' ? event.message_en : event.message
+  if (message) return message
   if (event.kind === 'service_started') {
     const version = event.data.version
     return t('events.started', { version: typeof version === 'string' ? version : '' })
@@ -140,7 +142,12 @@ async function acknowledgeAll(): Promise<void> {
           <CheckCheck aria-hidden="true" />
           {{ t('events.acknowledgeAll') }}
         </button>
-        <a class="btn sm" href="/api/events/export" download data-test="events-export">
+        <a
+          class="btn sm"
+          :href="`/api/events/export?lang=${locale}`"
+          download
+          data-test="events-export"
+        >
           <Download aria-hidden="true" />
           {{ t('events.export') }}
         </a>

@@ -156,6 +156,19 @@ Wer die Skripte in `backend/deploy/` oder `image/` ändert, prüft sie zusätzli
 im Ordner `backend/` mit `uv run ruff format ../image` und `uv run ruff check ../image`
 (mypy und pytest nehmen `image/` von selbst mit).
 
+## Texte in zwei Sprachen
+
+Die Oberfläche gibt es auf Deutsch und Englisch. Ihre eigenen Texte stehen in
+`frontend/src/locales/de.ts` und `en.ts`. Die Texte der Ereignisse schreibt der Dienst auf
+Deutsch, das Englische dazu steht in `backend/src/reifeos/translate_en.py`:
+
+- Wer ein Ereignis oder einen Grund darin neu schreibt oder ändert, trägt dort den englischen
+  Text nach. `backend/tests/test_translate.py` nennt jeden, der fehlt.
+- Der bisherige deutsche Text bleibt mit seiner Übersetzung stehen: In der Datenbank liegen
+  noch Ereignisse mit dem alten Wortlaut.
+- Nur `message_en` und die CSV-Datei mit `lang=en` sind übersetzt. Datenbank, Journal,
+  Benachrichtigungen und MQTT bleiben Deutsch.
+
 ## Code aus Pi-Ager übernehmen
 
 Pi-Ager steht unter der GPL v3, ReifeOS deshalb auch (`GPL-3.0-only`, weil Pi-Ager

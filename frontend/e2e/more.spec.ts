@@ -21,6 +21,33 @@ test('events from the service, as a file too', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
+test('events in English, also what happens while the page is open', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/events')
+  await page.getByRole('radio', { name: 'English' }).click()
+  const events = page.locator('[data-test=event]')
+  // the first password came with the first start
+  await expect(events.filter({ hasText: 'Password set' }).first()).toBeVisible()
+  await expect(events.filter({ hasText: 'Passwort' })).toHaveCount(0)
+
+  const added = await page.request.post('/api/users', {
+    data: { name: 'Käse-Otto', role: 'viewer', password: PASSWORD },
+  })
+  const { id } = (await added.json()) as { id: number }
+  // the other tests log in with the password alone, which takes a single user
+  expect((await page.request.delete(`/api/users/${id}`)).status()).toBe(204)
+  await expect(
+    events.filter({ hasText: 'User “Käse-Otto” (Viewer) added by “admin”' }),
+  ).toBeVisible()
+  await expect(events.filter({ hasText: 'User “Käse-Otto” deleted by “admin”' })).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'As CSV' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^reifeos-events-\d{4}-\d\d-\d\d\.csv$/)
+  expect(problems).toEqual([])
+})
+
 test('the log of the service', async ({ page }) => {
   const problems = complaints(page)
   // the browser tests have no system helper (it runs as root on the Pi)

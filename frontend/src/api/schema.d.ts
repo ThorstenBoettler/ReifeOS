@@ -1849,6 +1849,8 @@ export interface components {
             kind: string;
             /** Message */
             message: string;
+            /** Message En */
+            message_en: string;
             /** Severity */
             severity: string;
             /** Ts */
@@ -2011,6 +2013,8 @@ export interface components {
             /** Switch Closed */
             switch_closed: boolean;
         };
+        /** @enum {string} */
+        Language: "de" | "en";
         /** LastBackup */
         LastBackup: {
             /** At */
@@ -4145,7 +4149,10 @@ export interface operations {
     };
     export_events_api_events_export_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Sprache der Überschriften und Meldungen */
+                lang?: components["schemas"]["Language"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4174,6 +4181,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {

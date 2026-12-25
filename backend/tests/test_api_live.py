@@ -199,7 +199,8 @@ async def test_a_settings_change_sends_the_event_and_then_the_new_status(live_ap
         "ts": stored.ts,
         "kind": "settings_changed",
         "severity": "info",
-        "message": stored.message,
+        "message": "Im Browser geändert: 14,0 °C (vorher 12,0 °C)",
+        "message_en": "Changed in the browser: 14.0 °C (was 12.0 °C)",
         "data": stored.data,
         "acknowledged_at": None,
     }
