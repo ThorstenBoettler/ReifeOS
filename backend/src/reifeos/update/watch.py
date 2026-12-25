@@ -24,7 +24,7 @@ from reifeos import __version__
 from reifeos.config import UpdateSettings
 from reifeos.db import Database
 from reifeos.db import settings as settings_store
-from reifeos.update.changelog import between
+from reifeos.update.changelog import CHANGELOG_EN, between
 from reifeos.update.layout import Layout
 from reifeos.update.releases import Release, ReleaseError, Releases
 from reifeos.update.status import STATUS_FILE, Stage, UpdateStatus, read_status
@@ -168,7 +168,19 @@ class UpdateWatch:
             logger.warning("Only the text of release %s is shown: %s", release.version, exc)
             return release
         notes = between(changelog, self.version, release.version)
-        return replace(release, notes=notes, notes_since=self.version) if notes else release
+        if not notes:
+            return release
+        try:
+            english = releases.changelog(release.version, CHANGELOG_EN)
+        except ReleaseError as exc:
+            logger.warning("No English notes for %s: %s", release.version, exc)
+            english = ""
+        return replace(
+            release,
+            notes=notes,
+            notes_since=self.version,
+            notes_en=between(english, self.version, release.version),
+        )
 
     async def _announce(self, release: Release) -> None:
         announced = await self.db.read(lambda conn: settings_store.get(conn, ANNOUNCED_KEY))

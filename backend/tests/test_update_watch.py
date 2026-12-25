@@ -54,6 +54,7 @@ def watch(
     *,
     answer: Any = None,
     changelog: bytes | int = CHANGELOG.encode(),
+    english: bytes | int = 404,
     version: str = "0.8.0",
     **kwargs: Any,
 ) -> UpdateWatch:
@@ -62,7 +63,9 @@ def watch(
     latest = answer or release()
     answers = {LATEST: latest}
     if isinstance(latest, dict):
-        answers[changelog_url(latest["tag_name"][1:])] = changelog
+        tag = latest["tag_name"][1:]
+        answers[changelog_url(tag)] = changelog
+        answers[changelog_url(tag, "CHANGELOG.en.md")] = english
     return UpdateWatch(
         db,
         events,
@@ -106,6 +109,40 @@ async def test_the_notes_have_everything_since_the_version_that_runs(
         "## 0.11.0 (25.12.2026)",
         "## 0.10.1 (24.12.2026)",
     ]
+
+
+async def test_the_notes_in_english(db: Database, tmp_path: Path) -> None:
+    english = CHANGELOG.replace("### Geändert", "### Changed").replace("### Neu", "### New")
+    updates = watch(
+        db,
+        tmp_path,
+        Events(),
+        answer=release("0.11.1"),
+        english=english.encode(),
+        version="0.10.1",
+    )
+    found = await updates.check()
+    assert found is not None
+    assert [line for line in found.notes_en.splitlines() if line.startswith("#")] == [
+        "## 0.11.1 (25.12.2026)",
+        "### Changed",
+        "## 0.11.0 (25.12.2026)",
+        "### New",
+    ]
+    assert "### Geändert" in found.notes
+
+
+@pytest.mark.parametrize("english", [404, 403, b"# What's new\n"])
+async def test_without_english_notes_the_german_ones_stay(
+    db: Database, tmp_path: Path, english: bytes | int
+) -> None:
+    updates = watch(
+        db, tmp_path, Events(), answer=release("0.11.1"), english=english, version="0.10.1"
+    )
+    found = await updates.check()
+    assert found is not None
+    assert (found.notes_en, found.notes_since) == ("", "0.10.1")
+    assert found.notes.startswith("## 0.11.1") and updates.check_error == ""
 
 
 @pytest.mark.parametrize("changelog", [404, 403, b"# Was ist neu\n"])

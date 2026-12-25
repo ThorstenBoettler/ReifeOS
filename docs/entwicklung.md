@@ -103,7 +103,8 @@ nur so ändern, dass ältere Versionen sie weiter benutzen können:
 - Der Dienst antwortet nach dem Start auf `GET /api/auth` mit 200.
 - `CHANGELOG.md` liegt im Hauptordner und hat je Version eine Überschrift
   `## X.Y.Z (TT.MM.JJJJ)`. Ab 0.11.2 liest der Pi sie am Tag der neuen Version und zeigt vor dem
-  Update alles seit der laufenden.
+  Update alles seit der laufenden. Ab 0.13.0 liest er genauso die `CHANGELOG.en.md` für die
+  englische Oberfläche.
 
 Neue Migrationen müssen auf einer Datenbank der Vorversion laufen. Zurück geht es nur mit der
 Sicherung, die das Update vorher anlegt (`<data_dir>/update/before-<v>.sqlite3`).

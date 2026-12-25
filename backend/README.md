@@ -91,7 +91,8 @@ GitHub nach (`[update]` in der Konfiguration, `check = false` schaltet das ab) u
 neue Version einmal als Ereignis „Neue ReifeOS-Version“. Was seit der laufenden Version neu ist,
 liest er aus der `CHANGELOG.md` am Tag der neuen Version (`reifeos/update/changelog.py`), denn
 nicht jede Version bekommt einen Release. Lässt sie sich nicht laden, steht dort der Text des
-Release.
+Release. Für die englische Oberfläche liest er dazu die `CHANGELOG.en.md` (`notes_en` in der
+API); fehlt sie, zeigt die Seite den deutschen Text.
 
 Von Hand zurück auf die vorige Version (sie liegt noch unter `/opt/reifeos/versions/`), mit der
 Datenbank von vor dem Update:

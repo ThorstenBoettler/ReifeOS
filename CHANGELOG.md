@@ -4,6 +4,15 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.13.0 (25.12.2026)
+
+### Neu
+
+- „Was ist neu“ gibt es jetzt auch auf Englisch, mit allen bisherigen Versionen. Steht die
+  Oberfläche auf Englisch, erscheint der englische Text, auch das Datum in dieser Schreibweise.
+- Auch was ein Update bringt, steht unter „System“ > „Update“ dann auf Englisch. Das gilt für
+  Updates, die von 0.13.0 oder einer neueren Version aus starten.
+
 ## 0.11.2 (25.12.2026)
 
 ### Behoben

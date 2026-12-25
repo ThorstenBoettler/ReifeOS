@@ -3,6 +3,23 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.13.0 (25.12.2026)
+
+### New
+
+- “What's new” is now available in English too, with all versions so far. When the interface is set
+  to English, you see the English text, with the dates written the English way.
+- What an update brings is then in English too, under “System” > “Update”. This applies to updates
+  that start from 0.13.0 or a newer version.
+
+## 0.11.2 (25.12.2026)
+
+### Fixed
+
+- Before an update, “System” > “Update” now shows everything that is new since the version you are
+  running, with a heading for each version. Until now it only showed what the very last version
+  added; what was new in the versions in between was missing.
+
 ## 0.11.1 (25.12.2026)
 
 ### Changed

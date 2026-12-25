@@ -300,6 +300,9 @@ test('system: install a new version, with GitHub and the update as stand-ins', a
         '## 99.0.0 (24.12.2026)\n\n### Neu\n\n- Updates direkt aus dem Browser\n\n' +
         '## 98.0.0 (23.12.2026)\n\n### Behoben\n\n- Eine Version ohne eigenen Release',
       notes_since: versionNow,
+      notes_en:
+        '## 99.0.0 (24.12.2026)\n\n### New\n\n- Updates right from the browser\n\n' +
+        '## 98.0.0 (23.12.2026)\n\n### Fixed\n\n- A version without a release of its own',
       size: 9_000_000,
     },
     newer: true,
@@ -332,6 +335,10 @@ test('system: install a new version, with GitHub and the update as stand-ins', a
   await expect(panel.locator('[data-test=update-latest]')).toContainText('99.0.0 vom 24.12.2026')
   await panel.getByText(`Alles Neue seit ${versionNow}`).click()
   await expect(panel.getByText('Eine Version ohne eigenen Release')).toBeVisible()
+  await page.getByRole('radio', { name: 'English' }).click()
+  await expect(panel.getByText('A version without a release of its own')).toBeVisible()
+  await expect(panel.getByText('Eine Version ohne eigenen Release')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Deutsch' }).click()
   await panel.getByRole('button', { name: 'Auf 99.0.0 aktualisieren' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Auf ReifeOS 99.0.0 aktualisieren?' })
   await expect(dialog).toContainText('ein bis zwei Minuten')

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { components } from '@/api/schema'
 import UpdatePanel from '@/components/system/UpdatePanel.vue'
-import { makeI18n } from '@/i18n'
+import { makeI18n, type Locale } from '@/i18n'
 import { fakeApi, type Answer, type Call } from '@/testing/fakeApi'
 
 type UpdateInfo = components['schemas']['UpdateInfo']
@@ -18,6 +18,7 @@ const RELEASE = {
   url: 'https://github.com/ThorstenBoettler/ReifeOS/releases/tag/v0.8.1',
   notes: '- Fehler beim Abtauen behoben',
   notes_since: null,
+  notes_en: '',
   size: 9_000_000,
 }
 const INFO: UpdateInfo = {
@@ -62,12 +63,12 @@ function serve(first: Partial<UpdateInfo> = {}) {
   }))
 }
 
-async function open(): Promise<void> {
+async function open(locale: Locale = 'de'): Promise<void> {
   reload = vi.fn<() => void>()
   panel = mount(UpdatePanel, {
     attachTo: document.body,
     props: { pollMs: 3000, reload },
-    global: { plugins: [makeI18n('de')] },
+    global: { plugins: [makeI18n(locale)] },
   })
   await flushPromises()
 }
@@ -131,6 +132,35 @@ describe('the update box', () => {
       'Schritte gleich sichtbar',
       'Hotspot ohne WLAN',
     ])
+  })
+
+  it('shows it in English, if there is an English text', async () => {
+    const latest = {
+      ...RELEASE,
+      notes: '## 0.8.1 (23.12.2026)\n\n### Behoben\n\n- Hotspot ohne WLAN',
+      notes_since: '0.8.0',
+      notes_en: '## 0.8.1 (23.12.2026)\n\n### Fixed\n\n- Hotspot without WLAN',
+    }
+    serve({ latest })
+    await open('en')
+    expect(panel.get('summary').text()).toBe('Everything new since 0.8.0')
+    const shown = panel.get('[data-test=update-notes]')
+    expect(shown.findAll('h2, h3, li').map((part) => part.text())).toEqual([
+      '0.8.1 (Dec 23, 2026)',
+      'Fixed',
+      'Hotspot without WLAN',
+    ])
+    panel.unmount()
+
+    // a version from before the English changelog
+    serve({ latest: { ...latest, notes_en: '' } })
+    await open('en')
+    expect(panel.get('[data-test=update-notes] li').text()).toBe('Hotspot ohne WLAN')
+    panel.unmount()
+
+    serve({ latest })
+    await open()
+    expect(panel.get('[data-test=update-notes] li').text()).toBe('Hotspot ohne WLAN')
   })
 
   it('names the version when only its own text could be loaded', async () => {

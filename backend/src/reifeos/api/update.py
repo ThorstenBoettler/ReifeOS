@@ -39,6 +39,8 @@ class ReleaseOut(BaseModel):
     notes_since: str | None
     """The version that runs, if ``notes`` have everything since then, with a heading per
     version; ``None``: they are just the text of the release on GitHub."""
+    notes_en: str
+    """``notes`` in English, from ``CHANGELOG.en.md``; empty: there are only the German ones."""
     size: int | None
     """Bytes of the update file; ``None``: the release has none (yet)."""
 
@@ -84,6 +86,7 @@ def _release(release: Release | None) -> ReleaseOut | None:
         url=release.url,
         notes=release.notes,
         notes_since=release.notes_since,
+        notes_en=release.notes_en,
         size=None if release.asset is None else release.asset.size,
     )
 

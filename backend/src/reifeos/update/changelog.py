@@ -2,7 +2,8 @@
 """What is new between two versions, cut out of the changelog of the repository.
 
 Not every version gets a release on GitHub, so the texts of the releases have gaps.
-``CHANGELOG.md`` has a section ``## X.Y.Z (TT.MM.JJJJ)`` for every version, newest first.
+``CHANGELOG.md`` has a section ``## X.Y.Z (TT.MM.JJJJ)`` for every version, newest first;
+``CHANGELOG.en.md`` has the same ones in English.
 The service shows everything since the installed version (:mod:`.watch`); the release
 workflow writes the text of a release with ``python -m reifeos.update.changelog``.
 """
@@ -17,6 +18,8 @@ from reifeos.update.versions import is_newer, is_version
 
 CHANGELOG: Final = "CHANGELOG.md"
 """In the root of the repository; the service reads it at the tag of the new version."""
+CHANGELOG_EN: Final = "CHANGELOG.en.md"
+"""The same in English, since 0.13.0."""
 _SECTION: Final = re.compile(r"^## (\d+\.\d+\.\d+)\b.*$", re.MULTILINE)
 
 

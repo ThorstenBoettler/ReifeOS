@@ -34,7 +34,7 @@ const props = withDefaults(
   { pollMs: 3000, reload: () => window.location.reload() },
 )
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -101,7 +101,10 @@ async function install(): Promise<void> {
 }
 
 const latest = computed(() => info.value?.latest ?? null)
-const notes = computed(() => parseChangelog(latest.value?.notes ?? ''))
+const notes = computed(() => {
+  const english = locale.value === 'en' ? latest.value?.notes_en : ''
+  return parseChangelog(english || (latest.value?.notes ?? ''))
+})
 const whatsNew = computed(() =>
   latest.value?.notes_since
     ? t('system.update.whatsNewSince', { version: latest.value.notes_since })

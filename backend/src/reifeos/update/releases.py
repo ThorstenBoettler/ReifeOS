@@ -73,6 +73,8 @@ class Release:
     notes_since: str | None = None
     """The version since which ``notes`` have every change; ``None``: they are just the
     text of this release."""
+    notes_en: str = ""
+    """``notes`` in English; empty: there are only the German ones."""
 
 
 def parse_release(data: Any) -> Release:
