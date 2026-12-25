@@ -4,9 +4,10 @@ Steuerung für selbstgebaute Reifeschränke auf dem Raspberry Pi: Kühlung, Heiz
 Be- und Entfeuchtung, Umluft, Abluft, Licht und UV, dazu Waagen, Kernfühler,
 Display und Webcam.
 
-> **Stand:** 1.0.0 ist die erste vollständige Version. Im ersten echten Schrank läuft ReifeOS seit
-> dem 23.12.2026. Wer von Pi-Ager umsteigt, nimmt eine zweite SD-Karte: Die Karte mit Pi-Ager bleibt
-> der [Weg zurück](docs/handbuch/admin/umstieg-von-pi-ager.md#zurück-zu-pi-ager).
+> **Stand:** 1.0.0 ist die erste vollständige Version. Der Testlauf an einem echten Schrank ist
+> bestanden, dort regelt ReifeOS seit dem 23.12.2026. Wer von Pi-Ager umsteigt, nimmt eine zweite
+> SD-Karte: Die Karte mit Pi-Ager bleibt der
+> [Weg zurück](docs/handbuch/admin/umstieg-von-pi-ager.md#zurück-zu-pi-ager).
 
 ## Benutzerhandbuch
 
