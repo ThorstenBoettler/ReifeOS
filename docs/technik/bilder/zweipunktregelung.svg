@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" role="img" aria-labelledby="titel beschreibung">
+  <title id="titel">Zweipunktregelung der Kühlung</title>
+  <desc id="beschreibung">Beispielrechnung mit Sollwert 12 °C, Hysterese 1,6 K und Offset 0,5 K: Die Kühlung geht bei 13,3 °C an und bei 11,7 °C aus, die Temperatur pendelt dazwischen und schwingt etwas nach.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #1D2A28; }
+    .grund { fill: #E7ECE6; }
+    .flaeche { fill: #F8FAF6; stroke: #D2DAD3; }
+    .titel { font-size: 17px; font-weight: 700; }
+    .klein { font-size: 13px; fill: #53635F; }
+    .wert { font-size: 14px; font-weight: 650; }
+    .gitter { stroke: #D2DAD3; stroke-width: 1; }
+    .schwelle { stroke: #53635F; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .soll { stroke: #80908B; stroke-width: 1.5; }
+    .kurve { fill: none; stroke: #B86E12; stroke-width: 2.5; stroke-linejoin: round; }
+    .an { fill: #1F6EA8; }
+  </style>
+  <rect class="grund" x="0" y="0" width="1000" height="470" rx="0"/>
+  <text class="titel" x="24" y="38">Zweipunktregelung am Beispiel der Kühlung</text>
+  <text class="klein" x="24" y="60">Rechenbeispiel: Betriebsart Kühlen, Sollwert 12 °C, Hysterese 1,6 K, Offset 0,5 K</text>
+  <rect class="flaeche" x="70" y="84" width="670" height="260" rx="0"/>
+  <text class="klein" x="60" y="348.0" text-anchor="end">11 °C</text>
+  <path class="gitter" d="M70 269.7H740"/>
+  <text class="klein" x="60" y="273.7" text-anchor="end">12 °C</text>
+  <path class="gitter" d="M70 195.4H740"/>
+  <text class="klein" x="60" y="199.4" text-anchor="end">13 °C</text>
+  <path class="gitter" d="M70 121.1H740"/>
+  <text class="klein" x="60" y="125.1" text-anchor="end">14 °C</text>
+  <path class="soll" d="M70 269.7H740"/>
+  <path class="schwelle" d="M70 173.1H740"/>
+  <path class="schwelle" d="M70 292.0H740"/>
+  <path class="kurve" d="M70.0 105.9 74.5 105.0 78.9 106.3 83.4 109.3 87.9 113.5 92.3 118.7 96.8 124.6 101.3 131.1 105.7 138.1 110.2 145.3 114.7 152.8 119.1 160.4 123.6 168.2 128.1 176.0 132.5 183.9 137.0 191.8 141.5 199.7 145.9 207.6 150.4 215.5 154.9 223.4 159.3 231.2 163.8 239.0 168.3 246.8 172.7 254.5 177.2 262.2 181.7 269.8 186.1 277.4 190.6 284.9 195.1 292.4 199.5 298.3 204.0 301.9 208.5 303.7 212.9 304.2 217.4 303.6 221.9 302.2 226.3 300.2 230.8 297.7 235.3 294.9 239.7 291.7 244.2 288.4 248.7 284.9 253.1 281.4 257.6 277.7 262.1 274.0 266.5 270.2 271.0 266.4 275.5 262.6 279.9 258.8 284.4 255.0 288.9 251.2 293.3 247.4 297.8 243.7 302.3 239.9 306.7 236.2 311.2 232.5 315.7 228.8 320.1 225.1 324.6 221.5 329.1 217.9 333.5 214.3 338.0 210.7 342.5 207.1 346.9 203.6 351.4 200.1 355.9 196.6 360.3 193.1 364.8 189.7 369.3 186.3 373.7 182.9 378.2 179.5 382.7 176.1 387.1 172.9 391.6 171.6 396.1 172.4 400.5 174.9 405.0 178.7 409.5 183.5 413.9 189.0 418.4 195.1 422.9 201.6 427.3 208.4 431.8 215.5 436.3 222.7 440.7 230.0 445.2 237.4 449.7 244.9 454.1 252.4 458.6 259.9 463.1 267.4 467.5 274.9 472.0 282.4 476.5 289.9 480.9 296.5 485.4 300.7 489.9 303.1 494.3 303.9 498.8 303.6 503.3 302.5 507.7 300.6 512.2 298.3 516.7 295.6 521.1 292.5 525.6 289.3 530.1 285.8 534.5 282.3 539.0 278.6 543.5 274.9 547.9 271.2 552.4 267.4 556.9 263.6 561.3 259.8 565.8 256.0 570.3 252.2 574.7 248.4 579.2 244.7 583.7 240.9 588.1 237.2 592.6 233.4 597.1 229.8 601.5 226.1 606.0 222.4 610.5 218.8 614.9 215.2 619.4 211.6 623.9 208.0 628.3 204.5 632.8 201.0 637.3 197.5 641.7 194.0 646.2 190.6 650.7 187.2 655.1 183.8 659.6 180.4 664.1 177.0 668.5 173.7 673.0 171.5 677.5 171.7 681.9 173.7 686.4 177.1 690.9 181.6 695.3 186.9 699.8 192.8 704.3 199.1 708.7 205.9 713.2 212.9 717.7 220.0 722.1 227.3 726.6 234.7 731.1 242.2 735.5 249.7"/>
+  <text class="wert" x="754" y="172.1">13,3 °C: Kühlung an</text>
+  <text class="klein" x="754" y="189.1">Sollwert + Hysterese/2 + Offset</text>
+  <text class="wert" x="754" y="266.7">12 °C: Sollwert</text>
+  <text class="klein" x="754" y="283.7"></text>
+  <text class="wert" x="754" y="301.0">11,7 °C: Kühlung aus</text>
+  <text class="klein" x="754" y="318.0">Sollwert − Hysterese/2 + Offset</text>
+  <text class="klein" x="60" y="386" text-anchor="end">Kühlung</text>
+  <rect class="flaeche" x="70" y="370" width="670" height="24" rx="0"/>
+  <rect class="an" x="70.0" y="373" width="125.8" height="18" rx="3"/>
+  <rect class="an" x="387.1" y="373" width="91.6" height="18" rx="3"/>
+  <rect class="an" x="670.0" y="373" width="69.2" height="18" rx="3"/>
+  <rect class="an" x="754" y="375" width="14" height="14" rx="3"/>
+  <text class="klein" x="776" y="387">Relais an</text>
+  <text class="klein" x="70.0" y="416" text-anchor="middle">0 min</text>
+  <text class="klein" x="204.0" y="416" text-anchor="middle">30 min</text>
+  <text class="klein" x="338.0" y="416" text-anchor="middle">60 min</text>
+  <text class="klein" x="472.0" y="416" text-anchor="middle">90 min</text>
+  <text class="klein" x="606.0" y="416" text-anchor="middle">120 min</text>
+  <text class="klein" x="740.0" y="416" text-anchor="middle">150 min</text>
+  <text class="klein" x="24" y="448">Die Temperatur schießt etwas über die Schaltpunkte hinaus, weil Verdampfer und Luft träge sind.</text>
+</svg>

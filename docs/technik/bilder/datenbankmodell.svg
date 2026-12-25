@@ -1,0 +1,291 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 883" width="1180" height="883" role="img" aria-labelledby="titel beschreibung">
+  <!-- drawn by backend/tests/schema_picture.py, do not edit -->
+  <title id="titel">Datenbankmodell von ReifeOS</title>
+  <desc id="beschreibung">Alle Tabellen mit Spalten, Typen und Bezügen. Was die Spalten bedeuten, steht im Kapitel Datenbank.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .grund { fill: #E7ECE6; }
+    .tabelle { fill: #F8FAF6; stroke: #B9C4BD; }
+    .name { font-size: 15px; font-weight: 650; fill: #FFFFFF; }
+    .spalte { font-size: 13px; fill: #1D2A28; }
+    .schluessel { font-size: 13px; font-weight: 700; fill: #1D2A28; }
+    .typ { font-size: 11.5px; fill: #53635F; }
+    .titel { font-size: 17px; font-weight: 700; fill: #1D2A28; }
+    .legende { font-size: 13px; fill: #53635F; }
+    .bezug { fill: none; stroke: #1D2A28; stroke-width: 1.6; }
+    .lose { stroke-dasharray: 5 4; }
+    .anzahl { font-size: 13px; font-weight: 700; fill: #1D2A28; }
+  </style>
+  <rect class="grund" width="1180" height="883"/>
+  <text class="titel" x="24" y="38">Datenbankmodell</text>
+  <rect x="24" y="52" width="13" height="13" rx="3" fill="#8A2E3B"/>
+  <text class="legende" x="44" y="63">Reifeprogramme</text>
+  <rect x="178" y="52" width="13" height="13" rx="3" fill="#1F6EA8"/>
+  <text class="legende" x="198" y="63">Verlauf</text>
+  <rect x="276" y="52" width="13" height="13" rx="3" fill="#B86E12"/>
+  <text class="legende" x="296" y="63">Timelapse</text>
+  <rect x="390" y="52" width="13" height="13" rx="3" fill="#1E7A33"/>
+  <text class="legende" x="410" y="63">Einstellungen</text>
+  <rect x="536" y="52" width="13" height="13" rx="3" fill="#6A4CE2"/>
+  <text class="legende" x="556" y="63">Benutzer</text>
+  <path class="bezug" d="M682 59h34"/>
+  <text class="legende" x="724" y="63">wird mit gelöscht</text>
+  <path class="bezug lose" d="M852 59h34"/>
+  <text class="legende" x="894" y="63">Bezug wird leer</text>
+  <path class="bezug" d="M146 229V273"/>
+  <text class="anzahl" x="154" y="245">1</text>
+  <text class="anzahl" x="154" y="266">n</text>
+  <path class="bezug lose" d="M268 126H294V147H320"/>
+  <text class="anzahl" x="275" y="120">1</text>
+  <text class="anzahl" x="305" y="141">n</text>
+  <path class="bezug" d="M1034 670V714"/>
+  <text class="anzahl" x="1042" y="686">1</text>
+  <text class="anzahl" x="1042" y="707">n</text>
+  <path class="bezug" d="M442 565V609"/>
+  <text class="anzahl" x="450" y="581">1</text>
+  <text class="anzahl" x="450" y="602">n</text>
+  <path class="bezug lose" d="M442 376V420"/>
+  <text class="anzahl" x="450" y="392">1</text>
+  <text class="anzahl" x="450" y="413">n</text>
+  <g id="programs">
+    <rect class="tabelle" x="24" y="84" width="244" height="145" rx="8"/>
+    <path fill="#8A2E3B" d="M24 112v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="36" y="104">programs</text>
+    <text class="schluessel" x="36" y="131">id</text>
+    <text class="typ" x="256" y="131" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="36" y="152">name</text>
+    <text class="typ" x="256" y="152" text-anchor="end">TEXT</text>
+    <text class="spalte" x="36" y="173">description</text>
+    <text class="typ" x="256" y="173" text-anchor="end">TEXT</text>
+    <text class="spalte" x="36" y="194">created_at</text>
+    <text class="typ" x="256" y="194" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="215">updated_at</text>
+    <text class="typ" x="256" y="215" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="program_phases">
+    <rect class="tabelle" x="24" y="273" width="244" height="271" rx="8"/>
+    <path fill="#8A2E3B" d="M24 301v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="36" y="293">program_phases</text>
+    <text class="schluessel" x="36" y="320">program_id</text>
+    <text class="typ" x="256" y="320" text-anchor="end">PK FK INTEGER</text>
+    <text class="schluessel" x="36" y="341">position</text>
+    <text class="typ" x="256" y="341" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="36" y="362">duration_hours</text>
+    <text class="typ" x="256" y="362" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="383">mode</text>
+    <text class="typ" x="256" y="383" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="404">temperature</text>
+    <text class="typ" x="256" y="404" text-anchor="end">REAL</text>
+    <text class="spalte" x="36" y="425">humidity</text>
+    <text class="typ" x="256" y="425" text-anchor="end">REAL</text>
+    <text class="spalte" x="36" y="446">circulation_duration_s</text>
+    <text class="typ" x="256" y="446" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="467">circulation_period_s</text>
+    <text class="typ" x="256" y="467" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="488">exhaust_duration_s</text>
+    <text class="typ" x="256" y="488" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="509">exhaust_period_s</text>
+    <text class="typ" x="256" y="509" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="36" y="530">comment</text>
+    <text class="typ" x="256" y="530" text-anchor="end">TEXT</text>
+  </g>
+  <g id="languages">
+    <rect class="tabelle" x="24" y="588" width="244" height="124" rx="8"/>
+    <path fill="#1E7A33" d="M24 616v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="36" y="608">languages</text>
+    <text class="schluessel" x="36" y="635">code</text>
+    <text class="typ" x="256" y="635" text-anchor="end">PK TEXT</text>
+    <text class="spalte" x="36" y="656">name</text>
+    <text class="typ" x="256" y="656" text-anchor="end">TEXT</text>
+    <text class="spalte" x="36" y="677">texts</text>
+    <text class="typ" x="256" y="677" text-anchor="end">JSON</text>
+    <text class="spalte" x="36" y="698">changed_at</text>
+    <text class="typ" x="256" y="698" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="program_runs">
+    <rect class="tabelle" x="320" y="84" width="244" height="292" rx="8"/>
+    <path fill="#8A2E3B" d="M320 112v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="332" y="104">program_runs</text>
+    <text class="schluessel" x="332" y="131">id</text>
+    <text class="typ" x="552" y="131" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="332" y="152">program_id</text>
+    <text class="typ" x="552" y="152" text-anchor="end">FK INTEGER</text>
+    <text class="spalte" x="332" y="173">program_name</text>
+    <text class="typ" x="552" y="173" text-anchor="end">TEXT</text>
+    <text class="spalte" x="332" y="194">phases</text>
+    <text class="typ" x="552" y="194" text-anchor="end">JSON</text>
+    <text class="spalte" x="332" y="215">start_phase</text>
+    <text class="typ" x="552" y="215" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="236">start_hour</text>
+    <text class="typ" x="552" y="236" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="257">started_at</text>
+    <text class="typ" x="552" y="257" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="278">phase</text>
+    <text class="typ" x="552" y="278" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="299">phase_elapsed_s</text>
+    <text class="typ" x="552" y="299" text-anchor="end">REAL</text>
+    <text class="spalte" x="332" y="320">updated_at</text>
+    <text class="typ" x="552" y="320" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="341">ended_at</text>
+    <text class="typ" x="552" y="341" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="362">end_reason</text>
+    <text class="typ" x="552" y="362" text-anchor="end">TEXT</text>
+  </g>
+  <g id="timelapses">
+    <rect class="tabelle" x="320" y="420" width="244" height="145" rx="8"/>
+    <path fill="#B86E12" d="M320 448v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="332" y="440">timelapses</text>
+    <text class="schluessel" x="332" y="467">id</text>
+    <text class="typ" x="552" y="467" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="332" y="488">name</text>
+    <text class="typ" x="552" y="488" text-anchor="end">TEXT</text>
+    <text class="spalte" x="332" y="509">run_id</text>
+    <text class="typ" x="552" y="509" text-anchor="end">FK INTEGER</text>
+    <text class="spalte" x="332" y="530">started_at</text>
+    <text class="typ" x="552" y="530" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="551">ended_at</text>
+    <text class="typ" x="552" y="551" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="timelapse_pictures">
+    <rect class="tabelle" x="320" y="609" width="244" height="124" rx="8"/>
+    <path fill="#B86E12" d="M320 637v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="332" y="629">timelapse_pictures</text>
+    <text class="schluessel" x="332" y="656">timelapse_id</text>
+    <text class="typ" x="552" y="656" text-anchor="end">PK FK INTEGER</text>
+    <text class="schluessel" x="332" y="677">number</text>
+    <text class="typ" x="552" y="677" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="332" y="698">taken_at</text>
+    <text class="typ" x="552" y="698" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="332" y="719">bytes</text>
+    <text class="typ" x="552" y="719" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="measurements">
+    <rect class="tabelle" x="616" y="84" width="244" height="376" rx="8"/>
+    <path fill="#1F6EA8" d="M616 112v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="628" y="104">measurements</text>
+    <text class="schluessel" x="628" y="131">id</text>
+    <text class="typ" x="848" y="131" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="628" y="152">ts</text>
+    <text class="typ" x="848" y="152" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="628" y="173">temperature</text>
+    <text class="typ" x="848" y="173" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="194">humidity</text>
+    <text class="typ" x="848" y="194" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="215">temperature_ext</text>
+    <text class="typ" x="848" y="215" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="236">humidity_ext</text>
+    <text class="typ" x="848" y="236" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="257">meat_1</text>
+    <text class="typ" x="848" y="257" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="278">meat_2</text>
+    <text class="typ" x="848" y="278" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="299">meat_3</text>
+    <text class="typ" x="848" y="299" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="320">meat_4</text>
+    <text class="typ" x="848" y="320" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="341">weight_1</text>
+    <text class="typ" x="848" y="341" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="362">weight_2</text>
+    <text class="typ" x="848" y="362" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="383">compressor_current</text>
+    <text class="typ" x="848" y="383" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="404">setpoint_temperature</text>
+    <text class="typ" x="848" y="404" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="425">setpoint_humidity</text>
+    <text class="typ" x="848" y="425" text-anchor="end">REAL</text>
+    <text class="spalte" x="628" y="446">defrosting</text>
+    <text class="typ" x="848" y="446" text-anchor="end">REAL</text>
+  </g>
+  <g id="relay_changes">
+    <rect class="tabelle" x="616" y="504" width="244" height="145" rx="8"/>
+    <path fill="#1F6EA8" d="M616 532v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="628" y="524">relay_changes</text>
+    <text class="schluessel" x="628" y="551">id</text>
+    <text class="typ" x="848" y="551" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="628" y="572">ts</text>
+    <text class="typ" x="848" y="572" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="628" y="593">relay</text>
+    <text class="typ" x="848" y="593" text-anchor="end">TEXT</text>
+    <text class="spalte" x="628" y="614">state</text>
+    <text class="typ" x="848" y="614" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="628" y="635">reason</text>
+    <text class="typ" x="848" y="635" text-anchor="end">TEXT</text>
+  </g>
+  <g id="calibrations">
+    <rect class="tabelle" x="616" y="693" width="244" height="103" rx="8"/>
+    <path fill="#1E7A33" d="M616 721v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="628" y="713">calibrations</text>
+    <text class="schluessel" x="628" y="740">device</text>
+    <text class="typ" x="848" y="740" text-anchor="end">PK TEXT</text>
+    <text class="spalte" x="628" y="761">value</text>
+    <text class="typ" x="848" y="761" text-anchor="end">JSON</text>
+    <text class="spalte" x="628" y="782">updated_at</text>
+    <text class="typ" x="848" y="782" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="events">
+    <rect class="tabelle" x="912" y="84" width="244" height="187" rx="8"/>
+    <path fill="#1F6EA8" d="M912 112v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="924" y="104">events</text>
+    <text class="schluessel" x="924" y="131">id</text>
+    <text class="typ" x="1144" y="131" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="924" y="152">ts</text>
+    <text class="typ" x="1144" y="152" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="924" y="173">kind</text>
+    <text class="typ" x="1144" y="173" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="194">severity</text>
+    <text class="typ" x="1144" y="194" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="215">message</text>
+    <text class="typ" x="1144" y="215" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="236">data</text>
+    <text class="typ" x="1144" y="236" text-anchor="end">JSON</text>
+    <text class="spalte" x="924" y="257">acknowledged_at</text>
+    <text class="typ" x="1144" y="257" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="settings">
+    <rect class="tabelle" x="912" y="315" width="244" height="103" rx="8"/>
+    <path fill="#1E7A33" d="M912 343v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="924" y="335">settings</text>
+    <text class="schluessel" x="924" y="362">key</text>
+    <text class="typ" x="1144" y="362" text-anchor="end">PK TEXT</text>
+    <text class="spalte" x="924" y="383">value</text>
+    <text class="typ" x="1144" y="383" text-anchor="end">JSON</text>
+    <text class="spalte" x="924" y="404">updated_at</text>
+    <text class="typ" x="1144" y="404" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="users">
+    <rect class="tabelle" x="912" y="462" width="244" height="208" rx="8"/>
+    <path fill="#6A4CE2" d="M912 490v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="924" y="482">users</text>
+    <text class="schluessel" x="924" y="509">id</text>
+    <text class="typ" x="1144" y="509" text-anchor="end">PK INTEGER</text>
+    <text class="spalte" x="924" y="530">name</text>
+    <text class="typ" x="1144" y="530" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="551">name_key</text>
+    <text class="typ" x="1144" y="551" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="572">role</text>
+    <text class="typ" x="1144" y="572" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="593">password_hash</text>
+    <text class="typ" x="1144" y="593" text-anchor="end">TEXT</text>
+    <text class="spalte" x="924" y="614">created_at</text>
+    <text class="typ" x="1144" y="614" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="924" y="635">changed_at</text>
+    <text class="typ" x="1144" y="635" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="924" y="656">last_login_at</text>
+    <text class="typ" x="1144" y="656" text-anchor="end">INTEGER</text>
+  </g>
+  <g id="sessions">
+    <rect class="tabelle" x="912" y="714" width="244" height="145" rx="8"/>
+    <path fill="#6A4CE2" d="M912 742v-20a8 8 0 0 1 8-8h228a8 8 0 0 1 8 8v20z"/>
+    <text class="name" x="924" y="734">sessions</text>
+    <text class="schluessel" x="924" y="761">token_hash</text>
+    <text class="typ" x="1144" y="761" text-anchor="end">PK TEXT</text>
+    <text class="spalte" x="924" y="782">user_id</text>
+    <text class="typ" x="1144" y="782" text-anchor="end">FK INTEGER</text>
+    <text class="spalte" x="924" y="803">created_at</text>
+    <text class="typ" x="1144" y="803" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="924" y="824">last_used_at</text>
+    <text class="typ" x="1144" y="824" text-anchor="end">INTEGER</text>
+    <text class="spalte" x="924" y="845">client</text>
+    <text class="typ" x="1144" y="845" text-anchor="end">TEXT</text>
+  </g>
+</svg>
