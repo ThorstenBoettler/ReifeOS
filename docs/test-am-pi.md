@@ -2915,3 +2915,20 @@ Tagen etwas hängt.
 6. Das Stück kurz abnehmen und wieder anhängen. Erwartet: Das Datum bleibt.
 7. Nach einigen Tagen noch einmal nachsehen. Erwartet: Das Datum liegt weiter in der Spanne vom
    Anfang. Es ändert sich täglich etwas, das ist richtig so.
+
+## Version 0.20.0: Nachricht bei erreichtem Zielgewicht
+
+Den Pi auf 0.20.0 bringen.
+
+1. *Benachrichtigungen* öffnen. Erwartet: Unter „Programm und Regelung“ gibt es die Zeile
+   „Zielgewicht erreicht“. Angehakt sind alle Kanäle, die schon bei einem anderen Ereignis
+   angehakt sind. War nichts angehakt, hier den gewünschten Kanal ankreuzen und speichern.
+2. Bei einer Waage, an der etwas hängt, unter *Waagen* ein Zielgewicht eingeben, das etwa 2 g
+   unter dem jetzigen Gewicht liegt.
+3. Warten, bis das Gewicht darunter gefallen ist. Erwartet: Spätestens gut zwei Stunden danach
+   kommt über die angehakten Kanäle „Zielgewicht erreicht“ mit Waage, Gewicht und Verlust. Unter
+   *Ereignisse* steht dasselbe.
+4. `sudo systemctl restart reifeos` und eine Viertelstunde warten. Erwartet: Die Nachricht kommt
+   nicht noch einmal.
+5. Ein Zielgewicht eingeben, das schon erreicht ist, also über dem jetzigen Gewicht. Erwartet:
+   Unter *Waagen* steht „Zielgewicht erreicht am …“, eine Nachricht kommt nicht.

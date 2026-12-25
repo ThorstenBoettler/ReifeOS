@@ -67,6 +67,13 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
         ),
         "Kein Zielgewicht mehr für Waage {number}": "No target weight for scale {number} any more",
     },
+    "weight_goal_reached": {
+        "Das Stück an Waage {number} wiegt noch {grams:n} g, {percent:n} % weniger als am Anfang. "
+        "Das Zielgewicht war {target:n} g.": (
+            "The piece on scale {number} now weighs {grams} g, {percent} % less than at the "
+            "start. The target weight was {target} g."
+        ),
+    },
     "defrost_started": {"Abtauen bis {until:n} °C": "Defrosting up to {until} °C"},
     "defrost_stopped": {
         "Abtauen beendet bei {temperature:n} °C": "Defrosting ended at {temperature} °C",
@@ -433,6 +440,7 @@ PHRASES: Final[dict[str, str]] = {
     "Regelung gestartet": "Control started",
     "Regelung angehalten": "Control stopped",
     "Interner Fehler im Dienst": "Internal error in the service",
+    "Zielgewicht erreicht": "Target weight reached",
     "Backup gespeichert": "Backup saved",
     "Backup gescheitert": "Backup failed",
     "Timelapse ohne neues Bild": "Timelapse without a new picture",

@@ -1,17 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Target weights: the forecast, what counts as the same piece, and the API (0.19.0)."""
 
+import asyncio
 import math
 import sqlite3
 from collections.abc import AsyncIterator, Callable, Iterable
+from pathlib import Path
 
 import pytest
 
 from apitest import START, CabinetApi, open_api, simulated_hardware
 from reifeos import weight_goals
 from reifeos.api.weight_goals import IN_THE_FUTURE, NOT_LIGHTER
+from reifeos.control import settings as control_settings
 from reifeos.db import Database, history, settings
+from reifeos.db._common import JsonValue
+from reifeos.db.database import connect
 from reifeos.db.history import Measurement
+from reifeos.db.migrate import load_migrations, migrate
 from reifeos.weight_goals import (
     DAY_S,
     FIRST_FORECAST_S,
@@ -129,6 +135,13 @@ def test_reached_stays_reached() -> None:
     dip = hours(drying(), 5)
     dip[60] = Weight(dip[60].ts, 1400)
     assert ahead(1500, dip).state == "forecast"
+    # nor does the last one, until the next hour confirms it
+    weights = hours(lambda _: 1502, 5)
+    weights.append(Weight(weights[-1].ts + HOUR_S, 1495))
+    assert ahead(1500, weights).state != "reached"
+    weights.append(Weight(weights[-1].ts + HOUR_S, 1495))
+    outlook = ahead(1500, weights)
+    assert (outlook.state, outlook.reached_at) == ("reached", weights[-2].ts)
 
 
 def test_nothing_hangs_there() -> None:
@@ -333,6 +346,139 @@ async def test_the_date_is_kept_for_ten_minutes(
     api.wall.now += KEEP_S
     await api.client.get("/api/weight-goals")
     assert len(calls) == 2
+
+
+# --- the message --------------------------------------------------------------------------
+
+GOAL = {"start_at": int(START - 6 * DAY_S), "start_g": 2000, "target_g": 1700}
+"""``hang`` is at 1706 g after its six days."""
+
+
+async def dry_on(api: CabinetApi, hours: int, grams: float) -> None:
+    """The wall clock and the weight of scale 1 go on."""
+    begin = api.wall.now
+
+    def store(conn: sqlite3.Connection) -> None:
+        for at in range(int(begin), int(begin + hours * HOUR_S), 600):
+            history.add_measurement(conn, Measurement(ts=at, weight_1=grams))
+
+    await api.db.write(store)
+    api.wall.now = begin + hours * HOUR_S
+
+
+async def told(api: CabinetApi) -> list[str]:
+    await api.cabinet.tell_reached_goals()
+    return [event.message for event in await api.events("weight_goal_reached")]
+
+
+async def test_a_reached_goal_is_told_once(api: CabinetApi) -> None:
+    await hang(api)
+    await api.client.put("/api/weight-goals/1", json=GOAL)
+    assert await told(api) == []
+    await dry_on(api, 1, 1698)
+    assert await told(api) == []  # the next hour has to confirm it
+    await dry_on(api, 2, 1698)
+    message = (
+        "Das Stück an Waage 1 wiegt noch 1698 g, 15,1 % weniger als am Anfang. "
+        "Das Zielgewicht war 1700 g."
+    )
+    assert await told(api) == [message]
+    [event] = await api.events("weight_goal_reached")
+    assert event.severity == "info"
+    assert (event.data["scale"], event.data["weight_g"]) == (1, 1698)
+
+    # not again, neither later nor after a restart
+    await dry_on(api, 3, 1690)
+    assert await told(api) == [message]
+    api.cabinet.goals = weight_goals.WeightGoals(api.db, api.wall)
+    assert await told(api) == [message]
+
+    # a lower one is a new goal
+    await api.client.put("/api/weight-goals/1", json={**GOAL, "target_g": 1600})
+    assert await told(api) == [message]
+    await dry_on(api, 3, 1599)
+    assert len(await told(api)) == 2
+
+
+async def test_a_goal_that_is_reached_when_entered_is_not_told(api: CabinetApi) -> None:
+    await hang(api)
+    [goal] = (await api.client.put("/api/weight-goals/1", json={**GOAL, "target_g": 1800})).json()
+    assert goal["state"] == "reached"
+    assert await told(api) == []
+    # nor if only its start is corrected afterwards
+    await api.client.put("/api/weight-goals/1", json={**GOAL, "start_g": 2050, "target_g": 1800})
+    assert await told(api) == []
+    await api.client.delete("/api/weight-goals/1")
+    assert await told(api) == []
+
+
+async def test_a_goal_far_away_costs_no_calculation(
+    api: CabinetApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await hang(api)
+    await api.client.put("/api/weight-goals/1", json={**GOAL, "target_g": 1500})
+    api.wall.now += KEEP_S
+
+    def never(*_: object) -> Outlook:
+        raise AssertionError("calculated")
+
+    monkeypatch.setattr(weight_goals, "look_ahead", never)
+    assert await told(api) == []
+
+
+async def test_the_service_looks_every_ten_minutes(
+    api: CabinetApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[float] = []
+    real_sleep = asyncio.sleep
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) > 1:
+            raise asyncio.CancelledError
+        await real_sleep(0)
+
+    await hang(api)
+    await api.client.put("/api/weight-goals/1", json=GOAL)
+    await dry_on(api, 3, 1690)
+    monkeypatch.setattr("reifeos.cabinet.asyncio.sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        await api.cabinet.watch_weight_goals()
+    monkeypatch.undo()
+    assert waits == [KEEP_S, KEEP_S]
+    assert len(await api.events("weight_goal_reached")) == 1
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            {"power_failed": ["pushover", "email"], "sensor_failed": ["email", "webpush"]},
+            ["email", "pushover", "webpush"],
+        ),
+        ({}, None),
+        (None, None),
+    ],
+)
+def test_the_channels_in_use_get_the_message(
+    tmp_path: Path, before: dict[str, JsonValue] | None, after: list[str] | None
+) -> None:
+    conn = connect(tmp_path / "alt.sqlite3")
+    try:
+        migrate(conn, load_migrations()[:9])
+        if before is not None:
+            settings.save(conn, {"notifications": {"events": before}}, 100)
+        migrate(conn)
+        setup = control_settings.load(conn)
+        assert setup.notifications_problem == ""
+        if before is None:
+            assert setup.notifications is None
+            return
+        assert setup.notifications is not None
+        events = setup.notifications.model_dump(mode="json")["events"]
+        assert events == before | ({} if after is None else {"weight_goal_reached": after})
+    finally:
+        conn.close()
 
 
 @pytest.mark.parametrize(

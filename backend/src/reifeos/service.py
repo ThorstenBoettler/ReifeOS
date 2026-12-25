@@ -161,6 +161,7 @@ async def run(
                 alarms=alarms,
             )
             core.add_task(TaskSpec("control_state", cabinet.watch))
+            core.add_task(TaskSpec("weight_goals", cabinet.watch_weight_goals))
             credentials = CredentialStore(settings.credentials_path)
             notifier = await _notifier(
                 credentials, setup.notifications, system.language, events, cabinet

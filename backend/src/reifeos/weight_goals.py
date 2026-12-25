@@ -37,6 +37,8 @@ from reifeos.db._common import JsonValue
 
 KEY: Final = "weight_goals"
 """In the settings: ``{"1": {"start_at": ..., "start_g": ..., "target_g": ...}}``."""
+TOLD_KEY: Final = "weight_goals_told"
+"""The same for the goals that need no message any more: everybody knows they are reached."""
 
 HOUR_S: Final = 3600
 DAY_S: Final = 86_400
@@ -68,6 +70,9 @@ CHUNK_S: Final = AWAY_S
 """Read at a time; others get their turn in between (there is one reading connection)."""
 KEEP_S: Final = 600.0
 """An outlook is good for this long: the weights hardly change in between."""
+RECENT_S: Final = 6 * HOUR_S
+"""A goal is worth a look if a weight of this time was down at the target; all others need no
+calculation, which reads every weight since the start."""
 
 HISTORY_POINTS: Final = 240
 FORECAST_POINTS: Final = 40
@@ -129,18 +134,18 @@ def _goal(value: JsonValue) -> WeightGoal | None:
     return WeightGoal(int(start_at), start_g, target_g)
 
 
-def load(conn: sqlite3.Connection) -> dict[int, WeightGoal]:
+def load(conn: sqlite3.Connection, key: str = KEY) -> dict[int, WeightGoal]:
     """The goal of each scale (from 1) that has one."""
-    stored = settings.get(conn, KEY, None)
+    stored = settings.get(conn, key, None)
     if not isinstance(stored, dict):
         return {}
     goals = {int(n): _goal(value) for n, value in stored.items() if n.isdecimal()}
     return {number: goal for number, goal in sorted(goals.items()) if goal is not None}
 
 
-def save(conn: sqlite3.Connection, number: int, goal: WeightGoal | None) -> bool:
+def save(conn: sqlite3.Connection, number: int, goal: WeightGoal | None, key: str = KEY) -> bool:
     """Store the goal of a scale, or remove it; returns whether anything changed."""
-    goals = load(conn)
+    goals = load(conn, key)
     if goals.get(number) == goal:
         return False
     if goal is None:
@@ -151,7 +156,7 @@ def save(conn: sqlite3.Connection, number: int, goal: WeightGoal | None) -> bool
         str(n): {"start_at": g.start_at, "start_g": g.start_g, "target_g": g.target_g}
         for n, g in goals.items()
     }
-    settings.save(conn, {KEY: value})
+    settings.save(conn, {key: value})
     return True
 
 
@@ -185,6 +190,13 @@ def _measured_since(conn: sqlite3.Connection, scale: int, start: int) -> bool:
     column = COLUMNS[scale]
     query = f"SELECT 1 FROM measurements WHERE ts >= ? AND {column} IS NOT NULL LIMIT 1"
     return conn.execute(query, (start,)).fetchone() is not None
+
+
+def _down_at(conn: sqlite3.Connection, scale: int, start: int, grams: float) -> bool:
+    """Whether something of at most ``grams`` hung there since ``start``."""
+    column = COLUMNS[scale]
+    query = f"SELECT 1 FROM measurements WHERE ts >= ? AND {column} BETWEEN ? AND ? LIMIT 1"
+    return conn.execute(query, (start, EMPTY_SCALE_G, grams)).fetchone() is not None
 
 
 def same_piece(older: Weight, newer: Weight) -> bool:
@@ -285,7 +297,8 @@ def look_ahead(goal: WeightGoal, measured: Sequence[Weight], now: float) -> Outl
         weights.pop()
 
     last = weights[-1]
-    reached = _reached(weights, goal)
+    # the last hour has no neighbour yet that confirms it: a hand under the piece is enough
+    reached = _reached(weights[:-1], goal)
     outlook = partial(
         Outlook,
         weight_g=last.grams,
@@ -346,6 +359,43 @@ class WeightGoals:
                 for number, goal in goals.items()
                 if 1 <= number <= scales
             }
+
+    async def store(self, number: int, goal: WeightGoal | None) -> bool:
+        """Store the goal of a scale, or remove it; returns whether anything changed.
+
+        One that is reached already needs no message: whoever entered it sees that.
+        """
+        async with self._lock:
+            if not await self._db.write(partial(save, number=number, goal=goal)):
+                return False
+            reached = goal is not None and (await self._outlook(number, goal)).state == "reached"
+            await self._tell(number, goal if reached else None)
+            return True
+
+    async def newly_reached(self, scales: int) -> list[tuple[int, WeightGoal, Outlook]]:
+        """The goals that are reached and not :meth:`told` yet."""
+        async with self._lock:
+            goals = await self._db.read(load)
+            told = await self._db.read(partial(load, key=TOLD_KEY))
+            since = int(self._wall_clock()) - RECENT_S
+            found = []
+            for number, goal in goals.items():
+                if number > scales or told.get(number) == goal:
+                    continue
+                down = partial(_down_at, scale=number, start=since, grams=goal.target_g)
+                if not await self._db.read(down):
+                    continue
+                outlook = await self._outlook(number, goal)
+                if outlook.state == "reached":
+                    found.append((number, goal, outlook))
+            return found
+
+    async def told(self, number: int, goal: WeightGoal) -> None:
+        """There was a message about ``goal``; the next one needs another goal."""
+        await self._tell(number, goal)
+
+    async def _tell(self, number: int, goal: WeightGoal | None) -> None:
+        await self._db.write(partial(save, number=number, goal=goal, key=TOLD_KEY))
 
     async def _outlook(self, number: int, goal: WeightGoal) -> Outlook:
         now = self._wall_clock()

@@ -1994,7 +1994,7 @@ export interface components {
          * @description The events the buzzer can sound for and the messages can report (step 3.4).
          * @enum {string}
          */
-        EventKind: "temperature_low" | "temperature_high" | "humidifier_failure" | "ups_battery_low" | "ups_battery_ok" | "power_failed" | "power_restored" | "switch_closed" | "switch_opened" | "defrost_started" | "defrost_stopped" | "compressor_not_running" | "compressor_not_stopping" | "sensor_failed" | "safe_state_entered" | "program_phase" | "program_finished" | "sensor_recovered" | "safe_state_left" | "program_started" | "program_stopped" | "program_failed" | "control_started" | "control_stopped" | "task_crashed" | "backup_finished" | "backup_failed" | "timelapse_failed" | "update_available" | "update_finished" | "update_failed" | "update_rolled_back";
+        EventKind: "temperature_low" | "temperature_high" | "humidifier_failure" | "ups_battery_low" | "ups_battery_ok" | "power_failed" | "power_restored" | "switch_closed" | "switch_opened" | "defrost_started" | "defrost_stopped" | "compressor_not_running" | "compressor_not_stopping" | "sensor_failed" | "safe_state_entered" | "program_phase" | "program_finished" | "sensor_recovered" | "safe_state_left" | "program_started" | "program_stopped" | "program_failed" | "control_started" | "control_stopped" | "task_crashed" | "backup_finished" | "backup_failed" | "timelapse_failed" | "update_available" | "update_finished" | "update_failed" | "update_rolled_back" | "weight_goal_reached";
         /** EventOut */
         EventOut: {
             /** Acknowledged At */
