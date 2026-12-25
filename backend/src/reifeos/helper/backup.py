@@ -7,8 +7,9 @@
 The service packs the backup (:mod:`reifeos.backup`) and hands it over as an open file
 descriptor with its size. The helper mounts the share in its own mount namespace (nobody
 else sees it), writes the file under a temporary name, renames it once all bytes are
-there, deletes the oldest backups of the same name beyond the number to keep and unmounts
-the share again. An SMB share takes a user and a password, see :mod:`reifeos.helper.smb`.
+there, after an automatic backup deletes the oldest automatic ones of the same name beyond the
+number to keep, and unmounts the share again. An SMB share takes a user and a password, see
+:mod:`reifeos.helper.smb`.
 
 :meth:`BackupStore.check` does the same with a tiny file and removes it again. It shows
 within seconds whether a backup would arrive (0.10.1).
@@ -16,7 +17,8 @@ within seconds whether a backup would arrive (0.10.1).
 As in Pi-Ager: an NFS share is ``host:/path`` with NFS version 3 unless the options say
 otherwise, the file is called ``<name>_<YYYY-MM-DD-HHMMSS>``, the oldest beyond
 ``keep`` are deleted. An automatic backup (0.11.0) ends in ``_auto``, after the time so that
-no name a person picks can look like one.
+no name a person picks can look like one. Only those are ever deleted (0.11.1): what a person
+made stays until a person deletes it, as do all files from before 0.11.0.
 
 Differences: a data backup instead of a copy of the whole SD card
 (the control keeps running, decided for ReifeOS), ``nosuid,nodev,noexec`` always and
@@ -177,8 +179,9 @@ class BackupStore:
         return written
 
     def _remove_old(self, name: str, keep: int) -> list[str]:
+        """Delete the oldest automatic backups of this name beyond ``keep``."""
         pattern = re.compile(
-            rf"{re.escape(name)}_\d{{4}}-\d{{2}}-\d{{2}}-\d{{6}}({AUTO})?{re.escape(SUFFIX)}"
+            rf"{re.escape(name)}_\d{{4}}-\d{{2}}-\d{{2}}-\d{{6}}{AUTO}{re.escape(SUFFIX)}"
         )
         backups = sorted(p.name for p in self.mount_dir.iterdir() if pattern.fullmatch(p.name))
         removed = []
@@ -284,6 +287,6 @@ class BackupStore:
                 with contextlib.suppress(OSError):
                     part.unlink()
                 raise
-            removed = self._remove_old(name, keep)
+            removed = self._remove_old(name, keep) if auto else []
         logger.info("Backup %s stored, %d bytes, %d old ones deleted", final, size, len(removed))
         return Outcome({"file": final, "bytes": size, "removed": removed})

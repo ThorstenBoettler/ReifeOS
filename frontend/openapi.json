@@ -4611,7 +4611,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\"}` mit dem Grund auf Deutsch. Ändert ein Aufruf\netwas und scheitert, ist nichts geändert. Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.11.0"
+    "version": "0.11.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7339,7 +7339,7 @@
         ]
       },
       "put": {
-        "description": "Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Mit `auto_days` sichert der Pi von selbst alle so viele Tage um `auto_at` (HH:MM, Uhrzeit des Pi; `null`: nur von Hand), das nächste Mal steht unter `next_auto_at`. Ob die Freigabe erreichbar ist, prüft danach `POST /api/system/backup/check`.",
+        "description": "Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele automatische Backups bleiben (von Hand erstellte zählen nicht mit und werden nie gelöscht). Mit `auto_days` sichert der Pi von selbst alle so viele Tage um `auto_at` (HH:MM, Uhrzeit des Pi; `null`: nur von Hand), das nächste Mal steht unter `next_auto_at`. Ob die Freigabe erreichbar ist, prüft danach `POST /api/system/backup/check`.",
         "operationId": "put_backup_api_system_backup_put",
         "requestBody": {
           "content": {

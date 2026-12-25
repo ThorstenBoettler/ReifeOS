@@ -1107,7 +1107,7 @@ nicht für alle im Netz lesbar sein. Pi-Ager kopiert dagegen die ganze SD-Karte 
 hält dafür stundenlang die Regelung an. Einstellungen in `PUT /api/system/backup`: `protocol`
 (`nfs` oder `smb`), `share` (`192.168.1.10:/volume1/backup` oder `//192.168.1.10/backup`), `options` (Standard `soft`; `nosuid,nodev,noexec` gelten
 immer, ohne `nfsvers` NFS-Version 3 wie bei Pi-Ager), `name` (sonst `ReifeOS-<Hostname>`),
-`keep` (3: so viele Backups bleiben, ältere löscht der Helfer). Der Pi-Ager-Import übernimmt
+`keep` (3: so viele automatische Backups bleiben, ältere löscht der Helfer). Der Pi-Ager-Import übernimmt
 die Freigabe aus `config_nfs_backup`. Die Archivdatei entsteht zuerst im Datenordner und
 wird danach gelöscht; dafür prüft der Dienst vorher den freien Platz. Auf der Freigabe heißt
 sie bis zum Schluss `.<Name>.part` und wird erst umbenannt, wenn sie ganz angekommen ist.
@@ -1124,6 +1124,11 @@ fünf Minuten nach dem Start (dann stehen Netz und Uhr). Geänderte Einstellunge
 Backup aus, und ein Backup von Hand verschiebt den Plan nicht. Der Dateiname endet auf
 `_auto.tar.gz`. Das `_auto` steht hinter der Uhrzeit, damit kein selbst gewählter Name so aussehen
 kann.
+
+**Alte Backups löschen** (0.11.1): Nach einem automatischen Backup löscht der Helfer die ältesten
+Dateien `<Name>_JJJJ-MM-TT-HHMMSS_auto.tar.gz`, bis `keep` übrig sind. Dateien ohne `_auto` zählen
+nicht mit und bleiben immer liegen, also alles, was von Hand entstand, und alle Backups von vor
+0.11.0. Ein Backup von Hand löscht nichts.
 
 **Prüfung der Verbindung** (0.10.1): Bevor die Archivdatei entsteht, hängt der Helfer die Freigabe
 ein, schreibt eine kleine Datei `.<Name>.test`, löscht sie wieder und hängt aus. Klappt das nicht,

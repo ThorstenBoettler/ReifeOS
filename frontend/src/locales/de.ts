@@ -306,7 +306,9 @@ export default {
       passwordKept: 'Gespeichert. Leer lassen, um es zu behalten.',
       name: 'Dateiname',
       nameHint: 'Leer: wie oben angedeutet.',
-      keep: 'Anzahl behalten',
+      keep: 'Automatische behalten',
+      keepHint:
+        'Ältere automatische Backups löscht der Pi. Von Hand erstellte zählen nicht mit und bleiben immer liegen.',
       options: 'Mount-Optionen',
       optionsHint: 'Für Kenner, durch Komma getrennt.',
       saved: 'Backup-Einstellungen gespeichert.',

@@ -26,7 +26,7 @@ a NAS that is off shows at once, not after minutes of copying (0.10.1).
 
 Besides a backup by hand there are automatic ones, every ``auto_days`` days at ``auto_at``
 (0.11.0). :meth:`Backup.keep_schedule` looks regularly whether one is due; when, says
-:mod:`reifeos.backup_plan`.
+:mod:`reifeos.backup_plan`. Old ones are deleted, those made by hand never (0.11.1).
 
 An SMB share needs a user and a password (:class:`ShareLogin`). They are not in the database
 but with the other access data (:mod:`reifeos.notify.credentials`).
@@ -102,7 +102,8 @@ class BackupSettings(BaseModel):
     name: str | None = None
     """Start of the file name; ``None``: ``ReifeOS-<host name>``."""
     keep: int = Field(default=3, ge=1, le=checks.KEEP_MAX)
-    """Backups of this name to keep, the oldest beyond are deleted."""
+    """Automatic backups of this name to keep, the oldest beyond are deleted. Those made by
+    hand do not count and are never deleted."""
     auto_days: int | None = Field(default=None, ge=1, le=AUTO_DAYS_MAX)
     """An automatic backup every so many days; ``None``: only by hand."""
     auto_at: str = Field(default="03:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
