@@ -130,8 +130,7 @@ class Notifier:
                 logger.warning("Too many messages waiting for %s, %s dropped", channel, kind)
         mqtt = self._mqtt
         if mqtt is not None:
-            text = event_text(kind, message) if language == "en" else message
-            mqtt.event(kind, severity, text, data, now)
+            mqtt.event(kind, severity, event_text(kind, message, language), data, now)
 
     async def run(self) -> None:
         """Send what the queues hold and keep the broker connected (a task of the core)."""

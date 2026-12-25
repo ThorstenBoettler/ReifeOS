@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
+
+import de from './src/locales/de.ts'
+import en from './src/locales/en.ts'
+import { translatable } from './src/locales/texts.ts'
 
 /** The Pi whose API the development server passes requests on to (`npm run dev`). */
 const api = process.env.REIFEOS_API ?? 'http://reifeos-test.local:8080'
@@ -29,8 +34,27 @@ export function inlineTouchIcon(): Plugin {
   }
 }
 
+/**
+ * Puts every text of the interface next to it, in German and English:
+ * `{"interface.login.title#1a2b3c4d": ["Anmelden", "Log in"]}`. The service makes the
+ * language files of them (reifeos.languages.catalog). The id changes with the German text.
+ */
+function emitTexts(): Plugin {
+  return {
+    name: 'reifeos-texts',
+    generateBundle() {
+      const texts = translatable(de, en).map(([path, german, english]) => {
+        const digest = createHash('sha1').update(german).digest('hex').slice(0, 8)
+        return [`interface.${path}#${digest}`, [german, english]]
+      })
+      const source = JSON.stringify(Object.fromEntries(texts))
+      this.emitFile({ type: 'asset', fileName: 'texts.json', source })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue(), inlineTouchIcon()],
+  plugins: [vue(), inlineTouchIcon(), emitTexts()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

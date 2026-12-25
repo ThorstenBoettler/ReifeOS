@@ -17,6 +17,7 @@ from reifeos.api import (
     camera,
     display,
     history,
+    languages,
     live,
     network,
     notifications,
@@ -33,6 +34,7 @@ from reifeos.api import (
 )
 from reifeos.api.common import database_failed, invalid, refused
 from reifeos.api.context import ApiContext
+from reifeos.api.page_language import PageLanguage
 from reifeos.api.portal import PortalRedirect
 from reifeos.api.web import METHODS, PACKAGE_DIR, WebInterface
 
@@ -41,7 +43,8 @@ OPENAPI_URL = "/api/openapi.json"
 
 DESCRIPTION = """\
 Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den
-drei unter „Anmeldung“, mit denen man sie bekommt.
+drei unter „Anmeldung“, mit denen man sie bekommt, und den Texten für die Login-Seite unter
+„Sprachen“.
 
 Was ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient
 auch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.
@@ -55,7 +58,9 @@ Fehler kommen als `{"detail": "...", "detail_en": "..."}` mit dem Grund auf Deut
 Englisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je
 Eintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.
 Meldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`
-daneben (`message` und `message_en`). Zeiten sind Unix-Sekunden (UTC).
+daneben (`message` und `message_en`). Nennt das Cookie `reifeos_language` eine hochgeladene
+Sprache (zum Beispiel `fr`), stehen die Felder mit `_en` in dieser. Zeiten sind
+Unix-Sekunden (UTC).
 
 Live-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse
 und gespeicherte Messwerte, sobald sie sich ändern, jeweils als
@@ -84,9 +89,11 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
     app.add_exception_handler(sqlite3.Error, database_failed)
     app.add_exception_handler(HTTPException, refused)
     app.add_exception_handler(RequestValidationError, invalid)
+    app.add_middleware(PageLanguage)
     app.add_middleware(PortalRedirect)
     app.router.add_route(DOCS_URL, docs, include_in_schema=False)
     app.include_router(auth.public_router)
+    app.include_router(languages.public_router)
     app.include_router(live.router)  # checks the login itself: WebSockets have no 401
     protected = APIRouter(dependencies=[Depends(auth.require_role)])
     for module in (
@@ -108,6 +115,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
         camera,
         timelapses,
         users,
+        languages,
     ):
         protected.include_router(module.router)
     protected.include_router(live.view_router)

@@ -19,14 +19,7 @@ from reifeos.control import describe
 from reifeos.control.climate import Mode
 from reifeos.notify.routing import EVENT_TITLES
 from reifeos.restore import service as restore_service
-from reifeos.translate import (
-    _find,
-    _phrases,
-    event_text,
-    find_event_text,
-    find_phrase,
-    phrase_text,
-)
+from reifeos.translate import ENGLISH, event_text, phrase_text
 from reifeos.translate_en import EVENTS, PHRASES
 from reifeos.update.watch import FINAL_EVENTS
 
@@ -388,7 +381,7 @@ def test_every_event_text_has_english() -> None:
         for where, samples in texts.items()
         for text in sorted(samples)
         if not any(
-            find_event_text(kind, sample)
+            ENGLISH.event(kind, sample)
             for kind in kinds[where]
             for sample in (text, text.replace(ANY, DATE))
         )
@@ -415,7 +408,7 @@ def test_the_results_of_a_job_have_english(name: str) -> None:
         if kind is None:
             continue
         for sample in job.samples(call.args[1], function) or []:
-            assert find_event_text(kind[0], sample) is not None, sample
+            assert ENGLISH.event(kind[0], sample) is not None, sample
             checked += 1
     assert checked >= 4
 
@@ -482,8 +475,7 @@ def test_every_reason_has_english(name: str) -> None:
     missing = [
         text
         for text in sorted(german)
-        if _find(_phrases(), text) is None
-        and _find(_phrases(), text.removeprefix(f"{ANY}: ")) is None
+        if ENGLISH.phrase(text) is None and ENGLISH.phrase(text.removeprefix(f"{ANY}: ")) is None
     ]
     assert missing == []
 
@@ -551,7 +543,7 @@ def test_every_error_has_english() -> None:
         for text in errors(name)
         if re.search(r"[^\W\d_]{3}", text) and text not in NOT_SHOWN.get(name, ())
     }
-    missing = [where for where in sorted(texts) if find_phrase(where[1]) is None]
+    missing = [where for where in sorted(texts) if ENGLISH.phrase(where[1]) is None]
     assert missing == []
     assert len(texts) > 200  # the search still finds them
 
@@ -600,7 +592,7 @@ def test_every_answer_has_english(name: str) -> None:
     missing = [
         text
         for text in sorted(texts)
-        if find_phrase(text) is None and not any(find_event_text(kind, text) for kind in finals)
+        if ENGLISH.phrase(text) is None and not any(ENGLISH.event(kind, text) for kind in finals)
     ]
     assert missing == []
 

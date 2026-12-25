@@ -95,7 +95,7 @@ def test_the_german_takes_the_same_values(english: str, german: str) -> None:
 def test_the_words_for_relays_sensors_and_channels() -> None:
     assert {str(relay) for relay in Relay} <= WORDS.keys()
     assert {str(channel) for channel in Channel} <= WORDS.keys()
-    for sensor, name in SENSOR_NAMES["de"].items():
+    for sensor, name in SENSOR_NAMES.items():
         assert WORDS[sensor] == name
 
 
@@ -202,7 +202,7 @@ def test_other_handlers_get_the_line_as_it_is() -> None:
     [
         ('{"language": "en"}', "en"),
         ('{"language": "de"}', "de"),
-        ('{"language": "fr"}', "de"),
+        ('{"language": "fr"}', "en"),  # an uploaded one has no texts for the log
         ("[]", "de"),
         (None, "de"),
     ],

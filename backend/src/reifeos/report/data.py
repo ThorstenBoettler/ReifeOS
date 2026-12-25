@@ -72,6 +72,7 @@ UNRELATED_EVENTS: Final = frozenset(
         "user_removed",
         "api_unavailable",
         "network_changed",
+        "language_changed",
         "backup_started",
         "backup_finished",
         "backup_failed",
@@ -100,25 +101,14 @@ UNRELATED_EVENTS: Final = frozenset(
 DEFROST_STARTED: Final = "defrost_started"
 ROUTINE_EVENTS: Final = frozenset({DEFROST_STARTED, "defrost_stopped"})
 """Several times a day; the report counts them instead of listing them."""
-SENSOR_NAMES: Final[dict[Language, dict[str, str]]] = {
-    "de": {
-        "climate": "Klimasensor",
-        "climate_external": "Außensensor",
-        "meat_probes": "Fleischfühler",
-        "scale_1": "Waage 1",
-        "scale_2": "Waage 2",
-        "current_sensor": "Stromsensor",
-        "inputs": "Schalter und USV",
-    },
-    "en": {
-        "climate": "climate sensor",
-        "climate_external": "outside sensor",
-        "meat_probes": "meat probes",
-        "scale_1": "scale 1",
-        "scale_2": "scale 2",
-        "current_sensor": "current sensor",
-        "inputs": "switch and UPS",
-    },
+SENSOR_NAMES: Final = {
+    "climate": "Klimasensor",
+    "climate_external": "Außensensor",
+    "meat_probes": "Fleischfühler",
+    "scale_1": "Waage 1",
+    "scale_2": "Waage 2",
+    "current_sensor": "Stromsensor",
+    "inputs": "Schalter und USV",
 }
 
 type PhaseState = Literal["done", "current", "stopped", "skipped", "open"]
@@ -374,12 +364,13 @@ def _run_events(conn: sqlite3.Connection, run: ProgramRun, end: int) -> list[Eve
 
 def _notice(event: Event, language: Language) -> Notice:
     title = EVENT_TITLES.get(event.kind)
-    text = event.message
-    if language == "en":
-        title, text = title and phrase_text(title), event_text(event.kind, text)
+    if title is not None:
+        title = phrase_text(title, language=language)
+    text = event_text(event.kind, event.message, language)
     if event.kind in ("sensor_failed", "sensor_recovered"):
         sensor = str(event.data.get("sensor", ""))
-        title = f"{title}, {SENSOR_NAMES[language].get(sensor, sensor)}"
+        name = phrase_text(SENSOR_NAMES.get(sensor, sensor), language=language)
+        title = f"{title}, {name}"
         text = f"{title}: {text}" if text else title
     elif event.kind == "task_crashed":
         text = f"{title}: {text}"

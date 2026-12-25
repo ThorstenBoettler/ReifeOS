@@ -1,22 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The words, numbers and dates of the report, in German or in English.
+"""The words, numbers and dates of the report, in German, English or an uploaded language.
 
 As with the other texts of the service (:mod:`reifeos.translate_en`) the German text is the
-key: the layout says ``words("Phasen")``, and :data:`ENGLISH` has the English.
+key: the layout says ``words("Phasen")``, and :data:`ENGLISH` has the English. The file with
+all events (:mod:`reifeos.api.history`) takes its words from here too.
 """
 
 from datetime import datetime
 from typing import Final
 
-from reifeos.translate import Language, date_text, values_text
+from reifeos.report.pdf import readable
+from reifeos.translate import Language, wording
 
 DASH: Final = "\u2013"
 NONE: Final = DASH
 """Stands where there is no value."""
-_WEEKDAYS: Final[dict[Language, tuple[str, ...]]] = {
-    "de": ("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."),
-    "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
-}
+WEEKDAYS: Final = ("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So.")
 
 ENGLISH: Final = {
     # --- every page ----------------------------------------------------------------------
@@ -25,6 +24,14 @@ ENGLISH: Final = {
     "Reifeprotokoll {name}, ab {day}": "Curing report {name}, from {day}",
     "erstellt am {moment}": "created on {moment}",
     "Seite {page} von ": "Page {page} of ",
+    # --- weekdays ------------------------------------------------------------------------
+    "Mo.": "Mon",
+    "Di.": "Tue",
+    "Mi.": "Wed",
+    "Do.": "Thu",
+    "Fr.": "Fri",
+    "Sa.": "Sat",
+    "So.": "Sun",
     # --- units ---------------------------------------------------------------------------
     "{count} Tag": "{count} day",
     "{count} Tage": "{count} days",
@@ -142,7 +149,21 @@ ENGLISH: Final = {
     "Info": "Info",
     "Warnung": "Warning",
     "Alarm": "Alarm",
+    # --- the file with all events --------------------------------------------------------
+    "Zeit": "Time",
+    "Schwere": "Severity",
+    "Art": "Kind",
+    "Meldung": "Message",
+    "Gesehen": "Seen",
 }
+
+
+def printable(language: Language) -> bool:
+    """The fonts of the report have the letters of ``language``; at most accents get lost."""
+    words = Words(language)
+    text = "".join(words(german) for german in ENGLISH)
+    lost = readable(text).count("?") - text.count("?")
+    return lost * 50 < len(text)  # an odd character here and there does no harm
 
 
 class Words:
@@ -150,65 +171,60 @@ class Words:
 
     def __init__(self, language: Language = "de") -> None:
         self.language: Language = language
+        self._wording = wording(language)
 
     def __call__(self, german: str, **values: object) -> str:
         """The text in the language of the report, with ``values`` in its placeholders."""
-        text = german if self.language == "de" else ENGLISH.get(german, german)
+        text = self._wording.own("report", german) or ENGLISH.get(german, german)
         return text.format(**values) if values else text
 
     def values(self, german: str) -> str:
         """Mode and fans as :mod:`reifeos.control.describe` writes them."""
-        return german if self.language == "de" else values_text(german)
+        return self._wording.values(german)
 
     def number(self, value: float, digits: int = 1) -> str:
         """1.234,5 (English: 1,234.5); a minus is a dash as wide as a plus."""
         text = f"{value:,.{digits}f}"
         if text.startswith("-"):
             text = DASH + text[1:] if text.strip("-0.,") else text[1:]
-        return text if self.language == "en" else text.translate(str.maketrans(",.", ".,"))
-
-    def _date(self, ts: float, form: str) -> str:
-        text = datetime.fromtimestamp(ts).strftime(form)
-        return date_text(text) if self.language == "en" else text
+        marks = {",": self._wording.thousands, ".": self._wording.decimal}
+        return text.translate(str.maketrans(marks))
 
     def date(self, ts: float) -> str:
         """01.12.2026 (Dec 1, 2026)"""
-        return self._date(ts, "%d.%m.%Y")
+        day = datetime.fromtimestamp(ts)
+        return self._wording.full_date(day.day, day.month, day.year)
 
     def moment(self, ts: float) -> str:
         """01.12.2026 10:00 (Dec 1, 2026, 10:00)"""
-        return self._date(ts, "%d.%m.%Y %H:%M")
+        return f"{self.date(ts)}{self._wording.between}{self.clock(ts)}"
 
     def short_moment(self, ts: float) -> str:
         """01.12.26 10:00 (Dec 1, 10:00), for a narrow column"""
-        if self.language == "en":
-            return f"{self.day_month(ts)}, {self.clock(ts)}"
-        return self._date(ts, "%d.%m.%y %H:%M")
+        if self.language == "de":
+            return datetime.fromtimestamp(ts).strftime("%d.%m.%y %H:%M")
+        return f"{self.day_month(ts)}{self._wording.between}{self.clock(ts)}"
 
     def day_month(self, ts: float) -> str:
         """01.12. (Dec 1)"""
-        if self.language == "en":
-            return self.date(ts).partition(",")[0]
-        return self._date(ts, "%d.%m.")
+        day = datetime.fromtimestamp(ts)
+        return self._wording.day_month(day.day, day.month)
 
     def month_year(self, ts: float) -> str:
         """12.2026 (Dec 2026)"""
-        if self.language == "en":
-            month, _, year = self.date(ts).split()
-            return f"{month} {year}"
-        return self._date(ts, "%m.%Y")
+        day = datetime.fromtimestamp(ts)
+        return self._wording.month_year(day.month, day.year)
 
     @staticmethod
     def clock(ts: float) -> str:
         return datetime.fromtimestamp(ts).strftime("%H:%M")
 
     def weekday(self, ts: float) -> str:
-        return _WEEKDAYS[self.language][datetime.fromtimestamp(ts).weekday()]
+        return self(WEEKDAYS[datetime.fromtimestamp(ts).weekday()])
 
     def day(self, ts: float) -> str:
         """Di. 01.12.2026 (Tue, Dec 1, 2026)"""
-        between = ", " if self.language == "en" else " "
-        return self.weekday(ts) + between + self.date(ts)
+        return f"{self.weekday(ts)}{self._wording.between}{self.date(ts)}"
 
     def counted(self, count: int, one: str, many: str) -> str:
         """``one`` or ``many``, with the ``{count}`` in it."""

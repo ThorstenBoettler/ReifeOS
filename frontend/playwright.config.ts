@@ -34,6 +34,7 @@ export default defineConfig({
         'programs.spec.ts',
         'reports.spec.ts',
         'admin.spec.ts',
+        'languages.spec.ts',
         'more.spec.ts',
         'timelapse.spec.ts',
         'users.spec.ts',

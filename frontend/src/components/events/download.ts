@@ -13,8 +13,8 @@ export function stamp(date: Date = new Date()): string {
 /** The name the service gave a file (`Content-Disposition`), if there is one. */
 export function nameFrom(response: Response): string | null {
   const header = response.headers.get('content-disposition') ?? ''
-  const name = /filename\*=UTF-8''([^;]+)/.exec(header)?.[1]
-  return name ? decodeURIComponent(name) : null
+  const name = /filename\*=UTF-8''([^;]+)/.exec(header) ?? /filename="([^"]+)"/.exec(header)
+  return name ? decodeURIComponent(name[1]!) : null
 }
 
 /** Lets the browser save `blob` as `name`, as a click on a download link would. */

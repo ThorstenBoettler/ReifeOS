@@ -71,6 +71,9 @@ FOR_ADMINS = {
     ("GET", "/api/system/update"),
     ("POST", "/api/system/update"),
     ("POST", "/api/system/update/check"),
+    ("PUT", "/api/languages"),
+    ("GET", "/api/languages/{code}/file"),
+    ("DELETE", "/api/languages/{code}"),
 }
 """Written out, so that nobody opens one of them without changing this test too."""
 

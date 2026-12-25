@@ -393,7 +393,7 @@ main:focus {
     inset: auto 0 0;
     z-index: 5;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 8px 8px max(10px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
     background: var(--surface);
@@ -410,6 +410,14 @@ main:focus {
     font-size: 11px;
     font-weight: 550;
     text-decoration: none;
+  }
+
+  /* an uploaded language may have longer words */
+  .tab span {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .tab .lucide {

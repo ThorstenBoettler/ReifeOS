@@ -85,8 +85,7 @@ class Message:
     def body(self) -> str:
         """The text and when it happened, in the Pi's local time."""
         when = time.strftime("%d.%m.%Y %H:%M:%S", time.localtime(self.time))
-        if self.language == "en":
-            when = date_text(when)
+        when = date_text(when, self.language)
         text = self.text if self.text and self.text != self.title else ""
         return f"{text}\n{when}" if text else when
 
@@ -110,9 +109,8 @@ def message_for(
     language: Language = "de",
 ) -> Message:
     """The message about an event with the German ``text``, in ``language``."""
-    title = title_of(kind)
-    if language == "en":
-        title, text = phrase_text(title), event_text(kind, text)
+    title = phrase_text(title_of(kind), language=language)
+    text = event_text(kind, text, language)
     shortened = text if len(text) <= MAX_TEXT else text[: MAX_TEXT - 1] + "…"
     when = time.time() if now is None else now
     return Message(kind, severity, title, shortened, host, when, language)

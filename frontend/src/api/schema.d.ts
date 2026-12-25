@@ -429,6 +429,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle hochgeladenen Sprachen
+         * @description Deutsch und Englisch sind eingebaut und stehen nicht in der Liste. Ohne Anmeldung
+         *     erreichbar, auch der Login ist in der Sprache des Browsers.
+         */
+        get: operations["list_languages_api_languages_get"];
+        /**
+         * Sprachdatei hochladen
+         * @description Die Datei ist der Inhalt der Anfrage. Welche Sprache es ist, steht in ihr. Sie darf auch nur einen Teil der Texte haben: Was fehlt, bleibt, wie es ist; was leer ist, wird entfernt. Übersetzungen, die nicht gehen, etwa ohne ihren Platzhalter, lässt ReifeOS weg und nennt sie. Die Sprache gilt sofort.
+         */
+        put: operations["put_file_api_languages_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hochgeladene Sprache löschen
+         * @description Browser, die sie benutzen, wechseln beim nächsten Öffnen zu Deutsch oder Englisch.
+         */
+        delete: operations["delete_language_api_languages__code__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/languages/{code}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sprachdatei herunterladen, für eine neue Sprache die leere Vorlage
+         * @description Alle Texte auf Deutsch und Englisch mit der Übersetzung, soweit es sie gibt. Mit `missing=true` nur die Texte, denen sie fehlt. Der Aufbau steht in `docs/sprachdatei.md`.
+         */
+        get: operations["get_file_api_languages__code__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/languages/{code}/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Die übersetzten Texte der Oberfläche
+         * @description Nur was übersetzt ist, je Text sein Platz in der Oberfläche. Ohne Anmeldung
+         *     erreichbar.
+         */
+        get: operations["get_interface_api_languages__code__interface_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live/view": {
         parameters: {
             query?: never;
@@ -718,7 +804,7 @@ export interface paths {
         };
         /**
          * Reifeprotokoll als PDF
-         * @description Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, wie sie eingegeben wurden. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.
+         * @description Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, wie sie eingegeben wurden. In einer Schrift, die das PDF nicht hat (Griechisch, Kyrillisch), ist es auf Englisch. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.
          */
         get: operations["get_report_api_program_runs__run_id__report_get"];
         put?: never;
@@ -1653,6 +1739,21 @@ export interface components {
              */
             repeat: number;
         };
+        /** BrokenText */
+        BrokenText: {
+            /** English */
+            english: string;
+            /** German */
+            german: string;
+            /** Id */
+            id: string;
+            /** Reason */
+            reason: string;
+            /** Reason En */
+            reason_en: string;
+            /** Translation */
+            translation: string;
+        };
         /**
          * BuzzerSettings
          * @description Beep sequences and which events sound them (none in a new Pi-Ager).
@@ -1692,7 +1793,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /** Ok */
@@ -2127,7 +2229,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /** Ok */
@@ -2231,8 +2334,19 @@ export interface components {
             /** Switch Closed */
             switch_closed: boolean;
         };
-        /** @enum {string} */
-        Language: "de" | "en";
+        /** LanguageOut */
+        LanguageOut: {
+            /** Changed At */
+            changed_at: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+            /** Translated */
+            translated: number;
+        };
         /** LastBackup */
         LastBackup: {
             /** At */
@@ -2247,7 +2361,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /** Ok */
@@ -2267,7 +2382,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /** Ok */
@@ -2496,7 +2612,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /** Ok */
@@ -2869,7 +2986,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /**
@@ -3198,7 +3316,8 @@ export interface components {
             message: string;
             /**
              * Message En
-             * @description ``message`` in English; German where there is no translation.
+             * @description ``message`` in English (or the language of the page); German where there is no
+             *     translation.
              */
             readonly message_en: string;
             /**
@@ -3252,8 +3371,11 @@ export interface components {
          * @description What holds for the whole service (since 0.18.0).
          */
         SystemSettings: {
-            /** @default de */
-            language: components["schemas"]["Language"];
+            /**
+             * Language
+             * @default de
+             */
+            language: string;
         };
         /** TelegramChannel */
         TelegramChannel: {
@@ -3430,6 +3552,22 @@ export interface components {
         UpdateStarted: {
             /** Version */
             version: string;
+        };
+        /** UploadOut */
+        UploadOut: {
+            /** Added */
+            added: number;
+            /** Broken */
+            broken: number;
+            /** Broken Texts */
+            broken_texts: components["schemas"]["BrokenText"][];
+            /** Changed */
+            changed: number;
+            language: components["schemas"]["LanguageOut"];
+            /** Removed */
+            removed: number;
+            /** Unknown */
+            unknown: number;
         };
         /**
          * UserChange
@@ -4533,8 +4671,8 @@ export interface operations {
     export_events_api_events_export_get: {
         parameters: {
             query?: {
-                /** @description Sprache der Überschriften und Meldungen */
-                lang?: components["schemas"]["Language"];
+                /** @description Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache */
+                lang?: string;
             };
             header?: never;
             path?: never;
@@ -4751,6 +4889,247 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_languages_api_languages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageOut"][];
+                };
+            };
+        };
+    };
+    put_file_api_languages_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datei ist zu groß. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Das ist keine brauchbare Sprachdatei; nichts ist geändert. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_language_api_languages__code__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kürzel der Sprache, z. B. `fr` oder `pt-BR` */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Diese Sprache ist nicht hochgeladen. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sie ist die Systemsprache. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_file_api_languages__code__file_get: {
+        parameters: {
+            query?: {
+                /** @description Name einer neuen Sprache, wie sie sich nennt */
+                name?: string;
+                /** @description Nur was noch nicht übersetzt ist */
+                missing?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Kürzel der Sprache, z. B. `fr` oder `pt-BR` */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die Datei */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deutsch und Englisch sind eingebaut. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_interface_api_languages__code__interface_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kürzel der Sprache, z. B. `fr` oder `pt-BR` */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Diese Sprache ist nicht hochgeladen. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -5654,8 +6033,8 @@ export interface operations {
             query?: {
                 /** @description Jede einzelne Schaltung als Anhang, das können viele Seiten sein */
                 switchings?: boolean;
-                /** @description Sprache des Protokolls */
-                lang?: components["schemas"]["Language"];
+                /** @description Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache */
+                lang?: string;
             };
             header?: never;
             path: {

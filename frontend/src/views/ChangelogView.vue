@@ -14,7 +14,7 @@ import ChangelogBlocks from '@/components/ChangelogBlocks.vue'
 
 const { t, locale } = useI18n()
 const blocks = computed(() => {
-  const all = parseChangelog(locale.value === 'en' ? english : german)
+  const all = parseChangelog(locale.value === 'de' ? german : english)
   // the title and the words before the first version are for readers of the file
   const first = all.findIndex((block) => block.kind === 'version')
   return all.slice(Math.max(0, first))

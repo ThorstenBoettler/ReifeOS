@@ -21,6 +21,7 @@ TABLES = {
     "sessions",
     "timelapses",
     "timelapse_pictures",
+    "languages",
 }
 
 

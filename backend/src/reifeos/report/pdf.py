@@ -51,6 +51,7 @@ _REPLACEMENTS: Final = str.maketrans(
         "\u0142": "l",
         "\u0110": "D",
         "\u0111": "d",
+        "\u0131": "i",
     }
 )
 _LEFT_OUT: Final = frozenset({"So", "Sk", "Mn", "Me", "Cf", "Cc"})
@@ -109,6 +110,11 @@ def encode(text: str, font: Font) -> bytes:
                 codes = b"?"
         result += codes
     return bytes(result)
+
+
+def readable(text: str) -> str:
+    """``text`` as the report shows it, with "?" for letters it does not have."""
+    return encode(text, load_font("regular")).decode("cp1252")
 
 
 def _number(value: float) -> str:

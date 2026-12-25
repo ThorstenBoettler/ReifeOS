@@ -246,7 +246,7 @@ async def test_the_system_language_holds_for_messages_and_the_log(api: Api) -> N
     assert setup.system == SystemSettings(language="en")
     response = await api.client.patch("/api/settings", json={"system": {"language": "fr"}})
     assert response.status_code == 422
-    assert "system.language" in response.json()["detail"]
+    assert response.json()["detail"] == "Die Sprache „fr“ gibt es nicht."
     assert language() == "en"
 
 

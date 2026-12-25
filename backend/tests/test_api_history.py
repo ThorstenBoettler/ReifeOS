@@ -218,5 +218,8 @@ async def test_events_as_csv_file_in_english(api: CabinetApi) -> None:
         ["Alarm", "power_failed", "The power supply has failed.", ""],
         ["Info", "defrost_started", "Defrosting up to 8.5 °C", ""],
     ]
-    wrong = await api.client.get("/api/events/export", params={"lang": "fr"})
+    # a page in a language that was deleted meanwhile
+    gone = await api.client.get("/api/events/export", params={"lang": "fr"})
+    assert gone.content == response.content
+    wrong = await api.client.get("/api/events/export", params={"lang": "French"})
     assert wrong.status_code == 422

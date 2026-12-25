@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from reifeos.api.auth import Context
 from reifeos.api.common import RESPONSES, problem
+from reifeos.api.page_language import translated
 from reifeos.db import timelapses
 from reifeos.db.timelapses import Timelapse
 from reifeos.timelapse import (
@@ -22,7 +23,6 @@ from reifeos.timelapse import (
     TimelapseRecorder,
     TimelapseSettings,
 )
-from reifeos.translate import phrase_text
 
 router = APIRouter(prefix="/api/timelapses", tags=["Webcam"], responses=RESPONSES)
 
@@ -121,7 +121,7 @@ async def _out(recorder: TimelapseRecorder) -> TimelapsesOut:
         recording=TimelapseOut.of(recording) if recording is not None else None,
         next_at=next_at,
         problem=trouble,
-        problem_en=phrase_text(trouble) if trouble is not None else None,
+        problem_en=translated(trouble) if trouble is not None else None,
         timelapses=[TimelapseOut.of(timelapse) for timelapse in known],
         free_bytes=await recorder.free_bytes(),
         min_free_bytes=MIN_FREE_BYTES,

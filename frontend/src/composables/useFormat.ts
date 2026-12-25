@@ -54,6 +54,8 @@ export function useFormat() {
     temperature: (value: number) => formats.value.one.format(value),
     /** 79 */
     humidity: (value: number) => formats.value.none.format(value),
+    /** 1.898 */
+    count: (value: number) => formats.value.none.format(value),
     /** 1.360 */
     grams: (value: number) => formats.value.none.format(value),
     /** 8,9 */

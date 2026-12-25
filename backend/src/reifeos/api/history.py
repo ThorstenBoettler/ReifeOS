@@ -20,11 +20,13 @@ from fastapi import APIRouter, Path, Query, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from reifeos.api.common import RESPONSES, CabinetDep, problem
+from reifeos.api.common import RESPONSES, CabinetDep, LanguageQuery, problem
+from reifeos.api.page_language import page_language
 from reifeos.cabinet import Cabinet
 from reifeos.db import history
 from reifeos.db.history import Event, Measurement
 from reifeos.hardware import Relay
+from reifeos.report.words import Words
 from reifeos.translate import Language, event_text
 
 router = APIRouter(prefix="/api", tags=["Verlauf"], responses=RESPONSES)
@@ -169,7 +171,7 @@ async def get_events(
             kind=e.kind,
             severity=e.severity,
             message=e.message,
-            message_en=event_text(e.kind, e.message),
+            message_en=event_text(e.kind, e.message, page_language()),
             data=e.data,
             acknowledged_at=e.acknowledged_at,
         )
@@ -179,15 +181,8 @@ async def get_events(
 
 EXPORT_PAGE: Final = 500
 """Events read from the database at a time while the file goes out."""
-EXPORT_HEADER: Final[dict[Language, list[str]]] = {
-    "de": ["Zeit", "Schwere", "Art", "Meldung", "Gesehen"],
-    "en": ["Time", "Severity", "Kind", "Message", "Seen"],
-}
-SEVERITY_NAMES: Final[dict[Language, dict[str, str]]] = {
-    "de": {"info": "Info", "warning": "Warnung", "alarm": "Alarm"},
-    "en": {"info": "Info", "warning": "Warning", "alarm": "Alarm"},
-}
-EXPORT_NAMES: Final[dict[Language, str]] = {"de": "ereignisse", "en": "events"}
+EXPORT_HEADER: Final = ("Zeit", "Schwere", "Art", "Meldung", "Gesehen")
+SEVERITY_NAMES: Final = {"info": "Info", "warning": "Warnung", "alarm": "Alarm"}
 _FORMULA_START: Final = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -208,17 +203,16 @@ def _export_page(conn: sqlite3.Connection, before: int | None) -> list[Event]:
 def events_csv(events: Iterable[Event], header: bool = False, language: Language = "de") -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
+    words = Words(language)
     if header:
-        writer.writerow(EXPORT_HEADER[language])
-    names = SEVERITY_NAMES[language]
+        writer.writerow([words(title) for title in EXPORT_HEADER])
     for event in events:
-        message = event.message if language == "de" else event_text(event.kind, event.message)
         writer.writerow(
             [
                 _local(event.ts),
-                names.get(event.severity, event.severity),
+                words(SEVERITY_NAMES[event.severity]),
                 event.kind,
-                _cell(message),
+                _cell(event_text(event.kind, event.message, language)),
                 _local(event.acknowledged_at),
             ]
         )
@@ -234,9 +228,7 @@ def events_csv(events: Iterable[Event], header: bool = False, language: Language
 )
 async def export_events(
     cabinet: CabinetDep,
-    language: Annotated[
-        Language, Query(alias="lang", description="Sprache der Überschriften und Meldungen")
-    ] = "de",
+    language: LanguageQuery = "de",
 ) -> StreamingResponse:
     async def pages() -> AsyncIterator[str]:
         # the byte order mark tells spreadsheets that the file is UTF-8 (Umlaute, °C)
@@ -251,7 +243,7 @@ async def export_events(
             before = page[-1].id
 
     day = datetime.fromtimestamp(cabinet.wall_clock()).strftime("%Y-%m-%d")
-    name = f"reifeos-{EXPORT_NAMES[language]}-{day}.csv"
+    name = f"reifeos-{'ereignisse' if language == 'de' else 'events'}-{day}.csv"
     return StreamingResponse(
         pages(),
         media_type="text/csv; charset=utf-8",

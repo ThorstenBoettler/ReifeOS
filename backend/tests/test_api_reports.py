@@ -97,7 +97,7 @@ async def test_the_report_in_english(api: CabinetApi) -> None:
     text = pdfreader.read(response.content).text()
     assert "Finished, the program ran through to the end." in text
     assert "Salami für Oma" in text
-    assert (await api.client.get(path, params={"lang": "fr"})).status_code == 422
+    assert (await api.client.get(path, params={"lang": "French"})).status_code == 422
 
 
 async def test_the_report_of_a_run_that_is_going(api: CabinetApi) -> None:

@@ -11,7 +11,7 @@ Pi-Ager 4.1.3; the Pi-Ager import brings the cabinet's own values
 """
 
 from enum import StrEnum
-from typing import Final, Self
+from typing import Annotated, Final, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -23,7 +23,7 @@ from reifeos.control.monitoring import (
 )
 from reifeos.control.switch import SwitchAction, SwitchRule
 from reifeos.notify.channels import MessageChannel
-from reifeos.translate import Language
+from reifeos.translate import CODE_PATTERN
 
 
 class _Model(BaseModel):
@@ -204,6 +204,6 @@ class NotificationSettings(_Model):
 class SystemSettings(_Model):
     """What holds for the whole service (since 0.18.0)."""
 
-    language: Language = "de"
-    """What the service writes on its own: messages on every channel, and its log. A page in
-    the browser has a language of its own."""
+    language: Annotated[str, Field(pattern=CODE_PATTERN)] = "de"
+    """What the service writes on its own: messages on every channel, and its log (that in
+    English for an uploaded language). A page in the browser has a language of its own."""

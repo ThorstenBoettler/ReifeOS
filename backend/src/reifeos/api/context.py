@@ -15,6 +15,7 @@ from reifeos.db import Database
 from reifeos.firmware import DisplayFirmware
 from reifeos.hardware import Camera
 from reifeos.helper.client import HelperClient
+from reifeos.languages.service import Languages
 from reifeos.restore.service import Restore
 from reifeos.timelapse import TimelapseRecorder
 from reifeos.update.watch import UpdateWatch
@@ -141,6 +142,8 @@ class ApiContext:
     """New versions from GitHub (step 5.2); ``None`` in tests that do not need it."""
     restore: Restore | None = None
     """Puts back a backup (0.17.0)."""
+    languages: Languages | None = None
+    """The uploaded languages (0.21.0); ``None`` in tests that do not need them."""
     login_changes: int = 0
     """Counts what :meth:`logins_changed` was told."""
 

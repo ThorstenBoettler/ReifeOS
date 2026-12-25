@@ -52,6 +52,7 @@ from reifeos.api import auth
 from reifeos.api.common import NOT_READY, RESPONSES
 from reifeos.api.context import ApiContext
 from reifeos.api.operation import status_of
+from reifeos.api.page_language import page_language
 from reifeos.cabinet import Cabinet
 from reifeos.core.feed import Item, LiveEvent, Watcher
 from reifeos.db.auth import Session
@@ -110,7 +111,7 @@ def item_message(item: Item) -> str:
     kind = "event" if isinstance(item, LiveEvent) else "measurement"
     data = dataclasses.asdict(item)
     if isinstance(item, LiveEvent):
-        data["message_en"] = event_text(item.kind, item.message)
+        data["message_en"] = event_text(item.kind, item.message, page_language())
         data["acknowledged_at"] = None
     return message(kind, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

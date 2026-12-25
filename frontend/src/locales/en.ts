@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import type { Messages } from '@/i18n'
+import type de from './de'
 
 export default {
   app: { name: 'ReifeOS' },
@@ -211,11 +211,41 @@ export default {
     language: {
       title: 'System language',
       about:
-        'ReifeOS writes notifications, also over MQTT, and the log of the service in this language. What is in the log already stays as it is. The language of the interface is up to each browser.',
+        'ReifeOS writes notifications, also over MQTT, and the log of the service in this language. What is in the log already stays as it is. With an uploaded language the log is in English. The language of the interface is up to each browser.',
       saved: {
         de: 'Notifications and log are in German from now on.',
         en: 'Notifications and log are in English from now on.',
+        other: 'Notifications are in “{name}” from now on, the log is in English.',
       },
+    },
+    languages: {
+      title: 'More languages',
+      about:
+        'Besides German and English, ReifeOS can use any language you upload a language file for. It applies to the interface, events, error messages, notifications and curing reports. Every user can choose it then.',
+      complete: 'All {total} texts are translated.',
+      partly: '{translated} of {total} texts are translated, the others are shown in English.',
+      file: 'All texts',
+      fileOf: 'Download the language file of “{name}” with all texts',
+      missing: 'Missing texts',
+      missingOf: 'Download the language file of “{name}” with the missing texts only',
+      remove: 'Delete',
+      removeOf: 'Delete “{name}”',
+      removeTitle: 'Delete “{name}”?',
+      removeText:
+        'Whoever uses ReifeOS in this language sees it in German or English afterwards. To keep the translation, download the file with all texts first.',
+      removed: '“{name}” is deleted.',
+      new: 'New language',
+      choose: 'Choose a language',
+      template: 'Download template',
+      upload: 'Upload language file',
+      uploading: 'Checking the file …',
+      hint: 'The file has every text in German and English. The translation goes next to them into the field “translation”, with a text editor or an AI. You can also translate and upload just a part, and go on with “Missing texts”. That helps when the whole file is too long for an AI.',
+      done: '“{name}” is saved. Texts new: {added}, changed: {changed}, removed: {removed}.',
+      unknown:
+        'This version of ReifeOS does not know one text in the file. | This version of ReifeOS does not know {n} texts in the file.',
+      broken:
+        'One translation does not work like this and was not taken: | {n} translations do not work like this and were not taken:',
+      brokenMore: 'and one more | and {n} more',
     },
     wifi: {
       title: 'WLAN',
@@ -1372,4 +1402,4 @@ export default {
     offline: 'The Pi does not answer. Is it on and in the same network?',
     unknown: 'Something went wrong: {message}',
   },
-} satisfies Messages
+} satisfies typeof de
