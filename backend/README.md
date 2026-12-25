@@ -1114,6 +1114,17 @@ sie bis zum Schluss `.<Name>.part` und wird erst umbenannt, wenn sie ganz angeko
 Das Ergebnis kommt als Ereignis `backup_finished` oder `backup_failed` und lässt sich wie
 jedes andere melden.
 
+**Automatisches Backup** (0.11.0): Mit `auto_days` (1 bis 365, `null`: aus) sichert der Dienst von
+selbst alle so viele Tage um `auto_at` (`HH:MM`, Uhrzeit des Pi, Standard `03:00`). Wann das nächste
+fällig ist, steht in der Einstellung `backup_plan` und in der API als `next_auto_at`; `backup_plan.py`
+rechnet es aus, `Backup.keep_schedule` sieht alle 30 Sekunden nach. Das erste kommt beim nächsten Mal
+zu der Uhrzeit, danach zählen die Tage ab dem letzten gelungenen automatischen Backup. Ein
+gescheitertes versucht der Dienst am nächsten Tag wieder, eines, das ausfiel, weil der Pi aus war,
+fünf Minuten nach dem Start (dann stehen Netz und Uhr). Geänderte Einstellungen lösen nie sofort ein
+Backup aus, und ein Backup von Hand verschiebt den Plan nicht. Der Dateiname endet auf
+`_auto.tar.gz`. Das `_auto` steht hinter der Uhrzeit, damit kein selbst gewählter Name so aussehen
+kann.
+
 **Prüfung der Verbindung** (0.10.1): Bevor die Archivdatei entsteht, hängt der Helfer die Freigabe
 ein, schreibt eine kleine Datei `.<Name>.test`, löscht sie wieder und hängt aus. Klappt das nicht,
 endet das Backup sofort mit dem Grund, und auf dem Pi wurde nichts gepackt. `POST
@@ -1287,7 +1298,8 @@ mitschickt.
 | `report/` | Reifeprotokoll: Inhalt aus der Datenbank (`data.py`), Aufbau der Seiten (`layout.py`), PDF schreiben (`pdf.py`), Schrift Archivo mit Lizenz (`fonts/`) |
 | `display_firmware.py` | baut das eigene Aussehen in Pi-Agers `pi-ager.tft` ein; Buchstaben und Symbole aus `display_data/` (`display_sheets.py`) |
 | `helper/` | `reifeos-helper`, der Systemhelfer als root: Socket und Aktionen (`server.py`), Protokoll (`protocol.py`), Prüfung aller Eingaben (`checks.py`), WLAN und Hotspot über NetworkManager (`network.py`), Uhr und Neustart (`timedate.py`), Backup auf die Freigabe (`backup.py`), SMB einhängen (`smb.py`); dazu der Client für den Dienst (`client.py`) |
-| `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer |
+| `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer, von Hand oder automatisch |
+| `backup_plan.py` | Wann das nächste automatische Backup fällig ist |
 | `timelapse.py` | Timelapse: in festen Abständen Licht an, Bild aufnehmen, ablegen; beginnt und endet mit dem Reifeprogramm |
 | `firmware.py` | Display-Firmware aufspielen: die passende von ReifeOS oder eine aus dem Browser |
 | `piager_files.py` | Pi-Agers Display-Firmware für jedes Modell, aus `display_data/pi-ager/` |

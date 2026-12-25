@@ -15,7 +15,10 @@ within seconds whether a backup would arrive (0.10.1).
 
 As in Pi-Ager: an NFS share is ``host:/path`` with NFS version 3 unless the options say
 otherwise, the file is called ``<name>_<YYYY-MM-DD-HHMMSS>``, the oldest beyond
-``keep`` are deleted. Differences: a data backup instead of a copy of the whole SD card
+``keep`` are deleted. An automatic backup (0.11.0) ends in ``_auto``, after the time so that
+no name a person picks can look like one.
+
+Differences: a data backup instead of a copy of the whole SD card
 (the control keeps running, decided for ReifeOS), ``nosuid,nodev,noexec`` always and
 ``nolock`` with version 3 (no lock service needed, ReifeOS is the only writer), the
 mount options come from a fixed list, a half-written file never counts as a backup.
@@ -39,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 MOUNT_DIR: Final = Path("/run/reifeos-helper/share")
 SUFFIX: Final = ".tar.gz"
+AUTO: Final = "_auto"
+"""Between time and suffix of a backup that nobody made by hand."""
 CHUNK: Final = 1024 * 1024
 MOUNT_TIMEOUT_S: Final = 60.0
 CHECK_MOUNT_TIMEOUT_S: Final = 45.0
@@ -172,7 +177,9 @@ class BackupStore:
         return written
 
     def _remove_old(self, name: str, keep: int) -> list[str]:
-        pattern = re.compile(re.escape(name) + r"_\d{4}-\d{2}-\d{2}-\d{6}" + re.escape(SUFFIX))
+        pattern = re.compile(
+            rf"{re.escape(name)}_\d{{4}}-\d{{2}}-\d{{2}}-\d{{6}}({AUTO})?{re.escape(SUFFIX)}"
+        )
         backups = sorted(p.name for p in self.mount_dir.iterdir() if pattern.fullmatch(p.name))
         removed = []
         for old in backups[: max(len(backups) - keep, 0)]:
@@ -257,9 +264,12 @@ class BackupStore:
         name = checks.backup_name(args.get("name"))
         keep = checks.keep(args.get("keep"))
         size = checks.size(args.get("size"))
+        auto = args.get("auto", False)
+        if not isinstance(auto, bool):
+            raise InvalidRequestError("„auto“ ist ja oder nein.")
         if len(fds) != 1:
             raise InvalidRequestError("Das Backup fehlt (eine geöffnete Datei).")
-        final = name + time.strftime("_%Y-%m-%d-%H%M%S", self.now()) + SUFFIX
+        final = name + time.strftime("_%Y-%m-%d-%H%M%S", self.now()) + AUTO * auto + SUFFIX
         logger.info("Storing backup %s on %s", final, share)
         with self._mounted(mount):
             part = self.mount_dir / f".{final}.part"

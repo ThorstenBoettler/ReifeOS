@@ -2,6 +2,7 @@
 """The data backup over the API (step 3.5, SMB since 0.10.0)."""
 
 import json
+import time
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -50,22 +51,35 @@ async def test_set_up_and_run_a_backup(api: CabinetApi, system: RunningHelper) -
             "options": "soft",
             "name": None,
             "keep": 3,
+            "auto_days": None,
+            "auto_at": "03:00",
             "user": None,
             "password": "",
         },
         "file_name": "ReifeOS-schrank",
         "running": False,
         "last": None,
+        "next_auto_at": None,
     }
     response = await api.client.post("/api/system/backup")
     assert response.status_code == 409
     assert response.json() == {"detail": "Das Backup ist noch nicht eingerichtet (Freigabe fehlt)."}
 
-    body = {"share": SHARE, "options": "soft,timeo=100", "name": "Keller", "keep": 5}
+    body = {
+        "share": SHARE,
+        "options": "soft,timeo=100",
+        "name": "Keller",
+        "keep": 5,
+        "auto_days": 7,
+        "auto_at": "22:15",
+    }
     response = await api.client.put("/api/system/backup", json=body)
     assert response.status_code == 200, response.text
     assert response.json()["settings"] == body | {"protocol": "nfs", "user": None, "password": ""}
     assert response.json()["file_name"] == "Keller"
+    next_at = response.json()["next_auto_at"]
+    assert time.strftime("%H:%M", time.localtime(next_at)) == "22:15"
+    assert 0 < next_at - time.time() <= 86_400
 
     response = await api.client.post("/api/system/backup")
     assert response.status_code == 202, response.text
@@ -75,6 +89,7 @@ async def test_set_up_and_run_a_backup(api: CabinetApi, system: RunningHelper) -
     assert result is not None and result.ok, result
     last = (await api.client.get("/api/system/backup")).json()["last"]
     assert last["ok"] is True
+    assert last["auto"] is False
     assert last["file"].startswith("Keller_")
     assert (system.share / last["file"]).is_file()
     assert [e.message for e in await api.events("backup_started")] == [
@@ -174,6 +189,9 @@ async def test_an_unreadable_file_is_not_overwritten(api: CabinetApi, tmp_path: 
         {"share": SHARE, "options": "exec"},
         {"share": SHARE, "name": "../x"},
         {"share": SHARE, "keep": 0},
+        {"share": SHARE, "auto_days": 0},
+        {"share": SHARE, "auto_days": 7, "auto_at": "25:00"},
+        {"share": None, "auto_days": 7},
         {"share": SHARE, "unknown": 1},
         {"share": SHARE, "user": "reifeos"},
         SMB | {"share": SHARE},

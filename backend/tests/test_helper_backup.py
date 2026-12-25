@@ -111,6 +111,18 @@ def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -
     ]  # fmt: skip
 
 
+def test_store_an_automatic_backup(store: BackupStore, share: Path, backup: int) -> None:
+    (share / "ReifeOS_2026-12-20-010000_auto.tar.gz").write_bytes(b"old")
+    (share / "ReifeOS_2026-12-21-010000.tar.gz").write_bytes(b"newer")
+    result = store.store(ARGS | {"auto": True}, [backup]).result
+    assert result["file"] == "ReifeOS_2026-12-22-130509_auto.tar.gz"
+    assert result["removed"] == ["ReifeOS_2026-12-20-010000_auto.tar.gz"]
+    assert sorted(p.name for p in share.iterdir()) == [
+        "ReifeOS_2026-12-21-010000.tar.gz",
+        "ReifeOS_2026-12-22-130509_auto.tar.gz",
+    ]
+
+
 def test_check(store: BackupStore, fake: FakeSystem, share: Path) -> None:
     (share / ".ReifeOS.test").write_bytes(b"left over from a check that was cut off")
     (share / "ReifeOS_2026-12-20-010000.tar.gz").write_bytes(b"old")
@@ -256,6 +268,7 @@ def test_the_arguments_are_checked_before_mounting(
         {"name": "../x"},
         {"keep": 0},
         {"size": 0},
+        {"auto": 1},
         {"protocol": "ftp"},
         SMB | {"share": "192.168.1.10:/volume1/backup"},
         SMB | {"user": "x,vers=1.0"},

@@ -2739,3 +2739,21 @@ Den Pi auf 0.10.1 bringen, unter *System* > *Backup* steht die Freigabe aus 0.10
    geprüft, danach „Letztes Backup …“ mit Dateiname und Größe.
 5. Wer mag: das NAS ausschalten (oder eine freie IP-Adresse eintragen) und *Speichern*. Erwartet:
    nach etwa 10 bis 15 Sekunden „Das NAS antwortet nicht.“ Danach wieder richtig einstellen.
+
+## Version 0.11.0: Automatisches Backup
+
+Den Pi auf 0.11.0 bringen, unter *System* > *Backup* steht die Freigabe von vorher. Der Dienst
+sollte seit mindestens fünf Minuten laufen, so lange wartet er nach dem Start.
+
+1. *Automatisch sichern* einschalten. Erwartet: „Abstand in Tagen“ mit 7 und „Uhrzeit“
+   mit 03:00 erscheinen.
+2. Zum Ausprobieren Abstand 1 und eine Uhrzeit in zwei bis drei Minuten einstellen, dann
+   *Speichern*. Erwartet: „Nächstes automatisches Backup:“ mit heute und dieser Uhrzeit.
+3. Warten, bis die Uhrzeit vorbei ist, und die Seite neu laden. Erwartet: „Letztes automatisches
+   Backup …“ mit einem Dateinamen, der auf `_auto.tar.gz` endet, und als nächstes Mal steht morgen
+   dieselbe Uhrzeit da. Die Datei liegt auf dem NAS.
+4. Unter *Ereignisse* stehen „Automatisches Backup gestartet.“ und „Automatisches Backup …
+   gespeichert“.
+5. *Backup jetzt*. Erwartet: Das nächste automatische Backup bleibt, wo es war.
+6. Tage und Uhrzeit einstellen, wie sie bleiben sollen, und *Speichern*. Zu der Uhrzeit müssen Pi
+   und NAS an sein.

@@ -185,6 +185,7 @@ async def run(
                     credentials,
                     version=__version__,
                 )
+                core.add_task(TaskSpec("backup", backup.keep_schedule))
                 firmware = (
                     DisplayFirmware(display, events, settings.database_path.parent)
                     if isinstance(display, FirmwareTarget)

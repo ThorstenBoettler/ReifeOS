@@ -34,6 +34,8 @@ class LastBackup(BaseModel):
     bytes: int | None
     removed: list[str]
     seconds: float
+    auto: bool
+    """Made by the schedule, not by hand."""
 
 
 class BackupOut(BaseModel):
@@ -43,6 +45,8 @@ class BackupOut(BaseModel):
     running: bool
     last: LastBackup | None
     """The last backup since the service started."""
+    next_auto_at: int | None
+    """When the next automatic backup is due, unix seconds; ``null``: there are none."""
 
 
 class CheckOut(BaseModel):
@@ -59,6 +63,7 @@ async def _out(backup: Backup) -> BackupOut:
         file_name=config.file_name(backup.host),
         running=backup.running,
         last=LastBackup.model_validate(last.as_dict()) if last is not None else None,
+        next_auto_at=(await backup.plan()).next_at,
     )
 
 
@@ -80,7 +85,9 @@ async def get_backup_state(backup: BackupDep) -> BackupOut:
         "DOMÄNE\\\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, "
         "zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard "
         "`soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` "
-        "ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Ob die Freigabe "
+        "ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Mit "
+        "`auto_days` sichert der Pi von selbst alle so viele Tage um `auto_at` (HH:MM, Uhrzeit des "
+        "Pi; `null`: nur von Hand), das nächste Mal steht unter `next_auto_at`. Ob die Freigabe "
         "erreichbar ist, prüft danach `POST /api/system/backup/check`."
     ),
 )
