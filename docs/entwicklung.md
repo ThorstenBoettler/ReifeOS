@@ -228,3 +228,14 @@ Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
 - Jede Schemaänderung ist eine neue Datei `backend/src/reifeos/db/migrations/NNNN_name.sql`.
   Eine zusammengeführte Migration wird nie mehr geändert. Der Dienst spielt fehlende
   Migrationen beim Start ein; eine Datenbank mit neuerem Schema lehnt er ab.
+
+## Benutzerhandbuch
+
+Das [Benutzerhandbuch](handbuch/README.md) erklärt die Bedienung, getrennt nach Nutzern und
+Admins. Eine Änderung, die man in der Oberfläche oder am Display merkt, ändert im selben Pull
+Request auch das Kapitel dazu.
+
+- Seiten, Knöpfe und Felder heißen wie in `frontend/src/locales/de.ts`, in „Anführungszeichen“.
+- Bilder liegen als WebP in `docs/handbuch/bilder/`, höchstens 1600 Pixel breit. Sie zeigen einen
+  simulierten Schrank mit erfundenen Namen, Adressen und Werten, nie einen echten.
+- Technik gehört in die READMEs und die übrige Dokumentation, nicht ins Handbuch.
