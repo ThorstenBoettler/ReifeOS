@@ -85,6 +85,21 @@ async def test_the_report(api: CabinetApi) -> None:
     assert "Alle Schaltungen" in pdfreader.read(response.content).text()
 
 
+async def test_the_report_in_english(api: CabinetApi) -> None:
+    run_id = await api.db.write(Story(PHASES, hours=48, name="Salami für Oma").tell)
+    path = f"/api/program-runs/{run_id}/report"
+    response = await api.client.get(path, params={"lang": "en"})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="Curing report Salami fuer Oma 2026-12-01.pdf"; '
+        "filename*=UTF-8''Curing%20report%20Salami%20f%C3%BCr%20Oma%202026-12-01.pdf"
+    )
+    text = pdfreader.read(response.content).text()
+    assert "Finished, the program ran through to the end." in text
+    assert "Salami für Oma" in text
+    assert (await api.client.get(path, params={"lang": "fr"})).status_code == 422
+
+
 async def test_the_report_of_a_run_that_is_going(api: CabinetApi) -> None:
     api.wall.now = START + 30 * HOUR
     run_id = await api.db.write(Story(PHASES, hours=30, end_reason=None).tell)

@@ -17,6 +17,14 @@ What changes in ReifeOS from version to version. The interface shows this file i
 - After restoring, everyone logs in again, with the user and password from the backup. Timelapses
   are not in any backup, the ones on the Pi stay.
 
+## 0.16.0 (25.12.2026)
+
+### New
+
+- The curing report as a PDF now comes in the language the interface is set to, so also in English.
+  This includes the name of the file and the reports of all earlier curing runs.
+- The name, the description and the comments of a program are in the report just as you typed them.
+
 ## 0.15.0 (25.12.2026)
 
 ### New

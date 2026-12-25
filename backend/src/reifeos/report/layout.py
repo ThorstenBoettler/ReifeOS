@@ -15,8 +15,9 @@ from typing import Final
 
 from reifeos.control.describe import FAN_NAMES, fan_text, mode_text
 from reifeos.db.programs import Phase
-from reifeos.report.data import PROBES, WEIGHTS, Extent, PhaseReport, Report, Stretch, Switching
+from reifeos.report.data import PROBES, WEIGHTS, Extent, PhaseReport, Report, Switching
 from reifeos.report.pdf import A4, MM, Align, FontName, Page, Pdf, tint
+from reifeos.report.words import DASH, NONE, Words
 
 INK: Final = "#1d2a28"
 INK_2: Final = "#53635f"
@@ -42,10 +43,7 @@ RELAY_NAMES: Final = {
     "light": "Licht",
     "uv": "UV-Licht",
 }
-WEEKDAYS: Final = ("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So.")
-DASH: Final = "\u2013"
 TIMES: Final = "\u00d7"
-NONE: Final = DASH
 
 LEFT: Final = 16 * MM
 WIDTH: Final = A4[0] - 2 * LEFT
@@ -59,47 +57,15 @@ AXIS: Final = 46.0
 # --- words and numbers --------------------------------------------------------------------
 
 
-def number(value: float, digits: int = 1) -> str:
-    """1.234,5; a minus is a dash as wide as a plus."""
-    text = f"{value:,.{digits}f}".translate(str.maketrans(",.", ".,"))
-    if text.startswith("-"):
-        text = DASH + text[1:] if text.strip("-0.,") else text[1:]
-    return text
+def spread(words: Words, extent: Extent | None, digits: int) -> str:
+    if extent is None:
+        return NONE
+    low, high = words.number(extent.low, digits), words.number(extent.high, digits)
+    return words("{low} bis {high}", low=low, high=high)
 
 
-def date(ts: float) -> str:
-    return datetime.fromtimestamp(ts).strftime("%d.%m.%Y")
-
-
-def clock(ts: float) -> str:
-    return datetime.fromtimestamp(ts).strftime("%H:%M")
-
-
-def moment(ts: float) -> str:
-    return datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M")
-
-
-def weekday(ts: float) -> str:
-    return WEEKDAYS[datetime.fromtimestamp(ts).weekday()]
-
-
-def counted(count: int, one: str, many: str) -> str:
-    return f"{number(count, 0)} {one if count == 1 else many}"
-
-
-def duration(seconds: float) -> str:
-    """How long, in the two largest units: "28 Tage 3 h", "8 h 12 min", "45 s"."""
-    if seconds < 60:
-        return f"{round(seconds)} s"
-    minutes = round(seconds / 60)
-    if minutes < 60:
-        return f"{minutes} min"
-    if minutes < 48 * 60:
-        hours, rest = divmod(minutes, 60)
-        return f"{hours} h {rest} min" if rest else f"{hours} h"
-    days, hours = divmod(round(minutes / 60), 24)
-    text = counted(days, "Tag", "Tage")
-    return f"{text} {hours} h" if hours else text
+def mean(words: Words, extent: Extent | None, digits: int) -> str:
+    return NONE if extent is None else words.number(extent.mean, digits)
 
 
 def stopwatch(seconds: int) -> str:
@@ -109,34 +75,7 @@ def stopwatch(seconds: int) -> str:
     return f"{hours}:{minutes:02d}:{rest:02d}" if hours else f"{minutes}:{rest:02d}"
 
 
-def on_time(seconds: float) -> str:
-    """6,2 h or 12 min, for a table."""
-    return f"{number(seconds / 3600)} h" if seconds >= 3600 else duration(seconds)
-
-
-def spread(extent: Extent | None, digits: int) -> str:
-    if extent is None:
-        return NONE
-    return f"{number(extent.low, digits)} bis {number(extent.high, digits)}"
-
-
-def mean(extent: Extent | None, digits: int) -> str:
-    return NONE if extent is None else number(extent.mean, digits)
-
-
-def percent(value: float | None) -> str:
-    """The loss as a change of the weight, with its sign."""
-    if value is None:
-        return NONE
-    text = number(-value, 1)
-    return f"+{text} %" if -value >= 0.05 else f"{text} %"
-
-
-def grams(value: float | None) -> str:
-    return NONE if value is None else number(value, 0)
-
-
-_UNIT: Final = re.compile(r"(?<=\d) (?=(?:%|°C|h|min|s|g|A|Tage?)(?!\w))")
+_UNIT: Final = re.compile(r"(?<=\d) (?=(?:%|°C|h|min|s|g|A|Tage?|days?)(?!\w))")
 
 
 def together(text: str) -> str:
@@ -144,13 +83,13 @@ def together(text: str) -> str:
     return _UNIT.sub("\u00a0", text)
 
 
-def phase_name(phase: Phase, index: int) -> str:
+def phase_name(words: Words, phase: Phase, index: int) -> str:
     """The first line of the comment, else "Phase 3"."""
     lines = phase.comment.strip().splitlines()
-    return lines[0].strip() if lines and lines[0].strip() else f"Phase {index}"
+    return lines[0].strip() if lines and lines[0].strip() else words("Phase {number}", number=index)
 
 
-def phase_setup(phase: Phase) -> str:
+def phase_setup(words: Words, phase: Phase) -> str:
     """Mode and fans of a phase in words."""
     parts = [] if phase.mode is None else [mode_text(phase.mode)]
     for fan, on, off in (
@@ -159,21 +98,27 @@ def phase_setup(phase: Phase) -> str:
     ):
         if on is not None and off is not None:
             parts.append(f"{FAN_NAMES[fan]} {fan_text(on, off)}")
-    return ", ".join(parts)
+    return words.values(", ".join(parts))
 
 
 def outcome(report: Report) -> str:
     """How the run went, in one sentence."""
-    run, current = report.run, report.current
-    total = len(run.phases)
-    where = f"in Phase {current.number} von {total}" if current else "vor der ersten Phase"
+    run, current, words = report.run, report.current, report.words
+    if current is None:
+        where = words("vor der ersten Phase")
+    else:
+        where = words("in Phase {phase} von {phases}", phase=current.number, phases=len(run.phases))
     if run.running:
-        return f"Läuft noch, gerade {where}. Zwischenstand vom {moment(report.end)} Uhr."
+        return words(
+            "Läuft noch, gerade {where}. Zwischenstand vom {moment} Uhr.",
+            where=where,
+            moment=words.moment(report.end),
+        )
     if run.end_reason == "finished":
-        return "Fertig, das Programm ist bis zum Ende gelaufen."
+        return words("Fertig, das Programm ist bis zum Ende gelaufen.")
     if run.end_reason == "failed":
-        return "Abgebrochen, das Programm konnte nicht laufen."
-    return f"Angehalten {where}."
+        return words("Abgebrochen, das Programm konnte nicht laufen.")
+    return words("Angehalten {where}.", where=where)
 
 
 # --- flowing down the page ----------------------------------------------------------------
@@ -203,6 +148,7 @@ class Sheet:
     """Where the next thing goes; starts a new page when it does not fit any more."""
 
     pdf: Pdf
+    words: Words
     head: str
     foot: str
     page: Page = field(init=False)
@@ -224,13 +170,13 @@ class Sheet:
         if first:
             page.hook(LEFT - 5.5, base - 15.5, 22, ACCENT)
             page.text(LEFT + 13, base, "ReifeOS", 13, "wide", INK)
-            page.text(RIGHT, base, "Reifeprotokoll", 10, "regular", INK_2, "right")
+            page.text(RIGHT, base, self.words("Reifeprotokoll"), 10, "regular", INK_2, "right")
         else:
             page.hook(LEFT - 3.5, base - 10, 14, ACCENT)
             page.text(LEFT + 10, base, self.head, 8, "regular", INK_2)
         y = A4[1] - 11 * MM
         page.text(LEFT, y, self.foot, 7.5, "regular", INK_2)
-        words = f"Seite {self.pdf.page_count} von "
+        words = self.words("Seite {page} von ", page=self.pdf.page_count)
         x = RIGHT - self.pdf.text_width(words + "00", 7.5)
         page.total_pages(x + page.text(x, y, words, 7.5, "regular", INK_2), y)
 
@@ -310,23 +256,24 @@ def nice_step(span: float, parts: int) -> float:
     return power * next(step for step in (1, 2, 5, 10) if raw <= step * power * 1.0001)
 
 
-def time_ticks(start: int, end: int, count: int = 11) -> list[tuple[int, str]]:
+def time_ticks(words: Words, start: int, end: int, count: int = 11) -> list[tuple[int, str]]:
     """Where to label the time axis: whole days, or hours for a short run."""
     hours = (end - start) / 3600
+    form: Callable[[float], str]
     begin = datetime.fromtimestamp(start).replace(minute=0, second=0)
     if hours <= 3 * 24:
         step = next(h for h in (1, 2, 3, 6, 12) if hours / h <= count)
-        at, pace, form = begin.replace(hour=0), timedelta(hours=step), "%H:%M"
+        at, pace, form = begin.replace(hour=0), timedelta(hours=step), words.clock
     else:
         days = next(d for d in (1, 2, 3, 7, 14, 28, 56, 112, 365, 3650) if hours / 24 / d <= count)
-        at, pace, form = begin.replace(hour=0), timedelta(days=days), "%d.%m."
+        at, pace, form = begin.replace(hour=0), timedelta(days=days), words.day_month
         if days >= 365:
-            form = "%m.%Y"
+            form = words.month_year
         at += timedelta(days=1)
     ticks = []
     while (ts := int(at.timestamp())) <= end:
         if ts >= start:
-            ticks.append((ts, at.strftime(form)))
+            ticks.append((ts, form(ts)))
         at += pace
     return ticks
 
@@ -353,7 +300,7 @@ class TimeAxis:
 
 def _time_labels(sheet: Sheet, axis: TimeAxis, y: float) -> None:
     """The days or hours below a chart that ends at ``y``."""
-    for ts, text in time_ticks(axis.report.start, axis.report.end):
+    for ts, text in time_ticks(sheet.words, axis.report.start, axis.report.end):
         x = axis.x(ts)
         sheet.page.line([(x, y), (x, y + 2.5)], INK_3, 0.6)
         half = sheet.pdf.text_width(text, 7) / 2
@@ -367,7 +314,7 @@ PHASE_BAR: Final = 21.0
 def _phase_bar(sheet: Sheet, axis: TimeAxis) -> None:
     """The phases with their numbers above the charts."""
     page, y = sheet.page, sheet.y + 4
-    page.text(LEFT, y + 8, "Phase", 7.25, "regular", INK_2)
+    page.text(LEFT, y + 8, sheet.words("Phase"), 7.25, "regular", INK_2)
     places = []
     for phase in axis.report.phases:
         if phase.stretch is not None:
@@ -392,7 +339,7 @@ def _phase_bar(sheet: Sheet, axis: TimeAxis) -> None:
 def _legend(sheet: Sheet, title: str, unit: str, series: Sequence[Series], band: str) -> None:
     page, y = sheet.page, sheet.y + 9
     x = LEFT + page.text(LEFT, y, title, 9, "bold", INK) + 4
-    x += page.text(x, y, f"in {unit}", 7.5, "regular", INK_2) + 14
+    x += page.text(x, y, sheet.words("in {unit}", unit=unit), 7.5, "regular", INK_2) + 14
     for line in series if len(series) > 1 or band else ():
         page.line([(x, y - 2.5), (x + 11, y - 2.5)], line.color, 1.6)
         x += 14
@@ -422,7 +369,7 @@ def _chart(
     bands = [b for b in report.buckets if band and getattr(b, band) is not None]
     if all(low == high for low, high in (getattr(b, band) for b in bands)):
         bands = []  # one measurement per point
-    _legend(sheet, title, unit, series, "von … bis" if bands else "")
+    _legend(sheet, title, unit, series, sheet.words("von … bis") if bands else "")
     top = sheet.y + CHART_HEAD
     bottom = top + height
     sheet.y = bottom + CHART_FOOT
@@ -446,7 +393,15 @@ def _chart(
     while line <= high:
         page.line([(axis.left, at(line)), (axis.right, at(line))], LINE, 0.4)
         digits = 0 if step >= 1 else 1 if step >= 0.1 else 2
-        page.text(axis.left - 5, at(line) + 2.4, number(line, digits), 7, "regular", INK_2, "right")
+        page.text(
+            axis.left - 5,
+            at(line) + 2.4,
+            sheet.words.number(line, digits),
+            7,
+            "regular",
+            INK_2,
+            "right",
+        )
         line += step
     for phase in report.phases:  # where a phase begins
         if phase.stretch is not None and phase.stretch.start > report.start:
@@ -491,16 +446,17 @@ def _pieces(report: Report, column: str) -> list[list[tuple[float, float]]]:
 
 
 def _relay_strips(sheet: Sheet, axis: TimeAxis) -> None:
-    report, page = axis.report, sheet.page
+    report, page, words = axis.report, sheet.page, sheet.words
     y = sheet.y + 9
-    x = LEFT + page.text(LEFT, y, "Schaltungen", 9, "bold", INK) + 6
-    page.text(x, y, "je dunkler, desto länger war es im Abschnitt an", 7.5, "regular", INK_2)
+    x = LEFT + page.text(LEFT, y, words("Schaltungen"), 9, "bold", INK) + 6
+    about = words("je dunkler, desto länger war es im Abschnitt an")
+    page.text(x, y, about, 7.5, "regular", INK_2)
     left = axis.left
     scale = (axis.right - left) / (report.end - report.start)
     top = sheet.y + CHART_HEAD
     for index, (relay, duty) in enumerate(report.duty.items()):
         row = top + index * 11
-        page.text(LEFT, row + 6.6, RELAY_NAMES.get(relay, relay), 7.25, "regular", INK_2)
+        page.text(LEFT, row + 6.6, words(RELAY_NAMES.get(relay, relay)), 7.25, "regular", INK_2)
         page.rect(left, row, axis.right - left, 8, SOFT)
         shades = [math.ceil(share * 8) for share in duty]
         begin = 0
@@ -534,40 +490,56 @@ def _title(sheet: Sheet, report: Report) -> None:
 
 def _facts(report: Report) -> list[tuple[str, str, str]]:
     """The key figures: what, value, and a line below."""
-    run, whole = report.run, report.whole
+    run, whole, words = report.run, report.whole, report.words
     planned = sum(phase.duration_hours or 0 for phase in run.phases)
     reached = sum(phase.stretch is not None for phase in report.phases)
-    ended = "Stand" if run.running else "Ende"
     ends = {
         "": "läuft gerade",
         "finished": "alle geplanten",
         "stopped": "dann angehalten",
         "failed": "dann abgebrochen",
     }
+
+    def at(ts: int) -> str:
+        return words("{day}, {time} Uhr", day=words.weekday(ts), time=words.clock(ts))
+
     facts = [
-        ("Beginn", date(report.start), f"{weekday(report.start)}, {clock(report.start)} Uhr"),
-        (ended, date(report.end), f"{weekday(report.end)}, {clock(report.end)} Uhr"),
-        ("Dauer", duration(whole.length_s), f"geplant {duration(planned * 3600)}"),
-        ("Phasen", f"{reached} von {len(run.phases)}", ends.get(run.end_reason, NONE)),
+        (words("Beginn"), words.date(report.start), at(report.start)),
+        (words("Stand" if run.running else "Ende"), words.date(report.end), at(report.end)),
+        (
+            words("Dauer"),
+            words.duration(whole.length_s),
+            words("geplant {length}", length=words.duration(planned * 3600)),
+        ),
+        (
+            words("Phasen"),
+            words("{count} von {all}", count=reached, all=len(run.phases)),
+            words(ends.get(run.end_reason, NONE)),
+        ),
     ]
     for name, title, unit, digits in (
         ("temperature", "Temperatur im Mittel", "°C", 1),
         ("humidity", "Luftfeuchte im Mittel", "%", 0),
     ):
         extent = whole.extents.get(name)
-        value = NONE if extent is None else f"{number(extent.mean, digits)} {unit}"
-        facts.append((title, value, "" if extent is None else f"{spread(extent, digits)} {unit}"))
+        value = NONE if extent is None else f"{words.number(extent.mean, digits)} {unit}"
+        below = "" if extent is None else f"{spread(words, extent, digits)} {unit}"
+        facts.append((words(title), value, below))
     scales = report.scales()
     for index in scales:
-        name = f"Gewicht, Waage {index + 1}" if len(scales) > 1 else "Gewicht"
+        title = "Gewicht, Waage {number}" if len(scales) > 1 else "Gewicht"
         first, last = report.first_weights[index], whole.weights[index]
         loss = report.loss(index, last)
-        below = "" if loss is None else f"{percent(loss)}, zu Beginn {grams(first)} g"
-        facts.append((name, f"{grams(last)} g", below))
+        below = ""
+        if loss is not None:
+            change = words.percent(loss)
+            below = words("{loss}, zu Beginn {weight} g", loss=change, weight=words.grams(first))
+        facts.append((words(title, number=index + 1), f"{words.grams(last)} g", below))
     probes = [(i, whole.extents[name]) for i, name in enumerate(PROBES) if name in whole.extents]
     for index, extent in probes:
-        name = f"Fleischfühler {index + 1}" if len(probes) > 1 else "Fleischfühler"
-        facts.append((f"{name} im Mittel", f"{number(extent.mean)} °C", f"{spread(extent, 1)} °C"))
+        title = "Fleischfühler {number} im Mittel" if len(probes) > 1 else "Fleischfühler im Mittel"
+        value = f"{words.number(extent.mean)} °C"
+        facts.append((words(title, number=index + 1), value, f"{spread(words, extent, 1)} °C"))
     return facts
 
 
@@ -596,85 +568,95 @@ MAX_LINES: Final = 30
 def _phase_rows(
     sheet: Sheet, report: Report, scales: Sequence[int], name_width: float
 ) -> list[Row]:
+    words = report.words
     rows = []
     setup_before: str | None = None
     for phase in report.phases:
         stretch = phase.stretch
-        planned = duration((phase.phase.duration_hours or 0) * 3600)
+        planned = words.duration((phase.phase.duration_hours or 0) * 3600)
         notes = []
         comment = phase.phase.comment.strip().splitlines()[1:]
-        name = phase_name(phase.phase, phase.number)
+        name = phase_name(words, phase.phase, phase.number)
         if sheet.pdf.text_width(name, PHASE_SIZE, "bold") > name_width - 2:
             comment.insert(0, name)  # the column shows only its beginning
         for line in comment:
             notes += sheet.pdf.wrap(together(line), WIDTH - 20, 7)
         if phase.state in ("current", "stopped"):
-            ending = "Läuft noch" if phase.state == "current" else "Nicht zu Ende gelaufen"
-            notes.append(f"{ending}, geplant {planned}")
+            running = phase.state == "current"
+            note = (
+                "Läuft noch, geplant {length}"
+                if running
+                else "Nicht zu Ende gelaufen, geplant {length}"
+            )
+            notes.append(words(note, length=planned))
         if stretch is not None:
-            setup = phase_setup(phase.phase)
+            setup = phase_setup(words, phase.phase)
             if setup and setup != setup_before:
                 notes += sheet.pdf.wrap(together(setup), WIDTH - 20, 7)
             setup_before = setup
-        begin, length = _phase_time(phase, planned)
+        begin, length = _phase_time(words, phase, planned)
         extents = {} if stretch is None else stretch.extents
         cells = [
             str(phase.number),
             name,
             begin,
             length,
-            _setpoint(phase.phase.temperature, extents.get("setpoint_temperature"), 1),
-            mean(extents.get("temperature"), 1),
-            spread(extents.get("temperature"), 1),
-            _setpoint(phase.phase.humidity, extents.get("setpoint_humidity"), 0),
-            mean(extents.get("humidity"), 0),
-            spread(extents.get("humidity"), 0),
+            _setpoint(words, phase.phase.temperature, extents.get("setpoint_temperature"), 1),
+            mean(words, extents.get("temperature"), 1),
+            spread(words, extents.get("temperature"), 1),
+            _setpoint(words, phase.phase.humidity, extents.get("setpoint_humidity"), 0),
+            mean(words, extents.get("humidity"), 0),
+            spread(words, extents.get("humidity"), 0),
         ]
         for index in scales:
             weight = None if stretch is None else stretch.weights[index]
-            cells += [grams(weight), percent(report.loss(index, weight))]
+            cells += [words.grams(weight), words.percent(report.loss(index, weight))]
         color = INK if stretch else INK_3
         rows.append(Row(cells, notes[:MAX_LINES], strong=(0, 1), color=color))
     return rows
 
 
-def _phase_time(phase: PhaseReport, planned: str) -> tuple[str, str]:
+def _phase_time(words: Words, phase: PhaseReport, planned: str) -> tuple[str, str]:
     if phase.stretch is None:
-        return ("übersprungen" if phase.state == "skipped" else "nicht erreicht"), planned
-    begin = datetime.fromtimestamp(phase.stretch.start).strftime("%d.%m.%y %H:%M")
-    return begin, duration(phase.stretch.length_s)
+        return words("übersprungen" if phase.state == "skipped" else "nicht erreicht"), planned
+    begin = words.short_moment(phase.stretch.start)
+    return begin, words.duration(phase.stretch.length_s)
 
 
-def _setpoint(planned: float | None, measured: Extent | None, digits: int) -> str:
+def _setpoint(words: Words, planned: float | None, measured: Extent | None, digits: int) -> str:
     """The setpoint of the phase; what was really set, if somebody changed it meanwhile."""
     near = 0.25 if digits else 1.0  # the first measurement can still have the one before
     if planned is not None and (measured is None or abs(measured.mean - planned) < near):
-        return number(planned, digits)
-    return NONE if measured is None else number(measured.mean, digits)
+        return words.number(planned, digits)
+    return mean(words, measured, digits)
 
 
 def _phase_table(sheet: Sheet, report: Report) -> None:
+    words = sheet.words
     scales = report.scales()[:1]  # the second scale is in the table of the days
-    loss = [Column("Gewicht\nam Ende g", 43, gap=6), Column("Verlust\n", 34)] if scales else []
+    loss = []
+    if scales:
+        loss = [Column(words("Gewicht\nam Ende g"), 43, gap=6), Column(words("Verlust\n"), 34)]
     fixed = [
-        Column("Beginn", 60, "left"),
-        Column("Dauer", 62, "left"),
-        Column("Soll\n°C", 24),
-        Column("Ist\nMittel", 27),
-        Column("\nvon … bis", 51),
-        Column("Soll\n%", 21, gap=4),
-        Column("Ist\nMittel", 27),
-        Column("\nvon … bis", 41),
+        Column(words("Beginn"), 60, "left"),
+        Column(words("Dauer"), 62, "left"),
+        Column(words("Soll\n°C"), 24),
+        Column(words("Ist\nMittel"), 27),
+        Column(words("\nvon … bis"), 51),
+        Column(words("Soll\n%"), 21, gap=4),
+        Column(words("Ist\nMittel"), 27),
+        Column(words("\nvon … bis"), 41),
         *loss,
     ]
     first = 14 if len(report.phases) < 100 else 18
     used = first + sum(column.width + column.gap for column in fixed)
-    columns = [Column("", first, "left"), Column("Phase", WIDTH - used, "left"), *fixed]
-    sheet.heading("Phasen", keep=70)
+    columns = [Column("", first, "left"), Column(words("Phase"), WIDTH - used, "left"), *fixed]
+    sheet.heading(words("Phasen"), keep=70)
     sheet.table(columns, _phase_rows(sheet, report, scales, WIDTH - used), PHASE_SIZE)
 
 
 def _charts(sheet: Sheet, report: Report) -> None:
+    words = sheet.words
     axis = TimeAxis(report)
     present = {name for bucket in report.buckets for name in bucket.means}
 
@@ -683,24 +665,24 @@ def _charts(sheet: Sheet, report: Report) -> None:
 
     charts: list[tuple[str, str, list[Series], float, float, str]] = [
         (
-            "Temperatur",
+            words("Temperatur"),
             "°C",
             those(
-                Series("innen", "temperature", TEMPERATURE),
-                Series("Soll", "setpoint_temperature", INK, 0.8),
-                Series("außen", "temperature_ext", TEMPERATURE_OUT, 0.8),
+                Series(words("innen"), "temperature", TEMPERATURE),
+                Series(words("Soll"), "setpoint_temperature", INK, 0.8),
+                Series(words("außen"), "temperature_ext", TEMPERATURE_OUT, 0.8),
             ),
             118,
             2.0,
             "temperature",
         ),
         (
-            "Luftfeuchte",
+            words("Luftfeuchte"),
             "%",
             those(
-                Series("innen", "humidity", HUMIDITY),
-                Series("Soll", "setpoint_humidity", INK, 0.8),
-                Series("außen", "humidity_ext", HUMIDITY_OUT, 0.8),
+                Series(words("innen"), "humidity", HUMIDITY),
+                Series(words("Soll"), "setpoint_humidity", INK, 0.8),
+                Series(words("außen"), "humidity_ext", HUMIDITY_OUT, 0.8),
             ),
             104,
             10.0,
@@ -709,32 +691,32 @@ def _charts(sheet: Sheet, report: Report) -> None:
     ]
     weights = those(
         *(
-            Series(f"Waage {index + 1}", WEIGHTS[index], WEIGHT_COLORS[index])
+            Series(words("Waage {number}", number=index + 1), WEIGHTS[index], WEIGHT_COLORS[index])
             for index in report.scales()
         )
     )
     probes = those(
         *(
-            Series(f"Fühler {index + 1}", name, PROBE_COLORS[index])
+            Series(words("Fühler {number}", number=index + 1), name, PROBE_COLORS[index])
             for index, name in enumerate(PROBES)
         )
     )
     charts += [
-        ("Gewicht", "g", weights, 84, 20.0, ""),
-        ("Fleischfühler", "°C", probes, 84, 2.0, ""),
+        (words("Gewicht"), "g", weights, 84, 20.0, ""),
+        (words("Fleischfühler"), "°C", probes, 84, 2.0, ""),
     ]
     charts = [chart for chart in charts if chart[2]]
     strips = len(report.duty) * 11 + CHART_HEAD + CHART_FOOT + 10 if report.duty else 0.0
     if not charts and not strips:
-        sheet.heading("Verlauf")
-        sheet.paragraph("Aus dieser Zeit gibt es keine Messwerte.", 8.5, INK_2)
+        sheet.heading(words("Verlauf"))
+        sheet.paragraph(words("Aus dieser Zeit gibt es keine Messwerte."), 8.5, INK_2)
         return
     heights = [chart[3] + CHART_HEAD + CHART_FOOT + 10 for chart in charts]
     # below each other on one page, to compare them; but no page stays half empty for that
     everything = sum(heights) + strips + PHASE_BAR
     if sheet.room < min(everything + 54, BOTTOM - TOP) and sheet.room < 0.45 * (BOTTOM - TOP):
         sheet.new_page()
-    sheet.heading("Verlauf", keep=max(heights, default=strips) + PHASE_BAR)
+    sheet.heading(words("Verlauf"), keep=max(heights, default=strips) + PHASE_BAR)
     _phase_bar(sheet, axis)
     for (title, unit, series, height, least, band), whole in zip(charts, heights, strict=True):
         if sheet.need(whole):
@@ -749,6 +731,7 @@ def _charts(sheet: Sheet, report: Report) -> None:
 
 
 def _relay_table(sheet: Sheet, report: Report) -> None:
+    words = sheet.words
     length = report.whole.length_s
     rows = []
     for relay in report.duty:
@@ -756,35 +739,35 @@ def _relay_table(sheet: Sheet, report: Report) -> None:
         rows.append(
             Row(
                 [
-                    RELAY_NAMES.get(relay, relay),
-                    number(use.count, 0),
-                    duration(use.on_s),
-                    f"{number(use.on_s / length * 100, 0)} %",
-                    duration(use.on_s / use.count) if use.count else NONE,
-                    duration(report.longest_s[relay]),
+                    words(RELAY_NAMES.get(relay, relay)),
+                    words.number(use.count, 0),
+                    words.duration(use.on_s),
+                    f"{words.number(use.on_s / length * 100, 0)} %",
+                    words.duration(use.on_s / use.count) if use.count else NONE,
+                    words.duration(report.longest_s[relay]),
                 ],
                 strong=(0,),
             )
         )
-    sheet.heading("Schaltungen insgesamt", keep=40 + 14 * min(len(rows), 8))
+    sheet.heading(words("Schaltungen insgesamt"), keep=40 + 14 * min(len(rows), 8))
     if not rows:
-        sheet.paragraph("In dieser Zeit war nichts eingeschaltet.", 8.5, INK_2)
+        sheet.paragraph(words("In dieser Zeit war nichts eingeschaltet."), 8.5, INK_2)
         return
     sheet.table(
         [
             Column("", WIDTH - 5 * 84, "left"),
-            Column("eingeschaltet", 84),
-            Column("Laufzeit", 84),
-            Column("Anteil an der Zeit", 84),
-            Column("im Mittel je Mal", 84),
-            Column("am längsten", 84),
+            Column(words("eingeschaltet"), 84),
+            Column(words("Laufzeit"), 84),
+            Column(words("Anteil an der Zeit"), 84),
+            Column(words("im Mittel je Mal"), 84),
+            Column(words("am längsten"), 84),
         ],
         rows,
     )
     if report.defrosts:
         sheet.y += 4
-        times = counted(report.defrosts, "Mal", "Mal")
-        sheet.paragraph(f"Abgetaut: {times}.", 8, INK_2)
+        count = words.number(report.defrosts, 0)
+        sheet.paragraph(words("Abgetaut: {count} Mal.", count=count), 8, INK_2)
 
 
 def _numbers(numbers: Sequence[int]) -> str:
@@ -794,27 +777,26 @@ def _numbers(numbers: Sequence[int]) -> str:
     return str(numbers[0]) if len(numbers) == 1 else f"{numbers[0]}{DASH}{numbers[-1]}"
 
 
-def _day(stretch: Stretch) -> str:
-    return f"{weekday(stretch.start)} {date(stretch.start)}"
-
-
 def _climate_table(sheet: Sheet, report: Report) -> None:
+    words = sheet.words
     scales = report.scales()
     probes = [name for name in PROBES if name in report.whole.extents]
     columns = [
-        Column("Tag", 68, "left"),
-        Column("Phase", 28, "left"),
-        Column("Temperatur\nMittel °C", 45),
-        Column("\nvon … bis", 54),
-        Column("Feuchte\nMittel %", 38, gap=4),
-        Column("\nvon … bis", 44),
+        Column(words("Tag"), 68, "left"),
+        Column(words("Phase"), 28, "left"),
+        Column(words("Temperatur\nMittel °C"), 45),
+        Column(words("\nvon … bis"), 54),
+        Column(words("Feuchte\nMittel %"), 38, gap=4),
+        Column(words("\nvon … bis"), 44),
     ]
     for name in probes:
-        columns.append(Column(f"Fühler {PROBES.index(name) + 1}\n°C", 34, gap=2))
+        columns.append(
+            Column(words("Fühler {number}\n°C", number=PROBES.index(name) + 1), 34, gap=2)
+        )
     for index in scales:
-        title = f"Waage {index + 1}" if len(scales) > 1 else "Gewicht"
-        columns.append(Column(f"{title}\ng", 38, gap=4))
-        columns.append(Column("Verlust\n", 36))
+        title = "Waage {number}\ng" if len(scales) > 1 else "Gewicht\ng"
+        columns.append(Column(words(title, number=index + 1), 38, gap=4))
+        columns.append(Column(words("Verlust\n"), 36))
     used = sum(column.width + column.gap for column in columns)
     if used < WIDTH:  # spread them over the page
         extra = (WIDTH - used) / (len(columns) - 1)
@@ -829,59 +811,74 @@ def _climate_table(sheet: Sheet, report: Report) -> None:
     for day in report.days:
         extents = day.stretch.extents
         cells = [
-            _day(day.stretch),
+            words.day(day.stretch.start),
             _numbers(day.phases),
-            mean(extents.get("temperature"), 1),
-            spread(extents.get("temperature"), 1),
-            mean(extents.get("humidity"), 0),
-            spread(extents.get("humidity"), 0),
-            *(mean(extents.get(name), 1) for name in probes),
+            mean(words, extents.get("temperature"), 1),
+            spread(words, extents.get("temperature"), 1),
+            mean(words, extents.get("humidity"), 0),
+            spread(words, extents.get("humidity"), 0),
+            *(mean(words, extents.get(name), 1) for name in probes),
         ]
         for index in scales:
             weight = day.stretch.weights[index]
-            cells += [grams(weight), percent(report.loss(index, weight))]
+            cells += [words.grams(weight), words.percent(report.loss(index, weight))]
         rows.append(Row(cells))
-    about = "Gewicht am Ende des Tages, Verlust seit Beginn" if scales else ""
-    sheet.heading("Messwerte je Tag", about)
+    about = words("Gewicht am Ende des Tages, Verlust seit Beginn") if scales else ""
+    sheet.heading(words("Messwerte je Tag"), about)
     sheet.table(columns, rows, 7.75 if used <= WIDTH else 7)
 
 
 def _switching_table(sheet: Sheet, report: Report) -> None:
+    words = sheet.words
     relays = list(report.duty)
     if not relays:
         return
     width = (WIDTH - 68) / len(relays)
-    columns = [Column("Tag", 68, "left"), *(Column(RELAY_NAMES[r], width) for r in relays)]
+    columns = [
+        Column(words("Tag"), 68, "left"),
+        *(Column(words(RELAY_NAMES[r]), width) for r in relays),
+    ]
     rows = []
     for day in report.days:
-        cells = [_day(day.stretch)]
+        cells = [words.day(day.stretch.start)]
         for relay in relays:
             use = day.stretch.relays.get(relay)
             if use is None or not (use.count or use.on_s):
                 cells.append(NONE)
             else:  # on since the day before: just how long
-                times = f"{number(use.count, 0)} {TIMES} " if use.count else ""
-                cells.append(times + on_time(use.on_s))
+                times = f"{words.number(use.count, 0)} {TIMES} " if use.count else ""
+                cells.append(times + words.on_time(use.on_s))
         rows.append(Row(cells))
-    sheet.heading("Schaltungen je Tag", "wie oft eingeschaltet und wie lange zusammen an")
+    sheet.heading(
+        words("Schaltungen je Tag"), words("wie oft eingeschaltet und wie lange zusammen an")
+    )
     sheet.table(columns, rows, 7.75)
 
 
 def _event_text(report: Report, text: str) -> str:
     """The text of an event, without the name of the program: it is on every page."""
-    own = f"Reifeprogramm „{report.run.program_name}“: "
-    return together(text.removeprefix(own))
+    own = report.words("Reifeprogramm „{name}“: ", name=report.run.program_name)
+    if text.startswith(own):  # "phase 2 of 3" follows in English
+        text = text[len(own) :]
+        text = text[:1].upper() + text[1:]
+    return together(text)
 
 
 def _event_list(sheet: Sheet, report: Report) -> None:
-    sheet.heading("Ereignisse", keep=30)
+    words = sheet.words
+    sheet.heading(words("Ereignisse"), keep=30)
     for begin, end in report.gaps:
-        text = f"Keine Messwerte vom {moment(begin)} bis {moment(end)} ({duration(end - begin)})."
+        text = words(
+            "Keine Messwerte vom {begin} bis {end} ({length}).",
+            begin=words.moment(begin),
+            end=words.moment(end),
+            length=words.duration(end - begin),
+        )
         sheet.paragraph(text, 8, INK_2)
     if report.gaps:
         sheet.y += 5
     if not report.notices:
-        sheet.paragraph("In dieser Zeit gab es keine Ereignisse.", 8.5, INK_2)
+        sheet.paragraph(words("In dieser Zeit gab es keine Ereignisse."), 8.5, INK_2)
         return
     names = {"info": "Info", "warning": "Warnung", "alarm": "Alarm"}
     marks = {"warning": WARN, "alarm": CRIT}
@@ -894,23 +891,28 @@ def _event_list(sheet: Sheet, report: Report) -> None:
         if index and not fresh:
             page.line([(LEFT, sheet.y), (RIGHT, sheet.y)], LINE, 0.4)
         y = sheet.y + 9.5
-        page.text(LEFT, y, moment(notice.ts), 8, "regular", INK_2)
+        page.text(LEFT, y, words.moment(notice.ts), 8, "regular", INK_2)
         color = marks.get(notice.severity)
         font: FontName = "bold" if color else "regular"
-        page.text(LEFT + 86, y, names[notice.severity], 8, font, color or INK_2)
+        page.text(LEFT + 86, y, words(names[notice.severity]), 8, font, color or INK_2)
         for at, line in enumerate(lines):
             page.text(LEFT + left, y + at * 10.5, line, 8, "regular", INK)
         sheet.y += height
     if report.more_notices:
         sheet.y += 4
-        more = counted(report.more_notices, "weiteres Ereignis steht", "weitere Ereignisse stehen")
-        sheet.paragraph(f"{more} in ReifeOS unter „Ereignisse“.", 8, INK_2)
+        more = words.counted(
+            report.more_notices,
+            "{count} weiteres Ereignis steht in ReifeOS unter „Ereignisse“.",
+            "{count} weitere Ereignisse stehen in ReifeOS unter „Ereignisse“.",
+        )
+        sheet.paragraph(more, 8, INK_2)
 
 
 def _switching_list(sheet: Sheet, report: Report) -> None:
     """Every single switching, in three columns."""
     assert report.switchings is not None
-    sheet.heading("Alle Schaltungen", "von, bis und wie lange (min:s)")
+    words = sheet.words
+    sheet.heading(words("Alle Schaltungen"), words("von, bis und wie lange (min:s)"))
     across, gap, line = 3, 16.0, 9.6
     width = (WIDTH - (across - 1) * gap) / across
     column, top, y = 0, sheet.y + 4, sheet.y + 4
@@ -928,50 +930,55 @@ def _switching_list(sheet: Sheet, report: Report) -> None:
 
     day = ""
     for one in report.switchings:
-        if (today := date(one.start)) != day:
+        if (today := words.day(one.start)) != day:
             day = today
             ahead(line * 3 + 5)
             y += 5 if y > top else 0
             x = LEFT + column * (width + gap)
-            sheet.page.text(x, y + 7, f"{weekday(one.start)} {day}", 7.75, "bold", INK)
+            sheet.page.text(x, y + 7, day, 7.75, "bold", INK)
             y += line + 1
         ahead(line)
-        _switching(sheet.page, LEFT + column * (width + gap), y + 7, width, one, report.end)
+        _switching(sheet, LEFT + column * (width + gap), y + 7, width, one, report.end)
         y += line
     # what follows must not go beside a longer column
     sheet.y = BOTTOM if column else y
     if report.more_switchings:
-        more = counted(report.more_switchings, "weitere fehlt", "weitere fehlen")
-        sheet.paragraph(f"Hier ist Schluss, {more}.", 8, INK_2)
+        more = words.counted(
+            report.more_switchings,
+            "Hier ist Schluss, {count} weitere fehlt.",
+            "Hier ist Schluss, {count} weitere fehlen.",
+        )
+        sheet.paragraph(more, 8, INK_2)
 
 
-def _switching(page: Page, x: float, y: float, width: float, one: Switching, end: int) -> None:
+def _switching(sheet: Sheet, x: float, y: float, width: float, one: Switching, end: int) -> None:
+    page, words = sheet.page, sheet.words
+
     def second(ts: int) -> str:
         return datetime.fromtimestamp(ts).strftime("%H:%M:%S")
 
-    until = "noch an" if one.end == end else second(one.end)
+    until = words("noch an") if one.end == end else second(one.end)
     page.text(x, y, f"{second(one.start)}{DASH}{until}", 7, "regular", INK_2)
-    page.text(x + 72, y, RELAY_NAMES.get(one.relay, one.relay), 7, "regular", INK)
+    page.text(x + 72, y, words(RELAY_NAMES.get(one.relay, one.relay)), 7, "regular", INK)
     length = one.end - one.start
-    text = stopwatch(length) if length < 86_400 else duration(length)
+    text = stopwatch(length) if length < 86_400 else words.duration(length)
     page.text(x + width, y, text, 7, "regular", INK, "right")
 
 
 def render(report: Report, version: str, host: str = "") -> bytes:
     """The report as a PDF file."""
-    name = report.run.program_name
+    name, words = report.run.program_name, report.words
+    day = words.date(report.start)
     pdf = Pdf(
-        f"Reifeprotokoll {name}, {date(report.start)}",
+        words("Reifeprotokoll {name}, {day}", name=name, day=day),
         datetime.fromtimestamp(report.created),
         f"ReifeOS {version}",
+        words.language,
     )
-    foot = " · ".join(
-        part
-        for part in (f"ReifeOS {version}", host, f"erstellt am {moment(report.created)}")
-        if part
-    )
-    head = pdf.fit(f"Reifeprotokoll {name}, ab {date(report.start)}", WIDTH - 20, 8)
-    sheet = Sheet(pdf, head, foot)
+    made = words("erstellt am {moment}", moment=words.moment(report.created))
+    foot = " · ".join(part for part in (f"ReifeOS {version}", host, made) if part)
+    head = words("Reifeprotokoll {name}, ab {day}", name=name, day=day)
+    sheet = Sheet(pdf, words, pdf.fit(head, WIDTH - 20, 8), foot)
     _title(sheet, report)
     _key_figures(sheet, report)
     _phase_table(sheet, report)

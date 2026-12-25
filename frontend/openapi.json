@@ -7274,7 +7274,7 @@
     },
     "/api/program-runs/{run_id}/report": {
       "get": {
-        "description": "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.",
+        "description": "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, wie sie eingegeben wurden. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.",
         "operationId": "get_report_api_program_runs__run_id__report_get",
         "parameters": [
           {
@@ -7299,6 +7299,17 @@
               "description": "Jede einzelne Schaltung als Anhang, das können viele Seiten sein",
               "title": "Switchings",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Sprache des Protokolls",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language",
+              "default": "de",
+              "description": "Sprache des Protokolls"
             }
           }
         ],

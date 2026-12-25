@@ -28,6 +28,8 @@ from reifeos.db.program_runs import ProgramRun
 from reifeos.db.programs import Phase
 from reifeos.hardware import Relay
 from reifeos.notify.routing import EVENT_TITLES
+from reifeos.report.words import Words
+from reifeos.translate import Language, event_text, phrase_text
 
 PROBES: Final = ("meat_1", "meat_2", "meat_3", "meat_4")
 WEIGHTS: Final = ("weight_1", "weight_2")
@@ -98,14 +100,25 @@ UNRELATED_EVENTS: Final = frozenset(
 DEFROST_STARTED: Final = "defrost_started"
 ROUTINE_EVENTS: Final = frozenset({DEFROST_STARTED, "defrost_stopped"})
 """Several times a day; the report counts them instead of listing them."""
-SENSOR_NAMES: Final = {
-    "climate": "Klimasensor",
-    "climate_external": "Außensensor",
-    "meat_probes": "Fleischfühler",
-    "scale_1": "Waage 1",
-    "scale_2": "Waage 2",
-    "current_sensor": "Stromsensor",
-    "inputs": "Schalter und USV",
+SENSOR_NAMES: Final[dict[Language, dict[str, str]]] = {
+    "de": {
+        "climate": "Klimasensor",
+        "climate_external": "Außensensor",
+        "meat_probes": "Fleischfühler",
+        "scale_1": "Waage 1",
+        "scale_2": "Waage 2",
+        "current_sensor": "Stromsensor",
+        "inputs": "Schalter und USV",
+    },
+    "en": {
+        "climate": "climate sensor",
+        "climate_external": "outside sensor",
+        "meat_probes": "meat probes",
+        "scale_1": "scale 1",
+        "scale_2": "scale 2",
+        "current_sensor": "current sensor",
+        "inputs": "switch and UPS",
+    },
 }
 
 type PhaseState = Literal["done", "current", "stopped", "skipped", "open"]
@@ -220,6 +233,8 @@ class Report:
     run: ProgramRun
     description: str
     created: int
+    words: Words
+    """The language it is written in."""
     whole: Stretch
     first_weights: tuple[float | None, float | None]
     phases: list[PhaseReport]
@@ -357,12 +372,14 @@ def _run_events(conn: sqlite3.Connection, run: ProgramRun, end: int) -> list[Eve
     return events
 
 
-def _notice(event: Event) -> Notice:
+def _notice(event: Event, language: Language) -> Notice:
     title = EVENT_TITLES.get(event.kind)
     text = event.message
+    if language == "en":
+        title, text = title and phrase_text(title), event_text(event.kind, text)
     if event.kind in ("sensor_failed", "sensor_recovered"):
         sensor = str(event.data.get("sensor", ""))
-        title = f"{title}, {SENSOR_NAMES.get(sensor, sensor)}"
+        title = f"{title}, {SENSOR_NAMES[language].get(sensor, sensor)}"
         text = f"{title}: {text}" if text else title
     elif event.kind == "task_crashed":
         text = f"{title}: {text}"
@@ -577,8 +594,10 @@ async def collect(
     *,
     store_interval_s: float = 60.0,
     switchings: bool = False,
+    language: Language = "de",
 ) -> Report | None:
     """The report of a run, up to now if it is still going; ``None`` if there is no such run."""
+    words = Words(language)
 
     def begin(conn: sqlite3.Connection) -> tuple[ProgramRun, str, list[Event]] | None:
         run = program_runs.get(conn, run_id)
@@ -650,6 +669,7 @@ async def collect(
         run=run,
         description=description,
         created=int(now),
+        words=words,
         whole=whole,
         first_weights=first_weights,
         phases=_phases(run, starts, stretches),
@@ -660,7 +680,7 @@ async def collect(
         longest_s=log.longest_s,
         defrosts=sum(event.kind == DEFROST_STARTED for event in events),
         gaps=gaps,
-        notices=[_notice(event) for event in listed[:MAX_EVENTS]],
+        notices=[_notice(event, language) for event in listed[:MAX_EVENTS]],
         more_notices=max(0, len(listed) - MAX_EVENTS),
         switchings=sorted(log.switchings, key=lambda s: (s.start, s.relay)) if switchings else None,
         more_switchings=log.more,

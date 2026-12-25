@@ -2826,6 +2826,17 @@ Den Pi auf 0.15.0 bringen.
 6. Die Oberfläche zurück auf *DE* stellen. Erwartet: Die Nachrichten kommen weiter auf Englisch,
    bis du sie unter *Benachrichtigungen* wieder auf *Deutsch* stellst.
 
+## Version 0.16.0: Reifeprotokoll in der Sprache der Oberfläche
+
+Den Pi auf 0.16.0 bringen.
+
+1. In der Seitenleiste (am Handy unter *Mehr*) die Sprache auf *EN* stellen, *Curing programs* >
+   *Curing reports* öffnen und bei einem Lauf auf *PDF* tippen. Erwartet: Die Datei heißt
+   `Curing report <Name> <Datum>.pdf`, und alles darin ist englisch, auch die Ereignisse auf der
+   letzten Seite. Name und Kommentare des Programms sind unverändert.
+2. Die Sprache auf *DE* stellen und denselben Lauf noch einmal speichern. Erwartet:
+   `Reifeprotokoll <Name> <Datum>.pdf` mit demselben Inhalt auf Deutsch.
+
 ## Version 0.17.0: Backup einspielen
 
 Den Pi auf 0.17.0 bringen. Unter *System* > *Backup* steht die Freigabe von vorher, auf dem NAS liegt
