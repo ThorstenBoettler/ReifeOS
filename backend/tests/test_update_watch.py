@@ -15,7 +15,8 @@ from reifeos.update.layout import Layout
 from reifeos.update.releases import Releases
 from reifeos.update.status import Stage, UpdateStatus, write_status
 from reifeos.update.watch import UpdateWatch
-from test_update_releases import LATEST, REPO, github, release
+from test_update_changelog import CHANGELOG
+from test_update_releases import LATEST, REPO, changelog_url, github, release
 
 NOW = 1_798_000_000.0
 
@@ -52,18 +53,23 @@ def watch(
     events: Events,
     *,
     answer: Any = None,
+    changelog: bytes | int = CHANGELOG.encode(),
     version: str = "0.8.0",
     **kwargs: Any,
 ) -> UpdateWatch:
     layout = installed(tmp_path / "opt", version)
     kwargs.setdefault("clock", lambda: NOW)
+    latest = answer or release()
+    answers = {LATEST: latest}
+    if isinstance(latest, dict):
+        answers[changelog_url(latest["tag_name"][1:])] = changelog
     return UpdateWatch(
         db,
         events,
         UpdateSettings(),
         version=version,
         status_file=tmp_path / "status.json",
-        releases=Releases(REPO, opener=github(**{LATEST: answer or release()})),
+        releases=Releases(REPO, opener=github(**answers)),
         layout=layout,
         prefix=layout.version_dir(version),
         **kwargs,
@@ -87,11 +93,48 @@ async def test_a_newer_release_is_an_event_once(db: Database, tmp_path: Path) ->
     assert events.kinds() == ["update_available"]
 
 
+async def test_the_notes_have_everything_since_the_version_that_runs(
+    db: Database, tmp_path: Path
+) -> None:
+    # Thorsten: 0.11.0 never got a release, the update to 0.11.1 did not mention it
+    updates = watch(db, tmp_path, Events(), answer=release("0.11.1"), version="0.10.0")
+    found = await updates.check()
+    assert found is not None and updates.latest == found
+    assert found.notes_since == "0.10.0"
+    assert [line for line in found.notes.splitlines() if line.startswith("## ")] == [
+        "## 0.11.1 (25.12.2026)",
+        "## 0.11.0 (25.12.2026)",
+        "## 0.10.1 (24.12.2026)",
+    ]
+
+
+@pytest.mark.parametrize("changelog", [404, 403, b"# Was ist neu\n"])
+async def test_without_the_changelog_the_release_text_has_to_do(
+    db: Database, tmp_path: Path, changelog: bytes | int
+) -> None:
+    events = Events()
+    updates = watch(db, tmp_path, events, changelog=changelog)
+    found = await updates.check()
+    assert found is not None
+    assert (found.notes, found.notes_since) == ("## 0.8.1\n\n- Neu", None)
+    # the update is offered all the same
+    assert updates.check_error == ""
+    assert events.kinds() == ["update_available"]
+
+
+async def test_a_build_without_version_shows_the_release_text(db: Database, tmp_path: Path) -> None:
+    updates = watch(db, tmp_path, Events())
+    updates.version = "0+unknown"
+    found = await updates.check()
+    assert found is not None and found.notes_since is None
+
+
 async def test_the_same_or_an_older_release_is_no_event(db: Database, tmp_path: Path) -> None:
     events = Events()
     updates = watch(db, tmp_path, events, version="0.8.1")
     assert await updates.check() is not None
     assert updates.latest is not None and updates.check_error == ""
+    assert updates.latest.notes_since is None
     assert events.emitted == []
 
 

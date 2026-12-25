@@ -16,6 +16,7 @@ import logging
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final, Protocol
 
@@ -23,10 +24,11 @@ from reifeos import __version__
 from reifeos.config import UpdateSettings
 from reifeos.db import Database
 from reifeos.db import settings as settings_store
+from reifeos.update.changelog import between
 from reifeos.update.layout import Layout
 from reifeos.update.releases import Release, ReleaseError, Releases
 from reifeos.update.status import STATUS_FILE, Stage, UpdateStatus, read_status
-from reifeos.update.versions import is_newer
+from reifeos.update.versions import is_newer, is_version
 
 logger = logging.getLogger(__name__)
 
@@ -145,12 +147,28 @@ class UpdateWatch:
             self.checked_at = int(self.clock())
             logger.info("Looking for a new version: %s", exc)
             return None
+        if is_newer(release.version, self.version):
+            release = await asyncio.to_thread(self._with_all_changes, releases, release)
         self.latest = release
         self.check_error = ""
         self.checked_at = int(self.clock())
         if is_newer(release.version, self.version) and release.asset is not None:
             await self._announce(release)
         return release
+
+    def _with_all_changes(self, releases: Releases, release: Release) -> Release:
+        """``release`` with everything that is new since the version that runs, also from
+        versions in between and those without a release. Without the changelog, the text of
+        the release has to do."""
+        if not is_version(self.version):  # a checkout: nobody knows since when
+            return release
+        try:
+            changelog = releases.changelog(release.version)
+        except ReleaseError as exc:
+            logger.warning("Only the text of release %s is shown: %s", release.version, exc)
+            return release
+        notes = between(changelog, self.version, release.version)
+        return replace(release, notes=notes, notes_since=self.version) if notes else release
 
     async def _announce(self, release: Release) -> None:
         announced = await self.db.read(lambda conn: settings_store.get(conn, ANNOUNCED_KEY))

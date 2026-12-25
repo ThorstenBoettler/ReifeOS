@@ -2770,3 +2770,15 @@ Den Pi auf 0.11.1 bringen. Auf dem NAS liegen von vorher mindestens ein Backup v
 3. Das nächste automatische Backup abwarten. Erwartet: „… gespeichert (…), 1 altes gelöscht.“ Auf dem
    NAS liegt nur noch die neueste Datei mit `_auto`, alle Dateien ohne `_auto` sind noch da.
 4. „Automatische behalten“ einstellen, wie es bleiben soll, und *Speichern*.
+
+## Version 0.11.2: Vor dem Update alles sehen, was neu ist
+
+Das Update auf 0.11.2 zeigt noch die Seite der Version davor. Prüfen lässt sich die Änderung
+beim nächsten Update von 0.11.2 (oder neuer) aus, am besten über mehrere Versionen hinweg:
+
+1. Unter *System* > *Update* auf *Nach Updates suchen*. Erwartet: Über den Knöpfen steht
+   „Alles Neue seit 0.11.2“ (die laufende Version).
+2. Aufklappen. Erwartet: Eine Überschrift je Version, die neueste oben, bis zur ersten nach der
+   laufenden, auch Versionen ohne eigenen Release auf GitHub.
+3. Steht dort stattdessen „Neu in …“, ließ sich der Changelog nicht laden. Warum, sagt
+   `journalctl -u reifeos | grep "Only the text"`.

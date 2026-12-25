@@ -102,6 +102,11 @@ async function install(): Promise<void> {
 
 const latest = computed(() => info.value?.latest ?? null)
 const notes = computed(() => parseChangelog(latest.value?.notes ?? ''))
+const whatsNew = computed(() =>
+  latest.value?.notes_since
+    ? t('system.update.whatsNewSince', { version: latest.value.notes_since })
+    : t('system.update.whatsNew', { version: latest.value?.version ?? '' }),
+)
 const canInstall = computed(
   () =>
     !!info.value &&
@@ -169,7 +174,7 @@ const last = computed(() => {
           {{ t('system.update.impossible', { reason: info.problem }) }}
         </p>
         <details v-if="info.newer && latest?.notes" class="notes">
-          <summary>{{ t('system.update.whatsNew', { version: latest.version }) }}</summary>
+          <summary>{{ whatsNew }}</summary>
           <div class="notes-text" data-test="update-notes"><ChangelogBlocks :blocks="notes" /></div>
         </details>
         <div v-if="info.running" class="running" role="status" data-test="update-running">

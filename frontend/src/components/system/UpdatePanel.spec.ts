@@ -17,6 +17,7 @@ const RELEASE = {
   published_at: '2026-12-24T10:00:00Z',
   url: 'https://github.com/ThorstenBoettler/ReifeOS/releases/tag/v0.8.1',
   notes: '- Fehler beim Abtauen behoben',
+  notes_since: null,
   size: 9_000_000,
 }
 const INFO: UpdateInfo = {
@@ -107,6 +108,35 @@ describe('the update box', () => {
     expect(panel.get('[data-test=update-notes] li').text()).toBe('Fehler beim Abtauen behoben')
     expect(plain(panel.get('[data-test=update-install]').text())).toBe('Auf 0.8.1 aktualisieren')
     expect(plain(panel.text())).toContain('Sieht einmal am Tag selbst nach, zuletzt')
+  })
+
+  it('shows what is new in every version since the one that runs', async () => {
+    const notes = [
+      '## 0.8.2 (24.12.2026)',
+      '### Behoben',
+      '- Schritte gleich sichtbar',
+      '## 0.8.1 (23.12.2026)',
+      '### Behoben',
+      '- Hotspot ohne WLAN',
+    ].join('\n\n')
+    serve({ latest: { ...RELEASE, version: '0.8.2', notes, notes_since: '0.8.0' } })
+    await open()
+    expect(panel.get('summary').text()).toBe('Alles Neue seit 0.8.0')
+    const shown = panel.get('[data-test=update-notes]')
+    expect(shown.findAll('h2').map((heading) => heading.text())).toEqual([
+      '0.8.2 (24.12.2026)',
+      '0.8.1 (23.12.2026)',
+    ])
+    expect(shown.findAll('li').map((item) => item.text())).toEqual([
+      'Schritte gleich sichtbar',
+      'Hotspot ohne WLAN',
+    ])
+  })
+
+  it('names the version when only its own text could be loaded', async () => {
+    serve()
+    await open()
+    expect(panel.get('summary').text()).toBe('Neu in 0.8.1')
   })
 
   it('says when there is nothing newer', async () => {

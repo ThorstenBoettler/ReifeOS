@@ -4,6 +4,14 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.11.2 (25.12.2026)
+
+### Behoben
+
+- Vor einem Update zeigt „System“ > „Update“ jetzt alles, was seit der laufenden Version neu ist,
+  mit einer Überschrift je Version. Bisher stand dort nur, was in der allerletzten Version
+  dazukam; was in den Versionen dazwischen neu war, fehlte.
+
 ## 0.11.1 (25.12.2026)
 
 ### Geändert

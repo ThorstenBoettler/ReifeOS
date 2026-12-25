@@ -296,7 +296,10 @@ test('system: install a new version, with GitHub and the update as stand-ins', a
       name: 'ReifeOS 99.0.0',
       published_at: '2026-12-24T10:00:00Z',
       url: 'https://github.com/ThorstenBoettler/ReifeOS/releases/tag/v99.0.0',
-      notes: '### Neu\n\n- Updates direkt aus dem Browser',
+      notes:
+        '## 99.0.0 (24.12.2026)\n\n### Neu\n\n- Updates direkt aus dem Browser\n\n' +
+        '## 98.0.0 (23.12.2026)\n\n### Behoben\n\n- Eine Version ohne eigenen Release',
+      notes_since: versionNow,
       size: 9_000_000,
     },
     newer: true,
@@ -327,6 +330,8 @@ test('system: install a new version, with GitHub and the update as stand-ins', a
   const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Update' }) })
   await expect(panel.locator('[data-test=update-current]')).toHaveText(versionNow)
   await expect(panel.locator('[data-test=update-latest]')).toContainText('99.0.0 vom 24.12.2026')
+  await panel.getByText(`Alles Neue seit ${versionNow}`).click()
+  await expect(panel.getByText('Eine Version ohne eigenen Release')).toBeVisible()
   await panel.getByRole('button', { name: 'Auf 99.0.0 aktualisieren' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Auf ReifeOS 99.0.0 aktualisieren?' })
   await expect(dialog).toContainText('ein bis zwei Minuten')
