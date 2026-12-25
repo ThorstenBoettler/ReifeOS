@@ -46,6 +46,8 @@ kommerziell ein.
 | `image/`    | Fertiges SD-Karten-Image ([image/README.md](image/README.md)) |
 | `docs/`     | Einrichtung, Entwicklung und Bedienung                       |
 
+Wie das alles zusammenspielt, mit Architekturbild und Datenbankmodell: [Technische Dokumentation](docs/technik/README.md).
+
 ## Entwicklung
 
 - [Einrichtung von PC und Test-Pi](docs/einrichtung.md)
