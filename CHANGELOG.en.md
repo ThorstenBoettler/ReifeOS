@@ -3,12 +3,32 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 1.0.0 (26.12.2026)
+
+The first complete version of ReifeOS, with a user manual and technical documentation. Compared with
+0.23.0 nothing changes in how you use it.
+
+### Added since 0.1.0
+
+- Installation with a ready-made SD card image. At the first start without a WLAN ReifeOS opens a
+  hotspot and takes you through the setup (0.7.0, 0.8.0).
+- Updates in the browser. If one fails, the old version comes back by itself (0.8.0).
+- Automatic backups, also to a Windows share, and restoring them in the browser (0.10.0, 0.11.0,
+  0.17.0).
+- Several users with the roles viewer, user and admin (0.6.0).
+- Curing report as a PDF and a file of its own for passing on curing programs (0.3.0, 0.4.0).
+- Target weight for each scale, with the day on which it will probably be reached (0.19.0, 0.20.0).
+- Timelapse of the curing and browser push to your phone (0.5.0, 0.2.0).
+- Events, notifications and the curing report in English too, and more languages to upload (0.14.0
+  to 0.16.0, 0.21.0).
+- Demo mode for trying things out and the user manual in the interface (0.22.0, 0.23.0).
+
 ## 0.23.0 (26.12.2026)
 
 ### New
 
 - ReifeOS has a user manual. It explains all functions with pictures, one part for users and one for
-  admins, from the SD card to the ripening report.
+  admins, from the SD card to the curing report.
 - The manual is built into ReifeOS: on the computer “User manual” is at the bottom left of the side
   bar, on the phone under “More”. It always fits the installed version and can be read without
   internet, in the hotspot of the Pi too. It is in German.

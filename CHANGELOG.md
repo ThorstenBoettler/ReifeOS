@@ -4,6 +4,26 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 1.0.0 (26.12.2026)
+
+Die erste vollständige Version von ReifeOS, mit Benutzerhandbuch und technischer Dokumentation. An
+der Bedienung ändert sich gegenüber 0.23.0 nichts.
+
+### Seit 0.1.0 dazugekommen
+
+- Installation mit einem fertigen SD-Karten-Image. Beim ersten Start ohne WLAN öffnet ReifeOS einen
+  Hotspot und führt durch die Einrichtung (0.7.0, 0.8.0).
+- Updates im Browser. Klappt eines nicht, kommt die alte Version von selbst zurück (0.8.0).
+- Automatische Backups, auch auf eine Windows-Freigabe, und das Einspielen im Browser (0.10.0,
+  0.11.0, 0.17.0).
+- Mehrere Benutzer mit den Rollen Viewer, User und Admin (0.6.0).
+- Reifeprotokoll als PDF und eine eigene Datei, um Reifeprogramme weiterzugeben (0.3.0, 0.4.0).
+- Zielgewicht je Waage, mit dem Tag, an dem es voraussichtlich erreicht ist (0.19.0, 0.20.0).
+- Timelapse der Reifung und Browser-Push aufs Handy (0.5.0, 0.2.0).
+- Auch Ereignisse, Nachrichten und Reifeprotokoll auf Englisch, und weitere Sprachen zum Hochladen
+  (0.14.0 bis 0.16.0, 0.21.0).
+- Demo-Modus zum Ausprobieren und das Benutzerhandbuch in der Oberfläche (0.22.0, 0.23.0).
+
 ## 0.23.0 (26.12.2026)
 
 ### Neu
