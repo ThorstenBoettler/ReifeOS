@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 
 import { api, unwrap } from '@/api/client'
 import type { Outcome } from '@/components/form/outcome'
+import { useServiceText } from '@/composables/useServiceText'
 
 export const POLL_MS = 2000
 export const GIVE_UP_MS = 180_000
@@ -16,6 +17,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export function useRestart() {
   const { t } = useI18n()
+  const serviceText = useServiceText()
   const waiting = ref(false)
   const outcome = ref<Outcome | null>(null)
 
@@ -51,7 +53,7 @@ export function useRestart() {
   async function result(): Promise<Outcome> {
     try {
       const change = unwrap(await api.GET('/api/system/hardware/change'))
-      if (change) return { ok: change.ok, text: change.message }
+      if (change) return { ok: change.ok, text: serviceText(change.message, change.message_en) }
     } catch {
       // without the helper's note the new start says enough
     }

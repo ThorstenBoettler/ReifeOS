@@ -45,6 +45,7 @@ async def test_record_look_and_delete(api: CabinetApi) -> None:
         "recording": None,
         "next_at": None,
         "problem": None,
+        "problem_en": None,
         "timelapses": [],
         "free_bytes": 5 * MIN_FREE_BYTES,
         "min_free_bytes": MIN_FREE_BYTES,
@@ -87,7 +88,7 @@ async def test_record_look_and_delete(api: CabinetApi) -> None:
     assert picture.headers["cache-control"] == "private, max-age=31536000, immutable"
     assert picture.content.startswith(b"\xff\xd8")
     missing = await api.client.get(f"{PATH}/{timelapse_id}/pictures/3")
-    assert (missing.status_code, missing.json()) == (404, {"detail": "Dieses Bild gibt es nicht."})
+    assert (missing.status_code, missing.json()["detail"]) == (404, "Dieses Bild gibt es nicht.")
 
     refused = await api.client.delete(f"{PATH}/{timelapse_id}")
     assert refused.status_code == 409
@@ -132,7 +133,7 @@ async def test_without_a_webcam(api: CabinetApi) -> None:
     recorder(api).camera = None
     response = await api.client.post(PATH, json={})
     assert response.status_code == 503
-    assert response.json() == {"detail": "Es ist keine Webcam eingerichtet."}
+    assert response.json()["detail"] == "Es ist keine Webcam eingerichtet."
     assert (await api.client.get(PATH)).json()["camera"] is False
 
 

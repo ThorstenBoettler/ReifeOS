@@ -28,12 +28,14 @@ import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useAction } from '@/components/form/useAction'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useServiceText } from '@/composables/useServiceText'
 
 import { bars, type NetworkStatus, type WifiNetwork } from './network'
 
 const props = defineProps<{ status: NetworkStatus | null; problem: string | null }>()
 const emit = defineEmits<{ reload: [] }>()
 const { t } = useI18n()
+const serviceText = useServiceText()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -148,7 +150,7 @@ async function confirmForget(): Promise<void> {
             ok: change.ok,
             text: t('system.wifi.lastChange', {
               when: format.dayTime(change.at),
-              message: change.message,
+              message: serviceText(change.message, change.message_en),
             }),
           }"
         />

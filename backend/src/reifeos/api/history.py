@@ -14,7 +14,7 @@ import math
 import sqlite3
 from collections.abc import AsyncIterator, Iterable
 from datetime import datetime
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Path, Query, Response, status
 from fastapi.responses import StreamingResponse
@@ -25,7 +25,7 @@ from reifeos.cabinet import Cabinet
 from reifeos.db import history
 from reifeos.db.history import Event, Measurement
 from reifeos.hardware import Relay
-from reifeos.translate import event_text
+from reifeos.translate import Language, event_text
 
 router = APIRouter(prefix="/api", tags=["Verlauf"], responses=RESPONSES)
 
@@ -179,7 +179,6 @@ async def get_events(
 
 EXPORT_PAGE: Final = 500
 """Events read from the database at a time while the file goes out."""
-type Language = Literal["de", "en"]
 EXPORT_HEADER: Final[dict[Language, list[str]]] = {
     "de": ["Zeit", "Schwere", "Art", "Meldung", "Gesehen"],
     "en": ["Time", "Severity", "Kind", "Message", "Seen"],

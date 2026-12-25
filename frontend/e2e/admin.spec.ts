@@ -54,6 +54,15 @@ test('set up, test and remove a channel; route an event', async ({ page }) => {
   expect((now.notifications.events as Record<string, string[]>).power_restored).toEqual(['email'])
   expect((now.buzzer.events as Record<string, string>).power_restored).toBe('long')
 
+  // the messages in English; the page stays German
+  const language = page.getByRole('radiogroup', { name: 'Sprache der Nachrichten' })
+  await expect(language.getByRole('radio', { name: 'Deutsch' })).toBeChecked()
+  await language.getByRole('radio', { name: 'English' }).click()
+  await expect(bar).toContainText('Nachrichten auf Englisch')
+  await bar.getByRole('button', { name: 'Speichern' }).click()
+  await expect(bar.getByRole('status')).toContainText('Gespeichert')
+  expect((await values(page)).notifications.language).toBe('en')
+
   await row.getByRole('button', { name: 'Entfernen E-Mail' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Entfernen' }).click()
   await expect(row).toContainText('E-Mail entfernt.')

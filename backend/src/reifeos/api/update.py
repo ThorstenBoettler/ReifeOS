@@ -7,11 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from reifeos.api.auth import Context
-from reifeos.api.common import HELPER_RESPONSES, RESPONSES, HelperDep, ask, problem
+from reifeos.api.common import HELPER_RESPONSES, RESPONSES, HelperDep, Said, ask, problem
+from reifeos.translate import phrase_text
 from reifeos.update.releases import Release
 from reifeos.update.status import UpdateStatus
 from reifeos.update.versions import is_newer
-from reifeos.update.watch import UpdateWatch
+from reifeos.update.watch import FINAL_EVENTS, UpdateWatch
 
 router = APIRouter(prefix="/api/system/update", tags=["System"], responses=RESPONSES)
 
@@ -45,13 +46,14 @@ class ReleaseOut(BaseModel):
     """Bytes of the update file; ``None``: the release has none (yet)."""
 
 
-class StatusOut(BaseModel):
+class StatusOut(Said):
+    EVENTS = tuple(kind for kind, _ in FINAL_EVENTS.values())
+
     from_version: str
     to_version: str | None
     stage: Literal[
         "download", "install", "test", "switch", "check", "done", "failed", "rolled_back"
     ]
-    message: str
     started_at: int
     updated_at: int
 
@@ -61,6 +63,8 @@ class UpdateInfo(BaseModel):
     """The version that runs."""
     problem: str
     """Why no update can be installed here; empty if one can."""
+    problem_en: str
+    """``problem`` in English."""
     auto_check: bool
     """Whether the service looks once a day itself."""
     latest: ReleaseOut | None
@@ -70,6 +74,8 @@ class UpdateInfo(BaseModel):
     checked_at: int | None
     check_error: str
     """Why the last look did not work; empty if it did."""
+    check_error_en: str
+    """``check_error`` in English."""
     running: bool
     """An update runs right now; ``last`` says how far it is."""
     last: StatusOut | None
@@ -111,6 +117,7 @@ async def _info(watch: UpdateWatch, ctx: Context) -> UpdateInfo:
     return UpdateInfo(
         current=ctx.version,
         problem=problem_text,
+        problem_en=phrase_text(problem_text),
         auto_check=watch.settings.check,
         latest=_release(latest),
         newer=latest is not None
@@ -118,6 +125,7 @@ async def _info(watch: UpdateWatch, ctx: Context) -> UpdateInfo:
         and is_newer(latest.version, ctx.version),
         checked_at=watch.checked_at,
         check_error=watch.check_error,
+        check_error_en=phrase_text(watch.check_error),
         running=watch.running(last),
         # just started: the status from before belongs to the last update
         last=None if watch.waiting(last) else _status(last),

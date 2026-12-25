@@ -7,8 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from reifeos.api.auth import Context
-from reifeos.api.common import RESPONSES, problem
-from reifeos.backup import Backup, BackupError, BackupSetup, BackupView
+from reifeos.api.common import RESPONSES, Said, problem
+from reifeos.backup import (
+    FAILED_KIND,
+    FINISHED_KIND,
+    Backup,
+    BackupError,
+    BackupSetup,
+    BackupView,
+)
 from reifeos.helper.protocol import HelperError
 from reifeos.notify.credentials import CredentialsError
 
@@ -26,10 +33,11 @@ def get_backup(ctx: Context) -> Backup:
 BackupDep = Annotated[Backup, Depends(get_backup)]
 
 
-class LastBackup(BaseModel):
+class LastBackup(Said):
+    EVENTS = (FINISHED_KIND, FAILED_KIND)
+
     at: int
     ok: bool
-    message: str
     file: str | None
     bytes: int | None
     removed: list[str]
@@ -49,10 +57,10 @@ class BackupOut(BaseModel):
     """When the next automatic backup is due, unix seconds; ``null``: there are none."""
 
 
-class CheckOut(BaseModel):
+class CheckOut(Said):
+    """``message`` says why a backup would not arrive; empty if it would."""
+
     ok: bool
-    message: str
-    """Why a backup would not arrive; empty if it would."""
 
 
 async def _out(backup: Backup) -> BackupOut:

@@ -16,6 +16,7 @@ import TextField from '@/components/form/TextField.vue'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useAction } from '@/components/form/useAction'
 import { useFormat } from '@/composables/useFormat'
+import { useServiceText } from '@/composables/useServiceText'
 import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 
@@ -39,6 +40,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [state: Timelapses]; watch: [timelapse: Timelapse] }>()
 
 const { t } = useI18n()
+const serviceText = useServiceText()
 const format = useFormat()
 const text = useTimelapseText()
 const live = useLiveStore()
@@ -149,7 +151,11 @@ function choose(event: Event): void {
           <p v-if="taking" class="hint" role="status">{{ t('timelapse.taking') }}</p>
           <p v-else-if="state.problem" class="problem trouble" data-test="recording-problem">
             <CircleAlert aria-hidden="true" />
-            <span>{{ t('timelapse.problem', { problem: state.problem }) }}</span>
+            <span>{{
+              t('timelapse.problem', {
+                problem: serviceText(state.problem, state.problem_en ?? state.problem),
+              })
+            }}</span>
           </p>
           <p v-else-if="state.next_at" class="hint">
             {{ t('timelapse.next', { time: format.dayTime(state.next_at) }) }}

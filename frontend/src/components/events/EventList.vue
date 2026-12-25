@@ -14,6 +14,7 @@ import type { components } from '@/api/schema'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useServiceText } from '@/composables/useServiceText'
 import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 
@@ -24,6 +25,7 @@ const PAGE = 100
 
 const i18n = useI18n()
 const { t, locale } = i18n
+const serviceText = useServiceText()
 const auth = useAuthStore()
 const format = useFormat()
 const describeError = useErrorText()
@@ -38,7 +40,7 @@ const problem = ref<string | null>(null)
 /** The service sends every text in German and English. Start and stop of the service were
  * stored without a text before 4.7, some kinds never have one. */
 function text(event: Event): string {
-  const message = locale.value === 'en' ? event.message_en : event.message
+  const message = serviceText(event.message, event.message_en)
   if (message) return message
   if (event.kind === 'service_started') {
     const version = event.data.version

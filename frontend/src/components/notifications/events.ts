@@ -14,7 +14,10 @@ export interface Buzzer {
   patterns: Record<string, BeepPattern>
   events: Partial<Record<EventKind, string>>
 }
+/** What the messages are written in, on every channel. */
+export type MessageLanguage = Required<components['schemas']['NotificationSettings']>['language']
 export interface Routing {
+  language: MessageLanguage
   events: Partial<Record<EventKind, MessageChannel[]>>
 }
 
@@ -119,6 +122,9 @@ export function useDeliveryText() {
   function summary(before: Delivery | null, after: Delivery | null): string {
     if (!before || !after) return ''
     const parts: string[] = []
+    const { language } = after.notifications
+    if (language !== before.notifications.language)
+      parts.push(t(`notifications.languageChange.${language}`))
     // per event: "Stromausfall: E-Mail und Pushover, Summer lang"
     const changes = new Map<EventKind, string[]>()
     const add = (kind: EventKind, text: string) =>

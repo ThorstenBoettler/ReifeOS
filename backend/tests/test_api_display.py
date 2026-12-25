@@ -109,7 +109,7 @@ async def test_send_firmware(api: CabinetApi, screen: FakeDisplay, work: Path) -
         await api.client.post("/api/display/firmware?look=reifeos"),
     ):
         assert again.status_code == 409
-        assert again.json() == {"detail": "Es wird schon Firmware aufgespielt."}
+        assert again.json()["detail"] == "Es wird schon Firmware aufgespielt."
 
     screen.release.set()
     await finished(api)
@@ -159,7 +159,8 @@ async def test_what_other_models_can_have(
     response = await api.client.post("/api/display/firmware?look=reifeos")
     assert response.status_code == 422
     assert response.json() == {
-        "detail": "Diese Firmware gibt es für das Modell dieses Displays nicht."
+        "detail": "Diese Firmware gibt es für das Modell dieses Displays nicht.",
+        "detail_en": "There is no such firmware for the model of this display.",
     }
     assert screen.received == []
     assert leftovers(work) == []
@@ -197,7 +198,7 @@ async def test_reifeos_look_needs_pi_agers_file(
 ) -> None:
     response = await api.client.put("/api/display/firmware?look=reifeos", content=TFT)
     assert response.status_code == 422
-    assert response.json() == {"detail": "Das ist keine Firmware für ein Nextion-Display."}
+    assert response.json()["detail"] == "Das ist keine Firmware für ein Nextion-Display."
     assert leftovers(work) == []
     response = await api.client.put("/api/display/firmware?look=steak", content=TFT)
     assert response.status_code == 422
@@ -236,7 +237,7 @@ async def test_too_large(api: CabinetApi, work: Path, monkeypatch: pytest.Monkey
 
     response = await api.client.put("/api/display/firmware", content=chunks())
     assert response.status_code == 413
-    assert response.json() == {"detail": "Die Firmware ist größer als 0 MB."}
+    assert response.json()["detail"] == "Die Firmware ist größer als 0 MB."
     response = await api.client.put("/api/display/firmware", content=zipped(pi_ager_tft=TFT))
     assert response.status_code == 413
     assert leftovers(work) == []
@@ -262,10 +263,10 @@ async def test_without_display(api: CabinetApi, screen: FakeDisplay) -> None:
     screen.info = None
     response = await api.client.put("/api/display/firmware", content=TFT)
     assert response.status_code == 409
-    assert response.json() == {"detail": "Es ist kein Display verbunden."}
+    assert response.json()["detail"] == "Es ist kein Display verbunden."
     state = (await api.client.get("/api/display/firmware")).json()
     assert (state["connected"], state["model"], state["firmware"]) == (False, None, None)
     api.context.firmware = None
     response = await api.client.get("/api/display/firmware")
     assert response.status_code == 503
-    assert response.json() == {"detail": "Es ist kein Nextion-Display eingerichtet."}
+    assert response.json()["detail"] == "Es ist kein Nextion-Display eingerichtet."

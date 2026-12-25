@@ -1538,10 +1538,18 @@ export interface components {
          * @enum {string}
          */
         Channel: "email" | "pushover" | "telegram" | "openwa" | "webpush" | "mqtt";
-        /** CheckOut */
+        /**
+         * CheckOut
+         * @description ``message`` says why a backup would not arrive; empty if it would.
+         */
         CheckOut: {
             /** Message */
             message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
             /** Ok */
             ok: boolean;
         };
@@ -1912,6 +1920,11 @@ export interface components {
             keys: string[];
             /** Message */
             message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
             /** Ok */
             ok: boolean;
         };
@@ -2027,6 +2040,11 @@ export interface components {
             file: string | null;
             /** Message */
             message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
             /** Ok */
             ok: boolean;
             /** Removed */
@@ -2042,6 +2060,11 @@ export interface components {
             bytes: number;
             /** Message */
             message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
             /** Ok */
             ok: boolean;
             /** Seconds */
@@ -2266,6 +2289,11 @@ export interface components {
             at: number;
             /** Message */
             message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
             /** Ok */
             ok: boolean;
             /** Target */
@@ -2311,6 +2339,8 @@ export interface components {
             events?: {
                 [key: string]: components["schemas"]["MessageChannel"][];
             };
+            /** @default de */
+            language: components["schemas"]["Language"];
         };
         /** NotificationsOut */
         NotificationsOut: {
@@ -2748,6 +2778,8 @@ export interface components {
             changed: string;
             /** Problems */
             problems: string[];
+            /** Problems En */
+            problems_en: string[];
             /** Program */
             program: string | null;
             /** Source */
@@ -2758,6 +2790,8 @@ export interface components {
         SettingsOut: {
             /** Problems */
             problems: string[];
+            /** Problems En */
+            problems_en: string[];
             /** Program */
             program: string | null;
             /** Source */
@@ -2832,6 +2866,11 @@ export interface components {
             from_version: string;
             /** Message */
             message: string;
+            /**
+             * Message En
+             * @description ``message`` in English; German where there is no translation.
+             */
+            readonly message_en: string;
             /**
              * Stage
              * @enum {string}
@@ -2961,6 +3000,8 @@ export interface components {
             next_at: number | null;
             /** Problem */
             problem: string | null;
+            /** Problem En */
+            problem_en: string | null;
             recording: components["schemas"]["TimelapseOut"] | null;
             settings: components["schemas"]["TimelapseSettings"];
             /** Timelapses */
@@ -3030,6 +3071,8 @@ export interface components {
             auto_check: boolean;
             /** Check Error */
             check_error: string;
+            /** Check Error En */
+            check_error_en: string;
             /** Checked At */
             checked_at: number | null;
             /** Current */
@@ -3040,6 +3083,8 @@ export interface components {
             newer: boolean;
             /** Problem */
             problem: string;
+            /** Problem En */
+            problem_en: string;
             /** Running */
             running: boolean;
         };

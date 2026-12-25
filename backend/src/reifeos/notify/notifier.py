@@ -39,8 +39,9 @@ from reifeos.notify.channels import (
 )
 from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import MqttPublisher, probe
-from reifeos.notify.routing import Message, message_for, probe_message
+from reifeos.notify.routing import Message, message_for, probe_message, title_of
 from reifeos.notify.send import SENDERS, Sender, SendError
+from reifeos.translate import event_text
 
 logger = logging.getLogger(__name__)
 
@@ -114,18 +115,20 @@ class Notifier:
     ) -> None:
         """Queue the event for its channels and send it to the broker (a listener)."""
         now = self._clock()
+        language = self.routing.language
         built: Message | None = None
         for channel in self.routing.channels_for(kind):
             if self.channels.get(Channel(channel)) is None:
                 continue
-            built = built or message_for(kind, severity, message, self.host, now)
+            built = built or message_for(kind, severity, message, self.host, now, language)
             try:
                 self._queues[channel].put_nowait(built)
             except asyncio.QueueFull:
                 logger.warning("Too many messages waiting for %s, %s dropped", channel, kind)
         mqtt = self._mqtt
         if mqtt is not None:
-            mqtt.event(kind, severity, message, data, now)
+            text = event_text(kind, message) if language == "en" else message
+            mqtt.event(kind, severity, text, data, now)
 
     async def run(self) -> None:
         """Send what the queues hold and keep the broker connected (a task of the core)."""
@@ -174,7 +177,8 @@ class Notifier:
             await self.events.emit(
                 FAILED_KIND,
                 "warning",
-                f"{name}: „{message.title}“ nicht zugestellt, {attempts} Versuche: {reason}",
+                f"{name}: „{title_of(message.kind)}“ nicht zugestellt, {attempts} Versuche: "
+                f"{reason}",
                 {"channel": str(channel), "kind": message.kind, "reason": reason},
             )
 
@@ -227,7 +231,7 @@ class Notifier:
         config = self.channels.get(channel)
         if config is None:
             raise NotConfiguredError(f"{CHANNEL_NAMES[channel]} ist nicht eingerichtet.")
-        message = probe_message(channel, self.host, self._clock())
+        message = probe_message(channel, self.host, self._clock(), self.routing.language)
         try:
             if isinstance(config, MqttChannel):
                 await asyncio.to_thread(self._probe_mqtt, config, self.host, message)

@@ -3,16 +3,21 @@
 
 import logging
 import sqlite3
-from collections.abc import Callable
-from typing import Annotated, Any
+from collections.abc import Callable, Mapping
+from typing import Annotated, Any, ClassVar
 
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, computed_field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
 from reifeos.cabinet import Cabinet
 from reifeos.helper.client import HelperClient, HelperUnavailableError
 from reifeos.helper.protocol import HelperError, InvalidRequestError, Kind
+from reifeos.translate import phrase_text
 
 logger = logging.getLogger(__name__)
 
@@ -37,17 +42,50 @@ CabinetDep = Annotated[Cabinet, Depends(get_cabinet)]
 
 
 def problem(status_code: int, detail: str) -> HTTPException:
-    """An answer with an error, ``{"detail": "..."}`` with the reason in German."""
+    """An answer with an error, with the reason in German; :func:`refused` adds the English."""
     return HTTPException(status_code, detail)
 
 
-async def database_failed(request: Request, exc: Exception) -> JSONResponse:
+async def refused(request: Request, exc: Exception) -> Response:
+    """``{"detail": "...", "detail_en": "..."}``: the reason in German and in English."""
+    assert isinstance(exc, StarletteHTTPException)
+    if exc.status_code in (status.HTTP_204_NO_CONTENT, status.HTTP_304_NOT_MODIFIED):
+        return Response(status_code=exc.status_code, headers=exc.headers)
+    return _failed(exc.status_code, exc.detail, exc.headers)
+
+
+def _failed(status_code: int, detail: str, headers: Mapping[str, str] | None = None) -> Response:
+    content = {"detail": detail, "detail_en": phrase_text(detail)}
+    return JSONResponse(content, status_code, headers)
+
+
+async def invalid(request: Request, exc: Exception) -> Response:
+    """FastAPI's list of the values that are not valid; ``msg_en`` next to every ``msg``."""
+    assert isinstance(exc, RequestValidationError)
+    errors = [{**error, "msg_en": phrase_text(error["msg"])} for error in exc.errors()]
+    return JSONResponse({"detail": jsonable_encoder(errors)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
+class Said(BaseModel):
+    """An answer with a text of the service."""
+
+    message: str
+
+    EVENTS: ClassVar[tuple[str, ...]] = ()
+    """The events whose text ``message`` can be."""
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def message_en(self) -> str:
+        """``message`` in English; German where there is no translation."""
+        return phrase_text(self.message, *self.EVENTS)
+
+
+async def database_failed(request: Request, exc: Exception) -> Response:
     """A failed read or write: the caller learns it, the transaction was rolled back."""
     logger.error("%s %s: database error: %s", request.method, request.url.path, exc)
     assert isinstance(exc, sqlite3.Error)
-    return JSONResponse(
-        {"detail": f"{DATABASE_FAILED}: {exc}"}, status.HTTP_500_INTERNAL_SERVER_ERROR
-    )
+    return _failed(status.HTTP_500_INTERNAL_SERVER_ERROR, f"{DATABASE_FAILED}: {exc}")
 
 
 NO_HELPER = "Der Systemhelfer ist in diesem Dienst nicht eingerichtet."
