@@ -4,9 +4,10 @@ Steuerung für selbstgebaute Reifeschränke auf dem Raspberry Pi: Kühlung, Heiz
 Be- und Entfeuchtung, Umluft, Abluft, Licht und UV, dazu Waagen, Kernfühler,
 Display und Webcam.
 
-> **Stand:** ReifeOS ist noch in Entwicklung. Als Nächstes steht der erste Testlauf an
-> einem echten Schrank an ([Anleitung](docs/testlauf-schrank.md)). Bis er bestanden ist,
-> bitte weiter Pi-Ager benutzen.
+> **Stand:** 1.0.0 ist die erste vollständige Version. Der Testlauf an einem echten Schrank ist
+> bestanden, dort regelt ReifeOS seit dem 23.12.2026. Wer von Pi-Ager umsteigt, nimmt eine zweite
+> SD-Karte: Die Karte mit Pi-Ager bleibt der
+> [Weg zurück](docs/handbuch/admin/umstieg-von-pi-ager.md#zurück-zu-pi-ager).
 
 ## Benutzerhandbuch
 
@@ -36,7 +37,7 @@ ReifeOS steht wie Pi-Ager unter der
 [GNU General Public License v3](LICENSE) (`GPL-3.0-only`).
 
 Ausnahme: Pi-Agers Firmware-Dateien für das Nextion-Display enthalten auch das Programm des
-Herstellers. Was vor einer Veröffentlichung zu klären ist, steht
+Herstellers. Was das für die Weitergabe heißt, steht
 [bei den Dateien](backend/src/reifeos/display_data/pi-ager/README.md).
 
 **Bitte beachten:** Die Pi-Ager-Autoren wünschen ausdrücklich, dass die Software

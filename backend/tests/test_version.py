@@ -19,6 +19,7 @@ GERMAN = {
     "Interface": "Oberfläche",
     "Control and hardware": "Regelung und Hardware",
     "Under the hood": "Unter der Haube",
+    "Added since 0.1.0": "Seit 0.1.0 dazugekommen",
 }
 """The headings of ``CHANGELOG.en.md`` and what they are called in ``CHANGELOG.md``."""
 

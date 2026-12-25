@@ -2432,7 +2432,7 @@ Karte des Test-Pi geht auch, seine bisherige Einrichtung ist danach weg.
    ausführen. Erwartet: „Fertig. Jetzt reifeos-…-raspios-arm64.rpi-imager-manifest
    doppelklicken …“.
 3. Die `.rpi-imager-manifest`-Datei doppelklicken. Erwartet: Der Raspberry Pi Imager öffnet
-   sich, unter den Betriebssystemen steht „ReifeOS 0.x.y“. Der Imager muss Version 2 oder
+   sich, unter den Betriebssystemen steht „ReifeOS“ mit der Version. Der Imager muss Version 2 oder
    neuer sein (`brew upgrade --cask raspberry-pi-imager`).
 
 **Karte beschreiben**
@@ -3013,3 +3013,18 @@ Den Pi auf 0.24.0 bringen.
    bleibt auf Englisch.
 3. Falls eine weitere Sprache hochgeladen ist: auf sie umstellen. Erwartet: Das Handbuch ist auf
    Englisch.
+
+## Version 1.0.0: das Update vom letzten Release
+
+Das geht erst, wenn der Release 1.0.0 auf GitHub steht. Der letzte davor ist 0.22.0. Ist auf dem Pi
+schon eine neuere Version, fehlen in Schritt 1 die Abschnitte bis zu ihr.
+
+1. *System* > *Update* > *Nach Updates suchen*. Erwartet: 1.0.0 wird angeboten, darunter stehen die
+   Abschnitte zu 1.0.0, 0.24.0 und 0.23.0.
+2. *Auf 1.0.0 aktualisieren* und bestätigen. Erwartet: Nach dem Umschalten lädt die Seite neu, in der
+   Seitenleiste steht 1.0.0. Sollwerte, Programme, Benutzer und Verlauf sind wie vorher.
+3. *Was ist neu* öffnen, auch auf Englisch. Erwartet: Ganz oben steht 1.0.0 mit der Liste „Seit 0.1.0
+   dazugekommen“.
+4. Eine SD-Karte mit dem Image aus dem Release schreiben, wie im Handbuch unter
+   [Installation](handbuch/admin/installation.md) beschrieben. Erwartet: Der Imager bietet
+   „ReifeOS 1.0.0“ an, und der Pi startet damit.

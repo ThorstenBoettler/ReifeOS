@@ -5,8 +5,8 @@ Neues Projekt auf Basis der Logik von Pi-Ager (github.com/Tronje-the-Falconer/Pi
 Referenz-Commit `9caf293`). Pi-Ager selbst wird nicht verändert.
 
 - Regeln für Branches, Pull Requests, Tests und den Herkunftskopf: `docs/entwicklung.md`.
-- Versionen: Jede Änderung, die man am Pi merkt, zählt die Version hoch (Fehler 0.1.x,
-  Funktion 0.x.0) und bekommt einen Abschnitt in `CHANGELOG.md` und auf Englisch in
+- Versionen: Jede Änderung, die man am Pi merkt, zählt die Version hoch (Fehler 1.0.x,
+  Funktion 1.x.0) und bekommt einen Abschnitt in `CHANGELOG.md` und auf Englisch in
   `CHANGELOG.en.md`; Befehle in `docs/entwicklung.md`, Abschnitt „Versionen“.
 - Backend: `backend/`, Python 3.13, uv, asyncio. Prüfungen: `uv run ruff format`,
   `uv run ruff check`, `uv run mypy`, `uv run pytest` (alle müssen grün sein).

@@ -16,9 +16,10 @@ Seit 0.1.0 (23.12.2026, alle Grundfunktionen drin) bekommt jede Änderung, die m
 sieht oder merkt, eine eigene Versionsnummer. Der Dienst meldet sie beim Start, die
 Oberfläche zeigt sie in der Seitenleiste und unter „Was ist neu“.
 
-- **Fehlerbehebung:** die letzte Stelle hoch, 0.1.0 → 0.1.1.
-- **Neue Funktion:** die mittlere Stelle hoch und die letzte auf 0, 0.1.3 → 0.2.0.
-- **1.0.0** ist die erste vollständige Version, mit Gesamtdokumentation und Benutzerhandbuch.
+- **Fehlerbehebung:** die letzte Stelle hoch, 1.0.0 → 1.0.1.
+- **Neue Funktion:** die mittlere Stelle hoch und die letzte auf 0, 1.0.3 → 1.1.0.
+- **1.0.0** (26.12.2026) ist die erste vollständige Version, mit Gesamtdokumentation und
+  Benutzerhandbuch.
 - Nur Tests, Doku, CI oder Werkzeuge für die Entwicklung: keine neue Nummer.
 
 Der Pull Request setzt die Nummer selbst und schreibt ganz oben in
@@ -26,7 +27,7 @@ Der Pull Request setzt die Nummer selbst und schreibt ganz oben in
 geschrieben, nicht für Entwickler: was er merkt, in einfachen Worten.
 
 ```markdown
-## 0.1.1 (24.12.2026)
+## 1.0.1 (TT.MM.JJJJ)
 
 ### Behoben
 
@@ -43,8 +44,8 @@ heißen darin so wie in der englischen Oberfläche (`frontend/src/locales/en.ts`
 Die Nummer steht an drei Stellen, die diese Befehle setzen (mit der neuen Nummer):
 
 ```sh
-cd backend && uv version 0.1.1                             # pyproject.toml und uv.lock
-cd ../frontend && npm version 0.1.1 --no-git-tag-version   # package.json und package-lock.json
+cd backend && uv version 1.0.1                             # pyproject.toml und uv.lock
+cd ../frontend && npm version 1.0.1 --no-git-tag-version   # package.json und package-lock.json
 npm run api                                                # openapi.json
 ```
 
@@ -64,13 +65,13 @@ Release ist sofort für alle sichtbar und jeder Pi bietet es zum Update an).
 
    ```sh
    git switch main && git pull
-   git tag -a v0.8.0 -m "ReifeOS 0.8.0"
-   git push origin v0.8.0
+   git tag -a v1.0.0 -m "ReifeOS 1.0.0"
+   git push origin v1.0.0
    ```
 
 3. Der Workflow *Release* (`.github/workflows/release.yml`) prüft, dass Tag, `pyproject.toml`,
    `package.json` und `CHANGELOG.md` dieselbe Nummer haben, baut die Update-Datei
-   `reifeos-0.8.0-update.tar.gz` und legt den Release an. Sein Text sind die Abschnitte aus dem
+   `reifeos-1.0.0-update.tar.gz` und legt den Release an. Sein Text sind die Abschnitte aus dem
    Changelog seit dem vorigen Release, also auch die der Versionen, die keinen bekommen haben.
    Danach baut er das SD-Karten-Image (etwa 10 Minuten) und legt es mit Prüfsumme und der Datei
    für den Raspberry Pi Imager dazu. Die Imager-Datei zeigt auf den Download im Release, sie
