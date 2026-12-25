@@ -3001,3 +3001,15 @@ Den Pi auf 0.23.0 bringen.
    öffnet sich in einem eigenen Fenster, ReifeOS bleibt dahinter offen.
 5. Wenn der Pi seinen Hotspot aufspannen kann: das Handy damit verbinden und das Handbuch öffnen.
    Erwartet: Es ist ohne Internet vollständig da, mit Bildern.
+
+## Version 0.24.0: Benutzerhandbuch auf Englisch
+
+Den Pi auf 0.24.0 bringen.
+
+1. Das *Benutzerhandbuch* öffnen und ein Kapitel wählen, zum Beispiel *Waagen und Zielgewicht*.
+   Links unten auf *EN* stellen. Erwartet: Dasselbe Kapitel steht auf Englisch da, auch die Bilder
+   zeigen die englische Oberfläche. Mit *DE* ist es wieder deutsch.
+2. Auf Englisch über *All chapters* und Links im Text ein paar Kapitel öffnen. Erwartet: Alles
+   bleibt auf Englisch.
+3. Falls eine weitere Sprache hochgeladen ist: auf sie umstellen. Erwartet: Das Handbuch ist auf
+   Englisch.

@@ -145,6 +145,27 @@ test('the user manual is in the app, chapter by chapter', async ({ page, baseURL
   expect(problems).toEqual([])
 })
 
+test('the user manual changes its language with the interface', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/manual/nutzer/waagen')
+  const text = page.locator('[data-test=manual]')
+  await expect(page.getByRole('heading', { name: 'Waagen und Zielgewicht' })).toBeVisible()
+  await page.locator('[data-test=language-en]').click()
+  await expect(page.getByRole('heading', { name: 'Scales and target weight' })).toBeVisible()
+  await expect(page).toHaveURL('/manual/nutzer/waagen')
+  const picture = text.getByRole('img', { name: 'Two scales with target weight and forecast' })
+  const width = () => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)
+  await expect.poll(width).toBeGreaterThan(0)
+
+  // the links stay in the language
+  await text.getByRole('link', { name: 'All chapters' }).click()
+  await text.getByRole('link', { name: 'Hardware', exact: true }).click()
+  await expect(text.getByRole('heading', { name: 'Demo mode' })).toBeAttached()
+  await page.locator('[data-test=language-de]').click()
+  await expect(text.getByRole('heading', { name: 'Demo-Modus' })).toBeAttached()
+  expect(problems).toEqual([])
+})
+
 test('the user manual on the phone, under "Mehr"', async ({ page }) => {
   const problems = complaints(page)
   await page.setViewportSize({ width: 390, height: 844 })
