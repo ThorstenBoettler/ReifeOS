@@ -1,15 +1,12 @@
 # Arbeitsweise
 
-ReifeOS entsteht in kleinen, prüfbaren Schritten nach dem
-[Umsetzungsplan](https://claude.ai/artifact/AspehAtUregmk2J7GwqYJJ). Diese Regeln
-gelten für jeden Schritt.
+ReifeOS wächst in kleinen, prüfbaren Änderungen. Diese Regeln gelten für jede.
 
-## Ein Schritt, ein Pull Request
+## Eine Änderung, ein Pull Request
 
-- Jeder Schritt bekommt einen Branch `schritt/<nummer>-<kurzname>`, zum Beispiel
-  `schritt/1.3-datenmodell`.
-- Er wird erst nach `main` zusammengeführt, wenn die CI grün ist und das
-  „Fertig, wenn“ aus dem Plan erfüllt ist.
+- Jede Änderung bekommt einen eigenen Branch mit einem kurzen, sprechenden Namen.
+- Sie wird erst nach `main` zusammengeführt, wenn die CI grün ist und geprüft ist, dass
+  sie tut, was sie soll.
 - Commit-Nachrichten und Pull Requests auf Deutsch, Code, Kommentare und Bezeichner
   auf Englisch.
 
@@ -21,7 +18,7 @@ Oberfläche zeigt sie in der Seitenleiste und unter „Was ist neu“.
 
 - **Fehlerbehebung:** die letzte Stelle hoch, 0.1.0 → 0.1.1.
 - **Neue Funktion:** die mittlere Stelle hoch und die letzte auf 0, 0.1.3 → 0.2.0.
-- **1.0.0** kommt mit der Inbetriebnahme nach dem Testlauf (Phase 5).
+- **1.0.0** ist die erste vollständige Version, mit Gesamtdokumentation und Benutzerhandbuch.
 - Nur Tests, Doku, CI oder Werkzeuge für die Entwicklung: keine neue Nummer.
 
 Der Pull Request setzt die Nummer selbst und schreibt ganz oben in
@@ -112,8 +109,8 @@ Sicherung, die das Update vorher anlegt (`<data_dir>/update/before-<v>.sqlite3`)
 ## Erst Simulation, dann Hardware
 
 Jede Funktion läuft zuerst gegen den simulierten Schrank am PC, danach auf dem
-Test-Pi. Der Pi im Schrank kommt erst beim Testlauf (4.8) und bei der Umstellung
-(5.3) dran.
+Test-Pi. Der Pi im Schrank kommt erst beim [Testlauf](testlauf-schrank.md) und bei der
+Umstellung dran.
 
 ## Prüfungen lokal
 
@@ -126,7 +123,7 @@ uv run mypy                 # Typprüfung (strict)
 uv run pytest               # Tests
 ```
 
-Im Ordner `frontend/` (Oberfläche, ab Schritt 4.1):
+Im Ordner `frontend/` (Oberfläche):
 
 ```sh
 npm run format              # formatieren (Prettier, ESLint)

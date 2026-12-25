@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """``reifeos program``: list, show, start, stop and follow aging programs.
 
-The way to run a program on the Pi itself; the API (step 3.2) uses :func:`start_checked`
-as well. Starting and stopping only writes to the database; the service picks it up
-within ``PROGRAM_INTERVAL_S`` seconds (:mod:`reifeos.control.program_runner`), so no
-restart is needed.
+The way to run a program on the Pi itself; the API uses :func:`start_checked` as well.
+Starting and stopping only writes to the database; the service picks it up within
+``PROGRAM_INTERVAL_S`` seconds (:mod:`reifeos.control.program_runner`), so no restart is
+needed.
 """
 
 import datetime

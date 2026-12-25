@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The hardware the service runs with, for the page "Hardware" (step 4.6)."""
+"""The hardware the service runs with, for the page "Hardware"."""
 
 import tomllib
 from collections.abc import AsyncIterator, Iterator

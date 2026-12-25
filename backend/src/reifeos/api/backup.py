@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The data backup onto an NFS or SMB share (step 3.5), see :mod:`reifeos.backup`."""
+"""The data backup onto an NFS or SMB share, see :mod:`reifeos.backup`."""
 
 from typing import Annotated
 

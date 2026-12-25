@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The helper starts an update in a unit of its own (step 5.2)."""
+"""The helper starts an update in a unit of its own."""
 
 from pathlib import Path
 

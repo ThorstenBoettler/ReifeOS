@@ -1,4 +1,4 @@
-# Vergleichstest mit Pi-Ager (Freigabe 1, Schritt 2.12)
+# Vergleichstest mit Pi-Ager
 
 Bevor ReifeOS einen echten Schrank schalten darf, muss es in diesem Schrank dieselben
 Entscheidungen treffen wie Pi-Ager. Die Kopie der Pi-Ager-Datenbank enthält alles, was
@@ -11,9 +11,9 @@ hat.
 ## So wird der Test gemacht
 
 1. Eine frische Kopie der Pi-Ager-Datenbank ziehen, wie in
-   [Einrichtung, Schritt 0.3](einrichtung.md#03-kopie-der-pi-ager-datenbank). Sie bleibt
-   auf dem Mac, Zugangsdaten müssen dafür nicht entfernt werden: Der Vergleich liest nur
-   Einstellungen, Messwerte und Relaiswechsel.
+   [Einrichtung](einrichtung.md#kopie-der-pi-ager-datenbank). Sie bleibt auf dem Mac,
+   Zugangsdaten müssen dafür nicht entfernt werden: Der Vergleich liest nur Einstellungen,
+   Messwerte und Relaiswechsel.
 2. Im Ordner `backend/` den Vergleich starten (Datum im Dateinamen anpassen):
 
    ```sh
@@ -67,7 +67,7 @@ Wie empfindlich das ist, zeigt ein Gegenversuch mit Thorstens Kopie: Mit einem u
 0,1 K falschen Schaltpunkt der Kühlung meldet der Vergleich in zehn Tagen 16 nicht
 erklärte Abweichungen, mit 0,3 K sind es 321.
 
-## Ergebnis mit Thorstens Schrank (Freigabe 1, 22.12.2026)
+## Ergebnis mit Thorstens Schrank (22.12.2026)
 
 Abnahmelauf mit einer frischen Kopie vom 22.12.2026, Pi-Ager 4.0.0 build 0220 bookworm.
 Zeitraum 26.10.2026 17:20 bis 22.12.2026 02:13 (56 Tage 8 h, 67.706 Messwerte).
@@ -113,8 +113,8 @@ Der erste Lauf zeigte, dass das Abtauen in ReifeOS gegenüber Pi-Ager wandert: a
 einen Durchlauf versetzt, nach acht Wochen um 66 s. Pi-Ager nimmt für alle Zeiten der Regelung
 `int(time.time())`, ganze Sekunden. Startet ein Takt neu, etwa der Abtauzyklus nach
 sechs Stunden, fällt dabei jedes Mal der Bruchteil der Sekunde weg; ReifeOS rechnete mit
-Bruchteilen und lag so je Zyklus im Schnitt etwa eine Viertelsekunde später. Seit diesem
-Schritt rechnet die Regelung wie Pi-Ager in ganzen Sekunden (Abtauen, Umluft und Abluft,
+Bruchteilen und lag so je Zyklus im Schnitt etwa eine Viertelsekunde später. Seitdem
+rechnet die Regelung wie Pi-Ager in ganzen Sekunden (Abtauen, Umluft und Abluft,
 Licht und UV-Licht, Einschaltverzögerung, Befeuchter-Sperre, Nachlauf des Entfeuchters).
 Nur die Wiederholung der Kompressor-Alarme nimmt wie bei Pi-Ager die genaue Zeit. Ein
 neuer Referenztest lässt die Regelung zu beliebigen Bruchteilen von Sekunden laufen und
@@ -142,7 +142,7 @@ eines Abtauens:
 Thorstens Schrank kühlt seit dem 26.10.2026 ohne Befeuchter, Entfeuchter, Abluft und
 Reifeprogramm. Die übrigen Betriebsarten, die Befeuchtung, Entfeuchtung und Abluft, die
 Timer mit Takt, die Reifeprogramme, die Überwachung und der Schalter sind nicht in der
-Aufzeichnung. Sie prüfen die Referenztests der Schritte 2.3 bis 2.7 gegen Pi-Agers
+Aufzeichnung. Sie prüfen die Referenztests in `backend/tests/` gegen Pi-Agers
 Originalcode, mit Zufallsläufen über alle Betriebsarten und Einstellungen. Einen
 Zeitraum mit anderen Einstellungen kann man mit `--from` und `--to` nachträglich
 vergleichen, solange in der Kopie die Einstellungen dieses Zeitraums stehen.

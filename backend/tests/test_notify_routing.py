@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Which events reach people, Pi-Ager's choice taken over, how a message reads (step 3.4)."""
+"""Which events reach people, Pi-Ager's choice taken over, how a message reads."""
 
 import shutil
 import sqlite3

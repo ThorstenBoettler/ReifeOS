@@ -38,7 +38,7 @@ const loading = ref(false)
 const problem = ref<string | null>(null)
 
 /** The service sends every text in German and English. Start and stop of the service were
- * stored without a text before 4.7, some kinds never have one. */
+ * stored without a text by the first versions, some kinds never have one. */
 function text(event: Event): string {
   const message = serviceText(event.message, event.message_en)
   if (message) return message

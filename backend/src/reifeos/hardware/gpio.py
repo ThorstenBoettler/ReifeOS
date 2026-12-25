@@ -19,16 +19,15 @@ Before that, from power-on, the line ``gpio=3,4,7,8,18,23,24,25=op,dh`` in
 the lines back, the Raspberry Pi kernel keeps driving them with the last value
 (``pinctrl_bcm2835.persist_gpio_outputs``, on by default), i.e. off.
 
-The inputs of switch, UPS and power monitor (step 2.7) are active low as in Pi-Ager:
+The inputs of switch, UPS and power monitor are active low as in Pi-Ager:
 the switch closes to ground, UPS and power monitor pull their line to ground when the
 battery is low or the power fails. Pi-Ager does not set a pull resistor; ReifeOS turns
 on the internal pull-up, so an input with nothing connected reads "open" and "ok"
 instead of floating (the Raspberry Pi pulls GPIO 11, 22 and 26 down after power-on).
 The buzzer is active high and starts off.
 
-The two scales (step 2.9) each have an HX711 on a clock and a data line
-(:data:`SCALE_PINS`); :mod:`reifeos.hardware.hx711` clocks the bits through
-:func:`open_scale_lines`.
+The two scales each have an HX711 on a clock and a data line (:data:`SCALE_PINS`);
+:mod:`reifeos.hardware.hx711` clocks the bits through :func:`open_scale_lines`.
 """
 
 import errno

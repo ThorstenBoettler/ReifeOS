@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * Is a password set, who is logged in here (step 3.1 of the API) and what their role allows
+ * Is a password set, who is logged in here and what their role allows
  * (0.6.0). The service checks the role at every request itself; here it only decides what
  * the pages offer.
  */

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos scale``: read, tare and calibrate the scales by hand (step 2.9).
+"""``reifeos scale``: read, tare and calibrate the scales by hand.
 
 It talks to the HX711 directly on the GPIOs, whatever ``backend`` says. While the
 service runs with the real hardware, it holds those lines; then it has to be stopped

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The system helper: what the service may not do itself (step 3.5).
+"""The system helper: what the service may not do itself.
 
 The service runs as the user ``reifeos`` without any way to more rights
 (``NoNewPrivileges=yes``, no sudo entry). Changing the WLAN, the hotspot, the clock,

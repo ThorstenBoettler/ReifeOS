@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.2, "Fertig, wenn": saving while the control runs loses no values.
+"""Saving while the control runs loses no values.
 
 The whole service runs (simulator, control, aging program, API over HTTP) and stores a
 measurement every 50 ms. Meanwhile several browsers save settings as fast as they can,

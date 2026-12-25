@@ -4,7 +4,7 @@
 A change is a JSON object per settings key that is merged into the effective settings
 (the stored ones or those mapped from a Pi-Ager import), checked like every other change
 and stored under ReifeOS' own key. :func:`update_many` stores several keys in one
-transaction: all of them or none. The API (step 3.2) hands the result to the running
+transaction: all of them or none. The API hands the result to the running
 service at once; after ``reifeos settings set`` the service takes it over when it starts.
 """
 

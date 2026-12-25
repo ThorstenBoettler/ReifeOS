@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The cabinet now: values, relays, faults; start and stop, the light (step 3.2)."""
+"""The cabinet now: values, relays, faults; start and stop, the light."""
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict

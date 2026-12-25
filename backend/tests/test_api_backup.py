@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The data backup over the API (step 3.5, SMB since 0.10.0)."""
+"""The data backup over the API (SMB since 0.10.0)."""
 
 import json
 import time

@@ -56,7 +56,7 @@ class HardwareBackend(StrEnum):
     """Simulated cabinet, runs anywhere (PC, CI, Pi without wiring)."""
 
     RASPBERRY_PI = "raspberry_pi"
-    """Real sensors and relays on the GPIO header (available from phase 2)."""
+    """Real sensors and relays on the GPIO header."""
 
 
 class ClimateSensorType(StrEnum):
@@ -110,7 +110,7 @@ def sensor_address(sensor_type: ClimateSensorType, address: int | None) -> int:
 
 MITHERMOMETER: Final = "mithermometer"
 """``external_sensor_type`` of a Xiaomi MiThermometer 2 (LYWSD03MMC) with the custom
-firmware, received over Bluetooth (step 2.11). Pi-Ager's second sensor type 14."""
+firmware, received over Bluetooth. Pi-Ager's second sensor type 14."""
 
 type ExternalSensorType = ClimateSensorType | Literal["mithermometer"]
 
@@ -306,7 +306,7 @@ class CoreSettings(BaseModel):
 
 
 class ApiSettings(BaseModel):
-    """The web API of the service (step 3.1), with its documentation under ``/api/docs``."""
+    """The web API of the service, with its documentation under ``/api/docs``."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -319,7 +319,7 @@ class ApiSettings(BaseModel):
     session_days: int = Field(default=30, ge=1, le=365)
     """A login lasts this many days after the last request from that browser."""
     web_dir: Path | None = None
-    """The built web interface (step 4.1); ``None``: the one in the package
+    """The built web interface; ``None``: the one in the package
     (``reifeos/web``, from ``npm run build`` in ``frontend/``)."""
     trusted_proxies: tuple[str, ...] = ()
     """Reverse proxies in front of the service (for HTTPS, such as Nginx Proxy Manager), as
@@ -341,7 +341,7 @@ class ApiSettings(BaseModel):
 
 
 class NetworkSettings(BaseModel):
-    """What the Pi does without network (step 5.1)."""
+    """What the Pi does without network."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -356,7 +356,7 @@ _REPOSITORY: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{
 
 
 class UpdateSettings(BaseModel):
-    """New versions without a new SD card (step 5.2)."""
+    """New versions without a new SD card."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -407,7 +407,7 @@ class Settings(BaseSettings):
 
     @property
     def credentials_path(self) -> Path:
-        """Access data of the messages and MQTT, only for the service (step 3.4)."""
+        """Access data of the messages and MQTT, only for the service."""
         return self.state_dir / CREDENTIALS_FILENAME
 
     @property

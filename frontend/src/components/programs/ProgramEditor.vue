@@ -2,7 +2,7 @@
 <!--
   One aging program to change (mockup 2): name, description and phases, saved together
   from the bar for unsaved changes. Changes to the running program take effect at once
-  for its current phase and from their start for later ones (step 4.5, see the service).
+  for its current phase and from their start for later ones (see the service).
   A viewer can only read and export it.
 -->
 <script setup lang="ts">

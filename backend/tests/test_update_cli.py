@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos update`` on the command line (step 5.2)."""
+"""``reifeos update`` on the command line."""
 
 from pathlib import Path
 

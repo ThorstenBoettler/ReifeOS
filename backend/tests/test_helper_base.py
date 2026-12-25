@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Running system programs from the helper (step 3.5)."""
+"""Running system programs from the helper."""
 
 import pytest
 

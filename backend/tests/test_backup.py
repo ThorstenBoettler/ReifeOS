@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The data backup onto an NFS or SMB share (step 3.5, SMB since 0.10.0)."""
+"""The data backup onto an NFS or SMB share (SMB since 0.10.0)."""
 
 import asyncio
 import json

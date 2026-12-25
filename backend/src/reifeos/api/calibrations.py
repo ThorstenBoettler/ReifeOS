@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Calibrations: humidity offsets, probe types, scales with tare (step 3.2).
+"""Calibrations: humidity offsets, probe types, scales with tare.
 
 Every change is stored and used by the running service at once. Calibrating a scale
 takes two steps, as in Pi-Ager's wizard: tare it empty, then put a known weight on it

@@ -177,7 +177,7 @@ async def test_import_with_unusable_settings_leaves_the_control_off(
 
 
 async def test_load_maps_an_older_import(db: Database) -> None:
-    """Databases imported before step 2.3 only have the piager.* keys."""
+    """Databases from an old import only have the piager.* keys."""
     values: dict[str, JsonValue] = {
         "piager.config": PIAGER_400,
         "piager.humidity_offset": {"SHT3x": -1.0},
@@ -214,7 +214,7 @@ async def test_load_without_or_with_broken_settings(db: Database) -> None:
     assert "saturation_point" in setup.problem
 
 
-# --- timers (step 2.4) ----------------------------------------------------------------------
+# --- timers ---------------------------------------------------------------------------------
 
 # Thorsten's cabinet: circulation fan always on, no exhaust timer, UV light "always on"
 # but paused, light off
@@ -255,7 +255,7 @@ def test_timers_of_thorstens_cabinet() -> None:
 
 
 def test_uv_light_stays_paused_without_its_switch_in_the_import() -> None:
-    """Imports from before step 2.4 have no piager.current_values."""
+    """Old imports have no piager.current_values."""
     values: dict[str, JsonValue] = {"piager.config": PIAGER_400 | PIAGER_400_TIMERS}
     assert timers_from_piager(values).uv_enabled is False
     values["piager.current_values"] = {"status_uv_manual": 1.0}
@@ -327,7 +327,7 @@ async def test_no_timers_without_any_settings(db: Database) -> None:
     assert (setup.timers, setup.timers_problem) == (None, "")
 
 
-# --- compressor delay, defrosting, compressor check (step 2.5) ------------------------------
+# --- compressor delay, defrosting, compressor check -----------------------------------------
 
 # Thorsten's cabinet: defrost every 6 h up to 11 °C, no current check (no current sensor)
 PIAGER_DEFROST: dict[str, JsonValue] = {
@@ -442,7 +442,7 @@ async def test_climate_stored_before_step_25_gets_the_imported_delay(db: Databas
     assert setup.climate is not None and setup.climate.compressor_delay_s == 60  # default
 
 
-# --- monitoring, switch and buzzer (step 2.7) -------------------------------------------
+# --- monitoring, switch and buzzer ------------------------------------------------------
 
 # Thorsten's cabinet: Pi-Ager's limits and means, no humidifier check, shutdown on a low
 # UPS battery, a door switch for light and UV light, beeps for the UPS and power failures

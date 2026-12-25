@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** The "Fertig, wenn" of step 4.2: every page in the design, light and dark switchable. */
+/** Every page in the design, light and dark switchable. */
 import { expect, test, type Page } from '@playwright/test'
 
 import { complaints, PASSWORD } from './helpers'

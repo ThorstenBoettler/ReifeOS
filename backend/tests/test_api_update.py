@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Updates over the API (step 5.2): what there is, look now, install."""
+"""Updates over the API: what there is, look now, install."""
 
 import time
 from collections.abc import AsyncIterator, Iterator

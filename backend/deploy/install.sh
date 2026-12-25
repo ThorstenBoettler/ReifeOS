@@ -10,7 +10,7 @@
 # Umgebung: Es richtet alles für den ersten Start ein, startet aber nichts und lädt kein
 # Kernelmodul.
 #
-# Das Update (reifeos update, Schritt 5.2) ruft es in zwei Teilen auf: --prepare legt nur
+# Das Update (reifeos update) ruft es in zwei Teilen auf: --prepare legt nur
 # die Python-Umgebung der neuen Version an, während die alte weiterläuft; --activate
 # richtet danach alles Übrige ein und schaltet auf die neue Version um, startet sie aber
 # nicht. Ohne diese Schalter macht es beides und startet den Dienst neu.
@@ -31,11 +31,11 @@
 #   - reifeos-poweroff.path/.service: fährt den Pi herunter, wenn der Dienst es anfordert
 #     (USV-Akku schwach), ohne dass der Dienst Root-Rechte braucht
 #   - reifeos-helper.socket/.service: der Systemhelfer für WLAN, Hotspot, Uhrzeit, Neustart
-#     und Backup auf eine Freigabe (Schritt 3.5), für NFS dazu nfs-common, falls es fehlt.
+#     und Backup auf eine Freigabe, für NFS dazu nfs-common, falls es fehlt.
 #     Der Dienst selbst bekommt keinen sudo-Eintrag; findet das Skript doch einen, warnt es.
 #   - Das Journal bleibt über einen Neustart erhalten (höchstens 64 MB), und systemd meldet
 #     sich beim Hardware-Wächter des Pi: Hängt der ganze Pi 15 s lang, startet er neu.
-#   - Im Hotspot des Pi führt jede Webseite zu ReifeOS (Schritt 5.1): DNS über
+#   - Im Hotspot des Pi führt jede Webseite zu ReifeOS: DNS über
 #     NetworkManager, Port 80 auf 8080 mit nftables (reifeos-portal.service), dazu
 #     nftables, falls es fehlt.
 #
@@ -48,7 +48,7 @@ CONFIG_DIR=/etc/reifeos
 UNIT=/etc/systemd/system/reifeos.service
 SERVICE_USER=reifeos
 HARDWARE_GROUPS=(gpio i2c spi dialout video)
-# Only if the group exists: BlueZ lets this group use Bluetooth (MiThermometer, step 2.11)
+# Only if the group exists: BlueZ lets this group use Bluetooth (MiThermometer)
 OPTIONAL_GROUPS=(bluetooth)
 MIN_PYTHON=3.13
 
@@ -119,7 +119,7 @@ if id "$SERVICE_USER" &> /dev/null; then
     if (( uid >= ${uid_min:-1000} )) || [[ "$shell" != */nologin && "$shell" != */false ]]; then
         die "$SERVICE_USER ist schon ein normaler Login-Benutzer (UID $uid, Shell $shell)." \
             "Der Name ist für den Dienst reserviert. Bitte den Pi mit einem anderen" \
-            "Benutzernamen einrichten (docs/einrichtung.md, Schritt 0.2). Es wurde nichts geändert."
+            "Benutzernamen einrichten (docs/einrichtung.md). Es wurde nichts geändert."
     fi
 fi
 
@@ -172,14 +172,14 @@ fi
 
 # --- Systempakete ----------------------------------------------------------------------
 
-# mount.nfs for the backup on a NFS share (step 3.5); SMB needs no package (helper/smb.py)
+# mount.nfs for the backup on a NFS share; SMB needs no package (helper/smb.py)
 if [[ ! -x /usr/sbin/mount.nfs && ! -x /sbin/mount.nfs ]]; then
     info "Installiere nfs-common (Backup auf ein NFS-Laufwerk)"
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends nfs-common
 fi
 
-# nft for the captive portal in the hotspot (step 5.1)
+# nft for the captive portal in the hotspot
 if [[ ! -x /usr/sbin/nft ]]; then
     info "Installiere nftables (Webseiten im Hotspot zu ReifeOS leiten)"
     apt-get update -qq

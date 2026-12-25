@@ -1,6 +1,6 @@
 #!/usr/sbin/nft -f
 # SPDX-License-Identifier: GPL-3.0-only
-# ReifeOS (Schritt 5.1): Im Hotspot geht Port 80 an den Dienst (Port 8080). Zusammen mit
+# ReifeOS: Im Hotspot geht Port 80 an den Dienst (Port 8080). Zusammen mit
 # reifeos-portal-dnsmasq.conf landet so jede Webseite bei ReifeOS. Die Adresse 10.42.0.1
 # hat der Pi nur, solange sein Hotspot läuft; sonst greift die Regel nie.
 # Geladen von reifeos-portal.service, deploy/install.sh legt sie unter

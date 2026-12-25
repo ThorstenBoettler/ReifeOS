@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The versions side by side under /opt/reifeos (step 5.2)."""
+"""The versions side by side under /opt/reifeos."""
 
 from pathlib import Path
 

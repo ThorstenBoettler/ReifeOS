@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""A running system helper in front of a fake system, for the tests of the API (3.5)."""
+"""A running system helper in front of a fake system, for the tests of the API."""
 
 import contextlib
 import socket

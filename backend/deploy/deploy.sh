@@ -40,7 +40,7 @@ echo "==> Kopiere nach $host"
 remote_user="$(ssh "$host" "id -un && rm -rf $remote_dir && mkdir -p $remote_dir")"
 if [[ "$remote_user" == reifeos ]]; then
     echo "Fehler: Der Login-Benutzer auf dem Pi heißt reifeos. Der Name ist für den Dienst" \
-        "reserviert; bitte den Pi mit einem anderen Benutzer einrichten (docs/einrichtung.md, 0.2)." >&2
+        "reserviert; bitte den Pi mit einem anderen Benutzer einrichten (docs/einrichtung.md)." >&2
     exit 1
 fi
 scp -q "$dist/$wheel" "$dist/requirements.txt" \

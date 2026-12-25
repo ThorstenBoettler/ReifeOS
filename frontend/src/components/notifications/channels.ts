@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The forms of the channels (step 3.4 in the service): which fields each one has, and how
+ * The forms of the channels: which fields each one has, and how
  * a form becomes the body of `PUT /api/notifications/{channel}`.
  *
  * A stored secret comes back as "***" and is never shown. Its box stays empty with a

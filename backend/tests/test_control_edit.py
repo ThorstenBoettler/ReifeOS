@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Changing the settings as JSON (``reifeos settings``, the API of step 3.2)."""
+"""Changing the settings as JSON (``reifeos settings`` and the API)."""
 
 import sqlite3
 

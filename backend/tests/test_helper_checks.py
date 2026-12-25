@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The argument checks of the system helper (step 3.5)."""
+"""The argument checks of the system helper."""
 
 from pathlib import Path
 

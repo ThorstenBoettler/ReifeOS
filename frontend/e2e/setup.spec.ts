@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The setup assistant of step 5.1 in a real browser, on a phone. The simulator has no
+ * The setup assistant in a real browser, on a phone. The simulator has no
  * system helper and no hotspot; their answers are stand-ins here (page.route).
  */
 import { devices, expect, test } from '@playwright/test'

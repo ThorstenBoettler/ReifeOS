@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""In the hotspot every web page leads to ReifeOS (captive portal, step 5.1)."""
+"""In the hotspot every web page leads to ReifeOS (captive portal)."""
 
 from collections.abc import AsyncIterator
 

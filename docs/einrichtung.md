@@ -1,13 +1,14 @@
-# Einrichtung von PC und Test-Pi (Phase 0)
+# Einrichtung von PC und Test-Pi
 
-Diese Anleitung deckt die Schritte 0.1 bis 0.3 des Umsetzungsplans ab. Sie ist für
-einen Mac geschrieben, unter Linux funktionieren die Befehle genauso (statt `brew`
-den Paketmanager der Distribution nehmen).
+Diese Anleitung richtet den PC für die Entwicklung und einen Raspberry Pi 4 als Test-Pi
+ein und holt eine Kopie der Pi-Ager-Datenbank. Sie ist für einen Mac geschrieben, unter
+Linux funktionieren die Befehle genauso (statt `brew` den Paketmanager der Distribution
+nehmen).
 
-Pi-Ager im Schrank wird dabei **nicht verändert**. In 0.3 wird von dort nur eine
-Kopie der Datenbank gelesen.
+Pi-Ager im Schrank wird dabei **nicht verändert**, von dort wird nur die Kopie der
+Datenbank gelesen.
 
-## 0.1 Entwicklungsumgebung am Mac
+## Entwicklungsumgebung am Mac
 
 Benötigt werden Git, [uv](https://docs.astral.sh/uv/) (verwaltet Python 3.13 und die
 Pakete), Node.js in der aktuellen LTS-Version (26) und ein Editor.
@@ -26,7 +27,7 @@ uv sync                     # legt backend/.venv an
 uv run pytest               # muss grün durchlaufen
 ```
 
-Ab Schritt 4.1 gehört die Oberfläche dazu. Einmal im Ordner `frontend`:
+Für die Oberfläche einmal im Ordner `frontend`:
 
 ```sh
 cd ../frontend
@@ -57,11 +58,11 @@ cd /tmp && rm -rf vue-probe
 **Fertig, wenn:** `uv run pytest` im Ordner `backend` grün ist und die Vue-Probe im
 Browser erscheint.
 
-## 0.2 Raspberry Pi 4 als Test-Pi
+## Raspberry Pi 4 als Test-Pi
 
 **Material:** Raspberry Pi 4, SD-Karte ab 16 GB, Netzteil, der gleiche Klimasensor wie
 im Schrank, ein Relaismodul, Steckbrett und Jumper-Kabel. Eine zweite SD-Karte für den
-[Testlauf am Schrank](testlauf-schrank.md) (Schritt 4.8) bereitlegen.
+[Testlauf am Schrank](testlauf-schrank.md) bereitlegen.
 
 > **Sicherheit:** Am Steckbrett nur Kleinspannung. Zum Testen der Relais reichen die
 > LEDs auf dem Modul, es wird kein Gerät mit 230 V angeschlossen.
@@ -108,7 +109,7 @@ dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=17,i2c_gpio_scl=27
 dtoverlay=spi1-1cs,cs0_pin=16
 enable_uart=1
 dtoverlay=miniuart-bt
-# Relais schon beim Einschalten aus (siehe test-am-pi.md, Schritt 2.1)
+# Relais schon beim Einschalten aus (siehe test-am-pi.md, Relais und GPIO)
 gpio=3,4,7,8,18,23,24,25=op,dh
 # Arbeitsspeicher auf den Stand des Zero 2 W begrenzen
 total_mem=512
@@ -133,8 +134,8 @@ Bei ausgeschaltetem Pi, genauso wie im Schrank:
 | SDA    | 11     | GPIO 17 (I2C-Bus 3)  |
 | SCL    | 13     | GPIO 27 (I2C-Bus 3)  |
 
-Das Relaismodul wird erst in Schritt 2.1 gebraucht. Wie es angeschlossen und geprüft
-wird, steht in [Prüfen am Test-Pi](test-am-pi.md#21-relais-und-gpio).
+Wie das Relaismodul angeschlossen und geprüft wird, steht in
+[Prüfen am Test-Pi](test-am-pi.md#relais-und-gpio).
 
 ### Prüfen
 
@@ -151,7 +152,7 @@ ReifeOS selbst kommt später mit einem Befehl vom Mac auf den Pi
 (`backend/deploy/deploy.sh <benutzer>@reifeos-test.local`, siehe
 [Betrieb auf dem Pi](../backend/README.md#betrieb-auf-dem-pi)).
 
-## 0.3 Kopie der Pi-Ager-Datenbank
+## Kopie der Pi-Ager-Datenbank
 
 Pi-Ager speichert alles in `/var/www/config/pi-ager.sqlite3`. Die Kopie entsteht mit
 dem `.backup`-Befehl von SQLite: Er liest nur und nimmt auch Daten mit, die noch nicht
@@ -186,7 +187,7 @@ sqlite3 pi-ager-2026-12-21.sqlite3 \
 Die erste Zeile muss `ok` ausgeben, die zweite die Zahl der Messwerte und den
 Zeitraum.
 
-Bis zum Vergleichstest in Schritt 2.12 in Pi-Ager bitte **nicht** auf „Statistik
+Bis zum [Vergleichstest](vergleichstest.md) in Pi-Ager bitte **nicht** auf „Statistik
 löschen“ drücken, damit möglichst viel Verlauf zusammenkommt.
 
 Die Datei gehört **nicht** ins Repository (`*.sqlite3` ist in `.gitignore`
@@ -194,9 +195,9 @@ ausgeschlossen), denn sie enthält Zugangsdaten im Klartext.
 
 ### Kopie ohne Zugangsdaten zum Weitergeben
 
-Für den Import (Schritt 1.6) und den Vergleichstest wird eine Kopie gebraucht, die
-auch Claude lesen darf. Diese Variante entfernt E-Mail-, Pushover-, Telegram-, MQTT-
-und Backup-Zugangsdaten und überschreibt die gelöschten Stellen:
+Wer die Kopie weitergeben will, etwa für eine Fehlersuche oder an Claude, nimmt diese
+Variante. Sie entfernt E-Mail-, Pushover-, Telegram-, MQTT- und Backup-Zugangsdaten und
+überschreibt die gelöschten Stellen:
 
 ```sh
 cd ~/ReifeOS-Daten

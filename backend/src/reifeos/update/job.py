@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The update itself (step 5.2): ``reifeos update run``, as root in its own unit.
+"""The update itself: ``reifeos update run``, as root in its own unit.
 
 1. Load the update file of the release from GitHub (or take a given file), unpack and
    check it (:mod:`.bundle`).

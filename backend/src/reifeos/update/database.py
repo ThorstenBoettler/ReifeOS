@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The database around an update (step 5.2): save, bring up to date, put back.
+"""The database around an update: save, bring up to date, put back.
 
 The update runs as root, but these steps run as the user of the service
 (``reifeos database ...``): SQLite creates ``-wal`` and ``-shm`` files beside the

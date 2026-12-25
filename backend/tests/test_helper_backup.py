@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Storing a backup on an NFS or SMB share in the system helper (step 3.5)."""
+"""Storing a backup on an NFS or SMB share in the system helper."""
 
 import contextlib
 import errno

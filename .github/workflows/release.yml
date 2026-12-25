@@ -1,6 +1,6 @@
 name: Release
 
-# Baut zu einem Versions-Tag (v0.8.0) den Release auf GitHub (Schritt 5.2): die Update-Datei,
+# Baut zu einem Versions-Tag (v0.8.0) den Release auf GitHub: die Update-Datei,
 # mit der sich ein laufender Pi selbst aktualisiert, dazu das SD-Karten-Image mit Prüfsumme
 # und der Datei für den Raspberry Pi Imager. Wie ein Release entsteht: docs/entwicklung.md,
 # Abschnitt „Release“.
@@ -88,6 +88,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          # Probe ohne neue Nummer: Diese Version hat ihren Release schon, dann zählt der davor.
+          if [[ "$GITHUB_REF_TYPE" != tag && "$previous" == "v$VERSION" ]]; then
+            previous="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+              --jq '[.[] | select((.draft or .prerelease) | not) | .tag_name][1]')"
+          fi
           uv run --project backend --frozen --no-dev python -m reifeos.update.changelog \
             CHANGELOG.md --after "${previous#v}" --until "$VERSION" > notes.md
           cat >> notes.md <<EOF

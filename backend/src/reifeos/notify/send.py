@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Sending one message on one channel: e-mail, Pushover, Telegram, WhatsApp (step 3.4).
+"""Sending one message on one channel: e-mail, Pushover, Telegram, WhatsApp.
 Browser push has its own module, :mod:`reifeos.notify.webpush`.
 
 Origin: the mail part follows Pi-Ager's ``messenger/pi_ager_cl_send_email.py``

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Baut das SD-Karten-Image: Raspberry Pi OS Lite (64 Bit) mit vorinstalliertem ReifeOS
-# (Schritt 5.1). Läuft als root auf einem Linux-PC, in GitHub Actions über
+#. Läuft als root auf einem Linux-PC, in GitHub Actions über
 # .github/workflows/image.yml:
 #
 #   sudo image/build.sh <paket-ordner> <ausgabe-ordner>

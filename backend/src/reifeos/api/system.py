@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the service is, its parts, and the Pi's clock, restart and power off (3.5, 4.6)."""
+"""What the service is, its parts, and the Pi's clock, restart and power off."""
 
 import asyncio
 import socket

@@ -914,7 +914,7 @@
         "type": "object"
       },
       "EventKind": {
-        "description": "The events the buzzer can sound for and the messages can report (step 3.4).",
+        "description": "The events the buzzer can sound for and the messages can report.",
         "enum": [
           "temperature_low",
           "temperature_high",

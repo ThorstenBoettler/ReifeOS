@@ -4,7 +4,7 @@
 # (generate_ups_bat_events), Commit 9caf293.
 # Copyright (C) 2019 The Pi-Ager Project (Claus Fischer) und Pi-Ager-Autoren, siehe README.
 """What happens on an event besides the entry in the database: the buzzer and the
-shutdown on a low UPS battery (step 2.7).
+shutdown on a low UPS battery.
 
 The buzzer plays a beep sequence for the events it is set up for, as Pi-Ager's
 ``execute_alarm``: ``repeat`` times on for ``on_s``, then off for ``off_s`` and another

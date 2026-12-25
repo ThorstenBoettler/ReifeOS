@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  New versions without a new SD card (step 5.2): which version runs, the newest on GitHub,
+  New versions without a new SD card: which version runs, the newest on GitHub,
   install it. While the update runs the service stops for a minute or two, so the panel
   keeps asking and loads the page again once the new version answers.
 -->

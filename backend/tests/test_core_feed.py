@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The live feed of the cabinet (step 3.3): what the core and the event log hand over."""
+"""The live feed of the cabinet: what the core and the event log hand over."""
 
 import asyncio
 import sqlite3

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The web interface, served by the service (step 4.1)."""
+"""The web interface, served by the service."""
 
 import gzip
 import json

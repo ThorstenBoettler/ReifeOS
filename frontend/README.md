@@ -19,7 +19,7 @@ Alles, was in die Oberfläche eingebaut wird, steht unter Lizenzen, die zur GPL 
 ISC (Lucide), Apache-2.0 (Teile von Reka UI) und die SIL Open Font License für Archivo
 (Urheber und Lizenz stehen in den Schriftdateien). [Reka UI](https://reka-ui.com) bringt nur Verhalten und
 Zugänglichkeit mit, das Aussehen ist eigenes CSS nach den Mockups (entschieden am
-22.12.2026). PrimeVue aus dem Plan scheidet aus: Ab Version 5 steht es unter einer eigenen
+22.12.2026). PrimeVue scheidet aus: Ab Version 5 steht es unter einer eigenen
 Lizenz mit Schlüssel, die nicht zur GPL passt.
 
 ## Entwickeln
@@ -100,13 +100,12 @@ soll; geprüft wird jede Aktion im Dienst
 
 ## Live-Werte
 
-`src/stores/live.ts` hält die Verbindung zu `/api/live` (Schritt 3.3) und darin den
-letzten Status. Eine Seite, die Live-Werte zeigt, ruft `useLive()` auf; die erste öffnet
-die Verbindung, die letzte schließt sie. Bricht sie ab, verbindet der Store sich nach 1, 2,
-5 und dann alle 10 Sekunden neu und die Übersicht sagt so lange „Keine Verbindung zum Pi“.
-Schließt der Dienst sie mit 4401 (nicht angemeldet), geht es zur Anmeldung. Die Uhrzeit
-in der Statuszeile ist die des Pi: Der Store merkt sich den Unterschied zur Uhr des
-Browsers.
+`src/stores/live.ts` hält die Verbindung zu `/api/live` und darin den letzten Status. Eine
+Seite, die Live-Werte zeigt, ruft `useLive()` auf; die erste öffnet die Verbindung, die
+letzte schließt sie. Bricht sie ab, verbindet der Store sich nach 1, 2, 5 und dann alle 10
+Sekunden neu und die Übersicht sagt so lange „Keine Verbindung zum Pi“. Schließt der Dienst
+sie mit 4401 (nicht angemeldet), geht es zur Anmeldung. Die Uhrzeit in der Statuszeile ist
+die des Pi: Der Store merkt sich den Unterschied zur Uhr des Browsers.
 
 ## Übersicht
 
@@ -120,8 +119,7 @@ Mockup 1 und 3:
   Entfeuchter), und der Außenfühler. Rechts das laufende Reifeprogramm mit vier Phasen.
   Temperatur und Feuchte sind die neueste Messung, wie im Verlauf daneben. Pi-Agers
   Monitor zeigte das Mittel der letzten 40 Minuten; das zeigt weiter das Display, und
-  die Grenzwerte gelten dafür (seit 4.7, vorher zeigte die Übersicht das Mittel und wich
-  vom Verlauf ab).
+  die Grenzwerte gelten dafür.
 - **Am Handy** Temperatur und Feuchte, das Programm als Karte mit allen Phasen in einem
   Balken, alle Relais als Kacheln, Waagen und Fühler als Liste.
 - **Statuszeile**: Regelung läuft, angehalten, sicherer Zustand oder keine Verbindung,
@@ -129,10 +127,10 @@ Mockup 1 und 3:
 - **Hinweise** oben: sicherer Zustand, ausgefallene Sensoren, Stromausfall, schwache
   USV-Batterie, keine Verbindung.
 
-- **Sollwerte ändern** (seit 4.5, `SetpointDialog.vue`): Betriebsart, Temperatur und
-  Feuchte in einem Dialog, am Handy als Blatt von unten (Mockup 3), siehe unten.
+- **Sollwerte ändern** (`SetpointDialog.vue`): Betriebsart, Temperatur und Feuchte in einem
+  Dialog, am Handy als Blatt von unten (Mockup 3), siehe unten.
 
-Den Gewichtsverlust seit Programmstart zeigt seit 4.6 die Seite „Waagen“. Ein Ziel für den
+Den Gewichtsverlust seit Programmstart zeigt die Seite „Waagen“. Ein Ziel für den
 Gewichtsverlust und „seit“ und „bis“ an den Relais aus den Mockups kennen weder Pi-Ager noch
 die API; sie bleiben vorerst weg.
 
@@ -174,13 +172,13 @@ Die Diagramme (`src/components/history/`, Seite `src/views/HistoryView.vue`) zei
 
 ## Einstellungen und Reifeprogramme
 
-Seit Schritt 4.5. Gemeinsame Teile in `src/components/form/`: Zahlenfeld mit Einheit und
-Plus/Minus (Reka NumberField, schreibt „15,5“), Schalter, Auswahl, und die **Leiste für
-ungespeicherte Änderungen** (`UnsavedBar.vue`). Sie steht unten am Bildschirm, solange
-etwas nicht gespeichert ist, sagt was („Solltemperatur von 15,0 °C auf 15,5 °C“), und
-meldet nach dem Speichern Erfolg oder den Grund vom Dienst. Wer die Seite mit
-ungespeicherten Änderungen verlässt, wird gefragt. `src/composables/useDraft.ts` hält
-den gespeicherten Stand und den Entwurf und baut daraus den JSON-Merge-Patch.
+Gemeinsame Teile in `src/components/form/`: Zahlenfeld mit Einheit und Plus/Minus (Reka
+NumberField, schreibt „15,5“), Schalter, Auswahl, und die **Leiste für ungespeicherte
+Änderungen** (`UnsavedBar.vue`). Sie steht unten am Bildschirm, solange etwas nicht
+gespeichert ist, sagt was („Solltemperatur von 15,0 °C auf 15,5 °C“), und meldet nach dem
+Speichern Erfolg oder den Grund vom Dienst. Wer die Seite mit ungespeicherten Änderungen
+verlässt, wird gefragt. `src/composables/useDraft.ts` hält den gespeicherten Stand und den
+Entwurf und baut daraus den JSON-Merge-Patch.
 
 - **Regelung** (`ControlSettingsView.vue`): alles aus Pi-Agers Einstellungsseite, was die
   Regelung betrifft, beschrieben in `src/components/settings/fields.ts` (ein Eintrag je
@@ -214,10 +212,10 @@ Bewusst weggelassen: das Diagramm der Programm-Sollwerte aus Mockup 2.
 
 ## Verwaltung
 
-Seit Schritt 4.6: alles aus Pi-Agers Seiten „Admin“ und „Benachrichtigungen“, verteilt
-auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formular) und
-`ConfirmDialog.vue` (Rückfrage vor Neustart, Tara, Entfernen) auf; `useAction.ts` hält
-„läuft gerade“ und das Ergebnis eines Knopfs, `OutcomeLine.vue` zeigt es an.
+Alles aus Pi-Agers Seiten „Admin“ und „Benachrichtigungen“, verteilt auf vier Seiten.
+Dialoge bauen auf `src/components/form/FormDialog.vue` (Formular) und `ConfirmDialog.vue`
+(Rückfrage vor Neustart, Tara, Entfernen) auf; `useAction.ts` hält „läuft gerade“ und das
+Ergebnis eines Knopfs, `OutcomeLine.vue` zeigt es an.
 
 - **Benachrichtigungen** (`NotificationsView.vue`, Teile in
   `src/components/notifications/`): die Kanäle mit Einrichten, Ändern, Test senden
@@ -250,7 +248,7 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
 
 ## Ereignisse, Webcam, Was ist neu
 
-Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
+Jede Seite von Pi-Ager hat ein Gegenstück:
 
 | Pi-Ager                                 | ReifeOS                                              |
 | --------------------------------------- | ---------------------------------------------------- |

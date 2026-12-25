@@ -3,7 +3,7 @@
 # Datei opt/pi-ager/pi_ager_cl_agingtable.py.
 # Copyright (C) 2019 The Pi-Ager Project (Claus Fischer) und Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's aging table thread, the reference for the tests of step 2.6.
+"""Pi-Ager's aging table thread, the reference for the tests of the aging programs.
 
 The methods of ``cl_aging_thread`` between the markers "(unverändert ...)" and "Ende"
 are copied from Pi-Ager without any change, which is why ruff skips this file. Left out

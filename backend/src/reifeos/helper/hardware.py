@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Changing the parts in the cabinet from the browser (step 4.6).
+"""Changing the parts in the cabinet from the browser.
 
 Which parts are built in is the ``[hardware]`` part of ``/etc/reifeos/reifeos.toml``,
 which only root may write. Pi-Ager kept it in its database and changed it from its admin

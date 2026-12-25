@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The "Fertig, wenn" of step 4.6: everything of Pi-Ager's pages "Admin" and
+ * Everything of Pi-Ager's pages "Admin" and
  * "Benachrichtigungen" can be reached. The simulator has no system helper; its answers
  * are stand-ins here (page.route).
  */

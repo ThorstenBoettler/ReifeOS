@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The files in ``image/`` that build the SD card image (step 5.1)."""
+"""The files in ``image/`` that build the SD card image."""
 
 import hashlib
 import importlib.util
@@ -139,7 +139,7 @@ def test_localize_without_manifest(tmp_path: Path) -> None:
 
 
 def test_publish_points_imager_at_the_release(image: Path) -> None:
-    """In a GitHub release the manifest alone is enough (step 5.2)."""
+    """In a GitHub release the manifest alone is enough."""
     data = manifest.create_manifest(_official(), BASE_URL, image, "0.7.0", "2026-12-23")
     path = image.with_name("reifeos-0.7.0-raspios-arm64.rpi-imager-manifest")
     manifest.write_json(path, data)

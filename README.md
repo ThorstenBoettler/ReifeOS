@@ -12,13 +12,12 @@ Display und Webcam.
 
 ReifeOS ist ein eigenständiges, neu aufgebautes Projekt. Die bewährte Logik für
 Regelung, Abtauen, Reifetabellen und die Hardware-Treiber stammt aus
-[Pi-Ager](https://github.com/Tronje-the-Falconer/Pi-Ager) und wird
-schrittweise übernommen. Pi-Ager ist ein privates Projekt von Fleischliebhabern
-für Fleischliebhaber, entstanden im
+[Pi-Ager](https://github.com/Tronje-the-Falconer/Pi-Ager). Pi-Ager ist ein privates
+Projekt von Fleischliebhabern für Fleischliebhaber, entstanden im
 [Forum des Grillsportvereins](https://www.grillsportverein.de/forum/threads/reifeschranksteuerung-per-raspberry-pi-tutorial.231649/).
-Vielen Dank an alle Pi-Ager-Autorinnen und -Autoren, insbesondere Tommy_J,
-Tronje the Falconer, Flatmike, GSV-Ha-Ma, GSV-DerBurgermeister, phylax2020,
-Marfinho und GSV-Steinbacher.
+Vielen Dank an alle Pi-Ager-Autorinnen und -Autoren, insbesondere Tommy_J, Tronje
+the Falconer, Flatmike, GSV-Ha-Ma, GSV-DerBurgermeister, phylax2020, Marfinho und
+GSV-Steinbacher.
 
 Jede Datei, die Code aus Pi-Ager enthält, nennt im Dateikopf die Herkunft
 (Datei und Commit `9caf293` von Pi-Ager).
@@ -51,8 +50,8 @@ kommerziell ein.
 - [Einrichtung von PC und Test-Pi](docs/einrichtung.md)
 - [Arbeitsweise und Regeln](docs/entwicklung.md)
 - [Prüfen am Test-Pi](docs/test-am-pi.md)
-- [Vergleichstest mit Pi-Ager (Freigabe 1)](docs/vergleichstest.md)
-- [Testlauf am Schrank (Freigabe 2)](docs/testlauf-schrank.md)
+- [Vergleichstest mit Pi-Ager](docs/vergleichstest.md)
+- [Testlauf am Schrank](docs/testlauf-schrank.md)
 - [ReifeOS-Datei für Reifeprogramme](docs/reifeprogramm-datei.md)
 - [Sprachdatei: ReifeOS in weiteren Sprachen](docs/sprachdatei.md)
 

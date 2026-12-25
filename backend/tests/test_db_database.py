@@ -30,7 +30,7 @@ async def test_write_is_committed_and_visible_to_readers(db: Database) -> None:
 
 
 async def test_aborted_program_save_leaves_no_half_state(db: Database) -> None:
-    """Fertig-wenn of step 1.3: a failed save must not leave half a program behind."""
+    """A failed save must not leave half a program behind."""
     original = [Phase(48, temperature=20.0, humidity=90.0), Phase(72, temperature=14.0)]
     program_id = await db.write(lambda c: programs.create(c, "Salami", original, ts=1))
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Still pictures from a USB webcam through V4L2 (step 3.6), against a stand-in driver."""
+"""Still pictures from a USB webcam through V4L2, against a stand-in driver."""
 
 import asyncio
 import ctypes

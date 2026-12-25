@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Starting an update from the browser (step 5.2).
+"""Starting an update from the browser.
 
 The service asks for one version; the helper checks the number and starts the update in
 its own unit (:mod:`reifeos.update.launch`), with the program of the version it runs

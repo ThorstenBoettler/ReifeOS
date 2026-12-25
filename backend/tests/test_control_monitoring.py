@@ -378,7 +378,7 @@ def test_while_stopped_only_the_means_and_the_inputs_go_on() -> None:
 
 
 def test_changed_settings_keep_the_means() -> None:
-    """Step 3.2: the API changes the monitoring while the service runs."""
+    """The API changes the monitoring while the service runs."""
     average = MovingAverage(4)
     for value in (1.0, 2.0, 3.0, 4.0):
         average.add(value)

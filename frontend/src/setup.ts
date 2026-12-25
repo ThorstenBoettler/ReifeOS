@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** When the setup assistant goes on (step 5.1). */
+/** When the setup assistant goes on. */
 import { api, unwrap } from '@/api/client'
 import { HOTSPOT_ADDRESS } from '@/components/system/network'
 import { useAuthStore } from '@/stores/auth'

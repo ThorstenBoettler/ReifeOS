@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""History for charts, and the events (step 3.2).
+"""History for charts, and the events.
 
 Charts get at most ``points`` values per series: the Pi averages the measurements over
 equal stretches of time and says per relay how much of each stretch it was on. A phone

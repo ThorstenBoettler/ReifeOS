@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""A logged-in API in front of a simulated cabinet, for the tests of step 3.2.
+"""A logged-in API in front of a simulated cabinet, for the tests of the API.
 
 Nothing runs by itself: a test measures (``cabinet.core.measure_once()``), lets the
 control decide (``control_once()``) or the aging program step (``program.step()``)

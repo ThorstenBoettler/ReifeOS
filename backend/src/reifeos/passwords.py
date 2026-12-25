@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The passwords of the users and the tokens of their sessions (step 3.1).
+"""The passwords of the users and the tokens of their sessions.
 
 A password is stored only as an Argon2id hash. The parameters are OWASP's minimum
 for Argon2id (19 MiB memory, two passes, one thread): on the Pi Zero 2 W a hash takes

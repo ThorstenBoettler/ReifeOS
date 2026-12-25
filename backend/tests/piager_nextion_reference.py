@@ -4,7 +4,7 @@
 # protocol/nextion.py, client.py) und opt/pi-ager/pi_ager_cl_nextion.py.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's display code, the reference for step 2.10.
+"""Pi-Ager's display code, the reference for the tests of ours.
 
 The blocks between the markers "unverändert" and "Ende" are copied from Pi-Ager without
 any change, which is why ruff skips this file:

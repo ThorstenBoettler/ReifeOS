@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Key/value settings with JSON values.
 
-Which keys exist and what they mean is defined by the code that uses them (from phase 2
-on); this module only stores them. :func:`save` writes any number of keys and is meant
-to run inside one :meth:`~reifeos.db.Database.write` call, so either all of them are
-saved or none.
+Which keys exist and what they mean is defined by the code that uses them; this module
+only stores them. :func:`save` writes any number of keys and is meant to run inside one
+:meth:`~reifeos.db.Database.write` call, so either all of them are saved or none.
 """
 
 import sqlite3

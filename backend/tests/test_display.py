@@ -936,7 +936,7 @@ def test_light_timeout_is_ten_minutes() -> None:
 
 
 def test_firmware_pauses_the_pages_and_starts_them_again(virtual_time: VirtualTime) -> None:
-    """Step 3.5: no page instruction while the firmware goes over, the main page after it."""
+    """No page instruction while the firmware goes over, the main page after it."""
     world = World()
     log: list[tuple[Any, ...]] = []
     client = Recorder(world.answers, log)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.2: history for charts and the events through the API."""
+"""History for charts and the events through the API."""
 
 import csv
 import io

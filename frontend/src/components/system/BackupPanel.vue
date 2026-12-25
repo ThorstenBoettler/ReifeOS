@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The backup onto a share of the NAS (Pi-Ager's "backup"), decided in step 3.5: only the
-  data (database, configuration, access data) while the cabinet keeps running, no image of
-  the SD card. Where it goes, how many to keep, and a backup now. The share is NFS, which
-  trusts the address of the Pi, or SMB with a user and a password (0.10.0). Saving tries the
-  share out at once (0.10.1); the settings stay even if the NAS is off right now. The Pi can
-  also back up by itself every few days (0.11.0). It deletes only old backups of its own, never
-  one made by hand (0.11.1).
+  The backup onto a share of the NAS (Pi-Ager's "backup"): only the data (database,
+  configuration, access data) while the cabinet keeps running, no image of the SD card.
+  Where it goes, how many to keep, and a backup now. The share is NFS, which trusts the
+  address of the Pi, or SMB with a user and a password (0.10.0). Saving tries the share out
+  at once (0.10.1); the settings stay even if the NAS is off right now. The Pi can also back
+  up by itself every few days (0.11.0). It deletes only old backups of its own, never one
+  made by hand (0.11.1).
 -->
 <script setup lang="ts">
 import { HardDriveUpload, Save } from '@lucide/vue'

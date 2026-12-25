@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the display sees of the service and what it may change (step 2.10)."""
+"""What the display sees of the service and what it may change."""
 
 import asyncio
 import sqlite3
@@ -347,7 +347,7 @@ async def test_operation_in_the_database(db: Database) -> None:
     await db.write(check)
 
 
-# --- settings through the API (step 3.2) ---------------------------------------------------
+# --- settings through the API --------------------------------------------------------------
 
 
 async def test_changes_and_phases_at_the_same_time_keep_each_other(

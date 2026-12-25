@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What happens in the cabinet, for whoever watches it live (the WebSocket, step 3.3).
+"""What happens in the cabinet, for whoever watches it live (the WebSocket).
 
 The core says when its status changed (a measurement round, a relay, the inputs, the
 light button), the event log hands over every event and the core every measurement it

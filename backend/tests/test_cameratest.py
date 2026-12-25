@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos camera`` (step 3.6), against a stand-in for the video devices."""
+"""``reifeos camera``, against a stand-in for the video devices."""
 
 import errno
 import io

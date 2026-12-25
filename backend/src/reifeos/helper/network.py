@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Dateien var/sudowebscript.sh (nm_set_pw_ssid) und usr/local/bin/setup_pi-ager-ap.sh.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""WLAN and hotspot through NetworkManager (step 3.5).
+"""WLAN and hotspot through NetworkManager.
 
 Like Pi-Ager, ReifeOS keeps its own connection profiles in NetworkManager and leaves the
 others alone (the one Raspberry Pi Imager set up, for example):
@@ -11,7 +11,7 @@ others alone (the one Raspberry Pi Imager set up, for example):
   (``autoconnect-priority`` 10). Choosing another WLAN replaces it.
 * ``reifeos-hotspot``: the Pi's own WLAN (access point) with address 10.42.0.1, only on
   request. It does not start by itself, so a restart always brings back the normal WLAN.
-* ``reifeos-setup``: an open hotspot "ReifeOS-Einrichtung" for the first start (step 5.1),
+* ``reifeos-setup``: an open hotspot "ReifeOS-Einrichtung" for the first start,
   started by the service when the Pi has no network and no password is set yet. Later
   the service starts ``reifeos-hotspot`` instead, if one is set up (emergency hotspot).
   NetworkManager can not search for WLANs while a hotspot runs, so the last search is
@@ -672,7 +672,7 @@ class Network:
         return Outcome({"switching": True}, stop)
 
     def retry_wifi(self, args: dict[str, Any], fds: list[int]) -> Outcome:
-        """Leave the hotspot and try the WLANs the Pi knows (step 5.1).
+        """Leave the hotspot and try the WLANs the Pi knows.
 
         NetworkManager gives up on a WLAN after a few failed tries, and it can not search
         while the hotspot runs. So the helper ends the hotspot, searches, and brings up the
@@ -713,7 +713,7 @@ class Network:
         return Outcome({"switching": True}, retry)
 
     def fallback_hotspot(self, args: dict[str, Any], fds: list[int]) -> Outcome:
-        """The hotspot for a Pi without network, started by the service (step 5.1).
+        """The hotspot for a Pi without network, started by the service.
 
         ``open``: the hotspot of the first start without password, else the one set up in
         ReifeOS. Without a WLAN country (a fresh Raspberry Pi OS) the country becomes

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Running system programs from the helper, and what an action gives back (step 3.5)."""
+"""Running system programs from the helper, and what an action gives back."""
 
 import logging
 import subprocess

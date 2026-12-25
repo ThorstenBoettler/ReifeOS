@@ -17,7 +17,7 @@ and run it in a worker thread, so the event loop never stalls. Switching a GPIO 
 a single ioctl of a few microseconds and runs directly.
 
 A failing sensor raises :class:`SensorError`. It never returns made-up values; the core
-decides what to do (see step 1.5: safe state and alarm after repeated failures).
+decides what to do (safe state and alarm after repeated failures).
 """
 
 import time
@@ -95,7 +95,7 @@ class RelayBoard(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class InputReading:
-    """The three inputs Pi-Ager watches, each by what it means (step 2.7)."""
+    """The three inputs Pi-Ager watches, each by what it means."""
 
     switch_closed: bool = False
     """The manual switch, usually a door contact: closed connects the input to ground."""
@@ -176,7 +176,7 @@ class DisplayOptions:
 
 @dataclass(frozen=True, slots=True)
 class DisplayValues:
-    """What the display shows, as the service sees it right now (step 2.10)."""
+    """What the display shows, as the service sees it right now."""
 
     running: bool = True
     """The control runs (Pi-Ager ``status_pi_ager``); stopped, Pi-Ager shows ``--.-``."""
@@ -266,12 +266,12 @@ class Hardware:
     display: Display | None = None
     camera: Camera | None = None
     current_sensor: CurrentSensor | None = None
-    """Tells whether the compressor really runs (step 2.5)."""
+    """Tells whether the compressor really runs."""
     inputs: Inputs | None = None
     buzzer: Buzzer | None = None
     jobs: Mapping[str, Callable[[], Awaitable[None]]] = field(default_factory=dict)
     """Work a driver needs done all the time, by name, run by the service next to the
-    core: the Bluetooth scan for the MiThermometer (step 2.11)."""
+    core: the Bluetooth scan for the MiThermometer."""
     clock: Callable[[], float] = time.monotonic
     """Seconds in the cabinet's time, for the timers of the control: real time on the
     Pi, simulated time with the simulator (which can run in time-lapse)."""

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos camera``: find the USB webcam and take a picture (step 3.6)."""
+"""``reifeos camera``: find the USB webcam and take a picture."""
 
 import time
 from collections.abc import Callable

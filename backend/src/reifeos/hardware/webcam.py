@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Dateien var/sudowebscript.sh (savewebcampicture) und var/www/modules/save_webcam_picture.php.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""The USB webcam of the cabinet (step 3.6).
+"""The USB webcam of the cabinet.
 
 Pi-Ager's web page takes a picture with ``fswebcam --fps 30 -r 640x480 -S 20`` through
 sudo, keeps it as the only file in ``/var/www/images/webcam/`` and shows it. Here

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Small stand-ins for a mail server, a web API and an MQTT broker (tests of step 3.4).
+"""Small stand-ins for a mail server, a web API and an MQTT broker.
 
 Each listens on 127.0.0.1 on a free port and records what it gets. They speak just
 enough of their protocol for Python's ``smtplib``, ``urllib`` and paho-mqtt.

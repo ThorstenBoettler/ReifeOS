@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The hotspot for a Pi without network (step 5.1).
+"""The hotspot for a Pi without network.
 
 A Pi fresh from the SD card image knows no WLAN. After :data:`FIRST_START_S` without
 network, and as long as no password is set in ReifeOS, it opens the hotspot

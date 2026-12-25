@@ -28,10 +28,10 @@ class Measurement:
     weight_1: float | None = None
     weight_2: float | None = None
     compressor_current: float | None = None
-    """Amperes, from the current sensor (step 2.8)."""
+    """Amperes, from the current sensor."""
     setpoint_temperature: float | None = None
     setpoint_humidity: float | None = None
-    """The setpoints at the time; ``None`` without climate settings (step 4.4)."""
+    """The setpoints at the time; ``None`` without climate settings."""
     defrosting: float | None = None
     """1 while defrosting, else 0; as a mean the share of the time spent defrosting."""
 

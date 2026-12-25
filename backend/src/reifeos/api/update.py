@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""New versions without a new SD card (step 5.2), see :mod:`reifeos.update`."""
+"""New versions without a new SD card, see :mod:`reifeos.update`."""
 
 from typing import Annotated, Literal
 

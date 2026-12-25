@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The newest lines of the service's log for the browser (step 4.7)."""
+"""The newest lines of the service's log for the browser."""
 
 import json
 

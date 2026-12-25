@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The notifier in the service: queues per channel, retries, test, changes (step 3.4)."""
+"""The notifier in the service: queues per channel, retries, test, changes."""
 
 import asyncio
 import contextlib

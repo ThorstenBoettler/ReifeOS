@@ -3,7 +3,7 @@
 # Dateien opt/pi-ager/mcp3204.py und opt/pi-ager/pi_ager_mcp3204.py.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's meat probes and current sensor on the MCP3204, the reference for step 2.8.
+"""Pi-Ager's meat probes and current sensor on the MCP3204, the reference for ours.
 
 The blocks between the markers "unverändert" and "Ende" are copied from Pi-Ager without
 any change, which is why ruff skips this file:

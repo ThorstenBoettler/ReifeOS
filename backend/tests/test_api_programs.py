@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.2: aging programs and their runs through the API."""
+"""Aging programs and their runs through the API."""
 
 from collections.abc import AsyncIterator
 from typing import Any
@@ -196,7 +196,7 @@ async def test_no_start_without_climate_settings(db: Database) -> None:
 
 
 async def test_the_run_follows_its_changed_program(api: CabinetApi) -> None:
-    """Step 4.5: the editor changes the program that runs."""
+    """The editor changes the program that runs."""
     program = await create(api)
     runner = api.cabinet.program
     assert runner is not None

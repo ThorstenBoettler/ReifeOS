@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Runs the aging program the user started, inside the service (step 2.6).
+"""Runs the aging program the user started, inside the service.
 
 The user starts and stops a program in the database (``reifeos program``, later the
 API); the runner looks for that every ``interval_s``, like Pi-Ager's aging table thread
@@ -18,13 +18,13 @@ looks at ``status_agingtable`` every second. It then
 
 The values of the last phase stay after the end of the program and after a stop.
 
-A program changed while it runs (step 4.5, the editor) goes on with its new phases, in
-the same phase and with the time spent in it. If the values of the running phase
-changed, the control takes them at once; later phases count from their start. A phase
-made shorter than the time already spent in it ends right away.
+A program changed while it runs (the editor) goes on with its new phases, in the same
+phase and with the time spent in it. If the values of the running phase changed, the
+control takes them at once; later phases count from their start. A phase made shorter
+than the time already spent in it ends right away.
 
-The API (step 3.2) changes the settings while the service runs. Applying a phase reads
-the control's settings, stores them and hands them back to the control; ``lock`` keeps a
+The API changes the settings while the service runs. Applying a phase reads the
+control's settings, stores them and hands them back to the control; ``lock`` keeps a
 change by the API out of that, so neither overwrites the other. After a start or stop
 through the API, :meth:`ProgramRunner.wake` makes the runner look right away.
 """
@@ -203,7 +203,7 @@ class ProgramRunner:
         if climate is None:
             return
         with contextlib.suppress(SettingsError):
-            # already set, as when the values were saved with the settings (step 4.5)
+            # already set, as when the values were saved with the settings
             if phase_values(*phase_settings(phase, climate, timers)) == phase_values(
                 climate, timers
             ):

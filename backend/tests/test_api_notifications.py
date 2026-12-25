@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Access data and test messages over the API (step 3.4)."""
+"""Access data and test messages over the API."""
 
 import json
 from collections.abc import AsyncIterator, Sequence

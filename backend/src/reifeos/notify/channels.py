@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The ways ReifeOS reports to people and other systems, and their access data (step 3.4).
+"""The ways ReifeOS reports to people and other systems, and their access data.
 
 Pi-Ager keeps them in the tables ``config_email_server``, ``config_email_recipient``,
 ``config_pushover``, ``config_telegram`` and ``config_mqtt`` of its database, in plain text

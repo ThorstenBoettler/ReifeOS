@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Sending one message: e-mail, Pushover, Telegram, WhatsApp through OpenWA (step 3.4).
+"""Sending one message: e-mail, Pushover, Telegram, WhatsApp through OpenWA.
 
 Against small stand-ins on this computer (:mod:`fakeservers`); the services' addresses
 are swapped for theirs.

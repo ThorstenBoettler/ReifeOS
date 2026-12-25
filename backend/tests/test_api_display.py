@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""New firmware for the Nextion display over the API (step 3.5)."""
+"""New firmware for the Nextion display over the API."""
 
 import asyncio
 import io

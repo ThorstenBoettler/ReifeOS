@@ -8,26 +8,25 @@ What is taken over:
 
 * **Aging programs** ("Reifetabellen", ``agingtables`` + ``agingtable_<name>``) become
   programs with phases. A program with the same name is replaced. If Pi-Ager was
-  running one (``status_agingtable``), ReifeOS continues it in the same phase and hour
-  (step 2.6); a program ReifeOS was running is stopped.
+  running one (``status_agingtable``), ReifeOS continues it in the same phase and
+  hour; a program ReifeOS was running is stopped.
 * **Settings**: the ``config`` table and the parameter tables (control offsets,
   defrost, alarms, messenger events, sensor types, humidity offsets) are stored
   unchanged under ``piager.*`` keys, so nothing is lost; from ``current_values`` only
   the switches the user sets (:data:`CURRENT_VALUE_SWITCHES`). ReifeOS' own settings
-  are mapped from there as each step defines them: from step 2.3 the climate control
-  (key ``climate``) and the humidity offsets of the climate sensors (calibrations
-  ``climate`` and ``climate_external``), from step 2.4 the timers (key ``timers``), from
-  step 2.5 defrosting (``defrost``) and the compressor check (``compressor_check``), see
-  :mod:`reifeos.control.settings`.
+  are mapped from there: the climate control (key ``climate``) and the humidity offsets
+  of the climate sensors (calibrations ``climate`` and ``climate_external``), the timers
+  (``timers``), defrosting (``defrost``), the compressor check (``compressor_check``) and
+  the others in :mod:`reifeos.control.settings`.
 * **Calibrations** of both scales and of the configured meat probes.
 * **History**: measurements (``all_sensors``), weights (``all_scales``) and relay
   changes (``*_status``), only into a database without history of its own.
 
 * **Backup**: where Pi-Ager stored its backups (``config_nfs_backup``) becomes the
-  setting ``backup`` of the data backup (step 3.5).
+  setting ``backup`` of the data backup.
 
-Credentials (mail, Pushover, Telegram, MQTT) are deliberately **not** imported; from
-step 3.4 on they live in a file only the service can read.
+Credentials (mail, Pushover, Telegram, MQTT) are deliberately **not** imported;
+they live in a file only the service can read.
 
 Everything happens in one transaction: a failing import leaves the ReifeOS database
 exactly as it was.
@@ -310,7 +309,7 @@ def piager_values(
     """Pi-Ager's settings as the import stores them, under ``piager.*`` keys.
 
     The mapping functions of :mod:`reifeos.control.settings` take them as they are; the
-    comparison with a recording (step 2.12) uses them without storing anything.
+    comparison with a recording uses them without storing anything.
     """
     values: dict[str, JsonValue] = {"piager.config": config}
     for table in LIST_TABLES:

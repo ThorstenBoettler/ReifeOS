@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""How a message about an event reads, the same on every channel (step 3.4).
+"""How a message about an event reads, the same on every channel.
 
 Which events become messages is a setting, ``notifications``
 (:class:`~reifeos.control.monitoring_settings.NotificationSettings`). They are in the system

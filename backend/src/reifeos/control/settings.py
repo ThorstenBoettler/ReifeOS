@@ -12,20 +12,20 @@ The humidity offset of a climate sensor is a calibration: ``calibrations`` entry
 ``climate`` or ``climate_external`` with ``{"humidity_offset": ...}``. The core adds it
 to every reading, as Pi-Ager's sensor classes do.
 
-The timers of fans, light and UV light (step 2.4) are stored under ``timers``
-(:class:`TimerSettings`), in seconds like in Pi-Ager. Defrosting (step 2.5) is stored
-under ``defrost`` (:class:`DefrostSettings`), the check of the compressor with the
-current sensor under ``compressor_check`` (:class:`CompressorCheckSettings`).
+The timers of fans, light and UV light are stored under ``timers``
+(:class:`TimerSettings`), in seconds like in Pi-Ager. Defrosting is stored under
+``defrost`` (:class:`DefrostSettings`), the check of the compressor with the current
+sensor under ``compressor_check`` (:class:`CompressorCheckSettings`).
 
-The monitoring, the switch and the buzzer (step 2.7) are stored under ``monitoring``,
+The monitoring, the switch and the buzzer are stored under ``monitoring``,
 ``switch`` and ``buzzer`` (:mod:`reifeos.control.monitoring_settings`), the time until a
 silent MiThermometer is reported under ``mithermometer`` (0.9.0; not in Pi-Ager).
 
 All the others come from the Pi-Ager import (:func:`settings_from_piager`,
 :func:`timers_from_piager`, :func:`defrost_from_piager`,
 :func:`compressor_check_from_piager`, :func:`monitoring_from_piager`,
-:func:`switch_from_piager`, :func:`buzzer_from_piager`). A database that was imported
-before a step only has the ``piager.*`` keys; :func:`load` then maps them on the fly.
+:func:`switch_from_piager`, :func:`buzzer_from_piager`). A database from an older import
+may only have the ``piager.*`` keys; :func:`load` then maps them on the fly.
 """
 
 import itertools
@@ -443,9 +443,9 @@ def timers_from_piager(values: Mapping[str, JsonValue]) -> TimerSettings:
     """Map Pi-Ager's timer settings (``piager.config``) to ReifeOS'.
 
     Whether the UV light is paused is not a setting in Pi-Ager but the value
-    ``status_uv_manual`` in ``current_values`` (``piager.current_values``). An import
-    from before step 2.4 does not have it; then the UV light stays paused rather than
-    switching on unasked.
+    ``status_uv_manual`` in ``current_values`` (``piager.current_values``). An old
+    import may not have it; then the UV light stays paused rather than switching on
+    unasked.
     """
     config = values.get("piager.config")
     if not isinstance(config, dict):
@@ -685,10 +685,10 @@ def notifications_from_piager(values: Mapping[str, JsonValue]) -> NotificationSe
     """The channels per event from ``config_messenger_event`` and ``_exception``.
 
     Only active rows count, as in Pi-Ager; its access data stay behind (they go into
-    ReifeOS' own file, step 3.4). Pi-Ager reports an exception (a sensor
-    that fails, a crash) on the channels of its row and then stops; ReifeOS reports a
-    crash, a failed sensor and the safe state on the channels of all active rows.
-    ``None`` if the import has neither table.
+    ReifeOS' own file). Pi-Ager reports an exception (a sensor that fails, a crash) on
+    the channels of its row and then stops; ReifeOS reports a crash, a failed sensor and
+    the safe state on the channels of all active rows. ``None`` if the import has
+    neither table.
     """
     events, exceptions = (
         values.get("piager.config_messenger_event"),
@@ -884,7 +884,7 @@ def load(conn: sqlite3.Connection) -> ControlSetup:
 
 
 def _with_compressor_delay(stored: Mapping[str, JsonValue]) -> JsonValue:
-    """The stored climate settings; those stored before step 2.5 get Pi-Ager's delay."""
+    """The stored climate settings; those stored without a delay get Pi-Ager's."""
     climate = stored[CLIMATE_KEY]
     config = stored.get("piager.config")
     if isinstance(climate, dict) and "compressor_delay_s" not in climate:

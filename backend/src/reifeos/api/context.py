@@ -122,25 +122,25 @@ class ApiContext:
     hashing: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(1))
     """One password hash at a time (each takes 19 MiB for a moment)."""
     cabinet: Cabinet | None = None
-    """The running cabinet (step 3.2); ``None`` only in tests of the login."""
+    """The running cabinet; ``None`` only in tests of the login."""
     helper: HelperClient | None = None
-    """The system helper (step 3.5): WLAN, clock, restart, backup."""
+    """The system helper: WLAN, clock, restart, backup."""
     backup: Backup | None = None
     """``None`` in the demo mode and in tests that do not need it, as :attr:`restore`."""
     firmware: DisplayFirmware | None = None
-    """New firmware for the Nextion display (step 3.5); ``None`` without one."""
+    """New firmware for the Nextion display; ``None`` without one."""
     reports: asyncio.Lock = field(default_factory=asyncio.Lock)
     """One report at a time: each takes the processor for some seconds."""
     camera: Camera | None = None
-    """The webcam (step 3.6); ``None`` without one."""
+    """The webcam; ``None`` without one."""
     timelapse: TimelapseRecorder | None = None
     """Records and keeps the timelapses (0.5.0), also those from a webcam that is gone."""
     hardware_settings: HardwareSettings = field(default_factory=HardwareSettings)
-    """The ``[hardware]`` part of the configuration the service runs with (step 4.6)."""
+    """The ``[hardware]`` part of the configuration the service runs with."""
     config_file: Path | None = None
     """The configuration file it came from, ``None`` without one."""
     update: UpdateWatch | None = None
-    """New versions from GitHub (step 5.2); ``None`` in tests that do not need it."""
+    """New versions from GitHub; ``None`` in tests that do not need it."""
     restore: Restore | None = None
     """Puts back a backup (0.17.0)."""
     languages: Languages | None = None

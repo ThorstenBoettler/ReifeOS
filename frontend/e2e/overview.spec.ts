@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The "Fertig, wenn" of step 4.3: the overview as in the mockup, kept up to date over the
+ * The overview as in the mockup, kept up to date over the
  * WebSocket. Runs against the real service with the simulator (one probe, two scales and
  * the outside sensor, e2e/serve.mjs).
  */

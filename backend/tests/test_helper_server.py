@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The socket of the system helper and the service's client for it (step 3.5)."""
+"""The socket of the system helper and the service's client for it."""
 
 import os
 import pwd

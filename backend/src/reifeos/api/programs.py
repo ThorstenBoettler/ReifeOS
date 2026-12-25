@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Aging programs: keep them, start one, see where it is, stop it (step 3.2).
+"""Aging programs: keep them, start one, see where it is, stop it.
 
 A program is a list of phases; a phase sets what it names (mode, setpoints, fan times)
 for its hours, empty values keep what is set (as in Pi-Ager). Starting checks the phases
 against the current settings; the service applies the first phase right away. A run has
-its own copy of the phases. Changing the program that runs changes that copy too (step
-4.5): the service goes on in the same phase and takes changed values of it at once.
-Deleting a program does not touch a run that is going.
+its own copy of the phases. Changing the program that runs changes that copy too: the
+service goes on in the same phase and takes changed values of it at once. Deleting a
+program does not touch a run that is going.
 """
 
 import sqlite3

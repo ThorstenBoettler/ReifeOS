@@ -2,11 +2,10 @@
 """Switching inputs and faults of the simulated cabinet while the service runs.
 
 ``reifeos simulate`` writes them to ``simulator.json`` in the data directory; the
-simulator looks at the file several times a second (step 2.7). So every alarm can be
-tried on the PC or on a Pi without the parts: the door switch, the UPS, a power
-failure, a humidifier or compressor that stopped working. Keys missing in the file have
-their normal state; the compressor then behaves as ``[simulator] compressor_fault``
-says.
+simulator looks at the file several times a second. So every alarm can be tried on the
+PC or on a Pi without the parts: the door switch, the UPS, a power failure, a humidifier
+or compressor that stopped working. Keys missing in the file have their normal state;
+the compressor then behaves as ``[simulator] compressor_fault`` says.
 """
 
 import json

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The live connection to the service (`/api/live`, step 3.3): the current status at once
+ * The live connection to the service (`/api/live`): the current status at once
  * and on every change, new events and measurements. Opened while a page needs it
  * ({@link useLive}); connects again by itself when the Pi was away.
  */

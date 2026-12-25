@@ -23,19 +23,19 @@ writeFileSync(
         'meat_probes = 1',
         'scales = 2',
         'external_sensor = true',
-        // the simulator's picture for the page "Webcam" (step 4.7)
+        // the simulator's picture for the page "Webcam"
         'camera = true',
         '[api]',
         'host = "127.0.0.1"',
         `port = ${port}`,
-        // no look on GitHub by itself (step 5.2); admin.spec.ts answers in its place
+        // no look on GitHub by itself; admin.spec.ts answers in its place
         '[update]',
         'check = false',
         '',
     ].join('\n'),
 )
 
-// 30 days of history for the charts (step 4.4)
+// 30 days of history for the charts
 const seeded = spawnSync(
     'uv',
     [

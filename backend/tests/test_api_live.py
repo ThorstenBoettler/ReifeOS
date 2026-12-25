@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Live data over the WebSocket /api/live (step 3.3), served by uvicorn on a real port."""
+"""Live data over the WebSocket /api/live, served by uvicorn on a real port."""
 
 import asyncio
 import contextlib
@@ -95,8 +95,8 @@ def switch_closed(status: dict[str, Any]) -> bool:
 async def test_the_service_shows_reifeos_simulate_without_reloading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The "Fertig, wenn" of step 3.3 with the whole service: ``reifeos simulate switch
-    closed`` appears in the browser long before the next measurement round (10 s)."""
+    """With the whole service: ``reifeos simulate switch closed`` appears in the
+    browser long before the next measurement round (10 s)."""
     port = free_port()
     monkeypatch.setenv("REIFEOS_API__HOST", "127.0.0.1")
     monkeypatch.setenv("REIFEOS_API__PORT", str(port))
@@ -172,7 +172,7 @@ async def test_relays_the_control_switches_appear(live_api: Live) -> None:
 
 
 async def test_a_change_in_the_simulator_appears_without_reloading(live_api: Live) -> None:
-    """The "Fertig, wenn" of step 3.3: the door switch of the simulator."""
+    """The door switch of the simulator appears at once."""
     core = live_api.api.cabinet.core
     await core.read_inputs()
     async with live_api.connect() as client:

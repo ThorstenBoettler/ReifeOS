@@ -1,4 +1,4 @@
-# Testlauf am Schrank (Schritt 4.8, Freigabe 2)
+# Testlauf am Schrank
 
 ReifeOS regelt zum ersten Mal den echten Schrank: auf einer zweiten SD-Karte im Zero 2 W,
 mit den Einstellungen und dem Verlauf aus Pi-Ager. Die Pi-Ager-Karte bleibt unverändert
@@ -10,7 +10,7 @@ keine ungeklärten Alarme, und die Oberfläche reagiert auf dem Zero 2 W flüssi
 > **Ware im Schrank:** Solange Ware im Schrank hängt, läuft **kein Reifeprogramm**.
 > ReifeOS übernimmt die Betriebsart und die Sollwerte, mit denen Pi-Ager gerade regelt
 > (Stand 21.12.2026: „Kühlen“ mit 7,0 °C, Abtauen alle 6 Stunden), und hält sie einfach.
-> Die kurze Reifung mit einem kleinen Stück aus dem Plan folgt erst, wenn der Schrank leer
+> Die kurze Reifung mit einem kleinen Stück folgt erst, wenn der Schrank leer
 > ist (siehe [Später](#später-wenn-der-schrank-leer-ist)).
 
 ## Ablauf
@@ -33,14 +33,14 @@ weiterregelt. Das 64-Bit-Abbild von Raspberry Pi OS startet in beiden.
 **Material:** die zweite SD-Karte (ab 16 GB), der Test-Pi 4, am Mac der aktuelle Stand des
 Repositorys (`git pull`). Beide Schrank-Karten beschriften, „Pi-Ager“ und „ReifeOS“. Die
 Pi-Ager-Karte kommt in keinen anderen Pi und wird nie beschrieben. Für den Schrank-Pi
-nehmen die Befehle wie in [0.3](einrichtung.md#03-kopie-der-pi-ager-datenbank)
+nehmen die Befehle wie in der [Einrichtung](einrichtung.md#kopie-der-pi-ager-datenbank)
 `pi@pi-ager.local` an, bei Bedarf anpassen.
 
 ## 1. Karte vorbereiten
 
 ### SD-Karte beschreiben
 
-Im Raspberry Pi Imager wie in [0.2](einrichtung.md#sd-karte-beschreiben), aber:
+Im Raspberry Pi Imager wie beim [Test-Pi](einrichtung.md#sd-karte-beschreiben), aber:
 
 - Gerät *Raspberry Pi Zero 2 W*, Betriebssystem *Raspberry Pi OS Lite (64-bit)* auf Basis
   von Debian 13 (Trixie)
@@ -64,7 +64,7 @@ sudo apt install -y i2c-tools sqlite3
 
 ### Busse wie Pi-Ager einstellen
 
-Derselbe Block wie in [0.2](einrichtung.md#busse-wie-im-schrank-einstellen), nur ohne
+Derselbe Block wie beim [Test-Pi](einrichtung.md#busse-wie-im-schrank-einstellen), nur ohne
 `total_mem` (der Zero 2 W hat ohnehin 512 MB):
 
 ```sh
@@ -186,7 +186,7 @@ Am Tauschtag, Pi-Ager regelt dabei weiter. Zuerst in Pi-Agers Oberfläche nachse
 **kein Reifeprogramm** läuft, und die neue Karte wieder in den Test-Pi stecken und
 starten.
 
-Am Mac (wie in [0.3](einrichtung.md#03-kopie-der-pi-ager-datenbank), danach weiter auf
+Am Mac (wie in der [Einrichtung](einrichtung.md#kopie-der-pi-ager-datenbank), danach weiter auf
 die neue Karte):
 
 ```sh
@@ -313,10 +313,10 @@ ssh pi@reifeos-schrank.local 'systemctl status reifeos --no-pager; journalctl -u
 
     Erwartet: wie am Test-Pi etwa 60 bis 70 MB für den Dienst.
 
-Optional: Ein Proxy-Host im Nginx Proxy Manager für `reifeos-schrank` wie in
-[4.7](test-am-pi.md#app-auf-dem-handy-über-https), mit `trusted_proxies` in
-`/etc/reifeos/reifeos.toml` und `sudo systemctl restart reifeos` (wenige Sekunden ohne
-Regelung).
+Optional: Ein Proxy-Host im Nginx Proxy Manager für `reifeos-schrank` wie unter
+[App auf dem Handy über HTTPS](test-am-pi.md#app-auf-dem-handy-über-https), mit
+`trusted_proxies` in `/etc/reifeos/reifeos.toml` und `sudo systemctl restart reifeos` (wenige
+Sekunden ohne Regelung).
 
 ## 5. Testlauf: jeden Tag 5 Minuten
 
@@ -381,7 +381,7 @@ Die ReifeOS-Karte dann bitte nicht löschen: Mit ihrem Protokoll finden wir den 
 
 ## Später, wenn der Schrank leer ist
 
-Der zweite Teil aus dem Plan: eine kurze erste Reifung mit einem kleinen Stück. Dafür ein
+Der zweite Teil des Testlaufs: eine kurze erste Reifung mit einem kleinen Stück. Dafür ein
 kurzes Reifeprogramm starten und Phasenwechsel, Sollwerte und Befeuchter beobachten. Bis
 dahin bleibt es beim Kühlbetrieb.
 
@@ -397,5 +397,5 @@ Testlauf bleibt es besser bei Pi-Agers Seiten.
 - deinen Eindruck von der Oberfläche am Handy und am Rechner,
 - was Waage, Fleischfühler, Display, Webcam und MiThermometer gezeigt haben.
 
-Damit lassen sich auch die Schritte abhaken, die bisher auf echte Hardware gewartet haben
-(Klimasensor 2.2, Fleischfühler 2.8, Waagen 2.9, Display 2.10, Webcam 3.6).
+Damit ist auch geprüft, was bisher auf echte Hardware gewartet hat (Klimasensor,
+Fleischfühler, Waagen, Display, Webcam).

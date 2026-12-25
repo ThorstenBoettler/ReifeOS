@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""In the hotspot every web page leads to ReifeOS: a captive portal (step 5.1).
+"""In the hotspot every web page leads to ReifeOS: a captive portal.
 
 A phone that joins a WLAN asks a known page (``captive.apple.com``,
 ``connectivitycheck.gstatic.com``...) whether it is online. In the hotspot,

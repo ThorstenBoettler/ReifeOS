@@ -954,7 +954,7 @@ def _add_compare_parser(commands: "argparse._SubParsersAction[argparse.ArgumentP
 
     compare = commands.add_parser(
         "compare-piager",
-        help="Regelung mit der Aufzeichnung in einer Pi-Ager-Kopie vergleichen (Freigabe 1)",
+        help="Regelung mit der Aufzeichnung in einer Pi-Ager-Kopie vergleichen",
         description="Spielt die Messwerte aus einer Kopie der Pi-Ager-Datenbank in die "
         "ReifeOS-Regelung ein und vergleicht deren Schaltentscheidungen mit den "
         "aufgezeichneten Relaiswechseln. Liest nur die Kopie, braucht weder den Dienst noch "

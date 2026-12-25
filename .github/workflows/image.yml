@@ -1,6 +1,6 @@
 name: Image
 
-# Baut das SD-Karten-Image (Schritt 5.1): Raspberry Pi OS Lite (64 Bit) mit ReifeOS.
+# Baut das SD-Karten-Image: Raspberry Pi OS Lite (64 Bit) mit ReifeOS.
 # Ein Bau dauert etwa 10 Minuten, darum nur von Hand, bei Änderungen am Image selbst und
 # für Versionen (release.yml ruft ihn auf und legt das Image zum Release), nicht bei jedem
 # Pull Request.

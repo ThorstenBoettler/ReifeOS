@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Login for the API (step 3.1), with users and roles (0.6.0).
+"""Login for the API, with users and roles (0.6.0).
 
 There is no default password: on the first start the password of the first user, the admin
 "admin", is set with ``POST /api/auth/setup`` (or ``reifeos password`` on the Pi). That

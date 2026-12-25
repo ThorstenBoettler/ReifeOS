@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** Step 4.7: events and log, webcam, what is new, the language, and the app on the phone. */
+/** Events and log, webcam, what is new, the language, and the app on the phone. */
 import { expect, test } from '@playwright/test'
 
 import { complaints, PASSWORD } from './helpers'

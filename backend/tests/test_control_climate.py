@@ -191,8 +191,8 @@ COMBINATIONS = [
 def test_same_decisions_as_pi_ager(
     mode: Mode, dehumidification: Dehumidification, humidity_check: bool, external_sensor: bool
 ) -> None:
-    """Fertig-wenn of step 2.3, first half: for every operating mode the same inputs give
-    the same switching decisions as Pi-Ager's original code."""
+    """For every operating mode the same inputs give the same switching decisions as
+    Pi-Ager's original code."""
     seed = hash((mode, dehumidification, humidity_check, external_sensor)) & 0xFFFF
     rng = random.Random(seed)
     for _run in range(3):
