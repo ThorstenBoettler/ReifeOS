@@ -2524,6 +2524,8 @@ export interface components {
             name: string;
             /** Notes */
             notes: string;
+            /** Notes En */
+            notes_en: string;
             /** Notes Since */
             notes_since: string | null;
             /** Published At */

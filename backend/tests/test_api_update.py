@@ -31,6 +31,7 @@ CHANGELOG = """# Was ist neu
 
 - Läuft schon
 """
+CHANGELOG_EN = CHANGELOG.replace("Drei", "Three").replace("Ohne Release", "Without a release")
 
 
 @pytest.fixture
@@ -46,6 +47,7 @@ async def api(db: Database, system: RunningHelper, tmp_path: Path) -> AsyncItera
         answers: dict[str, bytes | int | dict[str, Any]] = {
             LATEST: release("1.3.0"),
             changelog_url("1.3.0"): CHANGELOG.encode(),
+            changelog_url("1.3.0", "CHANGELOG.en.md"): CHANGELOG_EN.encode(),
         }
         api.context.helper = system.client
         api.context.update = UpdateWatch(
@@ -93,6 +95,9 @@ async def test_look_now(api: CabinetApi) -> None:
     assert info["latest"]["notes_since"] == "1.2.3"
     assert info["latest"]["notes"] == (
         "## 1.3.0 (26.12.2026)\n\n- Drei\n\n## 1.2.4 (25.12.2026)\n\n- Ohne Release"
+    )
+    assert info["latest"]["notes_en"] == (
+        "## 1.3.0 (26.12.2026)\n\n- Three\n\n## 1.2.4 (25.12.2026)\n\n- Without a release"
     )
     assert info["checked_at"] is not None
     events = await api.db.read(lambda conn: history.events(conn, limit=5))

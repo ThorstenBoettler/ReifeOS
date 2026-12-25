@@ -78,8 +78,8 @@ def github(**answers: bytes | int | dict[str, Any]) -> FakeGitHub:
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 
 
-def changelog_url(version: str) -> str:
-    return f"https://api.github.com/repos/{REPO}/contents/CHANGELOG.md?ref=v{version}"
+def changelog_url(version: str, file: str = "CHANGELOG.md") -> str:
+    return f"https://api.github.com/repos/{REPO}/contents/{file}?ref=v{version}"
 
 
 def test_the_newest_release_with_its_update_file() -> None:
@@ -148,9 +148,8 @@ def test_the_changelog_of_a_version() -> None:
     assert request.get_header("Accept") == "application/vnd.github.raw+json"
     assert request.get_header("Authorization") is None  # anonymous
 
-    other = f"https://api.github.com/repos/{REPO}/contents/OTHER.md?ref=v0.8.1"
-    fake = github(**{other: b"other"})
-    assert Releases(REPO, opener=fake).changelog("0.8.1", "OTHER.md") == "other"
+    fake = github(**{changelog_url("0.8.1", "CHANGELOG.en.md"): b"# What's new\n"})
+    assert Releases(REPO, opener=fake).changelog("0.8.1", "CHANGELOG.en.md") == "# What's new\n"
 
 
 def test_a_changelog_that_cannot_be_read() -> None:

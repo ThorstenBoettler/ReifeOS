@@ -111,4 +111,20 @@ describe('frame around the pages', () => {
     // the words for readers of the file stay out
     expect(app.get('[data-test=changelog]').text()).not.toContain('Hier steht')
   })
+
+  it('shows what is new in the language of the interface', async () => {
+    const app = await open('/changelog')
+    const sections = () => app.findAll('[data-test=changelog] h3').map((h) => h.text())
+    const versions = () =>
+      app.findAll('[data-test=changelog] h2').map((h) => h.text().split(' ')[0])
+    const german = versions()
+    expect(sections()).toContain('Behoben')
+    await app.get('nav.side [data-test=language-en]').trigger('click')
+    await flushPromises()
+    expect(app.get('.topbar h1').text()).toBe("What's new")
+    expect(sections()).toContain('Fixed')
+    expect(sections()).not.toContain('Behoben')
+    expect(versions()).toEqual(german)
+    expect(app.get('[data-test=changelog] h2').text()).toMatch(/^[\d.]+ \(\w{3} \d+, \d{4}\)$/)
+  })
 })

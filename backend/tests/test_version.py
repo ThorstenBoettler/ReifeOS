@@ -12,6 +12,15 @@ from pathlib import Path
 
 REPO = Path(__file__).parents[2]
 VERSION_HEADING = re.compile(r"^## (\d+\.\d+\.\d+) \((\d{2})\.(\d{2})\.(\d{4})\)$")
+GERMAN = {
+    "New": "Neu",
+    "Changed": "Geändert",
+    "Fixed": "Behoben",
+    "Interface": "Oberfläche",
+    "Control and hardware": "Regelung und Hardware",
+    "Under the hood": "Unter der Haube",
+}
+"""The headings of ``CHANGELOG.en.md`` and what they are called in ``CHANGELOG.md``."""
 
 
 def _backend_version() -> str:
@@ -27,10 +36,10 @@ def _json(path: str) -> dict[str, object]:
     return data
 
 
-def _changelog_sections() -> list[tuple[str, list[str]]]:
+def _changelog_sections(name: str = "CHANGELOG.md") -> list[tuple[str, list[str]]]:
     """``(heading, lines below it)`` for every ``## `` section of the changelog."""
     sections: list[tuple[str, list[str]]] = []
-    for line in (REPO / "CHANGELOG.md").read_text("utf-8").splitlines():
+    for line in (REPO / name).read_text("utf-8").splitlines():
         if line.startswith("## "):
             sections.append((line, []))
         elif sections:
@@ -73,3 +82,27 @@ def test_every_version_appears_once_and_newest_first() -> None:
         assert match is not None, heading
         versions.append(tuple(int(part) for part in match[1].split(".")))
     assert versions == sorted(set(versions), reverse=True)
+
+
+def _outline(name: str) -> dict[str, list[tuple[str, int]]]:
+    """Per version its ``### `` headings in German, each with the number of entries."""
+    outline: dict[str, list[tuple[str, int]]] = {}
+    for version, lines in _changelog_sections(name):
+        parts: list[tuple[str, int]] = []
+        for line in lines:
+            if line.startswith("### "):
+                parts.append((GERMAN.get(line[4:], line[4:]), 0))
+            elif line.startswith("- "):
+                assert parts, f"{name}, {version}: Eintrag ohne Überschrift: {line!r}"
+                parts[-1] = (parts[-1][0], parts[-1][1] + 1)
+        outline[version] = parts
+    return outline
+
+
+def test_the_english_changelog_has_the_same_entries() -> None:
+    """The interface shows ``CHANGELOG.en.md`` in English: same versions, dates, sections and
+    as many entries, so that no new one stays untranslated."""
+    german, english = _outline("CHANGELOG.md"), _outline("CHANGELOG.en.md")
+    assert list(english) == list(german)
+    for version, parts in german.items():
+        assert english[version] == parts, f"CHANGELOG.en.md passt nicht zu {version!r}"

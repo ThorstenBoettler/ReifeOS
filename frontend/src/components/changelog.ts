@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The changelog (`CHANGELOG.md` in the repository) for the page "Was ist neu". It is
- * bundled when the interface is built; this reads the little Markdown it uses: headings,
- * lists, paragraphs, `code` and **bold**. No HTML is taken from the file.
+ * The changelog (`CHANGELOG.md` in the repository, `CHANGELOG.en.md` in English) for the page
+ * "Was ist neu". It is bundled when the interface is built; this reads the little Markdown it
+ * uses: headings, lists, paragraphs, `code` and **bold**. No HTML is taken from the file.
  */
 
 export interface Span {
@@ -29,6 +29,17 @@ export function spans(line: string): Span[] {
   }
   if (last < line.length) found.push({ text: line.slice(last) })
   return found
+}
+
+/**
+ * The heading of a version with its date as the reader's language writes it: both files say
+ * `0.11.1 (25.12.2026)`. `date` formats a time in seconds (`useFormat`).
+ */
+export function versionHeading(text: string, date: (seconds: number) => string): string {
+  return text.replace(/\((\d{2})\.(\d{2})\.(\d{4})\)$/, (_, day, month, year) => {
+    const midnight = new Date(Number(year), Number(month) - 1, Number(day))
+    return `(${date(midnight.getTime() / 1000)})`
+  })
 }
 
 export function parseChangelog(markdown: string): Block[] {

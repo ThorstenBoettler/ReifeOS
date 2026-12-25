@@ -2782,3 +2782,13 @@ beim nächsten Update von 0.11.2 (oder neuer) aus, am besten über mehrere Versi
    laufenden, auch Versionen ohne eigenen Release auf GitHub.
 3. Steht dort stattdessen „Neu in …“, ließ sich der Changelog nicht laden. Warum, sagt
    `journalctl -u reifeos | grep "Only the text"`.
+
+## Version 0.13.0: „Was ist neu“ auf Englisch
+
+1. In der Seitenleiste auf *EN* stellen (am Handy unter *Mehr*) und auf die Versionsnummer
+   tippen. Erwartet: „What's new“ mit allen Versionen auf Englisch, das Datum zum Beispiel als
+   „Dec 25, 2026“.
+2. Zurück auf *DE*. Erwartet: derselbe Inhalt auf Deutsch, ohne die Seite neu zu laden.
+3. Beim nächsten Update von 0.13.0 (oder neuer) aus: auf *EN* unter *System* > *Update*
+   „Everything new since …“ aufklappen. Erwartet: der englische Text. Steht dort der deutsche,
+   sagt `journalctl -u reifeos | grep "No English notes"`, warum.

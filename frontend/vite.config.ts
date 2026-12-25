@@ -50,13 +50,15 @@ export default defineConfig({
   },
   server: {
     fs: {
-      // "Was ist neu" imports CHANGELOG.md from the main folder, outside this one
+      // "Was ist neu" imports both changelogs from the main folder, outside this one
       allow: [
         searchForWorkspaceRoot(process.cwd()),
-        fileURLToPath(new URL('../CHANGELOG.md', import.meta.url)),
-        // as imported (?raw): Vitest's module cache skips the import analysis that would
+        // also as imported (?raw): Vitest's module cache skips the import analysis that would
         // otherwise let it through, and then fails with "Denied ID" once the file changes
-        fileURLToPath(new URL('../CHANGELOG.md', import.meta.url)) + '?raw',
+        ...['../CHANGELOG.md', '../CHANGELOG.en.md'].flatMap((file) => {
+          const path = fileURLToPath(new URL(file, import.meta.url))
+          return [path, `${path}?raw`]
+        }),
       ],
     },
     proxy: {
