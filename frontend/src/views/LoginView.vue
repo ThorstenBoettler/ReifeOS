@@ -93,6 +93,9 @@ onMounted(() => {
       <template v-if="auth.known">
         <h1>{{ setupMode ? t('login.setupTitle') : t('login.title') }}</h1>
         <p v-if="setupMode" class="hint">{{ t('login.setupHint') }}</p>
+        <p v-else-if="route.query.restored" class="hint" role="status" data-test="login-restored">
+          {{ t('login.restored') }}
+        </p>
 
         <template v-if="askName">
           <label for="name" class="label">{{ t('login.name') }}</label>

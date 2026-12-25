@@ -255,7 +255,7 @@ test('system: find a WLAN and connect, with the helper as a stand-in', async ({ 
 test('system: the backup goes onto an SMB share with a user and a password', async ({ page }) => {
   const problems = complaints(page)
   await page.goto('/settings/system')
-  const panel = page.getByRole('region', { name: 'Backup' })
+  const panel = page.getByRole('region', { name: 'Backup', exact: true })
   await expect(panel.getByLabel('Benutzer')).toHaveCount(0)
   await panel.getByRole('radio', { name: /SMB/ }).click()
   await panel.getByLabel('Freigabe', { exact: true }).fill('\\\\nas.local\\backup')

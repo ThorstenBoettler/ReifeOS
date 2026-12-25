@@ -13,6 +13,7 @@ import BackupPanel from '@/components/system/BackupPanel.vue'
 import HotspotPanel from '@/components/system/HotspotPanel.vue'
 import { useNetwork } from '@/components/system/network'
 import PowerPanel from '@/components/system/PowerPanel.vue'
+import RestorePanel from '@/components/system/RestorePanel.vue'
 import TimePanel from '@/components/system/TimePanel.vue'
 import UpdatePanel from '@/components/system/UpdatePanel.vue'
 import WifiPanel from '@/components/system/WifiPanel.vue'
@@ -80,6 +81,7 @@ onMounted(() => {
     />
     <TimePanel />
     <BackupPanel />
+    <RestorePanel />
     <UpdatePanel />
     <PowerPanel />
   </div>
