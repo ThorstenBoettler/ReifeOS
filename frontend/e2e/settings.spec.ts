@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The "Fertig, wenn" of step 4.5 for the settings: every save says whether it worked, and
+ * The settings: every save says whether it worked, and
  * a changed setpoint can also go into the phase of the running program.
  */
 import { expect, test } from '@playwright/test'

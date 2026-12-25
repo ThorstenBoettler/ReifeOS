@@ -1,7 +1,7 @@
 # ReifeOS-Image
 
-Ein fertiges SD-Karten-Image: Raspberry Pi OS Lite (64 Bit) mit vorinstalliertem ReifeOS
-(Schritt 5.1). Karte beschreiben, einstecken, einschalten, im Browser das Passwort setzen.
+Ein fertiges SD-Karten-Image: Raspberry Pi OS Lite (64 Bit) mit vorinstalliertem
+ReifeOS. Karte beschreiben, einstecken, einschalten, im Browser das Passwort setzen.
 
 ## Wie es gebaut wird
 

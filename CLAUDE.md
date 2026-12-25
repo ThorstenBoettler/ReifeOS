@@ -4,7 +4,7 @@ Steuerung für Reifeschränke (Raspberry Pi Zero 2 W, Test-Pi: Pi 4 mit `total_m
 Neues Projekt auf Basis der Logik von Pi-Ager (github.com/Tronje-the-Falconer/Pi-Ager,
 Referenz-Commit `9caf293`). Pi-Ager selbst wird nicht verändert.
 
-- Regeln für Schritte, Branches, Tests und den Herkunftskopf: `docs/entwicklung.md`.
+- Regeln für Branches, Pull Requests, Tests und den Herkunftskopf: `docs/entwicklung.md`.
 - Versionen: Jede Änderung, die man am Pi merkt, zählt die Version hoch (Fehler 0.1.x,
   Funktion 0.x.0) und bekommt einen Abschnitt in `CHANGELOG.md` und auf Englisch in
   `CHANGELOG.en.md`; Befehle in `docs/entwicklung.md`, Abschnitt „Versionen“.

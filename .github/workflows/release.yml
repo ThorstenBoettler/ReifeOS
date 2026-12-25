@@ -1,6 +1,6 @@
 name: Release
 
-# Baut zu einem Versions-Tag (v0.8.0) den Release auf GitHub (Schritt 5.2): die Update-Datei,
+# Baut zu einem Versions-Tag (v0.8.0) den Release auf GitHub: die Update-Datei,
 # mit der sich ein laufender Pi selbst aktualisiert, dazu das SD-Karten-Image mit Prüfsumme
 # und der Datei für den Raspberry Pi Imager. Wie ein Release entsteht: docs/entwicklung.md,
 # Abschnitt „Release“.

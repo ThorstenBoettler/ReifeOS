@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""New versions from the GitHub releases (step 5.2), without the network."""
+"""New versions from the GitHub releases, without the network."""
 
 import hashlib
 import io

@@ -3,7 +3,7 @@
 # Dateien opt/pi-ager/pi_ager_loop.py und opt/pi-ager/pi_ager_cl_switch_control.py.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's monitoring, the reference for the tests of step 2.7.
+"""Pi-Ager's monitoring, the reference for the tests of ours.
 
 The blocks between the markers "unverändert" and "Ende" are copied from Pi-Ager without
 any change, which is why ruff skips this file:

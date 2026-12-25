@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The data of the charts: measurements and relays from the service (step 3.2), already
+ * The data of the charts: measurements and relays from the service, already
  * averaged there to about one value per pixel. A zoomed window loads again in finer
  * detail; following "now", a new measurement loads the newest values.
  */

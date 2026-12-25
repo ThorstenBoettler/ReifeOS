@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager),
 # Datei opt/pi-ager/pi_ager_cl_switch_control.py, Commit 9caf293.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""The manual switch turns the light on and the UV light off (step 2.7).
+"""The manual switch turns the light on and the UV light off.
 
 In Pi-Ager a thread looks at the switch every 0.4 s and writes the light and UV relays:
 what the main loop asks for, unless the switch says otherwise

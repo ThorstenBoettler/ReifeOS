@@ -297,8 +297,8 @@ async def test_values_that_do_not_fit_keep_the_old_ones(db: Database) -> None:
 
 
 async def test_an_imported_program_runs_through_in_time_lapse(db: Database, tmp_path: Path) -> None:
-    """Fertig-wenn of step 2.6: an aging program from the Pi-Ager import runs in the
-    simulated cabinet, one pass per simulated minute, with the right phase changes.
+    """An aging program from the Pi-Ager import runs in the simulated cabinet, one pass per
+    simulated minute, with the right phase changes.
 
     "dryaging2" from Pi-Ager's sample database: 12 h at 2 °C, 8 h at 4 °C (humidity 30,
     70, 60 %), 12 h at 7 °C and 45 %, 8 h at 33 %. Empty values keep the last ones.
@@ -428,7 +428,7 @@ async def replace(db: Database, run_id: int, program_id: int, phases: list[Phase
 
 
 async def test_a_changed_running_phase_applies_at_once(db: Database) -> None:
-    """Step 4.5: the editor changes the program that runs."""
+    """The editor changes the program that runs."""
     runner, clock, program_id = await setup(db)
     run_id = await start(db, program_id)
     await runner.step()

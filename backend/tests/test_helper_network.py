@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""WLAN and hotspot through NetworkManager in the system helper (step 3.5)."""
+"""WLAN and hotspot through NetworkManager in the system helper."""
 
 import json
 import stat

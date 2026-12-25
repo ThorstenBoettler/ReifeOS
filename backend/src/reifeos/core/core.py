@@ -126,7 +126,7 @@ class Restartable(Protocol):
 @runtime_checkable
 class SetpointSource(Protocol):
     """A control strategy with setpoints; they are stored with every measurement, for
-    the charts (step 4.4)."""
+    the charts."""
 
     @property
     def setpoints(self) -> tuple[float, float] | None:

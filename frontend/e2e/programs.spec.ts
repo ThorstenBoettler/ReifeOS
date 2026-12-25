@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** The program editor: change, save, start (step 4.5), files to and from ReifeOS and Pi-Ager. */
+/** The program editor: change, save, start, files to and from ReifeOS and Pi-Ager. */
 import { readFileSync } from 'node:fs'
 
 import { expect, test, type Download, type Locator, type Page } from '@playwright/test'

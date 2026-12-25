@@ -1,8 +1,8 @@
-# Prüfen am Test-Pi (ab Phase 2)
+# Prüfen am Test-Pi
 
-Jeder Hardware-Schritt aus Phase 2 endet mit einer Prüfung am Test-Pi. Hier steht, was
-dafür angeschlossen wird und welche Befehle zu welchem Ergebnis führen sollen. Vorher
-immer den aktuellen Stand aufspielen (im Hauptordner des Repositorys am Mac):
+Hier steht je Funktion, was für die Prüfung am Test-Pi angeschlossen wird und welche
+Befehle zu welchem Ergebnis führen sollen. Vorher immer den aktuellen Stand aufspielen
+(im Hauptordner des Repositorys am Mac):
 
 ```sh
 git pull
@@ -17,7 +17,7 @@ Suchbefehle finden beides.
 Am Test-Pi hängt nur Niederspannung. Es wird kein Gerät mit 230 V angeschlossen, die
 LEDs auf dem Relaismodul zeigen, was geschaltet wird.
 
-## 2.1 Relais und GPIO
+## Relais und GPIO
 
 ### Anschließen
 
@@ -45,8 +45,8 @@ Damit kein Relais anzieht, solange der Pi startet, setzt die Firmware die Relais
 wenige Sekunden nach dem Einschalten auf „aus“. Ohne diese Einstellung hängen die Pins
 von Befeuchter, Abluft, Umluft und UV-Licht bis zum ersten `reifeos relay` nur an einem
 schwachen Pull-down des Pi, und das ist bei einem Modul, das bei 0 V einschaltet, kein
-sicherer Zustand. Pi-Ager setzt das nicht. Wer den Test-Pi nach
-[Einrichtung](einrichtung.md) vor Schritt 2.1 aufgesetzt hat, ergänzt die Zeile einmal:
+sicherer Zustand. Pi-Ager setzt das nicht. Fehlt die Zeile auf einem älteren Test-Pi (die
+[Einrichtung](einrichtung.md#busse-wie-im-schrank-einstellen) enthält sie), einmal ergänzen:
 
 ```sh
 echo 'gpio=3,4,7,8,18,23,24,25=op,dh' | sudo tee -a /boot/firmware/config.txt
@@ -86,7 +86,7 @@ Ohne Relaismodul lässt sich das an den Pins selbst prüfen: In einer SSH-Sitzun
 `pinctrl get 3,4,7,8,18,23,24,25` aufrufen. Bei Modulen, die bei 0 V einschalten, zeigt
 ein eingeschaltetes Relais `lo` und ein ausgeschaltetes `hi`.
 
-## 2.2 Klimasensoren
+## Klimasensoren
 
 ### Anschließen
 
@@ -144,7 +144,7 @@ Solange der Dienst mit `backend = "raspberry_pi"` läuft, gehören ihm die Relai
 **Fertig, wenn:** Der Test-Pi zeigt plausible Werte, und ein abgezogener Sensor löst einen
 Alarm aus statt eines Absturzes.
 
-## 2.3 Regelung von Temperatur und Feuchte
+## Regelung von Temperatur und Feuchte
 
 Ob die Regelung richtig schaltet, prüfen die automatischen Tests: In jeder Betriebsart
 trifft sie dieselben Entscheidungen wie Pi-Agers Originalcode, und im Simulator hält sie
@@ -154,8 +154,8 @@ nicht nötig.
 
 ### Einstellungen aus Pi-Ager übernehmen
 
-Die Kopie der Pi-Ager-Datenbank aus [Schritt 0.3](einrichtung.md) auf den Test-Pi
-kopieren (am Mac) und dort importieren:
+Die [Kopie der Pi-Ager-Datenbank](einrichtung.md#kopie-der-pi-ager-datenbank) auf den
+Test-Pi kopieren (am Mac) und dort importieren:
 
 ```sh
 scp kopie.sqlite3 pi@reifeos-test.local:/tmp/pi-ager.sqlite3
@@ -186,7 +186,7 @@ Die Werte müssen zu dem passen, was Pi-Ager auf der Einstellungsseite zeigt.
 ### Dienst regeln lassen
 
 In `/etc/reifeos/reifeos.toml` unter `[hardware]` muss `backend = "simulator"` stehen
-(nach der Prüfung von 2.2 steht dort vielleicht noch `raspberry_pi`). Damit es nicht eine
+(nach der Prüfung der Klimasensoren steht dort vielleicht noch `raspberry_pi`). Damit es nicht eine
 halbe Stunde dauert, bis der simulierte Schrank von 20 °C auf 7 °C abgekühlt ist, unter
 `[simulator]` den Zeitraffer einschalten: `speed = 60`, eine Minute ist dann eine
 simulierte Stunde.
@@ -215,7 +215,7 @@ setzen und den Dienst neu starten.
 dieselben Schaltentscheidungen wie das Original (Tests in der CI), und der Simulator hält
 die Sollwerte.
 
-## 2.4 Lüftung, Licht und UV
+## Lüftung, Licht und UV
 
 Dass die Timer wie bei Pi-Ager schalten, prüfen die automatischen Tests: Mit laufenden
 Timern schaltet jeder Durchlauf alle Relais wie Pi-Agers Originalcode, auch wenn sich
@@ -225,8 +225,8 @@ schaltet die echten Relais am GPIO mit.
 
 ### Einstellungen neu übernehmen
 
-Der Import nimmt seit diesem Schritt auch die Timer mit und ob das UV-Licht pausiert ist.
-Deshalb die Kopie aus 2.3 noch einmal importieren:
+Der Import nimmt auch die Timer mit und ob das UV-Licht pausiert ist. Deshalb die Kopie der
+Pi-Ager-Datenbank noch einmal importieren:
 
 ```sh
 ssh -t pi@reifeos-test.local
@@ -235,9 +235,9 @@ sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
 sudo -u reifeos reifeos climate
 ```
 
-Liegt die Kopie nicht mehr unter `/tmp` (nach einem Neustart des Pi ist sie weg), wie in
-2.3 noch einmal mit `scp` hinüberkopieren. Mit den Einstellungen aus dem Schrank stehen
-jetzt unter den Schaltpunkten auch die Timer:
+Liegt die Kopie nicht mehr unter `/tmp` (nach einem Neustart des Pi ist sie weg), wie
+[oben](#einstellungen-aus-pi-ager-übernehmen) noch einmal mit `scp` hinüberkopieren. Mit den
+Einstellungen aus dem Schrank stehen unter den Schaltpunkten auch die Timer:
 
 ```text
   Umluft          läuft mit Kühlung, Heizung und Befeuchter; Timer: immer an
@@ -309,7 +309,7 @@ braucht. Für `reifeos relay` den Dienst vorher stoppen.
 **Fertig, wenn:** Die Timer-Tests sind grün (CI) und die Relais am Test-Pi schalten im
 eingestellten Takt.
 
-## 2.5 Abtauen und Kompressorschutz
+## Abtauen und Kompressorschutz
 
 Dass Abtauen, Einschaltverzögerung und Stromprüfung wie bei Pi-Ager ablaufen, prüfen die
 automatischen Tests: ein ganzer Abtauzyklus und ein ausgefallener Kompressor im
@@ -319,8 +319,8 @@ Sensor, mit dem Simulator im Zeitraffer.
 
 ### Einstellungen neu übernehmen
 
-Der Import nimmt seit diesem Schritt auch die Einschaltverzögerung, das Abtauen und die
-Stromüberwachung mit. Außerdem stellt er die Test-Takte aus 2.4 zurück:
+Der Import nimmt auch die Einschaltverzögerung, das Abtauen und die Stromüberwachung mit.
+Außerdem stellt er die Test-Takte aus „Lüftung, Licht und UV“ zurück:
 
 ```sh
 ssh -t pi@reifeos-test.local
@@ -380,8 +380,9 @@ Erwartet:
   Event defrost_stopped: Abtauen beendet bei 11,1 °C {'temperature': ...}
   ```
 
-Mit `gpio_relays = true` aus 2.4 lässt sich das in einer zweiten SSH-Sitzung auch an den
-Pins sehen (Heizung GPIO 3, Kühlung GPIO 4, Umluft GPIO 24, `lo` heißt an):
+Mit `gpio_relays = true` (siehe „Lüftung, Licht und UV“) lässt sich das in einer zweiten
+SSH-Sitzung auch an den Pins sehen (Heizung GPIO 3, Kühlung GPIO 4, Umluft GPIO 24, `lo` heißt
+an):
 
 ```sh
 watch -n 1 pinctrl get 3,4,24
@@ -428,7 +429,7 @@ Der Import stellt Abtauzyklus und Stromprüfung wieder auf die Werte aus dem Sch
 **Fertig, wenn:** Die Tests für Abtauzyklus und Kühlungsausfall sind grün (CI), und am
 Test-Pi stehen Abtauen und Kompressor-Alarm wie oben im Log.
 
-## 2.6 Reifeprogramme
+## Reifeprogramme
 
 Dass die Programme wie bei Pi-Ager ablaufen, prüfen die automatischen Tests: Pi-Agers
 Reifetabellen-Thread und ReifeOS lassen dieselben Programme laufen, mit Start am Anfang
@@ -439,8 +440,8 @@ Simulator im Zeitraffer.
 
 ### Programme ansehen
 
-Die Programme sind seit dem Import aus Schritt 1.6 da. Der Import stellt außerdem die
-Test-Einstellungen aus 2.5 zurück:
+Die Programme kommen mit dem Import aus Pi-Ager. Er stellt außerdem die Test-Einstellungen
+aus „Abtauen und Kompressorschutz“ zurück:
 
 ```sh
 ssh -t pi@reifeos-test.local
@@ -530,7 +531,7 @@ Der Import stellt die Einstellungen wieder auf die Werte aus dem Schrank.
 **Fertig, wenn:** Die Tests für die Reifeprogramme sind grün (CI), und am Test-Pi läuft
 `dryaging2` im Zeitraffer mit den Phasenwechseln wie oben durch.
 
-## 2.7 Überwachung und Ereignisse
+## Überwachung und Ereignisse
 
 Dass Grenzwerte, Befeuchterprüfung, USV, Netzwächter und Schalter wie bei Pi-Ager
 melden, prüfen die automatischen Tests gegen Pi-Agers Originalcode, und ein Test löst im
@@ -541,9 +542,9 @@ Steckbrückenkabel.
 
 ### Aufspielen und Einstellungen neu übernehmen
 
-Dieser Schritt bringt eine neue systemd-Einheit mit, die den Pi bei schwachem USV-Akku
-herunterfährt. `deploy.sh` richtet sie ein. Der Import nimmt jetzt auch Überwachung,
-Schalter und Summer mit und stellt die Test-Einstellungen aus 2.6 zurück:
+Eine eigene systemd-Einheit fährt den Pi bei schwachem USV-Akku herunter, `deploy.sh`
+richtet sie ein. Der Import nimmt auch Überwachung, Schalter und Summer mit und stellt die
+Test-Einstellungen aus „Reifeprogramme“ zurück:
 
 ```sh
 git pull
@@ -555,8 +556,9 @@ sudo -u reifeos reifeos import-piager --no-history /tmp/pi-ager.sqlite3
 sudo -u reifeos reifeos climate
 ```
 
-Ist `/tmp/pi-ager.sqlite3` nach einem Neustart des Pi weg, die Kopie wie in 2.3 noch
-einmal hinüberkopieren. Mit den Einstellungen aus dem Schrank stehen unten diese Zeilen:
+Ist `/tmp/pi-ager.sqlite3` nach einem Neustart des Pi weg, die Kopie wie
+[oben](#einstellungen-aus-pi-ager-übernehmen) noch einmal hinüberkopieren. Mit den Einstellungen
+aus dem Schrank stehen unten diese Zeilen:
 
 ```text
   Grenzwerte      Alarm unter 0,0 °C und über 35,0 °C (Mittel von 40 min), erneut erst nach 3,0 °C Abstand
@@ -639,12 +641,11 @@ Relay light on (switch)
 Event switch_opened: Der Schalter ist offen.
 ```
 
-Der schwache Akku kommt wie bei Pi-Ager erst nach drei Runden mit derselben Lesung, hier
-zwei bis drei Sekunden später als die anderen (im Normalbetrieb mit 10 s pro Runde gut
-20 Sekunden). Herunterfahren tut der Pi im Simulator nicht, dort steht nur der
-Hinweis. Steht noch `gpio_relays = true` aus 2.4, schaltet das Licht-Relais mit, und
-ein Summer an GPIO 13 piept dreimal kurz für Stromausfall und schwachen Akku. Zum
-Schluss die Ereignistabelle:
+Der schwache Akku kommt wie bei Pi-Ager erst nach drei Runden mit derselben Lesung, hier zwei
+bis drei Sekunden später als die anderen (im Normalbetrieb mit 10 s pro Runde gut 20 Sekunden).
+Herunterfahren tut der Pi im Simulator nicht, dort steht nur der Hinweis. Steht noch
+`gpio_relays = true`, schaltet das Licht-Relais mit, und ein Summer an GPIO 13 piept dreimal
+kurz für Stromausfall und schwachen Akku. Zum Schluss die Ereignistabelle:
 
 ```sh
 sudo -u reifeos reifeos events
@@ -703,7 +704,7 @@ Der Import stellt Betriebsart und Überwachung wieder auf die Werte aus dem Schr
 **Fertig, wenn:** Die Tests für Überwachung und Ereignisse sind grün (CI), und am Test-Pi
 erscheint jeder Alarm, den `reifeos simulate` auslöst, im Log und in `reifeos events`.
 
-## 2.8 Fleischfühler und Stromsensor
+## Fleischfühler und Stromsensor
 
 Dass ReifeOS aus den Rohwerten des Wandlers dieselben Temperaturen und Ströme ausrechnet
 wie Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers Originalcode, für alle 19
@@ -753,7 +754,7 @@ sudo -u reifeos reifeos probes set 1 Fantast  # je Kanal den Typ, der dort steck
 sudo -u reifeos reifeos probes set 2 ...
 ```
 
-Der Import aus 2.7 hat Kanal 1 schon auf `Fantast` gestellt, wie im Schrank. Die
+Der Import aus Pi-Ager hat Kanal 1 schon auf `Fantast` gestellt, wie im Schrank. Die
 anderen Kanäle bekommen den Typ der Fühler, die am Test-Pi stecken (Name oder Nummer
 aus der Liste, `0` für keinen).
 
@@ -801,10 +802,10 @@ sudo systemctl restart reifeos
 journalctl -u reifeos -f | grep -E "Measured|Gemessen|Fühler"
 ```
 
-Fehlt einem Kanal der Typ, steht beim Start eine Warnung wie `Fühler 3 hat keinen Typ
-und zeigt nichts an`. Alle 10 Sekunden folgt eine Zeile mit `meat=(21.4, 21.2, ...)`,
-dieselben Werte wie bei `probes`. Ohne Klimasensor geht der Dienst wie in 2.2 in den
-sicheren Zustand, die Fühler liest und speichert er trotzdem.
+Fehlt einem Kanal der Typ, steht beim Start eine Warnung wie
+`Fühler 3 hat keinen Typ und zeigt nichts an`. Alle 10 Sekunden folgt eine Zeile mit
+`meat=(21.4, 21.2, ...)`, dieselben Werte wie bei `probes`. Ohne Klimasensor geht der Dienst in
+den sicheren Zustand, die Fühler liest und speichert er trotzdem.
 
 ### Zurückstellen
 
@@ -817,7 +818,7 @@ sudo systemctl restart reifeos
 
 **Fertig, wenn:** Alle vier Fühler zeigen am Test-Pi plausible Werte.
 
-## 2.9 Waagen
+## Waagen
 
 Dass ReifeOS die Bits des HX711 genauso liest und das Gewicht genauso filtert, tariert
 und kalibriert wie Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers Originalcode
@@ -857,7 +858,7 @@ aber der Rohwert muss sich ändern, wenn man auf die Zelle drückt. Steht da
 `nicht bereit, ist der HX711 angeschlossen?`, fehlt Strom oder die Datenleitung; ein
 Rohwert, der sich beim Drücken nicht rührt, spricht für die Verdrahtung der Zelle.
 
-Der Import aus 2.7 hat für Waage 1 die Kalibrierung aus dem Schrank übernommen
+Der Import aus Pi-Ager hat für Waage 1 die Kalibrierung aus dem Schrank übernommen
 (Referenzwert 205, Nullpunkt 373,5 g). Sie gehört zur Wägezelle im Schrank, am Test-Pi
 wird deshalb neu kalibriert. Das ändert nur die Datenbank des Test-Pi; ein neuer Import
 holt die Werte aus dem Schrank zurück.
@@ -918,7 +919,7 @@ sudo systemctl restart reifeos
 
 **Fertig, wenn:** Ein bekanntes Gewicht wird auf beiden Waagen richtig angezeigt.
 
-## 2.10 Nextion-Display
+## Nextion-Display
 
 Dass ReifeOS mit dem Display genauso spricht und auf jede Taste dasselbe schickt wie
 Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers Originalcode, Taste für Taste.
@@ -1032,7 +1033,7 @@ alles durchgehen, wie man es von Pi-Ager kennt:
 - **Dienst stoppen:** `sudo systemctl stop reifeos` zeigt die Seite "offline", ein
   Start wieder die Hauptseite.
 
-Mit dem Relaismodul aus 2.1 und `gpio_relays = true` schalten Licht-Taste und
+Mit angeschlossenem Relaismodul und `gpio_relays = true` schalten Licht-Taste und
 Start/Stopp auch die echten Relais.
 
 ### Mit echter Hardware
@@ -1047,8 +1048,8 @@ sudo nano /etc/reifeos/reifeos.toml
 sudo systemctl restart reifeos
 ```
 
-Ohne Klimasensor geht der Dienst wie in 2.2 in den sicheren Zustand; das Display zeigt
-dann `--.-` statt Temperatur und Feuchte, und alle Relais bleiben aus, auch das Licht.
+Ohne Klimasensor geht der Dienst in den sicheren Zustand; das Display zeigt dann `--.-` statt
+Temperatur und Feuchte, und alle Relais bleiben aus, auch das Licht.
 
 ### Zurückstellen
 
@@ -1061,7 +1062,7 @@ sudo systemctl restart reifeos
 
 **Fertig, wenn:** Das Display zeigt die Werte und alle Tasten reagieren wie bei Pi-Ager.
 
-## 2.11 MiThermometer über Bluetooth
+## MiThermometer über Bluetooth
 
 Dass ReifeOS die Pakete des MiThermometers genauso umrechnet und nach 120 Sekunden ohne
 Paket genauso aufgibt wie Pi-Ager, prüfen die automatischen Tests gegen Pi-Agers
@@ -1191,7 +1192,7 @@ sudo systemctl restart reifeos
 **Fertig, wenn:** Die Werte kommen am Test-Pi an und Verbindungsabbrüche werden
 abgefangen.
 
-## 2.12 Freigabe 1: Vergleichstest
+## Vergleichstest mit Pi-Ager
 
 Braucht keinen Test-Pi: Der Vergleich läuft am Mac mit einer frischen Kopie der
 Pi-Ager-Datenbank, Anleitung und Ergebnis in [vergleichstest.md](vergleichstest.md).
@@ -1203,7 +1204,7 @@ scp ~/ReifeOS-Daten/pi-ager-2026-12-22.sqlite3 pi@reifeos-test.local:/tmp/kopie.
 ssh pi@reifeos-test.local 'time sudo -u reifeos reifeos compare-piager /tmp/kopie.sqlite3; rm /tmp/kopie.sqlite3'
 ```
 
-## 3.1 API und Login
+## API und Login
 
 Dass ohne Login jeder Endpunkt „nicht angemeldet“ antwortet und die OpenAPI-Seite alle
 Endpunkte listet, prüfen die automatischen Tests für jeden Endpunkt. Am Test-Pi geht es
@@ -1256,9 +1257,9 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
 zeigt den Speicher des Dienstes in KB. Mit der API sind es etwa 15 MB mehr als vorher;
-die Zahl bitte mitschicken, dann steht sie für den Zero 2 W im Plan.
+die Zahl bitte mitschicken.
 
-## 3.2 Betrieb und Einstellungen über die API
+## Betrieb und Einstellungen über die API
 
 Dass jeder Endpunkt tut, was er soll, und dass beim Speichern während laufender Regelung
 nichts verloren geht, prüfen die automatischen Tests, auch mit einem Lasttest am ganzen
@@ -1320,11 +1321,11 @@ steht etwa jede Minute ein Wert, auch während der Schleife lief.
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Nach 3.1 waren es 75 MB. Die Zahl nach der Schleife bitte mitschicken.
+Vorher waren es 75 MB. Die Zahl nach der Schleife bitte mitschicken.
 
-## 3.3 Live-Daten im Browser
+## Live-Daten im Browser
 
-Fertig ist der Schritt, wenn eine Änderung im Simulator ohne Neuladen im Browser
+Bestanden ist die Prüfung, wenn eine Änderung im Simulator ohne Neuladen im Browser
 erscheint. Die automatischen Tests prüfen das schon mit dem ganzen Dienst; am Test-Pi
 sieht man es mit eigenen Augen, über das echte Netz. Hardware braucht es keine.
 
@@ -1336,7 +1337,7 @@ backend/deploy/deploy.sh pi@reifeos-test.local
 ```
 
 1. `http://reifeos-test.local:8080/api/docs` öffnen und mit `POST /api/auth/login`
-   anmelden (falls die Sitzung von 3.2 nicht mehr gilt).
+   anmelden (falls die letzte Sitzung nicht mehr gilt).
 2. Im selben Browser einen zweiten Tab mit `http://reifeos-test.local:8080/api/live/view`.
    Oben steht grün „verbunden“, darunter Uhrzeit am Pi, Klima, Sollwerte, Relais und
    Schalter. Alle 10 Sekunden kommt eine neue Messrunde (Uhrzeit springt), ohne dass die
@@ -1384,11 +1385,11 @@ Mit offener Live-Seite:
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Nach 3.2 waren es 79 MB. Die Zahl bitte mitschicken.
+Vorher waren es 79 MB. Die Zahl bitte mitschicken.
 
-## 3.4 Benachrichtigungen und MQTT
+## Benachrichtigungen und MQTT
 
-Fertig ist der Schritt, wenn für jeden Kanal über die API eine Testnachricht ausgelöst
+Bestanden ist die Prüfung, wenn für jeden Kanal über die API eine Testnachricht ausgelöst
 werden kann, die ankommt. Prüfen kannst du E-Mail, Pushover, WhatsApp über OpenWA und
 MQTT; Telegram prüfen die automatischen Tests gegen einen Ersatz-Server. Die Zugangsdaten
 trägst du selbst ein, sie landen nur auf dem Pi.
@@ -1483,12 +1484,12 @@ richtige Passwort wieder eintragen.
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Nach 3.3 waren es 60 MB (ohne Anmeldung seit dem Start). Mit MQTT verbunden rechne ich mit
+Vorher waren es 60 MB (ohne Anmeldung seit dem Start). Mit MQTT verbunden rechne ich mit
 etwa 2 MB mehr. Die Zahl bitte mitschicken.
 
-## 3.5 Systemhelfer: Netzwerk, Uhr, Neustart, Backup
+## Systemhelfer: Netzwerk, Uhr, Neustart, Backup
 
-Fertig ist der Schritt, wenn sich WLAN, Hotspot, Uhrzeit, Neustart und Backup über die API
+Bestanden ist die Prüfung, wenn sich WLAN, Hotspot, Uhrzeit, Neustart und Backup über die API
 auslösen lassen und der Dienst keinen sudo-Eintrag hat. Die Display-Firmware prüfen nur
 die automatischen Tests, solange am Test-Pi kein Display hängt.
 
@@ -1595,17 +1596,17 @@ Strom einmal weg war.
 ### Display-Firmware
 
 Ohne Display am Test-Pi antwortet `GET /api/display/firmware` mit 503 „Es ist kein
-Nextion-Display eingerichtet.“ Mit Display (später, wie bei 2.10): `connected: true` und
-die Firmware-Nummer des Displays. Aufspielen geht am einfachsten im Browser, siehe nächster
-Abschnitt. Das Display ist dann je nach Modell 5 bis 8 Minuten beschäftigt und zeigt danach
-die Hauptseite.
+Nextion-Display eingerichtet.“ Mit Display (angeschlossen wie unter „Nextion-Display“):
+`connected: true` und die Firmware-Nummer des Displays. Aufspielen geht am einfachsten im
+Browser, siehe nächster Abschnitt. Das Display ist dann je nach Modell 5 bis 8 Minuten
+beschäftigt und zeigt danach die Hauptseite.
 
 ### Firmware „ReifeOS“ für das Display
 
 Geht nur mit einem echten Display (Modell mit K oder T im Namen, zum Beispiel NX3224K028).
 Mit dem NX3224K028 im Schrank hat das Aufspielen in beide Richtungen geklappt (23.12.2026).
 Bei einem anderen Modell vorher bereitlegen, womit es sicher zurückgeht: eine microSD-Karte
-(FAT32) mit nur Pi-Agers unveränderter `pi-ager.tft` für das Modell (siehe 2.10).
+(FAT32) mit nur Pi-Agers unveränderter `pi-ager.tft` für das Modell (siehe „Nextion-Display“).
 
 1. Im Browser „Hardware“ > „Display“: Dort stehen das Modell und „Firmware: Classic
    Pi-Ager“. „ReifeOS“ ausgewählt lassen, „Aufs Display spielen“. Eine Datei braucht es nicht.
@@ -1633,16 +1634,16 @@ Display stecken und den Strom einmal aus- und einschalten.
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Nach 3.4 waren es 69 MB. Der Dienst selbst wächst kaum; der Helfer läuft nur bei Bedarf
+Vorher waren es 69 MB. Der Dienst selbst wächst kaum; der Helfer läuft nur bei Bedarf
 und braucht dann etwa 20 MB, die er nach einer Minute wieder freigibt. Die Zahl bitte
 mitschicken.
 
-## 3.6 Webcam
+## Webcam
 
-Fertig ist der Schritt, wenn sich ein aktuelles Bild über die API abrufen lässt. Am
+Bestanden ist die Prüfung, wenn sich ein aktuelles Bild über die API abrufen lässt. Am
 Test-Pi geht das vorerst nur mit dem Bild des Simulators: Die Webcam hat einen
 Micro-USB-Stecker für den Zero 2 W, der Pi 4 hat nur USB-A-Buchsen. Mit der echten Webcam
-prüfen wir es beim Testlauf am Zero 2 W in Phase 4, oder früher mit einem Adapter von
+prüfen wir es beim Testlauf am Zero 2 W, oder früher mit einem Adapter von
 USB-A-Stecker auf Micro-USB-Buchse. Wie ReifeOS mit der Webcam spricht, prüfen bis dahin
 die automatischen Tests an einer nachgebildeten Webcam.
 
@@ -1706,14 +1707,14 @@ nicht mehr da (abgezogen?)“, nach dem Anstecken geht es ohne Neustart wieder.
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Nach 3.5 waren es 62 MB. Die Webcam kostet den Dienst fast nichts: Sie läuft nur, während
+Vorher waren es 62 MB. Die Webcam kostet den Dienst fast nichts: Sie läuft nur, während
 ein Bild aufgenommen wird, und das Bild wird nicht umgerechnet. Die Zahl bitte mitschicken.
 
-## 4.1 Anmeldung in der Oberfläche
+## Anmeldung in der Oberfläche
 
-Fertig ist der Schritt, wenn der Login gegen den Test-Pi funktioniert und die CI das
-Frontend baut und testet. Ab jetzt baut `deploy.sh` die Oberfläche mit; dafür braucht der
-Mac einmal `npm ci` im Ordner `frontend` (siehe [Einrichtung, 0.1](einrichtung.md)).
+Bestanden ist die Prüfung, wenn der Login gegen den Test-Pi funktioniert und die CI das Frontend
+baut und testet. `deploy.sh` baut die Oberfläche mit; dafür braucht der Mac einmal `npm ci` im
+Ordner `frontend` (siehe [Einrichtung](einrichtung.md#entwicklungsumgebung-am-mac)).
 
 ### Aufspielen
 
@@ -1725,8 +1726,8 @@ backend/deploy/deploy.sh pi@reifeos-test.local
 
 ### Anmelden
 
-1. `http://reifeos-test.local:8080/` im Browser öffnen. Erwartet: die Seite „Anmelden“
-   (das Passwort ist seit 3.1 gesetzt). Ein schon angemeldeter Browser kommt direkt zur
+1. `http://reifeos-test.local:8080/` im Browser öffnen. Erwartet: die Seite „Anmelden“ (das
+   Passwort ist seit „API und Login“ gesetzt). Ein schon angemeldeter Browser kommt direkt zur
    Übersicht; dann erst „Abmelden“.
 2. Ein falsches Passwort: „Das Passwort ist falsch.“ unter dem Feld.
 3. Das richtige Passwort: die Übersicht mit Version, Hardware „Simulator“ und der
@@ -1742,14 +1743,14 @@ backend/deploy/deploy.sh pi@reifeos-test.local
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Nach 3.6 waren es 64 MB. Die Oberfläche liegt nur als Dateien im Paket und wird beim
+Vorher waren es 64 MB. Die Oberfläche liegt nur als Dateien im Paket und wird beim
 Abruf von der Karte gelesen; der Dienst sollte kaum wachsen, auch nicht nach mehreren
 Anmeldungen (vor der Einstellung `MALLOC_MMAP_THRESHOLD_` im Dienst waren es danach etwa
 20 MB mehr). Die Zahl bitte mitschicken.
 
-## 4.2 Design und Navigation
+## Design und Navigation
 
-Fertig ist der Schritt, wenn alle Seiten leer im endgültigen Design stehen und sich hell und
+Bestanden ist die Prüfung, wenn alle Seiten im endgültigen Design stehen und sich hell und
 dunkel umschalten lassen. `deploy.sh` holt die neuen Pakete (Reka UI, Symbole, Schrift)
 selbst mit `npm ci`.
 
@@ -1765,9 +1766,8 @@ backend/deploy/deploy.sh pi@reifeos-test.local
 1. `http://reifeos-test.local:8080/` öffnen und anmelden. Erwartet: links die Seitenleiste
    wie im Mockup, mit Logo, sechs Seiten, darunter „Einstellungen“ mit Regelung, Hardware,
    Benachrichtigungen und System. Die Schrift ist Archivo wie in den Mockups.
-2. Jede Seite anklicken: oben ihr Titel, links ist sie markiert, darunter eine Fläche
-   „Diese Seite füllt Schritt …“ mit der Pi-Ager-Seite, die sie ersetzt. „System“ zeigt
-   dazu Version, Hardware und Startzeit.
+2. Jede Seite anklicken: oben ihr Titel, links ist sie markiert. „System“ zeigt Version,
+   Hardware und Startzeit.
 3. Unten in der Seitenleiste die drei Knöpfe: Sonne = hell, Mond = dunkel, der dritte =
    wie das Gerät. Auf „Dunkel“ und neu laden: Die Seite bleibt dunkel und blitzt beim
    Laden nicht hell auf.
@@ -1791,9 +1791,9 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 Am Dienst ändert sich nichts; nach PR 31 und ein paar Anmeldungen sollte er wieder bei
 etwa 64 MB liegen.
 
-## 4.3 Übersicht
+## Übersicht
 
-Fertig ist der Schritt, wenn die Übersicht dem Mockup entspricht und sich live über den
+Bestanden ist die Prüfung, wenn die Übersicht dem Mockup entspricht und sich live über den
 WebSocket aktualisiert.
 
 ### Aufspielen
@@ -1865,7 +1865,7 @@ Jede offene Übersicht hält eine WebSocket-Verbindung; mit zwei offenen Fenster
 der Dienst bei etwa 64 MB bleiben.
 
 
-## 4.4 Verlauf (Diagramme)
+## Verlauf (Diagramme)
 
 Fertig, wenn: 30 Tage Verlauf lassen sich auf dem Handy flüssig ansehen und zoomen.
 
@@ -1940,7 +1940,7 @@ Erwartet: jede Abfrage unter einer Sekunde (am Entwicklungsrechner 0,05 bis 0,1 
    links und rechts. Auf und ab wischen scrollt die Seite wie sonst.
 3. „Ganzer Zeitraum“ geht zurück.
 
-Das ist der eigentliche Prüfpunkt von 4.4: Zoomen und Verschieben sollen sich auf deinem
+Das ist der eigentliche Prüfpunkt: Zoomen und Verschieben sollen sich auf deinem
 Handy flüssig anfühlen. Am Entwicklungsrechner zeichnet der Browser dabei 60 Bilder in der
 Sekunde; bei auf ein Viertel gedrosseltem Prozessor sinkt es dort auf etwa 36, weil der
 Testbrowser ohne Grafikkarte zeichnet.
@@ -1954,13 +1954,13 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 Die Diagramme rechnet der Browser; der Pi mittelt nur in der Datenbank. Nach einigen
 Abfragen über 30 Tage sollte der Dienst bei etwa 64 MB bleiben.
 
-## 4.5 Einstellungen und Reifeprogramme
+## Einstellungen und Reifeprogramme
 
 Fertig, wenn: Alles aus der heutigen Einstellungsseite ist bedienbar, und jedes Speichern
 meldet Erfolg oder einen Fehler.
 
 Den Branch wie gewohnt auf den Test-Pi bringen: `backend/deploy/deploy.sh pi@reifeos-test.local`.
-Die Datenbank aus 4.4 (mit den Pi-Ager-Programmen) passt dafür gut.
+Die Datenbank aus „Verlauf (Diagramme)“ (mit den Pi-Ager-Programmen) passt dafür gut.
 
 ### Regelung
 
@@ -2009,7 +2009,7 @@ ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 
 Die Seiten rechnen im Browser; der Dienst sollte bei etwa 64 bis 67 MB bleiben.
 
-## 4.6 Verwaltung
+## Verwaltung
 
 Fertig, wenn: Alles aus den heutigen Seiten Admin und Benachrichtigungen ist erreichbar.
 
@@ -2018,7 +2018,7 @@ Am Rechner stehen die Seiten links unter „Einstellungen“, am Handy unter „
 
 ### Benachrichtigungen
 
-1. „Benachrichtigungen“ öffnen. Erwartet: die Kanäle, die du in 3.4 eingerichtet hast,
+1. „Benachrichtigungen“ öffnen. Erwartet: die Kanäle, die du schon eingerichtet hast,
    als „eingerichtet“, MQTT mit „verbunden“.
 2. Bei E-Mail „Ändern“. Erwartet: Server, Port und Empfänger stehen drin, das Passwort
    ist leer mit „Gespeichert. Leer lassen, um es zu behalten.“ Nichts ändern,
@@ -2037,7 +2037,7 @@ Am Rechner stehen die Seiten links unter „Einstellungen“, am Handy unter „
    Hotspot, Uhrzeit (aus dem Internet gestellt), Backup, Passwort, Neustart.
 2. „Nach WLANs suchen“. Erwartet: die WLANs in der Nähe, das stärkste oben. Verbinden
    bitte nur, wenn du den Pi danach auch anders erreichst (Kabel oder Hotspot).
-3. Backup: die NFS-Freigabe aus 3.5 steht drin. „Backup jetzt“. Erwartet: „Backup läuft …“,
+3. Backup: die NFS-Freigabe steht drin. „Backup jetzt“. Erwartet: „Backup läuft …“,
    danach das Ergebnis mit Uhrzeit.
 4. Passwort: ein neues setzen und dich am Handy neu anmelden müssen; danach wieder das
    alte.
@@ -2047,7 +2047,7 @@ Am Rechner stehen die Seiten links unter „Einstellungen“, am Handy unter „
 ### Waagen und Hardware
 
 Am Test-Pi gibt es keine Wägezellen; die Waagen-Seite sagt dann „Es ist keine Waage
-angeschlossen“. Den Assistenten probieren wir am Schrank in 4.8.
+angeschlossen“. Den Assistenten probieren wir beim [Testlauf am Schrank](testlauf-schrank.md).
 
 1. „Hardware“ öffnen. Erwartet oben „Verbaute Komponenten im Reifeschrank“ mit dem, was in
    `/etc/reifeos/reifeos.toml` steht, und darunter „Steht in /etc/reifeos/reifeos.toml auf
@@ -2089,9 +2089,9 @@ angeschlossen“. Den Assistenten probieren wir am Schrank in 4.8.
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Erwartet: wie in 4.5 etwa 61 bis 67 MB.
+Erwartet: etwa 61 bis 67 MB.
 
-## 4.7 Restliche Seiten und Feinschliff
+## Weitere Seiten und App auf dem Handy
 
 Fertig, wenn: Jede Seite von Pi-Ager hat ein Gegenstück, und die App lässt sich auf dem
 Handy installieren.
@@ -2197,7 +2197,7 @@ Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hard
    Startbildschirm hinzufügen“, aber nur als Verknüpfung, die im Browser öffnet. Das ist
    erwartet: Browser installieren Apps nur über HTTPS.
 
-### Nachtrag: Funde aus dem ersten Test
+### Funde aus dem ersten Test
 
 1. „Benachrichtigungen“: bei Telegram auf „Einrichten“. Erwartet: der Dialog mit Bot-Token
    und Chat-ID, im Text „@BotFather“. Die Knöpfe „Einrichten“ stehen auf Höhe des
@@ -2212,10 +2212,10 @@ Steht auf der Seite „Es ist keine Webcam eingerichtet.“, über „Unter Hard
 ssh pi@reifeos-test.local 'ps -o rss=,args= -u reifeos'
 ```
 
-Erwartet: wie in 4.6 etwa 61 bis 67 MB. Das Protokoll liest der Systemhelfer, und die
+Erwartet: etwa 61 bis 67 MB. Das Protokoll liest der Systemhelfer, und die
 CSV-Datei entsteht beim Senden; beides sollte den Dienst nicht wachsen lassen.
 
-## 4.8 Testlauf am Schrank (Freigabe 2)
+## Testlauf am Schrank
 
 Der Testlauf läuft nicht am Test-Pi, sondern im Schrank, mit einer zweiten SD-Karte im
 Zero 2 W. Vorbereitung, Kartentausch, Prüfungen und der Weg zurück zu Pi-Ager stehen in
@@ -2226,8 +2226,9 @@ Zero 2 W. Vorbereitung, Kartentausch, Prüfungen und der Weg zurück zu Pi-Ager 
 Fertig, wenn: Eine Testnachricht und ein echtes Ereignis kommen auf dem iPhone und am Mac an,
 auch bei geschlossener App.
 
-Du brauchst die https-Adresse des Pi (Nginx Proxy Manager, siehe 4.7), denn Browser erlauben
-Push nur dort. Der Pi selbst braucht Internet.
+Du brauchst die https-Adresse des Pi (Nginx Proxy Manager, siehe
+[App auf dem Handy über HTTPS](#app-auf-dem-handy-über-https)), denn Browser erlauben Push nur
+dort. Der Pi selbst braucht Internet.
 
 ### Aufspielen
 
@@ -2413,7 +2414,7 @@ kennt die Benutzer nicht und lehnt die neue Datenbank beim Start ab.
 3. Darauf tippen. Erwartet: Du bist wieder in ReifeOS auf der Seite „System“ und noch angemeldet.
 4. Dasselbe im Browser am Mac. Erwartet: ein neuer Tab, „Zurück zu ReifeOS“ schließt ihn wieder.
 
-## 5.1 Fertiges Image (Teil 1): SD-Karte aus GitHub
+## Fertiges Image: SD-Karte aus GitHub
 
 Der Schrank bleibt dabei unberührt, getestet wird am Test-Pi mit einer freien SD-Karte. Die
 Karte des Test-Pi geht auch, seine bisherige Einrichtung ist danach weg.
@@ -2474,16 +2475,17 @@ Karte des Test-Pi geht auch, seine bisherige Einrichtung ist danach weg.
 10. `sudo reboot`, danach wieder `http://reifeos-image.local:8080`. Erwartet: Anmeldung mit
     dem Passwort von eben, `journalctl --list-boots` zeigt zwei Starts.
 
-## Version 0.7.0: Einrichtungs-Hotspot und Assistent (5.1, Teil 2)
+## Version 0.7.0: Einrichtungs-Hotspot und Assistent
 
 Wieder am Test-Pi mit einer freien Karte, der Schrank bleibt unberührt. Das Image baut GitHub
 für diesen PR von selbst (*Actions → Image*, Lauf mit dem Namen des PR).
 
 **Ohne WLAN beschreiben**
 
-1. Image holen und `python3 imager-manifest.py` wie in Teil 1 (oben, Schritte 1 bis 3).
-2. Im Imager wie in Teil 1, aber **ohne WLAN**: Hostname `reifeos-image`, Benutzer `pi`,
-   Zeitzone, SSH mit deinem Schlüssel. Der Test-Pi bekommt auch kein Netzwerkkabel.
+1. Image holen und `python3 imager-manifest.py` wie unter „Fertiges Image“ (oben,
+   Schritte 1 bis 3).
+2. Im Imager wie dort, aber **ohne WLAN**: Hostname `reifeos-image`, Benutzer `pi`, Zeitzone,
+   SSH mit deinem Schlüssel. Der Test-Pi bekommt auch kein Netzwerkkabel.
 
 **Einrichtungs-Hotspot**
 
@@ -2547,12 +2549,12 @@ wieder der Assistent.
    zu laden. Das Licht geht im selben Moment aus.
 2. „Aufnahme beenden“ und die Timelapse löschen.
 
-## Version 0.8.0: Updates ohne neue SD-Karte (5.2)
+## Version 0.8.0: Updates ohne neue SD-Karte
 
 Am Test-Pi, der Schrank bleibt unberührt. Es geht mit jeder Karte, auf der ReifeOS läuft
-(`reifeos-test` oder die Image-Karte `reifeos-image` aus 5.1), unten steht `reifeos-test`.
-„Fertig, wenn“ verlangt ein echtes Update von der Vorversion und ein absichtlich
-fehlschlagendes mit Rückfall. Dafür braucht es zwei Releases auf GitHub, darum in drei Teilen.
+(`reifeos-test` oder die Image-Karte `reifeos-image`), unten steht `reifeos-test`. Geprüft
+werden ein echtes Update von der Vorversion und ein absichtlich fehlschlagendes mit
+Rückfall. Dafür braucht es zwei Releases auf GitHub, darum in drei Teilen.
 
 **Teil 1: 0.8.0 aufspielen (mit diesem PR)**
 
@@ -2590,8 +2592,8 @@ fehlschlagendes mit Rückfall. Dafür braucht es zwei Releases auf GitHub, darum
    neuesten Stand.“
 6. Wer mag, beschreibt eine freie Karte direkt aus dem Release: nur die
    `.rpi-imager-manifest`-Datei laden und doppelklicken, der Imager lädt das Image selbst
-   (sonst wie in 5.1, Schritte 4 bis 8). Erwartet: Imager zeigt „ReifeOS 0.8.0“, die Karte
-   startet wie in 5.1.
+   (sonst wie unter „Fertiges Image“, Schritte 4 bis 8). Erwartet: Imager zeigt „ReifeOS
+   0.8.0“, die Karte startet wie dort.
 
 **Teil 3: Update auf 0.8.1 (sobald es den Release gibt)**
 
@@ -2646,7 +2648,7 @@ Netz, sobald der Release 0.8.1 da ist, wie dort in den Schritten 7 bis 9.
 **Die Korrektur selbst:**
 
 1. Eine Karte aus dem Release 0.8.1 beschreiben, **ohne WLAN** (nur die
-   `.rpi-imager-manifest`-Datei laden und doppelklicken, Einstellungen wie in 5.1, Teil 2).
+   `.rpi-imager-manifest`-Datei laden und doppelklicken, Einstellungen wie bei „Version 0.7.0“).
 2. Ohne Netzwerkkabel einschalten und nichts eintippen. Erwartet: Nach dem ersten Start und
    weiteren 90 Sekunden zeigt das Handy „ReifeOS-Einrichtung“.
 3. Weiter wie in „Version 0.7.0“ ab Schritt 4. Danach, wer mag, per SSH:
@@ -2674,7 +2676,7 @@ das alte Verhalten. Prüfen lässt sich die Korrektur beim nächsten Update von 
 ## Version 0.9.0: Ab wann ein Ausfall des Bluetooth-Sensors gemeldet wird
 
 Dafür braucht der Pi das echte MiThermometer: am Schrank ist es ohnehin eingestellt, am Test-Pi
-mit `real_mithermometer = true` (siehe „2.11 MiThermometer über Bluetooth“). Das Thermometer
+mit `real_mithermometer = true` (siehe „MiThermometer über Bluetooth“). Das Thermometer
 nicht anfassen, der Ausfall wird mit ausgeschaltetem Bluetooth nachgestellt.
 
 1. Als Admin *Hardware* öffnen. Erwartet: Der Kasten „Außensensor über Bluetooth“ mit „Ausfall

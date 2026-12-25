@@ -238,7 +238,7 @@ class Monitor:
         self._next_sample: float | None = None
 
     def reconfigure(self, parameters: MonitoringParameters) -> None:
-        """Use changed settings from the next check on (step 3.2); the means keep their
+        """Use changed settings from the next check on; the means keep their
         values, limits and checks that are already reported stay reported."""
         self.parameters = parameters
         self.temperature.resize(parameters.temperature_average_min)

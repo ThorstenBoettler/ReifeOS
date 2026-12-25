@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/** The "Fertig, wenn" of step 4.1 against the real service: set the password, log in. */
+/** Against the real service: set the password, log in. */
 import { expect, test } from '@playwright/test'
 
 import { complaints, PASSWORD } from './helpers'

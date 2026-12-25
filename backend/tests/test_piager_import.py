@@ -64,7 +64,7 @@ def piager_rows(path: Path, sql: str) -> list[sqlite3.Row]:
 
 
 async def test_programs_match_pi_ager(db: Database, piager: Path) -> None:
-    """Fertig-wenn of step 1.6 (sample check): every aging table arrives unchanged."""
+    """Every aging table arrives unchanged."""
     report = await db.write(lambda c: import_piager(c, piager))
     assert report.programs == {"dryaging1": 8, "Salami": 28, "dryaging2": 6, "SalamiM": 8}
 
@@ -90,7 +90,7 @@ async def test_programs_match_pi_ager(db: Database, piager: Path) -> None:
 
 
 async def test_scale_calibrations_match_pi_ager(db: Database, piager: Path) -> None:
-    """Fertig-wenn of step 1.6 (sample check): both scale calibrations are identical."""
+    """Both scale calibrations are identical."""
     await db.write(lambda c: import_piager(c, piager))
     stored = await db.read(calibrations.get_all)
     for number in (1, 2):
@@ -124,7 +124,7 @@ async def test_meat_probe_types_become_calibrations(db: Database, piager: Path) 
         "n_average": 100,
     }
     assert "meat_probe_2" not in stored
-    # the service reads them as Pi-Ager's types (step 2.8)
+    # the service reads them as Pi-Ager's types
     setup = probe_setup(3, True, stored)
     assert setup.meat == (PROBE_TYPES[3], None, None) and setup.current == PROBE_TYPES[18]
 
@@ -368,7 +368,7 @@ async def test_the_mithermometer_is_pointed_out(
 
 
 async def test_where_pi_ager_stored_its_backups(db: Database, piager: Path) -> None:
-    """Step 3.5: the NFS share becomes the setting of the data backup."""
+    """The NFS share becomes the setting of the data backup."""
     report = await db.write(lambda c: import_piager(c, piager, history=False))
     assert backup.BACKUP_KEY not in await db.read(settings.get_all)  # Pi-Ager's default: none
     with sqlite3.connect(piager) as conn:

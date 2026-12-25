@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Starting a job that stops the service in a systemd unit of its own (step 5.2).
+"""Starting a job that stops the service in a systemd unit of its own.
 
 The update stops the service and the system helper and starts them again, so it cannot
 run inside either: ``systemd-run`` gives it the transient unit ``reifeos-update`` (its

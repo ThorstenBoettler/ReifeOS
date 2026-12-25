@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Data backup onto an NFS or SMB share, while the control keeps running (step 3.5).
+"""Data backup onto an NFS or SMB share, while the control keeps running.
 
 Pi-Ager copies the whole SD card with ``dd`` and stops its control for it, for hours over
 WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file

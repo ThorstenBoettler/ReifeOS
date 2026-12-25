@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""30 days of made-up history for the browser tests of the charts (step 4.4).
+"""30 days of made-up history for the browser tests of the charts.
 
 One measurement a minute, as the Pi stores them: the cabinet cools between 14.5 and
 15.5 °C, defrosts every eight hours for 20 minutes, two scales lose weight, a meat probe

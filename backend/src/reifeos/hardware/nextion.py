@@ -3,7 +3,7 @@
 # Dateien opt/pi-ager/pi_ager_nextion/client.py, protocol/nextion.py, protocol/base.py,
 # exceptions.py und constants.py.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""The serial protocol of the Nextion display (step 2.10).
+"""The serial protocol of the Nextion display.
 
 Pi-Ager's package ``pi_ager_nextion`` (based on the library nextion by yozik04) talks
 to the display: every instruction is ASCII text followed by three bytes ``0xFF``, and so
@@ -26,7 +26,7 @@ the display would wake up from it. Pi-Ager kept those values for after the wake-
 but the code for it is switched off; the page logic writes everything again anyway.
 
 :meth:`NextionClient.upload_firmware` sends new firmware (a ``.tft`` file) like Pi-Ager's
-``upload_firmware`` (step 3.5): wake the display, ``whmi-wri size,baud,0``, open the port
+``upload_firmware``: wake the display, ``whmi-wri size,baud,0``, open the port
 again at the upload speed, wait for ``0x05``, then 4096 bytes at a time, each answered
 with ``0x05``. Afterwards the display starts the new firmware and the port is closed;
 :meth:`NextionClient.connect` finds the display again. Unlike Pi-Ager it sends

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Live data over a WebSocket (step 3.3): ``/api/live``.
+"""Live data over a WebSocket: ``/api/live``.
 
 Pi-Ager's web pages ask the Pi every 5 to 10 seconds, with six timers: current values,
 status, aging program, server time and two charts. Here the browser opens one
@@ -34,7 +34,7 @@ The service never waits for a browser: one that does not take a message within
 events and measurements, is disconnected (code 1013) and connects anew. uvicorn checks
 every 20 s that the browser is still there (ping).
 
-``GET /api/live/view`` is a plain page to watch it, until the interface of phase 4.
+``GET /api/live/view`` is a plain page to watch it, without the interface.
 """
 
 import asyncio

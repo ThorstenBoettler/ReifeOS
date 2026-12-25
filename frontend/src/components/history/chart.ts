@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * What the charts of step 4.4 share: colours from the theme, the time axis in the
+ * What the charts of the history share: colours from the theme, the time axis in the
  * browser's language, zooming with the mouse and with two fingers.
  */
 import type uPlot from 'uplot'

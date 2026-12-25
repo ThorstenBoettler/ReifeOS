@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Datei usr/local/bin/pi-ager_backup.sh.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""Store a backup on an NFS or SMB share (step 3.5, SMB since 0.10.0).
+"""Store a backup on an NFS or SMB share (SMB since 0.10.0).
 
 The service packs the backup (:mod:`reifeos.backup`) and hands it over as an open file
 descriptor with its size. The helper mounts the share in its own mount namespace (nobody

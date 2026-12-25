@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The login sessions of the API (step 3.1), each of one user (0.6.0).
+"""The login sessions of the API, each of one user (0.6.0).
 
 Sessions are stored by the SHA-256 of their token (see :mod:`reifeos.passwords`), never by
 the token itself. A session is read together with its user, so a new role counts from the

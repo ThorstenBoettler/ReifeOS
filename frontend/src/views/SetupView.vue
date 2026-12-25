@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The setup assistant on the hotspot of the first start (step 5.1). The password is already
+  The setup assistant on the hotspot of the first start. The password is already
   set (the login page), here come the emergency hotspot and the WLAN. The WLAN is last:
   switching to it ends the hotspot, and with it this page.
 -->

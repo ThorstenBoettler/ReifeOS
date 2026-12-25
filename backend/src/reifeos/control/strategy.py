@@ -74,7 +74,7 @@ class ClimateStrategy:
     seconds, as in Pi-Ager: a timer that starts anew at the end of its period (the
     defrost cycle, the fan timers) loses the fraction of a second each time. With the
     fractions, the 6-hour defrost cycle moved about a minute against Pi-Ager's in eight
-    weeks (found by the comparison in step 2.12).
+    weeks (found by :mod:`reifeos.piager_compare`).
 
     When the control is started again after a stop (:meth:`restart`), everything begins
     afresh as at the start of the service, like Pi-Ager's main loop when it starts.
@@ -154,8 +154,8 @@ class ClimateStrategy:
     def twin(self) -> Self:
         """An independent copy with the same settings and memory.
 
-        The comparison with a Pi-Ager recording (step 2.12) tries slightly different
-        readings with it, without touching the control itself. Events are not copied.
+        The comparison with a Pi-Ager recording tries slightly different readings with
+        it, without touching the control itself. Events are not copied.
         """
         twin = copy.copy(self)
         twin.state = replace(self.state)

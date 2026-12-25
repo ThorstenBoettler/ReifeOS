@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.1: every endpoint needs a login, and the login itself."""
+"""Every endpoint needs a login, and the login itself."""
 
 import socket
 from collections.abc import AsyncIterator
@@ -96,7 +96,7 @@ async def assert_not_logged_in(client: httpx.AsyncClient, method: str, path: str
 
 
 async def test_without_login_every_endpoint_answers_not_logged_in(api: Api) -> None:
-    """The "Fertig, wenn" of step 3.1, for every endpoint there is and will be."""
+    """No answer without a login, for every endpoint there is and will be."""
     protected = endpoints(api.app) - PUBLIC_PATHS
     assert endpoints(api.app) >= PUBLIC_PATHS
     assert ("GET", "/api/system") in protected

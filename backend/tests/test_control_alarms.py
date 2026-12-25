@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Buzzer and shutdown on events (step 2.7)."""
+"""Buzzer and shutdown on events."""
 
 import asyncio
 import contextlib

@@ -175,7 +175,7 @@ def compressor_check_text(check: CompressorCheckSettings | None, problem: str) -
 
 
 def monitoring_lines(setup: ControlSetup, mode: Mode) -> list[tuple[str, str]]:
-    """Limits, humidifier check, UPS, switch and buzzer (step 2.7); defaults if unset."""
+    """Limits, humidifier check, UPS, switch and buzzer; defaults if unset."""
     m = setup.monitoring or MonitoringSettings()
     rows = [
         (
@@ -280,7 +280,7 @@ def describe(setup: ControlSetup) -> list[str]:
     return lines
 
 
-# --- aging programs (step 2.6) --------------------------------------------------------
+# --- aging programs -------------------------------------------------------------------
 
 FAN_NAMES = {"circulation": "Umluft", "exhaust": "Abluft"}
 

@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Dateien var/www/modules/nextion_upload_firmware.php und opt/pi-ager/piager_upload_firmware.py.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""New firmware for the Nextion display, sent from the browser (step 3.5).
+"""New firmware for the Nextion display, sent from the browser.
 
 In Pi-Ager the admin page takes a ``.zip`` with ``pi-ager.tft`` (at most 6000 kB),
 unpacks it into a folder per display model and starts ``piager_upload_firmware.py``

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The running service as the display sees it, and what it may do (step 2.10).
+"""The running service as the display sees it, and what it may do.
 
 :class:`Cabinet` puts the core, the climate control, the monitor and the database
 together for the display and the API:
@@ -15,7 +15,7 @@ together for the display and the API:
   control from its next pass, with an event that names the old and new values. Not
   while an aging program runs, as in Pi-Ager.
 
-For the API (step 3.2) it also
+For the API it also
 
 * changes any settings (:meth:`Cabinet.change_settings`): all keys of a change are
   checked and stored in one transaction, and only once they are stored do the control,
@@ -136,7 +136,7 @@ class Cabinet:
         self.program = program
         self.alarms = alarms
         self.notifier = notifier
-        """Messages and MQTT (step 3.4); it needs the cabinet, so it may come later."""
+        """Messages and MQTT; it needs the cabinet, so it may come later."""
         self.settings_lock = program.lock if program is not None else asyncio.Lock()
         """Held while settings are read, stored and handed to the control."""
         self.wall_clock = wall_clock
@@ -317,7 +317,7 @@ class Cabinet:
 
         With ``program_phase`` the changed values of a phase (mode, setpoints, fan times)
         are also stored in the running phase of the aging program, in the same
-        transaction, so that it keeps them, also after a restart (step 4.5).
+        transaction, so that it keeps them, also after a restart.
         """
 
         def store(

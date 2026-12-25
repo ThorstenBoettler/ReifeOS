@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The update itself (step 5.2), on a made-up Pi: install.sh, systemd and the service."""
+"""The update itself, on a made-up Pi: install.sh, systemd and the service."""
 
 import json
 import shutil

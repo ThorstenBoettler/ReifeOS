@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The webcam picture over the API (step 3.6)."""
+"""The webcam picture over the API."""
 
 import asyncio
 from collections.abc import AsyncIterator

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""New firmware for the Nextion display (step 3.5), see :mod:`reifeos.firmware`."""
+"""New firmware for the Nextion display, see :mod:`reifeos.firmware`."""
 
 from typing import Annotated
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Start and stop of the control, kept in the database (step 2.10).
+"""Start and stop of the control, kept in the database.
 
 Pi-Ager keeps ``status_pi_ager`` in its table ``current_values``: the start/stop button
 on the display and the web page set it, and after a restart Pi-Ager only controls if it

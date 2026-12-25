@@ -8,8 +8,8 @@
 Commands, waiting times, checksums and conversions are Pi-Ager's. What changes:
 
 * A driver is a small object without globals or database access. The humidity offset
-  that Pi-Ager adds inside the driver (table ``humidity_offset``) is a calibration; it
-  is left to the core, which gets it with the control logic in step 2.3.
+  that Pi-Ager adds inside the driver (table ``humidity_offset``) is a calibration; the
+  core adds it.
 * After any error the sensor is set up again on the next read, so a sensor that was
   unplugged works again as soon as it is back. Pi-Ager keeps the old object.
 * Pi-Ager calls a method ``soft_reset`` for the SHT3x that does not exist; here the

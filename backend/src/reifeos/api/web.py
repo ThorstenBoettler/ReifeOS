@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The web interface (step 4.1): the built files from ``frontend/``, served by the service.
+"""The web interface: the built files from ``frontend/``, served by the service.
 
 ``npm run build`` puts them into ``reifeos/web`` inside the package, with a gzipped copy
 of every larger file next to it, so the wheel carries the interface to the Pi and nothing

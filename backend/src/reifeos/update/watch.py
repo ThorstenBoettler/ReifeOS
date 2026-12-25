@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the service knows about updates (step 5.2).
+"""What the service knows about updates.
 
 Once a day (:data:`CHECK_INTERVAL_S`, the first time :data:`FIRST_CHECK_S` after the
 start) it asks GitHub for the newest release; a newer one is an event

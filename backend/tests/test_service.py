@@ -254,7 +254,7 @@ async def test_a_stopped_control_stays_stopped_until_it_is_started(
 async def test_every_alarm_can_be_triggered_in_the_simulator(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Fertig, wenn (2.7): every alarm in the simulator ends up in the event table."""
+    """Every alarm in the simulator ends up in the event table."""
     caplog.set_level("INFO")
     async with Database(tmp_path / "reifeos.sqlite3") as db:
 
@@ -330,7 +330,8 @@ async def test_every_alarm_can_be_triggered_in_the_simulator(
 async def test_probes_current_sensor_and_scale_on_the_pi(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Steps 2.8 and 2.9 with the real drivers, converters and GPIOs replaced by fakes."""
+    """Meat probes, current sensor and scales with the real drivers, converters and GPIOs
+    replaced by fakes."""
     from reifeos.config import HardwareSettings
     from reifeos.db import calibrations
     from reifeos.hardware import factory, gpio
@@ -357,7 +358,7 @@ async def test_probes_current_sensor_and_scale_on_the_pi(
     def open_scale(number: int, calibration: ScaleCalibration) -> Hx711Scale:
         return Hx711Scale(reifeos_hx711([76_567 + 2050] * 10_000), "Waage 1", calibration)
 
-    monkeypatch.setattr(factory, "open_scale", open_scale)  # step 2.9, 10 g at 205 per gram
+    monkeypatch.setattr(factory, "open_scale", open_scale)  # 10 g at 205 per gram
     async with Database(tmp_path / "reifeos.sqlite3") as db:
         fantast = probe_calibration(1, PROBE_TYPES[1])
         await db.write(lambda conn: calibrations.save(conn, "meat_probe_1", fantast))
@@ -429,7 +430,7 @@ class BluetoothInRange:
 async def test_the_service_scans_for_the_mithermometer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Fertig, wenn (2.11), in the simulator: the values arrive in the service."""
+    """In the simulator the values of a real MiThermometer arrive in the service."""
     bluetooth = BluetoothInRange()
     thermometers: list[MiThermometer] = []
 
@@ -591,7 +592,7 @@ async def test_unreadable_access_data_do_not_stop_the_service(tmp_path: Path) ->
 async def test_the_service_watches_the_network_through_the_helper(
     tmp_path: Path, socket_dir: Path, notify_socket: socket.socket
 ) -> None:
-    """Without network the Pi opens its hotspot (step 5.1); the service asks the helper."""
+    """Without network the Pi opens its hotspot; the service asks the helper."""
     (tmp_path / "helper").mkdir()
     with running_helper(socket_dir, tmp_path / "helper") as system:
         asked = threading.Event()

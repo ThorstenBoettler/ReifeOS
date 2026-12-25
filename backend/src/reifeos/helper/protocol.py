@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the service and the system helper send each other (step 3.5).
+"""What the service and the system helper send each other.
 
 One request per connection, as one line of JSON, file descriptors (at most
 :data:`MAX_FDS`) along with its first bytes:

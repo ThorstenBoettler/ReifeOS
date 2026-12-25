@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager),
 # Dateien opt/pi-ager/mcp3204.py und opt/pi-ager/pi_ager_mcp3204.py, Commit 9caf293.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""Meat probes and the current sensor on the MCP3204 (step 2.8).
+"""Meat probes and the current sensor on the MCP3204.
 
 Pi-Ager reads up to four probes through an MCP3204, a 12-bit converter on SPI bus 1
 (chip select on GPIO 16). Each probe is an NTC in a voltage divider with 47 kΩ; the

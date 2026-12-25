@@ -62,7 +62,7 @@ def test_the_watchdog_restarts_a_hanging_pi() -> None:
 
 
 def test_the_portal_points_to_the_hotspot_and_the_service() -> None:
-    """In the hotspot every name is the Pi, and port 80 is the service (step 5.1)."""
+    """In the hotspot every name is the Pi, and port 80 is the service."""
     from reifeos.config import ApiSettings
     from reifeos.helper.network import HOTSPOT_ADDRESS
 
@@ -79,7 +79,7 @@ def test_the_portal_points_to_the_hotspot_and_the_service() -> None:
 
 
 def test_the_units_start_the_current_version() -> None:
-    """The update switches /opt/reifeos/current; the units follow it (step 5.2)."""
+    """The update switches /opt/reifeos/current; the units follow it."""
     service = (DEPLOY / "reifeos.service").read_text("utf-8")  # keys repeat in both
     assert "\nExecStart=/opt/reifeos/current/bin/reifeos --config " in service
     helper = (DEPLOY / "reifeos-helper.service").read_text("utf-8")

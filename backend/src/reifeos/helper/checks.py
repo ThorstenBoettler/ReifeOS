@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The checks of every argument of the system helper (step 3.5).
+"""The checks of every argument of the system helper.
 
 The helper runs as root, so it checks what it gets itself, even though the API checked
 it before: these functions are used on both sides, the messages are the same. Each one

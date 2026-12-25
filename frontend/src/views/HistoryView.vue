@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The history page: every chart, from one hour to 30 days, with zoom (step 4.4). -->
+<!-- The history page: every chart, from one hour to 30 days, with zoom. -->
 <script setup lang="ts">
 import HistoryCharts from '@/components/history/HistoryCharts.vue'
 import { useLive } from '@/stores/live'

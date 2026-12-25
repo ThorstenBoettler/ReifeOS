@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Meat probes and current sensor on the MCP3204 against Pi-Ager's code (step 2.8)."""
+"""Meat probes and current sensor on the MCP3204 against Pi-Ager's code."""
 
 import ctypes
 import errno

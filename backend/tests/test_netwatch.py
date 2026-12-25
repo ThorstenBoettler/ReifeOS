@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""When the Pi opens its hotspot and when it tries its WLAN again (step 5.1)."""
+"""When the Pi opens its hotspot and when it tries its WLAN again."""
 
 import asyncio
 import copy

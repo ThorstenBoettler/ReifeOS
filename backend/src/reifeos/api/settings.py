@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The settings of the control: read and change them (step 3.2).
+"""The settings of the control: read and change them.
 
 A change names the settings it changes, each as an object that is merged into what is
 stored: only the values in it change (``{"climate": {"setpoint_temperature": 14}}``),

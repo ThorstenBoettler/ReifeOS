@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Values and events to an MQTT broker, Pi-Ager's topics, the test message (step 3.4)."""
+"""Values and events to an MQTT broker, Pi-Ager's topics, the test message."""
 
 import asyncio
 import contextlib

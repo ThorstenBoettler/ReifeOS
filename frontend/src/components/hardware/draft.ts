@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
  * What the page "Hardware" changes and waits with in the bar for unsaved changes: the
- * humidity correction per sensor, the probe type per channel (calibrations, step 3.2),
+ * humidity correction per sensor, the probe type per channel (calibrations),
  * when a silent MiThermometer is reported and what the switch does with light and UV
  * light (settings).
  */

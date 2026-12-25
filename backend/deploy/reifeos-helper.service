@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# ReifeOS-Systemhelfer (Schritt 3.5): erledigt für den Kerndienst die wenigen Aufgaben, die
+# ReifeOS-Systemhelfer: erledigt für den Kerndienst die wenigen Aufgaben, die
 # root brauchen (WLAN und Hotspot über NetworkManager, Uhrzeit, Neustart, Backup auf eine
 # NFS- oder SMB-Freigabe und zurück, Teile im Schrank in /etc/reifeos/reifeos.toml). Er
 # kennt nur feste Aktionen und prüft jede Eingabe selbst. So braucht der Kerndienst weder

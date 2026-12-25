@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.2: reading and changing the settings through the API."""
+"""Reading and changing the settings through the API."""
 
 import dataclasses
 import sqlite3
@@ -269,7 +269,7 @@ async def test_while_a_program_runs_the_note_says_what_it_changes(api: CabinetAp
 
 
 async def test_also_in_the_running_phase(api: CabinetApi) -> None:
-    """Step 4.5: "Auch in Phase X des Programms speichern"."""
+    """The switch "Auch in Phase X des Programms speichern"."""
 
     def start(conn: sqlite3.Connection) -> int:
         program_id = programs.create(

@@ -238,9 +238,9 @@ class Physics:
 
 @pytest.mark.parametrize("seed", range(40))
 def test_same_switching_and_events_as_pi_ager(seed: int) -> None:
-    """Fertig-wenn of step 2.5, part one: with defrosting, the compressor delay and the
-    compressor check the whole pass switches every relay and reports the same events as
-    Pi-Ager's original code, also when settings change and the compressor fails."""
+    """With defrosting, the compressor delay and the compressor check the whole pass
+    switches every relay and reports the same events as Pi-Ager's original code, also when
+    settings change and the compressor fails."""
     rng = random.Random(seed)
     p = random_climate(
         rng, rng.choice(list(Mode)), rng.choice(list(Dehumidification)), rng.random() > 0.5
@@ -265,7 +265,8 @@ def test_same_switching_with_fractions_of_a_second(seed: int) -> None:
     """Pi-Ager's timers count whole seconds (``int(time.time())``), a real clock does not:
     with passes at any fraction of a second, every timer that starts anew (defrost
     cycle, fans, compressor delay, humidifier block) still runs exactly like Pi-Ager's
-    (step 2.12 found the defrost cycle moving by about a minute in eight weeks)."""
+    (the comparison with a recording found the defrost cycle moving by about a minute in
+    eight weeks)."""
     rng = random.Random(1000 + seed)
     p = random_climate(
         rng, rng.choice(list(Mode)), rng.choice(list(Dehumidification)), rng.random() > 0.5
@@ -383,8 +384,8 @@ class Run:
 
 @pytest.mark.parametrize("circulation", [True, False])
 async def test_a_complete_defrost_cycle_as_pi_ager(circulation: bool) -> None:
-    """Fertig-wenn of step 2.5, part two: a whole defrost cycle in the simulated cabinet,
-    pass by pass as Pi-Ager's original code switches it.
+    """A whole defrost cycle in the simulated cabinet, pass by pass as Pi-Ager's original
+    code switches it.
 
     After six hours the compressor stops and the heater warms the cabinet to 11 °C
     (7 °C plus 4 K); the circulation fan runs only if the defrost settings say so, its
@@ -415,8 +416,8 @@ async def test_a_complete_defrost_cycle_as_pi_ager(circulation: bool) -> None:
 
 
 async def test_a_cooling_failure_as_pi_ager() -> None:
-    """Fertig-wenn of step 2.5, part three: the compressor stops working, the alarm comes
-    after three passes with the relay on and repeats every 15 minutes, as in Pi-Ager."""
+    """The compressor stops working, the alarm comes after three passes with the relay on
+    and repeats every 15 minutes, as in Pi-Ager."""
     run = Run(replace(THORSTEN, defrost=replace(THORSTEN.defrost, active=False)))
     await run.run(3600)
     assert run.events() == []

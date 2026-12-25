@@ -4,7 +4,7 @@
 # opt/pi-ager/sensors/pi_ager_cl_sensor.py.
 # Copyright (C) 2019 The Pi-Ager Project (Claus Fischer) und Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's original control code, the reference for the tests of steps 2.3 to 2.5.
+"""Pi-Ager's original control code, the reference for the tests of ours.
 
 Everything between the markers "(unverändert ...)" and "Ende" is copied from Pi-Ager
 without any change; lines from inside ``doMainLoop`` are only indented less, because

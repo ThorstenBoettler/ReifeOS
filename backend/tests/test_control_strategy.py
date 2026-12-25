@@ -88,7 +88,7 @@ def test_a_stop_ends_a_running_defrost() -> None:
 
 
 def test_a_twin_decides_on_its_own() -> None:
-    """The comparison with Pi-Ager tries other readings on a twin (step 2.12)."""
+    """The comparison with Pi-Ager tries other readings on a twin."""
     now = 0.0
     strategy = ClimateStrategy(
         ClimateSettings(mode=Mode.COOLING, setpoint_temperature=10, compressor_delay_s=60),
@@ -164,8 +164,8 @@ SCENARIOS = {
 
 @pytest.mark.parametrize("scenario", SCENARIOS.values(), ids=SCENARIOS.keys())
 async def test_simulator_holds_the_setpoints(db: Database, scenario: Scenario) -> None:
-    """Fertig-wenn of step 2.3, second half: one simulated day in every mode, the core
-    with the climate strategy keeps temperature and humidity in their switching bands.
+    """One simulated day in every mode, the core with the climate strategy keeps temperature
+    and humidity in their switching bands.
 
     The simulated room has 20 °C and 55 %; the meat releases moisture.
     """

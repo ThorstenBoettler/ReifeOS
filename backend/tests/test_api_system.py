@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""WLAN, hotspot, clock, restart and power off over the API (step 3.5)."""
+"""WLAN, hotspot, clock, restart and power off over the API."""
 
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The system helper itself: socket, actions, start (``reifeos-helper``, step 3.5).
+"""The system helper itself: socket, actions, start (``reifeos-helper``).
 
 systemd listens on :data:`~reifeos.helper.protocol.SOCKET_PATH` (``reifeos-helper.socket``,
 only root and the group ``reifeos`` may connect) and starts the helper with the first

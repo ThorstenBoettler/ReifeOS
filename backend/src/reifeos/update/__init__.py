@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Updates without a new SD card (step 5.2).
+"""Updates without a new SD card.
 
 A new version comes as a GitHub release of the public repository, with an update file
 (:mod:`.bundle`): the ReifeOS package, its exact dependencies and the files of

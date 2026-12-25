@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Values and events to an MQTT broker (step 3.4).
+"""Values and events to an MQTT broker.
 
 Origin: ``pi_ager_cl_mqtt.py`` of Pi-Ager (Tronje-the-Falconer/Pi-Ager, commit 9caf293,
 GPL-3.0). The topics are the same, so what listens to Pi-Ager (ioBroker, Home

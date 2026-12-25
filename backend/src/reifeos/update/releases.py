@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""New versions from the GitHub releases of the public repository (step 5.2).
+"""New versions from the GitHub releases of the public repository.
 
 Anonymous requests to the GitHub API: no token on the Pi. GitHub allows 60 of them per
 hour and address, the service asks once a day. Each release carries its update file

@@ -4,7 +4,7 @@
 # opt/pi-ager/sensors/pi_ager_cl_sensor_MiThermometer.py.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
 # mypy: ignore-errors
-"""Pi-Ager's MiThermometer, the reference for step 2.11.
+"""Pi-Ager's MiThermometer, the reference for the tests of ours.
 
 The blocks between the markers "unverändert" and "Ende" are copied from Pi-Ager without
 any change, which is why ruff skips this file:

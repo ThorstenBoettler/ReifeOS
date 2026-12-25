@@ -210,8 +210,8 @@ def change_one_timer(rng: random.Random, t: TimerParameters) -> TimerParameters:
 
 @pytest.mark.parametrize("seed", range(60))
 def test_same_switching_as_pi_ager(seed: int) -> None:
-    """Fertig-wenn of step 2.4, the timer tests: with the timers running the whole pass
-    switches every relay as Pi-Ager's original code does, also when settings change."""
+    """With the timers running the whole pass switches every relay as Pi-Ager's original
+    code does, also when settings change."""
     rng = random.Random(seed)
     p = random_parameters(
         rng, rng.choice(list(Mode)), rng.choice(list(Dehumidification)), rng.random() > 0.5

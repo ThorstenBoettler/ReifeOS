@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""WLAN and hotspot (step 3.5), done by the system helper through NetworkManager.
+"""WLAN and hotspot, done by the system helper through NetworkManager.
 
 Switching the WLAN or the hotspot cuts the browser's connection when it comes over
 WLAN, so those endpoints answer ``202`` first and the Pi switches a second later. If the

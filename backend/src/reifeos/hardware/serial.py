@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""A serial port for asyncio, without pyserial (the display, step 2.10).
+"""A serial port for asyncio, without pyserial (the display).
 
 Pi-Ager talks to its display with pyserial-asyncio. ReifeOS only needs to open a port
 at a given speed, write a few bytes and hear what comes back, so it sets the port up

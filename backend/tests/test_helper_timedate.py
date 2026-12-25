@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Clock, time zone, restart and power off in the system helper (step 3.5)."""
+"""Clock, time zone, restart and power off in the system helper."""
 
 from pathlib import Path
 

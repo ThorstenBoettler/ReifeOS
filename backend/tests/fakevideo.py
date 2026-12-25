@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""A stand-in for the kernel's video devices, for the tests of the webcam (step 3.6)."""
+"""A stand-in for the kernel's video devices, for the tests of the webcam."""
 
 import errno
 from collections.abc import Iterator

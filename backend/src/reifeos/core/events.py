@@ -35,7 +35,7 @@ class EventLog:
         """The live feed of the cabinet; the core shares it."""
 
     def add_listener(self, listener: EventListener) -> None:
-        """Tell ``listener`` about every event from now on (the messages, step 3.4)."""
+        """Tell ``listener`` about every event from now on (the messages)."""
         self._listeners.append(listener)
 
     async def emit(

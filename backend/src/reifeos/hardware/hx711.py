@@ -3,7 +3,7 @@
 # Dateien opt/pi-ager/sensors/pi_ager_cl_sensor_hx711.py und opt/pi-ager/pi_ager_cl_scale.py,
 # Commit 9caf293.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""The scales: load cells with an HX711 each (step 2.9).
+"""The scales: load cells with an HX711 each.
 
 The HX711 is a 24-bit converter with its own two-wire protocol: it pulls its data line
 low when a conversion is ready, and every pulse on the clock line shifts out one bit,
@@ -297,7 +297,7 @@ class Hx711Scale:
         """A filtered reading from fresh readings, for a calibration step."""
         return self._locked(self._filtered_fresh)
 
-    # --- through the API (step 3.2), not in Pi-Ager --------------------------------------
+    # --- through the API, not in Pi-Ager -------------------------------------------------
 
     def recalibrate(self, calibration: ScaleCalibration) -> None:
         """Use another calibration from now on; the filter forgets the old readings."""

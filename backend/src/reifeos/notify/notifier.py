@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Reporting events to people and to the MQTT broker, in the running service (step 3.4).
+"""Reporting events to people and to the MQTT broker, in the running service.
 
 The notifier listens to every event (:class:`~reifeos.core.events.EventLog`). An event
 chosen for a channel (:class:`~reifeos.notify.routing.NotificationSettings`) becomes a

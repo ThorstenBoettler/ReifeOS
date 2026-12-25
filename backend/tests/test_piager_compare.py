@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The comparison with a Pi-Ager recording (step 2.12), on recordings made up here."""
+"""The comparison with a Pi-Ager recording, on recordings made up here."""
 
 import random
 import shutil
@@ -155,8 +155,8 @@ class Recorder:
 def test_a_recording_of_the_same_control_has_no_unexplained_deviation(
     tmp_path: Path, seed: int
 ) -> None:
-    """Fertig-wenn of step 2.12 in small: the control that made the recording, replayed
-    from records every 72 s, switches the same; what differs is the grid or a shift."""
+    """The control that made the recording, replayed from records every 72 s, switches the
+    same; what differs is the grid or a shift."""
     path = cabinet_copy(tmp_path, defrost_hours=1)
     recorder = Recorder(path, seed, temperature=9.0)
     recorder.run(4 * 3600)

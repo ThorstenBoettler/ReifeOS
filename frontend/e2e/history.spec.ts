@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The "Fertig, wenn" of step 4.4: 30 days of history to look at and zoom, with the mouse
+ * 30 days of history to look at and zoom, with the mouse
  * and on the phone with two fingers. The service has 30 days of made-up measurements
  * (e2e/seed-history.py), one a minute, with defrosting every eight hours.
  */

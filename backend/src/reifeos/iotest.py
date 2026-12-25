@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Commands for the inputs and the buzzer (step 2.7).
+"""Commands for the inputs and the buzzer.
 
 * ``reifeos simulate``: switch the inputs and faults of the simulated cabinet while the
   service runs (:mod:`reifeos.hardware.simulator_control`), to try every alarm;

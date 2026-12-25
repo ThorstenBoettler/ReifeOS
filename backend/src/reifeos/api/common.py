@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the endpoints for operation and settings (step 3.2) share."""
+"""What the endpoints for operation and settings share."""
 
 import logging
 import sqlite3
@@ -30,7 +30,7 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {"description": "Die Rolle des Benutzers reicht dafür nicht."},
     500: {"description": f"{DATABASE_FAILED}: ..."},
 }
-"""Answers every endpoint of step 3.2 can give, for the documentation."""
+"""Answers every one of these endpoints can give, for the documentation."""
 
 
 def get_cabinet(ctx: Context) -> Cabinet:
@@ -114,7 +114,7 @@ HELPER_RESPONSES: dict[int | str, dict[str, Any]] = {
     502: {"description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."},
     503: {"description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."},
 }
-"""Answers of the endpoints that use the system helper (step 3.5)."""
+"""Answers of the endpoints that use the system helper."""
 
 
 def get_helper(ctx: Context) -> HelperClient:

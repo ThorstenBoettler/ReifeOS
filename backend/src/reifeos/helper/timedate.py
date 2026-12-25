@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager), Commit 9caf293,
 # Datei var/sudowebscript.sh (set_time_date, reboot, shutdown).
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""Clock, time zone, restart and power off (step 3.5).
+"""Clock, time zone, restart and power off.
 
 The Zero 2 W has no battery-backed clock: without internet (in the hotspot, say) it
 starts with the time it had when it went off. Then the clock can be set from the

@@ -15,7 +15,7 @@ then double-click the .rpi-imager-manifest file, Imager opens with ReifeOS in it
 
 image/build.sh creates the manifest with --create from the entry of the base image in the
 official Raspberry Pi list: same devices, same way of customising. For a GitHub release,
---publish points it at the image on GitHub instead (step 5.2): then the manifest alone is
+--publish points it at the image on GitHub instead: then the manifest alone is
 enough, Imager downloads the image itself.
 """
 

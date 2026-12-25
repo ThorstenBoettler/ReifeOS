@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The OpenAPI description of the API without a running service (step 4.1).
+"""The OpenAPI description of the API without a running service.
 
 The frontend generates its TypeScript types from it (``npm run api`` in ``frontend/``):
 

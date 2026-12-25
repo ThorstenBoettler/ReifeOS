@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Where the installed versions live (step 5.2).
+"""Where the installed versions live.
 
 Each version has its own Python environment, ``/opt/reifeos/versions/<version>``, and
 ``/opt/reifeos/current`` points to the one that runs: the systemd units start

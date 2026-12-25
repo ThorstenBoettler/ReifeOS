@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""What the service knows about updates and reports as events (step 5.2)."""
+"""What the service knows about updates and reports as events."""
 
 import asyncio
 import json

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Settings of the monitoring, the switch, the buzzer (step 2.7) and the messages (3.4).
+"""Settings of the monitoring, the switch, the buzzer and the messages.
 
 Stored like the control settings in the settings table, under ``monitoring``
 (:class:`MonitoringSettings`), ``mithermometer`` (:class:`MiThermometerSettings`),
@@ -116,7 +116,7 @@ class BeepPatternSettings(_Model):
 
 
 class EventKind(StrEnum):
-    """The events the buzzer can sound for and the messages can report (step 3.4)."""
+    """The events the buzzer can sound for and the messages can report."""
 
     TEMPERATURE_LOW = "temperature_low"
     TEMPERATURE_HIGH = "temperature_high"

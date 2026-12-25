@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Access data of the channels: checks, secrets as "***" (step 3.4)."""
+"""Access data of the channels: checks, secrets as "***"."""
 
 import pytest
 from pydantic import ValidationError

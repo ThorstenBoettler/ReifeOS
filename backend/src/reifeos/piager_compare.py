@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Replay a Pi-Ager recording through ReifeOS' control and compare (step 2.12).
+"""Replay a Pi-Ager recording through ReifeOS' control and compare.
 
-Freigabe 1: before ReifeOS may switch a real cabinet, it has to make the same decisions
+Before ReifeOS may switch a real cabinet, it has to make the same decisions
 Pi-Ager made in that cabinet. A copy of Pi-Ager's database holds what is needed: the
 measurements (``all_sensors``) and every relay change (``*_status``). This module reads
 the copy strictly read-only, feeds the measurements into :class:`ClimateStrategy` with

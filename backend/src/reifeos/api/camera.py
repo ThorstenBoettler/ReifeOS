@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The picture of the webcam (step 3.6), see :mod:`reifeos.hardware.webcam`."""
+"""The picture of the webcam, see :mod:`reifeos.hardware.webcam`."""
 
 import logging
 

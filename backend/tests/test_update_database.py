@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The database around an update (step 5.2): ``reifeos database ...``."""
+"""The database around an update: ``reifeos database ...``."""
 
 import sqlite3
 from pathlib import Path

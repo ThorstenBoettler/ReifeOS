@@ -2,7 +2,7 @@
 # Portiert aus Pi-Ager (https://github.com/Tronje-the-Falconer/Pi-Ager),
 # Datei opt/pi-ager/pi_ager_cl_nextion.py, Commit 9caf293.
 # Copyright (C) Pi-Ager-Autoren, siehe README.
-"""The cabinet display and, on Pi-Ager's firmware, its pages and buttons (step 2.10).
+"""The cabinet display and, on Pi-Ager's firmware, its pages and buttons.
 
 Which pages ReifeOS shows depends on the firmware in the display (:func:`firmware_look`):
 ReifeOS' own ones (:class:`reifeos.display_pages.ReifePages`) if it is the firmware from
@@ -54,7 +54,7 @@ info page instead of the configured type; WLAN name and IP address are asked for
 15 s instead of every 3 s; without a display at the start the service tries again every
 minute (Pi-Ager only at its next start).
 
-New firmware for the display (step 3.5, :meth:`NextionDisplay.upload_firmware`): the pages
+New firmware for the display (:meth:`NextionDisplay.upload_firmware`): the pages
 pause while it goes over, then the service looks for the display again, sees which firmware
 it has now and shows the main page, as after its own start.
 """
@@ -755,7 +755,7 @@ class NextionDisplay:
     async def upload_firmware(
         self, file: BinaryIO, size: int, progress: Callable[[int], None]
     ) -> None:
-        """Send new firmware to the display; the pages wait meanwhile (step 3.5).
+        """Send new firmware to the display; the pages wait meanwhile.
 
         Raises :class:`NextionError`. Either way it looks for the display again
         afterwards and starts the pages anew once it answers.

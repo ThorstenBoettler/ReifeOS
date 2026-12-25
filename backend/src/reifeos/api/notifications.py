@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Access data of the messages and MQTT, and a test message per channel (step 3.4).
+"""Access data of the messages and MQTT, and a test message per channel.
 
 The access data live in their own file that only the service can read, not in the
 database (:mod:`reifeos.notify.credentials`). Once stored, a password, token or key is

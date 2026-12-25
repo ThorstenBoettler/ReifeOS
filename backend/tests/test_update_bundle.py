@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The update file of a release (step 5.2)."""
+"""The update file of a release."""
 
 import io
 import json

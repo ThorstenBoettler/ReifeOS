@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.2: calibrations through the API, used by the running service at once."""
+"""Calibrations through the API, used by the running service at once."""
 
 import dataclasses
 from collections.abc import AsyncIterator

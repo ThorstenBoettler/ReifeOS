@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos probes``: read the meat probes and the current sensor by hand (step 2.8).
+"""``reifeos probes``: read the meat probes and the current sensor by hand.
 
 It reads all four channels of the MCP3204 directly on the SPI bus, whatever ``backend``
 says, and shows the raw value next to the temperature, so the wiring can be checked

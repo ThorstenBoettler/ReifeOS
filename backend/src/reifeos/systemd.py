@@ -65,7 +65,7 @@ POWEROFF_REQUEST: Final = Path("/run/reifeos/poweroff")
 
 
 def request_poweroff(path: Path = POWEROFF_REQUEST) -> None:
-    """Ask systemd to shut the Raspberry Pi down (step 2.7: low UPS battery)."""
+    """Ask systemd to shut the Raspberry Pi down (low UPS battery)."""
     try:
         path.write_text("ReifeOS: USV-Akku schwach\n", encoding="utf-8")
     except OSError as exc:

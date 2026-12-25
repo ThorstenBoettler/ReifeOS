@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The access data file: servers, tokens and passwords (step 3.4).
+"""The access data file: servers, tokens and passwords.
 
 It holds the channels of the messages and, since 0.10.0, the user and password of the SMB
 share for the backup, each in a section of its own.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Changing the parts in the cabinet in /etc/reifeos/reifeos.toml (step 4.6)."""
+"""Changing the parts in the cabinet in /etc/reifeos/reifeos.toml."""
 
 import stat
 import tomllib

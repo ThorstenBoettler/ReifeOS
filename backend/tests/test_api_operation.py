@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Step 3.2: status, start and stop, the light."""
+"""Status, start and stop, the light."""
 
 import sqlite3
 from collections.abc import AsyncIterator

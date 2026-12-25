@@ -126,7 +126,7 @@ async def test_control_switches_relays_and_records_changes(
 async def test_climate_sensor_failure_leads_to_safe_state_and_recovery(
     cabinet: SimulatedCabinet, hardware: Hardware, db: Database
 ) -> None:
-    """Fertig-wenn of step 1.5: the core survives a simulated sensor failure."""
+    """The core survives a simulated sensor failure."""
     core = make_core(hardware, db, strategy=Thermostat())
     async with running(core) as task:
         await wait_until(lambda: hardware.relays.states()[Relay.LIGHT])

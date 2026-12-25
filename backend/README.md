@@ -17,8 +17,8 @@ uv run mypy                 # Typprüfung
 ## Betrieb auf dem Pi
 
 Voraussetzung ist Raspberry Pi OS Lite 64 Bit auf Basis von Debian 13 (Trixie), eingerichtet
-wie in [Einrichtung, Schritt 0.2](../docs/einrichtung.md). Den aktuellen Stand vom PC auf
-den Test-Pi spielen (aus dem Hauptordner des Repositorys):
+wie in [Einrichtung](../docs/einrichtung.md#raspberry-pi-4-als-test-pi). Den aktuellen Stand
+vom PC auf den Test-Pi spielen (aus dem Hauptordner des Repositorys):
 
 ```sh
 backend/deploy/deploy.sh <benutzer>@reifeos-test.local
@@ -138,12 +138,12 @@ Der zweite Sensor kann auch ein MiThermometer über Bluetooth sein, siehe unten.
 
 ## MiThermometer über Bluetooth
 
-Seit Schritt 2.11 kann der zweite Sensor (außerhalb des Schranks) ein Xiaomi
-MiThermometer 2 (LYWSD03MMC) sein, wie bei Pi-Ager (zweiter Sensortyp 14). Es braucht
-die eigene Firmware von pvvx ("ATC_MiThermometer") mit dem Advertising type **Custom**,
-also so, wie es für Pi-Ager eingerichtet ist. Das Thermometer sendet alle paar Sekunden
-seine Werte an jeden, der zuhört; es gibt keine Verbindung und kein Koppeln. Darum kann
-ein zweiter Pi es mithören, ohne Pi-Ager zu stören.
+Der zweite Sensor (außerhalb des Schranks) kann ein Xiaomi MiThermometer 2 (LYWSD03MMC)
+sein, wie bei Pi-Ager (zweiter Sensortyp 14). Es braucht die eigene Firmware von pvvx
+("ATC_MiThermometer") mit dem Advertising type **Custom**, also so, wie es für Pi-Ager
+eingerichtet ist. Das Thermometer sendet alle paar Sekunden seine Werte an jeden, der
+zuhört; es gibt keine Verbindung und kein Koppeln. Darum kann ein zweiter Pi es mithören,
+ohne Pi-Ager zu stören.
 
 ```toml
 [hardware]
@@ -203,8 +203,8 @@ Pi-Ager:
 - Die Warnung kommt nach drei leeren Messungen, also etwa 30 Sekunden nach dem
   Zeitlimit; Pi-Ager meldet sofort. Direkt nach dem Start des Dienstes ist die erste
   Messung leer, bis das erste Paket da ist (eine Zeile im Log, keine Warnung).
-- Die Batteriespannung steht in der Messung des Sensors (`reifeos sensor`), die
-  Oberfläche zeigt sie ab Phase 3; Pi-Ager schreibt sie in `current_values`.
+- Die Batteriespannung steht in der Messung des Sensors (`reifeos sensor`) und als
+  `battery_v` in `GET /api/status`; Pi-Ager schreibt sie in `current_values`.
 
 ## Regelung
 
@@ -216,7 +216,7 @@ und der Vergleich der absoluten Feuchte innen und außen vor dem Einschalten der
 Die Umluft läuft mit Kühlung, Heizung und Befeuchter. Die Feuchte-Offsets der
 Klimasensoren rechnet der Kern auf jede Messung auf.
 
-Dazu kommt die Zeitsteuerung, ebenfalls wie bei Pi-Ager (seit Schritt 2.4):
+Dazu kommt die Zeitsteuerung, ebenfalls wie bei Pi-Ager:
 
 - Umluft und Abluft laufen im Takt: `on_s` Sekunden an, `off_s` Sekunden Pause.
   `off_s = 0` heißt immer an, `on_s = 0` immer aus. Der Takt kommt zur Regelung dazu.
@@ -225,7 +225,7 @@ Dazu kommt die Zeitsteuerung, ebenfalls wie bei Pi-Ager (seit Schritt 2.4):
 - Das UV-Licht lässt sich pausieren (Pi-Agers Knopf „UV-Licht aus“), und auf Wunsch läuft
   die Umluft mit, solange es an ist.
 
-Und der Schutz des Kompressors, auch wie bei Pi-Ager (seit Schritt 2.5):
+Und der Schutz des Kompressors, auch wie bei Pi-Ager:
 
 - **Einschaltverzögerung:** Hat die Regelung den Kompressor ausgeschaltet, bleibt er
   `compressor_delay_s` Sekunden aus (Pi-Ager `delay_cooler`, üblich 60 s), damit sich der
@@ -235,15 +235,14 @@ Und der Schutz des Kompressors, auch wie bei Pi-Ager (seit Schritt 2.5):
   `temperature_offset` Grad wärmer ist als der Sollwert. Solange regelt die Regelung
   Kühlung, Heizung und Umluft nicht, auch der Umluft-Timer hat Pause. Beginn und Ende
   stehen als Ereignis `defrost_started` und `defrost_stopped` im Log.
-- **Stromprüfung:** Mit einem Stromsensor an der Zuleitung des Kompressors (Pi-Ager: LEM
-  HO 6-P als Fleischfühler 4) merkt der Dienst, wenn der Kompressor nicht dem Relais
-  folgt. Ist die Kühlung drei Durchläufe lang an und fließt höchstens `threshold_a`
-  Ampere, meldet er den Alarm `compressor_not_running` (Kühlung ausgefallen); ist sie
-  drei Durchläufe aus und es fließt mehr, `compressor_not_stopping` (Relais klebt).
-  Der Alarm wiederholt sich alle `repeat_min` Minuten. Den Sensor schaltet
-  `current_sensor = true` unter `[hardware]` ein; sein Treiber am Raspberry Pi kommt mit
-  Schritt 2.8, im Simulator gibt es ihn schon. `compressor_fault = "no_start"` oder
-  `"no_stop"` unter `[simulator]` lässt den simulierten Kompressor ausfallen.
+- **Stromprüfung:** Mit einem Stromsensor an der Zuleitung des Kompressors (Pi-Ager: LEM HO
+  6-P als Fleischfühler 4) merkt der Dienst, wenn der Kompressor nicht dem Relais folgt. Ist
+  die Kühlung drei Durchläufe lang an und fließt höchstens `threshold_a` Ampere, meldet er
+  den Alarm `compressor_not_running` (Kühlung ausgefallen); ist sie drei Durchläufe aus und
+  es fließt mehr, `compressor_not_stopping` (Relais klebt). Der Alarm wiederholt sich alle
+  `repeat_min` Minuten. Den Sensor schaltet `current_sensor = true` unter `[hardware]` ein,
+  am Raspberry Pi wie im Simulator. `compressor_fault = "no_start"` oder `"no_stop"` unter
+  `[simulator]` lässt den simulierten Kompressor ausfallen.
 
 Die Einstellungen kommen aus dem Pi-Ager-Import oder über die API (`PATCH /api/settings`,
 siehe [API und Login](#api-und-login)); was über die API kommt, gilt sofort. Ohne
@@ -289,7 +288,7 @@ Bewusst anders als bei Pi-Ager:
 - Wie bei Pi-Ager rechnet die Regelung in ganzen Sekunden (Pi-Ager:
   `int(time.time())`): Startet ein Takt neu, etwa der Abtauzyklus, fällt der Bruchteil
   der Sekunde weg. Mit Bruchteilen wanderte das Abtauen in acht Wochen um eine Minute
-  gegen Pi-Ager (gefunden im Vergleichstest, Schritt 2.12).
+  gegen Pi-Ager (gefunden im Vergleichstest).
 - Wie bei Pi-Ager prüfen die Timer die Zeit einmal pro Messrunde (alle 10 s). Eine Pause
   der Lüfter dauert deshalb eine Runde länger als eingestellt, der Lauf danach eine Runde
   kürzer. Ein Lichtfenster „täglich ab“, das über Mitternacht geht, wird nach einem
@@ -302,20 +301,20 @@ Bewusst anders als bei Pi-Ager:
   beide die der vorigen Runde (das Abtauen läuft vor dem Lesen der Sensoren, der Strom
   kommt aus der Datenbank, bevor die Runde ihn neu schreibt). Ein Abtauen endet dadurch
   eine Runde (10 s) früher.
-- Pi-Agers Hauptschalter „Pi-Ager aus“ gibt es seit Schritt 2.10 als Start/Stopp am
-  Display und mit `reifeos control` (siehe unten). Wie dort endet angehalten ein
-  laufendes Abtauen; beim Start beginnt der Abtauzyklus neu.
-- Das Licht von Hand für zehn Minuten gibt es seit Schritt 2.10 mit der Licht-Taste am
-  Display, den Schalter am Schrank seit Schritt 2.7 (beides siehe unten).
+- Pi-Agers Hauptschalter „Pi-Ager aus“ gibt es als Start/Stopp am Display und mit
+  `reifeos control` (siehe unten). Wie dort endet angehalten ein laufendes Abtauen; beim
+  Start beginnt der Abtauzyklus neu.
+- Das Licht von Hand für zehn Minuten gibt es mit der Licht-Taste am Display, dazu den
+  Schalter am Schrank (beides siehe unten).
 
 ## Reifeprogramme
 
-Ein Reifeprogramm (Pi-Ager: Reifetabelle) ist eine Folge von Phasen, jede mit einer Dauer
-in Stunden. Beginnt eine Phase, stellt sie Betriebsart, beide Sollwerte und die Takte von
-Umluft und Abluft ein, wie Pi-Ager (seit Schritt 2.6). Was die Phase offen lässt, bleibt,
-wie es in dem Moment eingestellt ist. Die Offsets nach Solltemperatur kommen von selbst
-mit. Die Werte werden als Einstellungen gespeichert, wie Pi-Ager sie in seine Config
-schreibt, und bleiben nach dem Ende des Programms und nach einem Stopp stehen.
+Ein Reifeprogramm (Pi-Ager: Reifetabelle) ist eine Folge von Phasen, jede mit einer Dauer in
+Stunden. Beginnt eine Phase, stellt sie Betriebsart, beide Sollwerte und die Takte von
+Umluft und Abluft ein, wie Pi-Ager. Was die Phase offen lässt, bleibt, wie es in dem Moment
+eingestellt ist. Die Offsets nach Solltemperatur kommen von selbst mit. Die Werte werden als
+Einstellungen gespeichert, wie Pi-Ager sie in seine Config schreibt, und bleiben nach dem
+Ende des Programms und nach einem Stopp stehen.
 
 ```sh
 sudo -u reifeos reifeos program list                       # Programme, Phasen, Dauer
@@ -333,14 +332,13 @@ nachher. So ist jeder Sollwert, den eine Phase überschrieben hat, nachvollziehb
 man während eines Programms Einstellungen mit `reifeos settings set`, weist der Befehl
 darauf hin, dass der nächste Phasenwechsel sie wieder nach dem Programm stellt.
 
-**Ein laufendes Programm ändern** (seit Schritt 4.5, der Editor der Oberfläche): Ein Lauf
-hat seine eigene Kopie der Phasen. Ändert man das Programm, das gerade läuft
-(`PUT /api/programs/{id}`), bekommt der Lauf die neuen Phasen mit. Er bleibt in seiner
-Phase und ihrer Zeit; geänderte Werte der laufenden Phase stellt der Dienst sofort ein
-(Ereignis `program_changed`), spätere Phasen gelten ab ihrem Beginn. Ist die laufende
-Phase jetzt kürzer, als sie schon läuft, beginnt die nächste. Weniger Phasen als die, in
-der es gerade ist, lehnt die API ab (409). Wird ein Programm gelöscht, läuft sein Lauf mit
-der Kopie weiter.
+**Ein laufendes Programm ändern** (im Editor der Oberfläche): Ein Lauf hat seine eigene
+Kopie der Phasen. Ändert man das Programm, das gerade läuft (`PUT /api/programs/{id}`),
+bekommt der Lauf die neuen Phasen mit. Er bleibt in seiner Phase und ihrer Zeit; geänderte
+Werte der laufenden Phase stellt der Dienst sofort ein (Ereignis `program_changed`), spätere
+Phasen gelten ab ihrem Beginn. Ist die laufende Phase jetzt kürzer, als sie schon läuft,
+beginnt die nächste. Weniger Phasen als die, in der es gerade ist, lehnt die API ab (409).
+Wird ein Programm gelöscht, läuft sein Lauf mit der Kopie weiter.
 
 **Reifeprotokoll** (seit 0.3.0): `GET /api/program-runs/{id}/report` macht aus einem Lauf
 ein PDF: Kennzahlen, Phasen mit Soll und Ist, Diagramme, Laufzeiten der Relais, Messwerte und
@@ -393,7 +391,7 @@ Bit am SPI-Bus 1 (Chip-Select an GPIO 16, `dtoverlay=spi1-1cs,cs0_pin=16`). Jede
 ist ein NTC, der mit 47 kΩ einen Spannungsteiler bildet; aus dem Widerstand rechnet
 ReifeOS mit drei Koeffizienten je Fühlertyp die Temperatur aus (Steinhart-Hart). Kanal 4
 kann statt eines Fühlers einen Stromwandler von LEM (HO 6-P) in der Zuleitung des
-Kompressors messen, für die Stromprüfung aus Schritt 2.5.
+Kompressors messen, für die Stromprüfung (siehe [Regelung](#regelung)).
 
 ```sh
 sudo -u reifeos reifeos probes              # alle vier Kanäle einmal ablesen
@@ -513,10 +511,10 @@ Daraus und aus dem Gewichtsverlauf rechnet ReifeOS vor, wann es voraussichtlich 
 
 ## Überwachung, Schalter und Summer
 
-Seit Schritt 2.7 wacht der Dienst über den Schrank, wie Pi-Ager. Jede Meldung landet als
-Ereignis in der Datenbank (Tabelle `events`, die letzten zeigt `reifeos events`) und im
-Log (`journalctl -u reifeos | grep -E "Event|Ereignis"`); Benachrichtigungen per Mail, Pushover oder
-Telegram kommen später dazu.
+Der Dienst wacht über den Schrank, wie Pi-Ager. Jede Meldung landet als Ereignis in der
+Datenbank (Tabelle `events`, die letzten zeigt `reifeos events`) und im Log
+(`journalctl -u reifeos | grep -E "Event|Ereignis"`); Benachrichtigungen per Mail, Pushover
+oder Telegram stehen unter [Benachrichtigungen und MQTT](#benachrichtigungen-und-mqtt).
 
 - **Grenzwerte:** Liegt das Mittel der Temperatur (Pi-Ager: die letzten 40 Minuten, eine
   Messung pro Minute) unter `temperature_low` oder über `temperature_high`, meldet der
@@ -587,14 +585,13 @@ Alarm einmal aus. Bewusst anders als bei Pi-Ager:
 
 ## Display, Start/Stopp und Licht-Taste
 
-Seit Schritt 2.10 spricht der Dienst mit Pi-Agers Nextion-Touch-Display. Was es zeigt,
-hängt von der Firmware im Display ab: Mit Pi-Agers Firmware sind es dieselben Seiten und
-Tasten wie bei Pi-Ager (dieser Abschnitt), mit der von ReifeOS die eigenen Seiten (nächster
-Abschnitt). Es hängt an der UART des Pi
-(`display_port`, Standard `/dev/serial0`: GPIO 14 an RX des Displays, GPIO 15 an TX) und
-braucht 5 V. Eingeschaltet wird es mit `display = true` unter `[hardware]`. Der Dienst
-sucht es zuerst mit `display_baudrate` (Standard 9600), dann wie Pi-Ager auf allen
-anderen Geschwindigkeiten. Fehlt es beim Start, versucht er es jede Minute wieder.
+Der Dienst spricht mit Pi-Agers Nextion-Touch-Display. Was es zeigt, hängt von der Firmware
+im Display ab: Mit Pi-Agers Firmware sind es dieselben Seiten und Tasten wie bei Pi-Ager
+(dieser Abschnitt), mit der von ReifeOS die eigenen Seiten (nächster Abschnitt). Es hängt an
+der UART des Pi (`display_port`, Standard `/dev/serial0`: GPIO 14 an RX des Displays, GPIO
+15 an TX) und braucht 5 V. Eingeschaltet wird es mit `display = true` unter `[hardware]`.
+Der Dienst sucht es zuerst mit `display_baudrate` (Standard 9600), dann wie Pi-Ager auf
+allen anderen Geschwindigkeiten. Fehlt es beim Start, versucht er es jede Minute wieder.
 
 Mit Pi-Agers Firmware zeigt das Display wie bei Pi-Ager die Mittelwerte von Temperatur und Feuchte (Pi-Agers
 `temperature_avg`, 40 Minuten), Sollwerte, Betriebsart, Relais, den zweiten Sensor,
@@ -708,18 +705,18 @@ K028, T024 und T028 (`tests/test_piager_files.py`): Die nachgerechneten Prüfsum
 
 ## Webcam
 
-Seit Schritt 3.6 nimmt der Dienst Standbilder mit einer USB-Webcam auf, wie Pi-Agers
-Webcam-Seite. Pi-Ager ruft dafür per sudo `fswebcam --fps 30 -r 640x480 -S 20` auf, ein
-mitgeliefertes 32-Bit-Programm, und legt das Bild unter `/var/www/images/webcam/` ab.
-ReifeOS spricht die Webcam selbst über die Kamera-Schnittstelle von Linux (V4L2) an, ohne
-weiteres Programm und ohne Bild auf der Karte: Bei jeder Anfrage öffnet es die Webcam,
-stellt wie fswebcam 30 Bilder pro Sekunde ein (im Dunkeln wird sie von selbst langsamer),
-lässt sie wie Pi-Ager 20 Bilder lang Licht und Farbe einstellen (höchstens 5 Sekunden),
-nimmt das nächste und schließt sie wieder, nachdem es ihr den Bildspeicher zurückgegeben
-hat. Auf ein Bild wartet es wie fswebcam höchstens 10 Sekunden. Ist die Webcam gerade belegt,
-fragt es 5 Sekunden lang alle halbe Sekunde wieder: Am Schrank meldete ein zweites Bild gleich
-nach dem ersten „belegt“, kurz danach ging es wieder. Das Bild kommt als JPEG direkt von der Webcam
-(MJPEG, das können fast alle USB-Webcams), der Pi muss nichts umrechnen. Fehlen darin die
+Der Dienst nimmt Standbilder mit einer USB-Webcam auf, wie Pi-Agers Webcam-Seite. Pi-Ager
+ruft dafür per sudo `fswebcam --fps 30 -r 640x480 -S 20` auf, ein mitgeliefertes
+32-Bit-Programm, und legt das Bild unter `/var/www/images/webcam/` ab. ReifeOS spricht die
+Webcam selbst über die Kamera-Schnittstelle von Linux (V4L2) an, ohne weiteres Programm und
+ohne Bild auf der Karte: Bei jeder Anfrage öffnet es die Webcam, stellt wie fswebcam 30
+Bilder pro Sekunde ein (im Dunkeln wird sie von selbst langsamer), lässt sie wie Pi-Ager 20
+Bilder lang Licht und Farbe einstellen (höchstens 5 Sekunden), nimmt das nächste und
+schließt sie wieder, nachdem es ihr den Bildspeicher zurückgegeben hat. Auf ein Bild wartet
+es wie fswebcam höchstens 10 Sekunden. Ist die Webcam gerade belegt, fragt es 5 Sekunden
+lang alle halbe Sekunde wieder: Am Schrank meldete ein zweites Bild gleich nach dem ersten
+„belegt“, kurz danach ging es wieder. Das Bild kommt als JPEG direkt von der Webcam (MJPEG,
+das können fast alle USB-Webcams), der Pi muss nichts umrechnen. Fehlen darin die
 Huffman-Tabellen, wie bei vielen Webcams, setzt ReifeOS die Standardtabellen ein, damit
 jedes Programm das Bild zeigt. Fragen mehrere Browser gleichzeitig, bekommen alle dasselbe
 Bild.
@@ -780,12 +777,11 @@ Video der Reifung wird (`timelapse.py`):
 
 ## API und Login
 
-Seit Schritt 3.1 hat der Dienst eine Web-Schnittstelle: FastAPI, ausgeliefert von uvicorn
-im selben Prozess wie Messen und Regeln. Auf ihr bauen die Oberfläche (Phase 4) und alles
-andere auf, was von außen auf den Schrank zugreift. Alle Endpunkte stehen mit Beschreibung
-auf der Seite `http://reifeos-test.local:8080/api/docs`, maschinenlesbar unter
-`/api/openapi.json`. Die Seite lädt ihre Skripte von cdn.jsdelivr.net, der Browser braucht
-dafür Internet.
+Der Dienst hat eine Web-Schnittstelle: FastAPI, ausgeliefert von uvicorn im selben Prozess
+wie Messen und Regeln. Auf ihr bauen die Oberfläche und alles andere auf, was von außen auf
+den Schrank zugreift. Alle Endpunkte stehen mit Beschreibung auf der Seite
+`http://reifeos-test.local:8080/api/docs`, maschinenlesbar unter `/api/openapi.json`. Die
+Seite lädt ihre Skripte von cdn.jsdelivr.net, der Browser braucht dafür Internet.
 
 | Endpunkt | ohne Login | Aufgabe |
 | --- | --- | --- |
@@ -863,7 +859,7 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 - Höchstens 50 Benutzer mit je 20 angemeldeten Browsern, Namen bis 32 Zeichen.
 - Das Display am Schrank kennt keine Benutzer. Wer davor steht, bedient es wie bisher.
 
-### Betrieb und Einstellungen (Schritt 3.2)
+### Betrieb und Einstellungen
 
 | Endpunkt | Aufgabe |
 | --- | --- |
@@ -891,22 +887,22 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 | `GET /api/history/relays` | je Relais der Anteil eingeschaltet, ebenso ausgedünnt |
 | `GET /api/events` | Ereignisse, die neuesten zuerst, seitenweise (`before`), `open=true` nur ungesehene; `message` auf Deutsch, `message_en` auf Englisch |
 | `POST /api/events/{id}/acknowledge`, `POST /api/events/acknowledge` | eins oder alle als gesehen markieren |
-| `GET /api/events/export` | alle Ereignisse als CSV-Datei, die neuesten zuerst (Schritt 4.7), mit `lang=en` auf Englisch |
+| `GET /api/events/export` | alle Ereignisse als CSV-Datei, die neuesten zuerst, mit `lang=en` auf Englisch |
 
 - **Einstellungen ändern:** `PATCH /api/settings` nimmt je Einstellung ein Objekt, das in
-  die gespeicherte gemischt wird (JSON Merge Patch): `{"climate": {"setpoint_temperature":
-  14}}` ändert nur den Sollwert, `null` entfernt einen Wert (dann gilt sein Standard),
-  Listen wie die Offset-Tabellen werden ganz ersetzt. Alles wird geprüft und in **einer**
-  Transaktion gespeichert, sonst nichts: Ein ungültiger Wert gibt 422 mit dem Grund
-  (`timers.light.mode: ...`), ein Fehler der Datenbank 500, und in beiden Fällen ist nichts
-  geändert, auch nicht im laufenden Dienst. Erst nach dem Speichern übernehmen Regelung,
-  Überwachung, Schalter und Summer die Werte, ohne Neustart. Das Ereignis
-  `settings_changed` nennt alte und neue Werte. Läuft ein Reifeprogramm, sagt die Antwort,
-  dass sein nächster Phasenwechsel Betriebsart, Sollwerte und Lüfterzeiten wieder setzt.
-  Mit `"program_phase": true` (seit Schritt 4.5) speichert der Dienst geänderte
-  Betriebsart, Sollwerte und Lüfterzeiten in derselben Transaktion auch in der laufenden
-  Phase des Programms und seines Laufs, so bleiben sie auch nach einem Neustart. Ohne
-  laufendes Programm gibt das 422, ebenso über 60 °C (mehr nimmt eine Phase nicht).
+  die gespeicherte gemischt wird (JSON Merge Patch):
+  `{"climate": {"setpoint_temperature": 14}}` ändert nur den Sollwert, `null` entfernt einen
+  Wert (dann gilt sein Standard), Listen wie die Offset-Tabellen werden ganz ersetzt. Alles
+  wird geprüft und in **einer** Transaktion gespeichert, sonst nichts: Ein ungültiger Wert
+  gibt 422 mit dem Grund (`timers.light.mode: ...`), ein Fehler der Datenbank 500, und in
+  beiden Fällen ist nichts geändert, auch nicht im laufenden Dienst. Erst nach dem Speichern
+  übernehmen Regelung, Überwachung, Schalter und Summer die Werte, ohne Neustart. Das
+  Ereignis `settings_changed` nennt alte und neue Werte. Läuft ein Reifeprogramm, sagt die
+  Antwort, dass sein nächster Phasenwechsel Betriebsart, Sollwerte und Lüfterzeiten wieder
+  setzt. Mit `"program_phase": true` speichert der Dienst geänderte Betriebsart, Sollwerte
+  und Lüfterzeiten in derselben Transaktion auch in der laufenden Phase des Programms und
+  seines Laufs, so bleiben sie auch nach einem Neustart. Ohne laufendes Programm gibt das
+  422, ebenso über 60 °C (mehr nimmt eine Phase nicht).
 - **Gleichzeitig:** Eine Änderung über die API und ein Phasenwechsel lesen, speichern und
   übergeben die Einstellungen nacheinander (eine Sperre), so überschreibt keiner den
   anderen. Geschrieben wird ohnehin nur über die eine schreibende Verbindung der
@@ -924,19 +920,20 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
   mittelt in der Datenbank je gleich langem Abschnitt (`bucket_s`); Abschnitte ohne
   Messung fehlen, damit eine Lücke sichtbar bleibt. Für die Relais zählt er, wie viel jedes
   Abschnitts sie an waren (0 bis 1), und liest die Schaltvorgänge dabei einzeln.
-  Seit Schritt 4.4 speichert jeder Messwert auch den Sollwert (`setpoint_temperature`,
+  Jeder Messwert speichert auch den Sollwert (`setpoint_temperature`,
   `setpoint_humidity`) und ob der Schrank gerade abtaut (`defrosting`, 1 oder 0, im Mittel
   eines Abschnitts also der Anteil). Ältere Messungen und der Verlauf aus Pi-Ager haben
   diese Werte nicht (`null`).
 - Start und Stopp über die API stehen im Ereignis als „im Browser“.
-- **Ereignisse als Datei** (Schritt 4.7): `GET /api/events/export` schickt alle Ereignisse
-  als `reifeos-ereignisse-JJJJ-MM-TT.csv` (UTF-8 mit BOM, damit auch Excel die Umlaute erkennt, Kopfzeile `Zeit,Schwere,Art,Meldung,Gesehen`,
-  Zeiten in der Zeitzone des Pi). Die Datei entsteht beim Senden, je 500 Ereignisse auf
-  einmal aus der Datenbank; der Dienst hält nie alle im Speicher. Meldungen, die mit `=`,
-  `+`, `-` oder `@` beginnen, bekommen ein `'` davor, damit eine Tabellenkalkulation sie
-  nicht als Formel ausführt. Start und Ende des Dienstes stehen seit 4.7 mit Text in den
-  Ereignissen; ältere Einträge benennt die Oberfläche selbst. Mit `?lang=en` heißt die Datei
-  `reifeos-events-JJJJ-MM-TT.csv`, Kopfzeile, Schwere und Meldungen sind englisch.
+- **Ereignisse als Datei**: `GET /api/events/export` schickt alle Ereignisse als
+  `reifeos-ereignisse-JJJJ-MM-TT.csv` (UTF-8 mit BOM, damit auch Excel die Umlaute erkennt,
+  Kopfzeile `Zeit,Schwere,Art,Meldung,Gesehen`, Zeiten in der Zeitzone des Pi). Die Datei
+  entsteht beim Senden, je 500 Ereignisse auf einmal aus der Datenbank; der Dienst hält nie
+  alle im Speicher. Meldungen, die mit `=`, `+`, `-` oder `@` beginnen, bekommen ein `'`
+  davor, damit eine Tabellenkalkulation sie nicht als Formel ausführt. Start und Ende des
+  Dienstes stehen mit Text in den Ereignissen; ältere Einträge benennt die Oberfläche
+  selbst. Mit `?lang=en` heißt die Datei `reifeos-events-JJJJ-MM-TT.csv`, Kopfzeile, Schwere
+  und Meldungen sind englisch.
 
 ### Texte auf Englisch
 
@@ -955,7 +952,7 @@ Seit 0.15.0 gilt das für alles, was der Dienst der Oberfläche sagt:
 | Stand und Ergebnis von WLAN, Backup, Update, Display-Firmware, Komponenten und Timelapse | `message`, `problem`, `check_error` | dasselbe mit `_en` |
 | unbrauchbare Einstellungen (`GET /api/settings`) | `problems` | `problems_en` |
 
-Bei [Benachrichtigungen](#benachrichtigungen-und-mqtt-schritt-34) und im Protokoll des Dienstes
+Bei [Benachrichtigungen](#benachrichtigungen-und-mqtt) und im Protokoll des Dienstes
 (Journal) ist kein Browser dabei, der eine Sprache hätte. Für beide gilt seit 0.18.0 die
 **Systemsprache**: `{"system": {"language": "en"}}` in `PATCH /api/settings`, ohne Angabe `de`.
 Eine Änderung gilt sofort, was schon im Journal steht, bleibt. Die Migration 0009 übernimmt, was
@@ -999,7 +996,7 @@ der Code steht in `languages/`.
 - **Im Speicher** sind nur die Übersetzungen der Texte des Dienstes. Die der Oberfläche liest er
   aus der Tabelle `languages`, wenn eine Seite geöffnet wird.
 
-### Live-Daten (Schritt 3.3)
+### Live-Daten
 
 Pi-Agers Seiten fragen den Pi mit sechs Timern alle 5 bis 10 Sekunden ab: Werte, Status,
 Reifeprogramm, Uhrzeit und zwei Diagramme. Hier öffnet der Browser einen WebSocket,
@@ -1014,8 +1011,7 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
 | `account` | sofort nach dem Verbinden, dann wenn der angemeldete Benutzer einen neuen Namen oder eine neue Rolle hat | `id`, `name` und `role`, wie `user` in `GET /api/auth` |
 
 - Ausprobieren: angemeldet `http://reifeos-test.local:8080/api/live/view` öffnen. Die
-  Seite zeigt den Status, färbt jede Änderung kurz gelb und listet die Nachrichten. Sie ist
-  ein Behelf, bis die Oberfläche in Phase 4 kommt.
+  Seite zeigt den Status, färbt jede Änderung kurz gelb und listet die Nachrichten.
 - **Anmeldung** wie überall mit dem Sitzungs-Cookie, das der Browser mitschickt. Ohne
   gültige Sitzung schließt der Dienst die Verbindung sofort mit Code **4401** und dem Grund
   „nicht angemeldet“ (einen WebSocket kann man nicht mit 401 ablehnen, das sähe der Browser
@@ -1037,7 +1033,7 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
   300 kB je Browser, im LAN bringt sie nichts). Speicher am PC: ohne Verbindung wie vorher,
   mit einer etwa 0,6 MB mehr.
 
-### Benachrichtigungen und MQTT (Schritt 3.4)
+### Benachrichtigungen und MQTT
 
 Der Dienst meldet Ereignisse per E-Mail, Pushover, Telegram, WhatsApp und
 [Browser-Push](#browser-push) und schickt alle Werte und Ereignisse an einen MQTT-Broker.
@@ -1110,9 +1106,9 @@ Ereignisse hebt es solange auf (QoS 1, höchstens 100). Die Testnachricht geht a
 - Ist die Datei für andere lesbar (etwa von Hand hineinkopiert), macht der Dienst sie beim
   Start privat und schreibt das ins Log. Ist sie kaputt, läuft er ohne Benachrichtigungen
   weiter und meldet `credentials_unreadable`.
-- Speicher am PC (Schritt 3.4): ohne Kanäle 58,6 MB (nach 3.3: 58,1), mit MQTT verbunden 60,8 MB
-  (paho-mqtt mit eigenem Thread). Die Mail- und HTTP-Module (etwa 1 MB) lädt der Dienst
-  erst, wenn eine Nachricht hinausgeht.
+- Speicher am PC: ohne Kanäle 58,6 MB (ohne diesen Teil des Dienstes 58,1), mit MQTT
+  verbunden 60,8 MB (paho-mqtt mit eigenem Thread). Die Mail- und HTTP-Module (etwa 1 MB)
+  lädt der Dienst erst, wenn eine Nachricht hinausgeht.
 
 ### Browser-Push
 
@@ -1150,7 +1146,7 @@ Prozess je Nachricht (`notify/webpush_crypto.py`): Im Dienst geladen bliebe die 
 dauerhaft dort und kostete etwa 13 MB (am PC gemessen), ein Fünftel des ganzen Dienstes. Für
 Macs mit Intel-Prozessor gibt es sie nur bis Version 48, dort nimmt uv diese.
 
-### Systemhelfer: Netzwerk, Uhr, Neustart, Backup, Display-Firmware (Schritt 3.5)
+### Systemhelfer: Netzwerk, Uhr, Neustart, Backup, Display-Firmware
 
 Manches darf nur root: WLAN einrichten, die Uhr stellen, den Pi neu starten, eine
 Freigabe im Netz einhängen. Pi-Ager erlaubt dafür dem Webserver per sudo ein Skript, das
@@ -1196,9 +1192,9 @@ kommen als 502 mit dem Grund, ungültige Eingaben als 422, „geht gerade nicht�
 | `PUT /api/system/restore/upload?name=...` | eine Datei aus dem Browser prüfen, sie ist der Inhalt der Anfrage |
 | `DELETE /api/system/restore` | das geprüfte Backup verwerfen |
 | `POST /api/system/restore` | das geprüfte Backup einspielen: `config` (auch die Konfiguration übernehmen) |
-| `PUT /api/system/hardware`, `GET .../hardware/change` | Verbaute Komponenten in `/etc/reifeos/reifeos.toml` (Schritt 4.6) |
+| `PUT /api/system/hardware`, `GET .../hardware/change` | Verbaute Komponenten in `/etc/reifeos/reifeos.toml` |
 | `GET`, `PUT /api/display/firmware` | Display-Firmware aufspielen, Fortschritt |
-| `GET /api/system/log` | die letzten Zeilen aus dem Journal des Dienstes oder des Helfers (Schritt 4.7) |
+| `GET /api/system/log` | die letzten Zeilen aus dem Journal des Dienstes oder des Helfers |
 
 **WLAN wechseln** antwortet sofort mit 202, denn die Verbindung, über die die Antwort
 käme, ist danach vielleicht weg. Eine Sekunde später schaltet NetworkManager um und wartet
@@ -1208,10 +1204,11 @@ alte Profil wieder her und verbindet sich wie vorher. Das Ergebnis steht danach 
 
 **Hotspot:** Der Pi macht ein eigenes WLAN auf (WPA2, Kanal 6) und ist darin unter
 `10.42.0.1` zu erreichen, etwa um ihn ohne Heimnetz einzurichten. Pi-Ager betreibt dafür ein
-zweites, virtuelles WLAN-Gerät neben dem normalen, mit Wachhund-Skripten, weil das
-wackelig läuft. Hier verlässt der Pi für den Hotspot sein WLAN (`stop` oder ein Neustart
-bringen es zurück). Dass er den Hotspot von selbst öffnet, wenn kein WLAN erreichbar ist,
-und eine Anmeldeseite darin kommen mit der Inbetriebnahme (Phase 5).
+zweites, virtuelles WLAN-Gerät neben dem normalen, mit Wachhund-Skripten, weil das wackelig
+läuft. Hier verlässt der Pi für den Hotspot sein WLAN (`stop` oder ein Neustart bringen es
+zurück). Ist kein Netz erreichbar, öffnet der Dienst ihn von selbst (`netwatch.py`,
+abschaltbar mit `auto_hotspot` unter `[network]`): beim ersten Start offen und mit dem
+Einrichtungsassistenten, später nur den in ReifeOS eingerichteten mit Passwort.
 
 **Uhr:** Der Pi hat keine Uhr mit Batterie. Ohne Internet kann der Browser seine Zeit
 schicken (`{"time": 1766400000}`); solange die Uhr über das Internet gestellt wird, lehnt
@@ -1339,7 +1336,7 @@ lange mit 409 ab. Befehle wie `reifeos settings` arbeiten mit den Daten der Demo
 Mit `backend = "simulator"` in der Konfiguration (PC, Test-Pi) läuft der Simulator ohne eigene
 Daten. `{"enabled": false}` stellt dann auf `backend = "raspberry_pi"` um, und die Daten bleiben.
 
-**Protokoll** (Schritt 4.7, ersetzt Pi-Agers Seite „Logs“): `GET
+**Protokoll** (ersetzt Pi-Agers Seite „Logs“): `GET
 /api/system/log?unit=reifeos&lines=200` liefert die letzten Zeilen aus dem Journal, wie
 `journalctl -u reifeos -n 200 -o short-iso`. `unit=helper` nimmt die des Helfers,
 `warnings=true` nur Warnungen und Fehler, `lines` geht bis 500. Der Dienst darf das Journal
@@ -1367,7 +1364,7 @@ die Seiten des Displays warten so lange, danach sucht der Dienst das Display wie
 zeigt die Hauptseite. Fortschritt unter `sent`/`total`, Ergebnis als Ereignis
 `display_firmware_finished` oder `display_firmware_failed`.
 
-### Webcam (Schritt 3.6)
+### Webcam
 
 | Endpunkt | Inhalt |
 |---|---|
@@ -1397,11 +1394,11 @@ bleibt er nach ein paar Anmeldungen etwa 20 MB größer).
 
 ## Oberfläche
 
-Seit Schritt 4.1 liefert der Dienst auch die Weboberfläche aus `frontend/` aus, unter
-derselben Adresse wie die API: `http://reifeos-test.local:8080/`. Sie steckt fertig gebaut
-im Python-Paket (`reifeos/web`, von `npm run build`), der Pi braucht dafür kein Node.js.
-`deploy/deploy.sh` baut sie vor jedem Aufspielen. Fehlt sie im Paket, läuft die API
-trotzdem, und `/` sagt, wie man sie baut.
+Der Dienst liefert auch die Weboberfläche aus `frontend/` aus, unter derselben Adresse wie
+die API: `http://reifeos-test.local:8080/`. Sie steckt fertig gebaut im Python-Paket
+(`reifeos/web`, von `npm run build`), der Pi braucht dafür kein Node.js. `deploy/deploy.sh`
+baut sie vor jedem Aufspielen. Fehlt sie im Paket, läuft die API trotzdem, und `/` sagt, wie
+man sie baut.
 
 - Jeder Pfad außerhalb von `/api`, der keine Datei ist (`/login`, später `/settings`),
   bekommt die Seite der App; ein unbekannter Pfad unter `/api` bleibt ein 404.
@@ -1493,7 +1490,7 @@ in NPM lässt sich der Wert unter „Advanced“ setzen. Direkt unter der Adress
 | `cabinet.py` | was Display und API vom Dienst sehen und ändern dürfen: Werte, Licht, Start/Stopp (`control/operation.py`), Sollwerte, Einstellungen und Kalibrierungen im laufenden Betrieb |
 | `displaytest.py` | `reifeos display`: Display suchen und Tasten verfolgen (`reifeos control` steht in `cli.py`) |
 | `piager_import.py` | `reifeos import-piager`: Übernahme aus einer Kopie der Pi-Ager-Datenbank |
-| `piager_compare.py` | `reifeos compare-piager`: Vergleich der Regelung mit Pi-Agers Aufzeichnung (Freigabe 1) |
+| `piager_compare.py` | `reifeos compare-piager`: Vergleich der Regelung mit Pi-Agers Aufzeichnung |
 | `relaytest.py` | `reifeos relay`: Relais von Hand schalten |
 | `sensortest.py` | `reifeos sensor`: Klimasensoren ablesen, auch das MiThermometer |
 | `probetest.py` | `reifeos probes`: Fleischfühler und Stromsensor ablesen, Fühlertypen einstellen |
@@ -1509,10 +1506,10 @@ Dienst läuft dabei weiter, und die Überwachung von Schalter, USV und Netzwäch
 
 ## Import aus Pi-Ager
 
-Übernimmt Reifeprogramme, Einstellungen, Kalibrierungen und den Verlauf aus einer Kopie
-der Pi-Ager-Datenbank (wie man sie zieht: [Einrichtung, Schritt 0.3](../docs/einrichtung.md)).
-Die Kopie wird nur gelesen. Zugangsdaten (Mail, Pushover, Telegram, MQTT, NFS) werden
-bewusst nicht übernommen.
+Übernimmt Reifeprogramme, Einstellungen, Kalibrierungen und den Verlauf aus einer Kopie der
+Pi-Ager-Datenbank (wie man sie zieht:
+[Einrichtung](../docs/einrichtung.md#kopie-der-pi-ager-datenbank)). Die Kopie wird nur
+gelesen. Zugangsdaten (Mail, Pushover, Telegram, MQTT, NFS) werden bewusst nicht übernommen.
 
 ```sh
 # am PC, in eine Entwicklungsdatenbank
@@ -1525,20 +1522,19 @@ sudo systemctl start reifeos
 ```
 
 Der Verlauf wird nur in eine Datenbank ohne eigenen Verlauf übernommen; sonst mit
-`--no-history` nur Programme, Einstellungen und Kalibrierungen. Ein fehlgeschlagener
-Import ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*`.
-Was ReifeOS davon schon nutzt, ordnet der Import gleich den eigenen Einstellungen zu,
-seit Schritt 2.3 die Regelung und die Feuchte-Offsets der Klimasensoren, seit Schritt 2.4
-die Timer, seit Schritt 2.5 Einschaltverzögerung, Abtauen und Stromprüfung, seit
-Schritt 2.7 Überwachung, Schalter und Summer (welche Ereignisse eine Tonfolge spielen,
-steht bei Pi-Ager unter den Benachrichtigungen, Spalte „Alarm“). Ob das
-UV-Licht pausiert ist, steht bei Pi-Ager nicht in den Einstellungen, sondern in
-`current_values` (`status_uv_manual`); der Import nimmt diesen Wert mit. Fehlt er, etwa
-in einem Import von vor Schritt 2.4, bleibt das UV-Licht aus. Lief in Pi-Ager gerade eine
-Reifetabelle, setzt ReifeOS sie in derselben Phase und Stunde fort (seit Schritt 2.6);
-ein Programm, das in ReifeOS lief, wird dabei angehalten.
+`--no-history` nur Programme, Einstellungen und Kalibrierungen. Ein fehlgeschlagener Import
+ändert nichts. Die Pi-Ager-Einstellungen liegen unverändert unter `piager.*`. Was ReifeOS
+davon nutzt, ordnet der Import gleich den eigenen Einstellungen zu: die Regelung und die
+Feuchte-Offsets der Klimasensoren, die Timer, Einschaltverzögerung, Abtauen und
+Stromprüfung, Überwachung, Schalter und Summer (welche Ereignisse eine Tonfolge spielen,
+steht bei Pi-Ager unter den Benachrichtigungen, Spalte „Alarm“). Ob das UV-Licht pausiert
+ist, steht bei Pi-Ager nicht in den Einstellungen, sondern in `current_values`
+(`status_uv_manual`); der Import nimmt diesen Wert mit. Fehlt er, etwa in einem sehr alten
+Import, bleibt das UV-Licht aus. Lief in Pi-Ager gerade eine Reifetabelle, setzt ReifeOS sie
+in derselben Phase und Stunde fort; ein Programm, das in ReifeOS lief, wird dabei
+angehalten.
 
-## Vergleich mit Pi-Ager (Freigabe 1)
+## Vergleich mit Pi-Ager
 
 Spielt die Messwerte aus einer Kopie der Pi-Ager-Datenbank in die ReifeOS-Regelung ein,
 mit den Einstellungen aus derselben Kopie, und vergleicht die Schaltentscheidungen mit

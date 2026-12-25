@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""A small WebSocket client for the tests, on wsproto like the server (step 3.3)."""
+"""A small WebSocket client for the tests, on wsproto like the server."""
 
 import asyncio
 import contextlib

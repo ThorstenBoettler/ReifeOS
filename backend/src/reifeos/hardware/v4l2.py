@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Still pictures from a USB webcam through Video4Linux2, without extra programs (step 3.6).
+"""Still pictures from a USB webcam through Video4Linux2, without extra programs.
 
 Pi-Ager calls ``fswebcam --fps 30 -r 640x480 -S 20`` through sudo. ReifeOS talks to the
 camera itself, with the kernel's camera interface V4L2 and nothing but ``fcntl``,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The access data file: only for the service, written atomically (step 3.4)."""
+"""The access data file: only for the service, written atomically."""
 
 import json
 import logging

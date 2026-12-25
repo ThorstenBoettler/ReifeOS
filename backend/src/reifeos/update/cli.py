@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos update`` and ``reifeos database`` (step 5.2)."""
+"""``reifeos update`` and ``reifeos database``."""
 
 import argparse
 import os
