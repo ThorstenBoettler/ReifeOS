@@ -36,8 +36,14 @@ geschrieben, nicht für Entwickler: was er merkt, in einfachen Worten.
 - Die Webcam liefert auch beim zweiten Bild gleich hintereinander ein Bild.
 ```
 
-Die Abschnitte heißen je nach Inhalt „Neu“, „Geändert“ und „Behoben“. Die Nummer steht an
-drei Stellen, die diese Befehle setzen (mit der neuen Nummer):
+Die Abschnitte heißen je nach Inhalt „Neu“, „Geändert“ und „Behoben“.
+
+Denselben Abschnitt bekommt [`CHANGELOG.en.md`](../CHANGELOG.en.md) auf Englisch, denn die
+Oberfläche zeigt „Was ist neu“ in ihrer Sprache: dieselbe Überschrift mit Nummer und Datum,
+darunter „New“, „Changed“ und „Fixed“ mit gleich vielen Einträgen. Seiten, Knöpfe und Felder
+heißen darin so wie in der englischen Oberfläche (`frontend/src/locales/en.ts`).
+
+Die Nummer steht an drei Stellen, die diese Befehle setzen (mit der neuen Nummer):
 
 ```sh
 cd backend && uv version 0.1.1                             # pyproject.toml und uv.lock
@@ -46,9 +52,9 @@ npm run api                                                # openapi.json
 ```
 
 `backend/tests/test_version.py` prüft, dass alle Stellen und der neueste Abschnitt im
-Changelog dieselbe Nummer haben. Laufen zwei Pull Requests gleichzeitig, holt der, der als
-zweiter gemergt wird, `main` herein und nimmt die nächste freie Nummer; sein Abschnitt
-kommt über den des anderen.
+Changelog dieselbe Nummer haben und dass der englische Changelog zum deutschen passt. Laufen
+zwei Pull Requests gleichzeitig, holt der, der als zweiter gemergt wird, `main` herein und
+nimmt die nächste freie Nummer; sein Abschnitt kommt über den des anderen.
 
 ## Release
 

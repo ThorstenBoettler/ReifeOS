@@ -1,7 +1,8 @@
 # Was ist neu
 
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
-„System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
+„System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
+ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
 ## 0.11.1 (25.12.2026)
 

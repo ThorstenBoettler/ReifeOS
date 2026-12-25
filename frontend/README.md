@@ -277,7 +277,7 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   auf Pi-Agers Webcam-Seite: von Hand an oder zurück zur Zeitsteuerung. Ohne Webcam verweist
   die Seite auf „Hardware“. „Timelapse“ steht im nächsten Abschnitt.
 - **Was ist neu** (`ChangelogView.vue`, `src/components/changelog.ts`): die `CHANGELOG.md`
-  aus dem Repository, beim Bau eingebaut. Gelesen werden nur Überschriften, Absätze, Listen,
+  aus dem Repository, auf Englisch die `CHANGELOG.en.md`, beim Bau eingebaut. Gelesen werden nur Überschriften, Absätze, Listen,
   `Code` und **fett**; HTML aus der Datei kommt nicht auf die Seite. Zu erreichen über die
   Versionsnummer unten in der Seitenleiste, unter „System“ und unter „Mehr“.
 - **Sprache** (`LanguageSwitch.vue`): Deutsch oder Englisch, neben Hell/Dunkel in der

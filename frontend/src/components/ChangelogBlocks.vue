@@ -1,12 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The little Markdown of CHANGELOG.md as read by components/changelog.ts: on the page
+  The little Markdown of the changelog as read by components/changelog.ts: on the page
   "Was ist neu" and in the notes of a new version (box "Update" on the page "System").
 -->
 <script setup lang="ts">
-import type { Block, Span } from '@/components/changelog'
+import { versionHeading, type Block, type Span } from '@/components/changelog'
+import { useFormat } from '@/composables/useFormat'
 
 defineProps<{ blocks: Block[] }>()
+
+const format = useFormat()
 
 function key(spans: Span[], index: number): string {
   return `${index}-${spans.map((span) => span.text).join('')}`
@@ -16,7 +19,7 @@ function key(spans: Span[], index: number): string {
 <template>
   <template v-for="(block, index) in blocks" :key="index">
     <h2 v-if="block.kind === 'version' || block.kind === 'title'" class="version">
-      {{ block.text }}
+      {{ versionHeading(block.text, format.date) }}
     </h2>
     <h3 v-else-if="block.kind === 'section'" class="section">{{ block.text }}</h3>
     <p v-else-if="block.kind === 'paragraph'" class="paragraph">

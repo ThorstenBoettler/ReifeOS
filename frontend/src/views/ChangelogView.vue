@@ -1,21 +1,24 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- "Was ist neu": the changelog of the repository, bundled with the interface (Pi-Ager: Changelog). -->
+<!--
+  "Was ist neu": the changelog of the repository in the language of the interface, bundled
+  with it (Pi-Ager: Changelog).
+-->
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import changelog from '../../../CHANGELOG.md?raw'
+import english from '../../../CHANGELOG.en.md?raw'
+import german from '../../../CHANGELOG.md?raw'
 import { parseChangelog } from '@/components/changelog'
 import ChangelogBlocks from '@/components/ChangelogBlocks.vue'
 
-const { t } = useI18n()
-// the title and the words before the first version are for readers of the file
-const all = parseChangelog(changelog)
-const blocks = all.slice(
-  Math.max(
-    0,
-    all.findIndex((block) => block.kind === 'version'),
-  ),
-)
+const { t, locale } = useI18n()
+const blocks = computed(() => {
+  const all = parseChangelog(locale.value === 'en' ? english : german)
+  // the title and the words before the first version are for readers of the file
+  const first = all.findIndex((block) => block.kind === 'version')
+  return all.slice(Math.max(0, first))
+})
 </script>
 
 <template>
