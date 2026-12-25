@@ -24,7 +24,7 @@ const EVENTS = {
 function settings() {
   const answer = makeSettings()
   const values = answer.values as Record<string, unknown>
-  values.notifications = { events: { power_failed: ['email'] } }
+  values.notifications = { language: 'de', events: { power_failed: ['email'] } }
   values.buzzer = {
     patterns: {
       short: { repeat: 3, on_s: 0.5, off_s: 0.5, pause_s: 0.5 },
@@ -172,6 +172,20 @@ describe('the page "Benachrichtigungen"', () => {
     expect(app.get('[data-test=channel-email]').text()).not.toContain('Bekommt noch nichts')
     expect(app.get('[data-test=channel-telegram]').text()).toContain('Bekommt noch nichts')
     expect(app.get('[data-test=channel-pushover]').text()).not.toContain('Bekommt noch nichts')
+  })
+
+  it('saves what the messages are written in', async () => {
+    await open()
+    const german = app.get('[data-test=message-language] [data-test=choice-de]')
+    expect(german.attributes('data-state')).toBe('checked')
+    await app.get('[data-test=message-language] [data-test=choice-en]').trigger('click')
+    await flushPromises()
+    const bar = app.get('[data-test=unsaved]')
+    expect(plain(bar.text())).toContain('Nicht gespeichert: Nachrichten auf Englisch')
+    await bar.get('button.primary').trigger('click')
+    await flushPromises()
+    const patch = calls.find((call) => call.method === 'PATCH')
+    expect(patch?.body).toEqual({ notifications: { language: 'en' }, program_phase: false })
   })
 
   it('saves which events go where, with the beep', async () => {

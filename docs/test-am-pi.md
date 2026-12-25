@@ -2807,3 +2807,21 @@ Den Pi auf 0.14.0 bringen.
 4. Die Sprache zurück auf *DE* stellen. Erwartet: Alle Ereignisse stehen sofort wieder auf
    Deutsch da.
 5. Kommt in der Zeit eine Benachrichtigung aufs Handy, ist sie weiter auf Deutsch.
+
+## Version 0.15.0: Benachrichtigungen und Fehlermeldungen auf Englisch
+
+Den Pi auf 0.15.0 bringen.
+
+1. *Benachrichtigungen* öffnen. Erwartet: Unter der Tabelle „Welche Ereignisse wohin“ steht
+   „Sprache der Nachrichten“, gewählt ist *Deutsch*.
+2. *English* wählen und speichern, dann bei einem eingerichteten Kanal *Test senden*. Erwartet:
+   Die Nachricht hat den Betreff „ReifeOS …: Test message“, und auch der Text ist englisch.
+3. Ein Ereignis auslösen, das an diesen Kanal geht (zum Beispiel den Netzstecker der USV kurz
+   ziehen). Erwartet: Betreff, Text und Datum sind englisch, auf der Seite *Ereignisse* steht
+   dasselbe Ereignis auf Deutsch.
+4. Die Sprache der Oberfläche auf *EN* stellen, unter *My account* das Passwort ändern und dabei
+   ein falsches bisheriges eingeben. Erwartet: „The current password is wrong.“.
+5. Unter *System* beim Backup eine Freigabe eintragen, die es nicht gibt, und speichern.
+   Erwartet: Der Grund steht auf Englisch da.
+6. Die Oberfläche zurück auf *DE* stellen. Erwartet: Die Nachrichten kommen weiter auf Englisch,
+   bis du sie unter *Benachrichtigungen* wieder auf *Deutsch* stellst.

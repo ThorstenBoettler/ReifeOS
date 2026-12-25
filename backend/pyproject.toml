@@ -1,6 +1,6 @@
 [project]
 name = "reifeos"
-version = "0.14.0"
+version = "0.15.0"
 description = "Steuerung für Reifeschränke auf dem Raspberry Pi"
 readme = "README.md"
 license = "GPL-3.0-only"

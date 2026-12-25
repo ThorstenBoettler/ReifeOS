@@ -24,21 +24,29 @@ const RELEASE = {
 const INFO: UpdateInfo = {
   current: '0.8.0',
   problem: '',
+  problem_en: '',
   auto_check: true,
   latest: RELEASE,
   newer: true,
   checked_at: 1_766_570_400,
   check_error: '',
+  check_error_en: '',
   running: false,
   last: null,
 }
 
-function status(stage: StatusOut['stage'], message: string, to = '0.8.1'): StatusOut {
+function status(
+  stage: StatusOut['stage'],
+  message: string,
+  to = '0.8.1',
+  message_en = '',
+): StatusOut {
   return {
     from_version: '0.8.0',
     to_version: to,
     stage,
     message,
+    message_en,
     started_at: 1_766_570_000,
     updated_at: 1_766_570_100,
   }
@@ -109,6 +117,34 @@ describe('the update box', () => {
     expect(panel.get('[data-test=update-notes] li').text()).toBe('Fehler beim Abtauen behoben')
     expect(plain(panel.get('[data-test=update-install]').text())).toBe('Auf 0.8.1 aktualisieren')
     expect(plain(panel.text())).toContain('Sieht einmal am Tag selbst nach, zuletzt')
+  })
+
+  it('says in English what the service says', async () => {
+    serve({
+      problem: 'current zeigt nicht auf 0.8.0',
+      problem_en: 'current does not point to 0.8.0',
+      check_error: 'GitHub ist nicht erreichbar',
+      check_error_en: 'GitHub cannot be reached',
+      last: status('failed', 'Das Update scheiterte.', '0.8.1', 'The update failed.'),
+    })
+    await open('en')
+    expect(plain(panel.get('[data-test=update-problem]').text())).toContain(
+      'current does not point to 0.8.0',
+    )
+    expect(plain(panel.get('[data-test=update-check-error]').text())).toContain(
+      'GitHub cannot be reached',
+    )
+    expect(plain(panel.text())).toContain('The update failed.')
+
+    answers = [
+      [
+        200,
+        { ...INFO, running: true, last: status('test', 'Prüfe', '0.8.1', 'Checking the file') },
+      ],
+    ]
+    panel.unmount()
+    await open('en')
+    expect(plain(panel.get('[data-test=update-running]').text())).toBe('Checking the file')
   })
 
   it('shows what is new in every version since the one that runs', async () => {

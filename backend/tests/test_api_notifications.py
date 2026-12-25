@@ -103,7 +103,7 @@ async def test_without_the_notifier_the_answer_is_503(db: Database) -> None:
     async with open_api(db) as cabinet_api:
         response = await cabinet_api.client.get("/api/notifications")
     assert response.status_code == 503
-    assert response.json() == {"detail": "Die Benachrichtigungen laufen nicht."}
+    assert response.json()["detail"] == "Die Benachrichtigungen laufen nicht."
 
 
 async def test_set_up_change_and_remove_a_channel(api: Api, tmp_path: Path) -> None:
@@ -142,7 +142,7 @@ async def test_invalid_access_data_change_nothing(api: Api) -> None:
         "/api/notifications/pushover", json={"user_key": "u" * 30, "api_token": MASK}
     )
     assert response.status_code == 422
-    assert response.json() == {"detail": "api_token: kein gespeicherter Wert vorhanden"}
+    assert response.json()["detail"] == "api_token: kein gespeicherter Wert vorhanden"
     response = await api.client.put(
         "/api/notifications/openwa", json=OPENWA | {"chat_id": "0151 1234567"}
     )
@@ -168,12 +168,12 @@ async def test_whatsapp_through_openwa(api: Api) -> None:
 async def test_test_message_answers(api: Api) -> None:
     response = await api.client.post("/api/notifications/telegram/test")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Telegram ist nicht eingerichtet."}
+    assert response.json()["detail"] == "Telegram ist nicht eingerichtet."
     await api.client.put("/api/notifications/email", json=EMAIL)
     api.senders[MessageChannel.EMAIL].error = "Der Mailserver lehnt die Anmeldung ab"
     response = await api.client.post("/api/notifications/email/test")
     assert response.status_code == 502
-    assert response.json() == {"detail": "Der Mailserver lehnt die Anmeldung ab"}
+    assert response.json()["detail"] == "Der Mailserver lehnt die Anmeldung ab"
     await api.client.put("/api/notifications/mqtt", json={"host": "192.168.1.5"})
     response = await api.client.post("/api/notifications/mqtt/test")
     assert response.status_code == 204
@@ -241,7 +241,10 @@ async def test_which_events_go_where_is_a_setting(api: Api) -> None:
         "/api/settings", json={"notifications": {"events": {"power_failed": ["email"]}}}
     )
     assert response.status_code == 200, response.text
-    assert response.json()["values"]["notifications"] == {"events": {"power_failed": ["email"]}}
+    assert response.json()["values"]["notifications"] == {
+        "language": "de",
+        "events": {"power_failed": ["email"]},
+    }
     assert api.notifier.routing == NotificationSettings(
         events={EventKind.POWER_FAILED: [MessageChannel.EMAIL]}
     )

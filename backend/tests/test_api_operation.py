@@ -129,4 +129,4 @@ async def test_without_a_cabinet_the_endpoints_say_so(api: CabinetApi) -> None:
     for method, path in (("GET", "/api/status"), ("PUT", "/api/control")):
         response = await api.client.request(method, path, json={"running": True})
         assert response.status_code == 503
-        assert response.json() == {"detail": NOT_READY}
+        assert response.json()["detail"] == NOT_READY

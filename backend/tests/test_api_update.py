@@ -74,11 +74,13 @@ async def test_before_the_first_look(api: CabinetApi) -> None:
     assert response.json() == {
         "current": "1.2.3",
         "problem": "",
+        "problem_en": "",
         "auto_check": True,
         "latest": None,
         "newer": False,
         "checked_at": None,
         "check_error": "",
+        "check_error_en": "",
         "running": False,
         "last": None,
     }
@@ -108,6 +110,7 @@ async def test_a_failed_look_says_why(api: CabinetApi) -> None:
     watch_of(api).releases = Releases(REPO, opener=github(**{LATEST: 404}))
     info = (await api.client.post("/api/system/update/check")).json()
     assert info["check_error"] == "Auf GitHub ist noch keine Version veröffentlicht"
+    assert info["check_error_en"] == "No version is published on GitHub yet"
     assert info["latest"] is None
 
 

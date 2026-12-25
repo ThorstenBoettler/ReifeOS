@@ -14,10 +14,18 @@ from typing import Any
 import pytest
 
 import reifeos
+from reifeos.api import permissions
 from reifeos.control import describe
 from reifeos.control.climate import Mode
 from reifeos.notify.routing import EVENT_TITLES
-from reifeos.translate import _find, _phrases, event_text, find_event_text
+from reifeos.translate import (
+    _find,
+    _phrases,
+    event_text,
+    find_event_text,
+    find_phrase,
+    phrase_text,
+)
 from reifeos.translate_en import EVENTS, PHRASES
 from reifeos.update.watch import FINAL_EVENTS
 
@@ -133,6 +141,59 @@ def test_events_read_in_english(kind: str, german: str, english: str) -> None:
     assert event_text(kind, german) == english
 
 
+ERRORS = [
+    ("Das WLAN-Passwort stimmt nicht.", "The WLAN password is wrong."),
+    (
+        "Das WLAN „Käse, 5 GHz“ ist nicht in Reichweite. Zurück auf „Zuhause“.",
+        "The WLAN “Käse, 5 GHz” is out of range. Back on “Zuhause”.",
+    ),
+    (
+        "climate.setpoint_humidity: Input should be less than or equal to 100; timers.light: "
+        "Field required",
+        "climate.setpoint_humidity: Input should be less than or equal to 100; timers.light: "
+        "Field required",
+    ),
+    (
+        "monitoring: Value error, temperature_low muss kleiner als temperature_high sein",
+        "monitoring: temperature_low must be less than temperature_high",
+    ),
+    (
+        "„Salami“ passt nicht zu den Einstellungen: Phase 2: setpoint_temperature: Input should "
+        "be less than or equal to 25",
+        "“Salami” does not fit the settings: Phase 2: setpoint_temperature: Input should be "
+        "less than or equal to 25",
+    ),
+    (
+        "Phase 4 gibt es nicht, „Salami“ hat 3 Phasen.",
+        "There is no phase 4, “Salami” has 3 phases.",
+    ),
+    (
+        "Die gespeicherten Einstellungen für das Abtauen sind ungültig: interval_min: Input "
+        "should be a valid integer",
+        "The stored settings for defrosting are not valid: interval_min: Input should be a "
+        "valid integer",
+    ),
+    (
+        "ReifeOS ist mit den neuen Komponenten nicht angelaufen: Kein HX711 gefunden. Die alten "
+        "Komponenten gelten wieder.",
+        "ReifeOS did not start with the new components: Kein HX711 gefunden. The old components "
+        "are back.",
+    ),
+    ("E-Mail ist nicht eingerichtet.", "Email is not set up."),
+    ("Der WLAN-Name fehlt oder ist kein Text.", "The WLAN name is missing or not a text."),
+    ("Lade ReifeOS 0.15.0 (6,2 MB)", "Loading ReifeOS 0.15.0 (6.2 MB)"),
+    (
+        "Die ZIP-Datei ist kaputt (File is not a zip file). Nichts geändert.",
+        "The ZIP file is broken (File is not a zip file). Nothing changed.",
+    ),
+]
+
+
+@pytest.mark.parametrize(("german", "english"), ERRORS)
+def test_errors_read_in_english(german: str, english: str) -> None:
+    assert phrase_text(german) == english
+
+
 def test_names_stay_as_they_are() -> None:
     """Names come from people: nothing in them is translated, whatever they contain."""
     name = "Kühlen, 1,5 kg {0} “x”; „y“ ist fertig"
@@ -230,6 +291,10 @@ class Module:
                 return [t for p in (body, other) for t in self.samples(p, function) or [ANY]]
             case ast.Name(id=name):
                 return self._assigned(name, function) or self._constant(node)
+            case ast.Attribute():
+                return self._constant(node)
+            case ast.Call(func=ast.Attribute(value=template, attr="format")):
+                return [re.sub(r"\{\w*\}", ANY, t) for t in self.samples(template, function) or []]
         return None
 
     @staticmethod
@@ -397,6 +462,125 @@ def test_every_reason_has_english(name: str) -> None:
         and _find(_phrases(), text.removeprefix(f"{ANY}: ")) is None
     ]
     assert missing == []
+
+
+NOT_IN_THE_INTERFACE = re.compile(
+    # on the command line, in the log or in a program only
+    r"(?:.*cli|.*__main__|api/openapi|(?:control/)?piager_.*|db/(?!migrate|users_db).*"
+    r"|hardware/(?:gpio|hx711|mcp3204|nextion|serial|simulator.*)|notify/webpush_crypto)\.py"
+)
+ERROR_MODULES = [
+    name
+    for name in sorted(str(path.relative_to(SOURCE)) for path in SOURCE.rglob("*.py"))
+    if not NOT_IN_THE_INTERFACE.fullmatch(name)
+]
+NOT_SHOWN = {
+    # the service or the control tool does not start, or a bug: a browser never gets these
+    "api/settings.py": {"admin"},  # an argument, not a text
+    "config.py": {"Konfigurationsdatei nicht gefunden: 1", "Ungültige Konfiguration (1):\n1"},
+    "control/climate.py": {"empty parameter table"},
+    "control/edit.py": {"Kein gültiges JSON: 1 (Zeichen 11)"},
+    "control/program.py": {
+        "every phase needs a duration: 1",
+        "phase 1 is not in the program",
+        "phase and hour are counted from 1",
+    },
+    "control/program_commands.py": {
+        *("Es läuft schon „1“ (1).1", "Kein Reifeprogramm „1“. Vorhanden: 1"),
+    },
+    "db/migrate.py": {
+        "Migration 1_1 failed: 1",
+        "Migrations must be numbered 1..n without gaps, got 1",
+    },
+    "hardware/climate.py": {"unreachable"},
+    "hardware/v4l2.py": {"unreachable"},
+    "helper/protocol.py": {"message longer than 1 bytes", "not a JSON object"},
+    "helper/server.py": {"request incomplete or too long", "too many file descriptors"},
+    "qr.py": {"at most 1 bytes, not 1"},
+    "service.py": {"core stopped unexpectedly"},
+    "update/bundle.py": NOT_IN_EVENTS,
+}
+
+
+def errors(name: str) -> Iterator[str]:
+    """What the module raises, and what it answers with an error status."""
+    source = module(name)
+    for function in source.functions():
+        for node in ast.walk(function):
+            match node:
+                case ast.Call(func=ast.Name(id="problem" | "HTTPException"), args=[_, text, *_]):
+                    pass
+                case ast.Raise(exc=ast.Call(func=called, args=[text, *_])) if ast.unparse(
+                    called
+                ) not in ("problem", "HTTPException"):
+                    pass
+                case _:
+                    continue
+            yield from source.samples(text, function) or []
+
+
+def test_every_error_has_english() -> None:
+    """A new or changed error text needs its English in reifeos/translate_en.py."""
+    texts = {
+        (name, text.strip())
+        for name in ERROR_MODULES
+        for text in errors(name)
+        if re.search(r"[^\W\d_]{3}", text) and text not in NOT_SHOWN.get(name, ())
+    }
+    missing = [where for where in sorted(texts) if find_phrase(where[1]) is None]
+    assert missing == []
+    assert len(texts) > 200  # the search still finds them
+
+
+ANSWERS = {
+    # texts for the interface that nothing raises: functions that return one, and calls with
+    # the position of the text
+    "control/program_commands.py": ({"_phrase", "_position"}, {}),
+    "control/settings.py": ({"_load_optional"}, {"_load_optional": 4}),
+    "db/users.py": ({"name_problem"}, {}),
+    "helper/checks.py": (set(), {"_text": 1}),
+    "helper/hardware.py": (set(), {"_record": 1}),
+    "helper/network.py": ({"_nmcli_reason"}, {"_record": 3}),
+    "helper/server.py": (set(), {"HelperError": 0}),
+    "passwords.py": ({"problem"}, {}),
+    "update/job.py": (set(), {"_status": 1}),
+    "update/watch.py": ({"self_update_problem"}, {}),
+}
+
+
+def answers(name: str) -> Iterator[str]:
+    source = module(name)
+    returning, called_with = ANSWERS[name]
+    for function in source.functions():
+        for node in ast.walk(function):
+            match node:
+                case ast.Return(value=ast.expr() as text) if function.name in returning:
+                    pass
+                case ast.Return(value=ast.Tuple(elts=[_, text])) if function.name in returning:
+                    pass
+                case _:
+                    continue
+            yield from source.samples(text, function) or []
+    for function, called, call in source.calls():
+        if called in called_with and len(call.args) > called_with[called]:
+            yield from source.samples(call.args[called_with[called]], function) or []
+
+
+@pytest.mark.parametrize("name", ANSWERS)
+def test_every_answer_has_english(name: str) -> None:
+    texts = {text for text in answers(name) if re.search(r"[^\W\d_]{3}", text)}
+    assert texts
+    finals = [kind for kind, _ in FINAL_EVENTS.values()] if name == "update/job.py" else []
+    missing = [
+        text
+        for text in sorted(texts)
+        if find_phrase(text) is None and not any(find_event_text(kind, text) for kind in finals)
+    ]
+    assert missing == []
+
+
+def test_the_refusals_of_a_role_have_english() -> None:
+    assert set(permissions.REFUSED.values()) <= PHRASES.keys()
 
 
 @pytest.mark.parametrize("texts", [*EVENTS.values(), PHRASES])

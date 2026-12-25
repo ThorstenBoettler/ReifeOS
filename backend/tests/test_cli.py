@@ -192,7 +192,7 @@ def test_settings_command_shows_and_changes(
         "mithermometer": {"warn_after_min": 2},
         "switch": {"light": "none", "uv": "none"},
         "buzzer": BuzzerSettings().model_dump(mode="json"),
-        "notifications": {"events": {}},
+        "notifications": {"language": "de", "events": {}},
     }  # these work with their defaults
     assert shown == dict.fromkeys(("climate", "timers", "defrost", "compressor_check"))
 

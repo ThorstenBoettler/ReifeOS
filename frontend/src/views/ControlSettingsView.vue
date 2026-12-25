@@ -26,18 +26,24 @@ import SettingsField from '@/components/settings/SettingsField.vue'
 import { useChangeSummary } from '@/components/settings/summary'
 import { mergePatch, useDraft } from '@/composables/useDraft'
 import { useErrorText } from '@/composables/useErrorText'
+import { useServiceText } from '@/composables/useServiceText'
 import { useLive } from '@/stores/live'
 
 type Patch = Omit<components['schemas']['SettingsChange'], 'program_phase'>
 
 const { t } = useI18n()
+const serviceText = useServiceText()
 const describeError = useErrorText()
 const live = useLive()
 const program = useProgramHint(computed(() => live.status))
 const summarize = useChangeSummary(CONTROL_SECTIONS)
 
 const { saved, draft, dirty, paths, take, discard } = useDraft<Values>()
-const problems = ref<string[]>([])
+const answered = ref<{ problems: string[]; problems_en: string[] }>()
+const problems = computed(() => {
+  const { problems = [], problems_en = [] } = answered.value ?? {}
+  return problems.map((german, index) => serviceText(german, problems_en[index] ?? german))
+})
 const loadError = ref<string | null>(null)
 const busy = ref(false)
 const outcome = ref<Outcome | null>(null)
@@ -49,7 +55,7 @@ async function load(): Promise<void> {
   try {
     const answer = unwrap(await api.GET('/api/settings'))
     take(answer.values)
-    problems.value = answer.problems
+    answered.value = answer
   } catch (error) {
     loadError.value = describeError(error)
   }
@@ -74,7 +80,7 @@ async function save(extra: Patch = {}): Promise<void> {
     const what = answer.changed ? summary.value : ''
     const phase = inPhase.value && programHint.value ? ` ${program.savedLabel.value}` : ''
     take(answer.values)
-    problems.value = answer.problems
+    answered.value = answer
     inPhase.value = false
     outcome.value = {
       ok: true,

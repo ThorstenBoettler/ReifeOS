@@ -17,7 +17,7 @@ import {
 
 function delivery(): Delivery {
   return {
-    notifications: { events: { power_failed: ['email', 'pushover'] } },
+    notifications: { language: 'de', events: { power_failed: ['email', 'pushover'] } },
     buzzer: {
       patterns: {
         short: { repeat: 3, on_s: 0.5, off_s: 0.5, pause_s: 0.5 },

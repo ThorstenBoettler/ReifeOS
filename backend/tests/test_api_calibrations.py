@@ -174,7 +174,7 @@ async def test_scale_values_by_hand(db: Database) -> None:
             "/api/calibrations/scales/1", json={"reference_unit": 0, "offset": 0}
         )
         assert zero.status_code == 422
-        assert zero.json() == {"detail": "Der Referenzwert darf nicht 0 sein."}
+        assert zero.json()["detail"] == "Der Referenzwert darf nicht 0 sein."
         assert await calibrated(api) == [
             "Waage 1 eingestellt: Referenzwert 20,000, Nullpunkt 400,000 g"
         ]
@@ -257,7 +257,7 @@ async def test_scales_of_the_simulator(api: CabinetApi) -> None:
     assert "Simulator" in calibrate.json()["detail"]
     missing = await api.client.post("/api/calibrations/scales/2/tare")
     assert missing.status_code == 409
-    assert missing.json() == {"detail": "Waage 2 gibt es nicht, nur 1 bis 1."}
+    assert missing.json()["detail"] == "Waage 2 gibt es nicht, nur 1 bis 1."
     stored = await api.client.put(
         "/api/calibrations/scales/1", json={"reference_unit": 2, "offset": 1}
     )
@@ -268,4 +268,4 @@ async def test_without_scales(db: Database) -> None:
     async with open_api(db, hardware=simulated_hardware(scales=0)) as api:
         response = await api.client.post("/api/calibrations/scales/1/tare")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Waage 1 gibt es nicht, es ist keine eingerichtet."}
+    assert response.json()["detail"] == "Waage 1 gibt es nicht, es ist keine eingerichtet."

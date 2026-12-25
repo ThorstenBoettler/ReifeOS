@@ -2,7 +2,8 @@
 """How a message about an event reads, the same on every channel (step 3.4).
 
 Which events become messages is a setting, ``notifications``
-(:class:`~reifeos.control.monitoring_settings.NotificationSettings`).
+(:class:`~reifeos.control.monitoring_settings.NotificationSettings`), and so is their
+language: a message goes out on its own, no browser is there that could tell it.
 """
 
 import time
@@ -13,6 +14,7 @@ from typing import Final
 from reifeos.control.monitoring_settings import EventKind
 from reifeos.db.history import Severity
 from reifeos.notify.channels import Channel
+from reifeos.translate import Language, date_text, event_text, phrase_text
 
 EVENT_TITLES: Final[dict[str, str]] = {
     EventKind.TEMPERATURE_LOW: "Temperatur zu niedrig",
@@ -69,6 +71,8 @@ class Message:
     text: str
     host: str
     time: float
+    language: Language = "de"
+    """What ``title`` and ``text`` are written in."""
     key: str = field(default_factory=lambda: uuid.uuid4().hex)
     """Stays the same on every retry, so a gateway can drop a duplicate."""
 
@@ -80,6 +84,8 @@ class Message:
     def body(self) -> str:
         """The text and when it happened, in the Pi's local time."""
         when = time.strftime("%d.%m.%Y %H:%M:%S", time.localtime(self.time))
+        if self.language == "en":
+            when = date_text(when)
         text = self.text if self.text and self.text != self.title else ""
         return f"{text}\n{when}" if text else when
 
@@ -89,18 +95,34 @@ class Message:
         return f"{self.subject}\n{self.body}"
 
 
+def title_of(kind: str) -> str:
+    """The subject of a message about an event ``kind``, in German."""
+    return TEST_TITLE if kind == TEST_KIND else EVENT_TITLES.get(kind, kind)
+
+
 def message_for(
-    kind: str, severity: Severity, text: str, host: str, now: float | None = None
+    kind: str,
+    severity: Severity,
+    text: str,
+    host: str,
+    now: float | None = None,
+    language: Language = "de",
 ) -> Message:
-    title = TEST_TITLE if kind == TEST_KIND else EVENT_TITLES.get(kind, kind)
+    """The message about an event with the German ``text``, in ``language``."""
+    title = title_of(kind)
+    if language == "en":
+        title, text = phrase_text(title), event_text(kind, text)
     shortened = text if len(text) <= MAX_TEXT else text[: MAX_TEXT - 1] + "…"
-    return Message(kind, severity, title, shortened, host, time.time() if now is None else now)
+    when = time.time() if now is None else now
+    return Message(kind, severity, title, shortened, host, when, language)
 
 
-def probe_message(channel: Channel, host: str, now: float | None = None) -> Message:
+def probe_message(
+    channel: Channel, host: str, now: float | None = None, language: Language = "de"
+) -> Message:
     text = "Diese Nachricht hat ReifeOS zum Test geschickt. "
     if channel is Channel.WEBPUSH:  # nobody typed in anything
         text += "Browser-Push funktioniert auf diesem Gerät."
     else:
         text += "Wenn sie ankommt, stimmen die Zugangsdaten."
-    return message_for(TEST_KIND, "info", text, host, now)
+    return message_for(TEST_KIND, "info", text, host, now, language)

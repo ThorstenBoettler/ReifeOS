@@ -99,7 +99,7 @@ def payload(message: Message, device: PushDevice) -> str:
         "web_push": 8030,
         "notification": {
             "title": message.title,
-            "lang": "de",
+            "lang": message.language,
             "body": f"{shorten(message.body, TEXT_LIMIT)} · {message.host}",
             "tag": message.key,
             "navigate": device.origin + PAGE,

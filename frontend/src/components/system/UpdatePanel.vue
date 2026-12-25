@@ -18,6 +18,7 @@ import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import { useAction } from '@/components/form/useAction'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useServiceText } from '@/composables/useServiceText'
 
 type UpdateInfo = components['schemas']['UpdateInfo']
 type Stage = components['schemas']['StatusOut']['stage']
@@ -35,6 +36,7 @@ const props = withDefaults(
 )
 
 const { t, locale } = useI18n()
+const serviceText = useServiceText()
 const format = useFormat()
 const describeError = useErrorText()
 
@@ -139,7 +141,7 @@ const last = computed(() => {
     ok: status.stage === 'done',
     text: t('system.update.last', {
       when: format.dayTime(status.updated_at),
-      message: status.message,
+      message: serviceText(status.message, status.message_en),
     }),
   }
 })
@@ -168,13 +170,19 @@ const last = computed(() => {
           </dd>
         </dl>
         <p v-if="info.check_error" class="problem" role="alert" data-test="update-check-error">
-          {{ t('system.update.checkFailed', { message: info.check_error }) }}
+          {{
+            t('system.update.checkFailed', {
+              message: serviceText(info.check_error, info.check_error_en),
+            })
+          }}
         </p>
         <p v-else-if="latest && !info.newer" class="hint" data-test="update-up-to-date">
           {{ t('system.update.upToDate') }}
         </p>
         <p v-if="info.problem" class="hint" data-test="update-problem">
-          {{ t('system.update.impossible', { reason: info.problem }) }}
+          {{
+            t('system.update.impossible', { reason: serviceText(info.problem, info.problem_en) })
+          }}
         </p>
         <details v-if="info.newer && latest?.notes" class="notes">
           <summary>{{ whatsNew }}</summary>
@@ -182,7 +190,11 @@ const last = computed(() => {
         </details>
         <div v-if="info.running" class="running" role="status" data-test="update-running">
           <RefreshCw class="spin" aria-hidden="true" />
-          {{ info.last?.message ?? t('system.update.starting') }}
+          {{
+            info.last
+              ? serviceText(info.last.message, info.last.message_en)
+              : t('system.update.starting')
+          }}
         </div>
         <p v-else-if="restarting" class="running" role="status">
           <RefreshCw class="spin" aria-hidden="true" />

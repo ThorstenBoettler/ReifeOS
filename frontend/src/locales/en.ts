@@ -131,7 +131,7 @@ export default {
     system: {
       title: 'System',
       short: 'System',
-      about: 'Wi-Fi, hotspot, time, backup, restart and shutdown.',
+      about: 'WLAN, hotspot, time, backup, restart and shutdown.',
     },
     users: {
       title: 'Users',
@@ -1103,6 +1103,10 @@ export default {
       program: 'Program and control',
       other: 'Other',
     },
+    language: 'Language of the messages',
+    languageAbout:
+      'Applies to every channel, including MQTT. The language of the interface is up to each browser.',
+    languageChange: { de: 'messages in German', en: 'messages in English' },
     patterns: 'Beep sequences of the buzzer',
     patternsAbout: 'How often the buzzer beeps, how long each beep lasts and the silence after it.',
     patternNames: { short: 'short', long: 'long' },

@@ -34,6 +34,7 @@ from reifeos.control.settings import (
     TimerSettings,
 )
 from reifeos.db.users import Role
+from reifeos.translate import phrase_text
 
 router = APIRouter(prefix="/api/settings", tags=["Einstellungen"], responses=RESPONSES)
 
@@ -62,6 +63,8 @@ class SettingsOut(BaseModel):
     """Where the climate settings come from: ``ReifeOS`` or ``Pi-Ager-Import``."""
     problems: list[str]
     """Stored settings that are not usable, and why (then the defaults apply)."""
+    problems_en: list[str]
+    """``problems`` in English."""
     program: str | None
     """A note while an aging program runs: its next phase sets some values again."""
 
@@ -118,6 +121,7 @@ def _read(conn: sqlite3.Connection) -> SettingsOut:
         values=SettingsValues.model_validate(models),
         source=setup.source,
         problems=problems,
+        problems_en=[phrase_text(problem) for problem in problems],
         program=program_commands.running_note(conn),
     )
 
@@ -155,6 +159,7 @@ async def change_settings(
         values=current.values,
         source=current.source,
         problems=current.problems,
+        problems_en=current.problems_en,
         program=current.program,
         changed=result.text,
     )

@@ -1113,6 +1113,10 @@ export default {
       program: 'Programm und Regelung',
       other: 'Sonstiges',
     },
+    language: 'Sprache der Nachrichten',
+    languageAbout:
+      'Gilt für alle Kanäle, auch für MQTT. Die Sprache der Oberfläche wählt jeder Browser für sich.',
+    languageChange: { de: 'Nachrichten auf Deutsch', en: 'Nachrichten auf Englisch' },
     patterns: 'Tonfolgen des Summers',
     patternsAbout: 'Wie oft der Summer piept, wie lange jeder Ton dauert und die Stille danach.',
     patternNames: { short: 'kurz', long: 'lang' },

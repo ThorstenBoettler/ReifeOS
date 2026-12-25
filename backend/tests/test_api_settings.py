@@ -58,9 +58,9 @@ async def test_all_settings_as_they_apply(api: CabinetApi) -> None:
     assert values["monitoring"]["temperature_high"] == 35.0  # the defaults apply
     assert values["mithermometer"] == {"warn_after_min": 2}  # as in Pi-Ager
     assert values["switch"] == {"light": "none", "uv": "none"}
-    assert values["notifications"] == {"events": {}}  # no event goes to people
+    assert values["notifications"] == {"language": "de", "events": {}}  # no event goes to people
     assert body["source"] == "ReifeOS"
-    assert body["problems"] == []
+    assert body["problems"] == body["problems_en"] == []
     assert body["program"] is None
 
 
@@ -224,7 +224,7 @@ async def test_if_the_database_fails_the_caller_learns_it_and_nothing_applies(
         "/api/settings", json={"climate": {"setpoint_temperature": 3}}
     )
     assert response.status_code == 500
-    assert response.json() == {"detail": f"{DATABASE_FAILED}: disk I/O error"}
+    assert response.json()["detail"] == f"{DATABASE_FAILED}: disk I/O error"
     monkeypatch.undo()
     assert (await stored(api)).climate == CLIMATE
     assert api.cabinet.strategy.settings == CLIMATE

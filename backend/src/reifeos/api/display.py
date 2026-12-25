@@ -8,9 +8,11 @@ from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
 from reifeos.api.auth import Context
-from reifeos.api.common import RESPONSES, problem
+from reifeos.api.common import RESPONSES, Said, problem
 from reifeos.display_firmware import Look
 from reifeos.firmware import (
+    FAILED_KIND,
+    FINISHED_KIND,
     MAX_BYTES,
     DisplayFirmware,
     FirmwareError,
@@ -33,10 +35,11 @@ def get_firmware(ctx: Context) -> DisplayFirmware:
 FirmwareDep = Annotated[DisplayFirmware, Depends(get_firmware)]
 
 
-class LastUpload(BaseModel):
+class LastUpload(Said):
+    EVENTS = (FINISHED_KIND, FAILED_KIND)
+
     at: int
     ok: bool
-    message: str
     bytes: int
     seconds: float
 

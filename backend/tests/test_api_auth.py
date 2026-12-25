@@ -91,7 +91,7 @@ def endpoints(app: FastAPI) -> set[tuple[str, str]]:
 async def assert_not_logged_in(client: httpx.AsyncClient, method: str, path: str) -> httpx.Response:
     response = await client.request(method, path)
     assert response.status_code == 401, (method, path, response.text)
-    assert response.json() == {"detail": NOT_LOGGED_IN}
+    assert response.json()["detail"] == NOT_LOGGED_IN
     return response
 
 
@@ -109,7 +109,7 @@ async def test_without_login_every_endpoint_answers_not_logged_in(api: Api) -> N
             method, path, headers={"cookie": f"{COOKIE}=ausgedacht"}
         )
         assert response.status_code == 401
-        assert response.json() == {"detail": NOT_LOGGED_IN}
+        assert response.json()["detail"] == NOT_LOGGED_IN
         assert f'{COOKIE}=""' in response.headers["set-cookie"]  # the browser drops it
 
     # after the setup, in another browser
@@ -177,7 +177,7 @@ async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
 
     short = await api.client.post("/api/auth/setup", json={"password": "kurz"})
     assert short.status_code == 422
-    assert short.json() == {"detail": "Das Passwort braucht mindestens 8 Zeichen."}
+    assert short.json()["detail"] == "Das Passwort braucht mindestens 8 Zeichen."
 
     response = await api.client.post(
         "/api/auth/setup", json={"password": PASSWORD}, headers={"user-agent": "Testbrowser"}
@@ -231,7 +231,7 @@ async def test_login_and_logout(api: Api) -> None:
     async with api.browser("192.168.1.20") as phone:
         wrong = await phone.post("/api/auth/login", json={"password": "schinken123"})
         assert wrong.status_code == 401
-        assert wrong.json() == {"detail": "Das Passwort ist falsch."}
+        assert wrong.json()["detail"] == "Das Passwort ist falsch."
         assert "set-cookie" not in wrong.headers
 
         assert (await phone.post("/api/auth/login", json={"password": PASSWORD})).status_code == 204
@@ -265,7 +265,7 @@ async def test_wrong_passwords_block_the_address_for_a_while(api: Api) -> None:
         # now even the right password has to wait, but only from that address
         blocked = await guesser.post("/api/auth/login", json={"password": PASSWORD})
         assert blocked.status_code == 429
-        assert blocked.json() == {"detail": "Zu viele falsche Passwörter, wieder möglich in 60 s."}
+        assert blocked.json()["detail"] == "Zu viele falsche Passwörter, wieder möglich in 60 s."
         assert blocked.headers["retry-after"] == "60"
         assert (await owner.post("/api/auth/login", json={"password": PASSWORD})).status_code == 204
 
@@ -405,10 +405,10 @@ async def test_change_password(api: Api) -> None:
             "/api/auth/password", json={**new, "current_password": "falsch123"}
         )
         assert wrong.status_code == 403
-        assert wrong.json() == {"detail": "Das bisherige Passwort ist falsch."}
+        assert wrong.json()["detail"] == "Das bisherige Passwort ist falsch."
         weak = await api.client.put("/api/auth/password", json={**new, "new_password": "kurz"})
         assert weak.status_code == 422
-        assert weak.json() == {"detail": "Das Passwort braucht mindestens 8 Zeichen."}
+        assert weak.json()["detail"] == "Das Passwort braucht mindestens 8 Zeichen."
 
         assert (await api.client.put("/api/auth/password", json=new)).status_code == 204
         # this browser stays logged in, the phone is logged out

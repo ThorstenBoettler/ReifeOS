@@ -160,6 +160,7 @@ function timelapses(changes: Partial<Timelapses> = {}): Timelapses {
     recording: null,
     next_at: null,
     problem: null,
+    problem_en: null,
     timelapses: [],
     free_bytes: 20_000_000_000,
     min_free_bytes: 1_000_000_000,

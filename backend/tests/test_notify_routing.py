@@ -164,6 +164,24 @@ def test_message_text() -> None:
     assert message.key != without_text.key  # each message its own key for the retries
 
 
+def test_message_in_english() -> None:
+    now = time.mktime((2026, 12, 22, 12, 30, 5, 0, 0, -1))
+    message = message_for(
+        "power_failed", "alarm", "Die Stromversorgung ist ausgefallen.", "reifeschrank", now, "en"
+    )
+    assert message.subject == "ReifeOS reifeschrank: Power failure"
+    assert message.body == "The power supply has failed.\nDec 22, 2026, 12:30:05"
+    # a text that nobody translated goes out as it is
+    assert message_for("task_crashed", "warning", "Kaputt", "h", now, "en").text == "Kaputt"
+    for channel, text in (
+        (Channel.TELEGRAM, "If it arrives, the access data is right."),
+        (Channel.WEBPUSH, "Browser push works on this device."),
+    ):
+        test = probe_message(channel, "reifeschrank", now, "en")
+        assert test.subject == "ReifeOS reifeschrank: Test message"
+        assert test.text == f"ReifeOS sent this message as a test. {text}"
+
+
 def test_probe_message() -> None:
     message = probe_message(Channel.EMAIL, "reifeschrank")
     assert isinstance(message, Message)

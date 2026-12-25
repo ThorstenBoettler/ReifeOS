@@ -778,8 +778,8 @@ Name dazu: `sudo -u reifeos reifeos password Anna`.
   (kein Skript kommt daran), `SameSite=Strict` (andere Webseiten können keine Anfragen
   damit schicken), über https auch `Secure`. Es gilt `session_days` (Standard 30) Tage
   nach dem letzten Aufruf.
-- Ohne gültige Sitzung antwortet jeder Endpunkt mit 401 und `{"detail": "nicht
-  angemeldet"}`, außer den dreien, mit denen man sich anmeldet. Ein Test geht dafür alle
+- Ohne gültige Sitzung antwortet jeder Endpunkt mit 401 und dem Grund „nicht
+  angemeldet“, außer den dreien, mit denen man sich anmeldet. Ein Test geht dafür alle
   Endpunkte durch, auch die, die noch dazukommen
   ([`tests/test_api_auth.py`](tests/test_api_auth.py)).
 - Mit gültiger Sitzung, aber ohne die nötige Rolle, gibt es 403 mit dem Grund (siehe
@@ -896,21 +896,34 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
   Ereignissen; ältere Einträge benennt die Oberfläche selbst. Mit `?lang=en` heißt die Datei
   `reifeos-events-JJJJ-MM-TT.csv`, Kopfzeile, Schwere und Meldungen sind englisch.
 
-### Ereignisse auf Englisch
+### Texte auf Englisch
 
-Der Dienst schreibt jedes Ereignis als fertigen deutschen Satz in die Datenbank, ins Journal
-und in die Benachrichtigungen, und dabei bleibt es. Für die englische Oberfläche übersetzt er
-beim Ausliefern: `message_en` steht neben `message`, in `GET /api/events` und bei jedem neuen
-Ereignis über `/api/live`. So sind auch Ereignisse aus der Zeit vor 0.14.0 auf Englisch zu
-lesen, und die Sprache wechselt ohne neue Abfrage.
+Der Dienst schreibt jedes Ereignis als fertigen deutschen Satz in die Datenbank und ins
+Journal, und dabei bleibt es. Für die englische Oberfläche übersetzt er beim Ausliefern:
+`message_en` steht neben `message`, in `GET /api/events` und bei jedem neuen Ereignis über
+`/api/live`. So sind auch Ereignisse aus der Zeit vor 0.14.0 auf Englisch zu lesen, und die
+Sprache wechselt ohne neue Abfrage.
+
+Seit 0.15.0 gilt das für alles, was der Dienst der Oberfläche sagt:
+
+| Antwort | Deutsch | Englisch |
+| --- | --- | --- |
+| Fehler | `detail` | `detail_en` |
+| ungültige Werte (422, `detail` ist eine Liste) | `msg` je Eintrag | `msg_en` je Eintrag |
+| Stand und Ergebnis von WLAN, Backup, Update, Display-Firmware, Komponenten und Timelapse | `message`, `problem`, `check_error` | dasselbe mit `_en` |
+| unbrauchbare Einstellungen (`GET /api/settings`) | `problems` | `problems_en` |
+
+Bei [Benachrichtigungen](#benachrichtigungen-und-mqtt-schritt-34) ist kein Browser dabei, der
+eine Sprache hätte. Dort ist sie eine Einstellung.
 
 - Wie bei gettext ist der deutsche Text der Schlüssel. `translate_en.py` enthält zu jedem
-  Ereignis (`EVENTS`, nach Art sortiert) und zu jedem Grund, der darin vorkommt (`PHRASES`),
-  den englischen Text, mit Platzhaltern für Namen, Zahlen und Daten. `translate.py` setzt die
-  Werte ein und schreibt dabei `1,5` als `1.5` und `24.12.2026` als `Dec 24, 2026`.
+  Ereignis (`EVENTS`, nach Art sortiert) und zu jedem anderen Text (`PHRASES`) den englischen,
+  mit Platzhaltern für Namen, Zahlen und Daten. `translate.py` setzt die Werte ein und schreibt
+  dabei `1,5` als `1.5` und `24.12.2026` als `Dec 24, 2026`.
 - Eigene Namen (Programme, Benutzer, Dateien) und Fehlertexte, die von Python oder vom
   System kommen, bleiben, wie sie sind. Wofür es keine Übersetzung gibt, das steht auf
-  Deutsch da; es fehlt nie ein Ereignis.
+  Deutsch da; es fehlt nie ein Ereignis oder ein Grund. Journal, Kommandozeile und das
+  Reifeprotokoll als PDF sind immer deutsch.
 - `tests/test_translate.py` liest alle Texte aus dem Code und schlägt fehl, wenn einer keine
   Übersetzung hat.
 
@@ -994,6 +1007,11 @@ neuer Pi-Ager meldet nichts; der Import übernimmt die Auswahl aus
 meldet eine Ausnahme und hält dann an; in ReifeOS gehen ein interner Fehler
 (`task_crashed`), ein ausgefallener Sensor und der sichere Zustand an die Kanäle aller
 aktiven Ausnahme-Zeilen.
+
+**Die Sprache der Nachrichten** steht in derselben Einstellung: `{"notifications": {"language":
+"en"}}`, ohne Angabe `de`. Sie gilt für Betreff, Text und Datum auf allen Kanälen, für die
+Testnachricht und bei MQTT für `message` in `<prefix>/event`. Die Namen der Ereignisse
+(`power_failed`) und die Topics bleiben, wie sie sind.
 
 **Zustellung:** Pi-Ager schickt aus der Regelschleife und wartet auf jeden Server, ein
 Fehler steht nur im Log. Hier hat jeder Kanal eine eigene Warteschlange (höchstens 20),
@@ -1316,7 +1334,7 @@ mitschickt.
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
-| `translate.py` | Ereignisse auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
+| `translate.py` | Ereignisse, Nachrichten und Fehler auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |
 | `control/` | Regelung, Timer, Abtauen, Stromprüfung, Reifeprogramme, Überwachung und Schalter aus Pi-Ager als reine Funktionen (`climate.py`, `timers.py`, `defrost.py`, `compressor_check.py`, `program.py`, `monitoring.py`, `switch.py`), ihre Einstellungen und deren Übernahme aus Pi-Ager (`settings.py`, `monitoring_settings.py`), die Strategie für den Kern, der Programmlauf im Dienst (`program_runner.py`), Summer und Herunterfahren (`alarms.py`), Änderungen als JSON für `reifeos settings` und die API (`edit.py`), `reifeos climate` und `reifeos program` |

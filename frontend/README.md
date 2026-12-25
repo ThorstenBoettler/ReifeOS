@@ -224,8 +224,8 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   Passwörter und Schlüssel schickt der Dienst nur als `***`; das Feld bleibt leer, und
   leer gelassen schickt die Seite `***` zurück, dann behält der Dienst den alten Wert.
   Darunter die Tabelle „Welche Ereignisse wohin“ (`events.ts`, am Handy mit Symbolen
-  statt Spalten) und die Tonfolgen des Summers. Diese beiden warten in der Leiste für
-  ungespeicherte Änderungen, die Kanäle speichern sofort im Dialog. Browser-Push hat statt
+  statt Spalten), die Sprache der Nachrichten und die Tonfolgen des Summers. Diese drei warten
+  in der Leiste für ungespeicherte Änderungen, die Kanäle speichern sofort im Dialog. Browser-Push hat statt
   Zugangsdaten eine Liste von Geräten (`PushDialog.vue`): Jedes schaltet sich selbst ein, und
   `push.ts` prüft, ob der Browser das kann (HTTPS, am iPhone nur als App).
 - **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
@@ -272,7 +272,7 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   ersetzt Pi-Agers Seite „Logs“ und den Blick per SSH. Der Tab steht in der Adresse
   (`/events?tab=log`, `src/components/PageTabs.vue`). Auf Englisch zeigt die Seite
   `message_en` statt `message` und lädt die CSV-Datei mit `lang=en`; die englischen Texte
-  schreibt der Dienst (siehe „Ereignisse auf Englisch“ in `backend/README.md`). Das Protokoll
+  schreibt der Dienst (siehe „Texte auf Englisch“ in `backend/README.md`). Das Protokoll
   bleibt Deutsch.
 - **Webcam** (`WebcamView.vue`): zwei Tabs. „Livebild“ (`src/components/webcam/LivePanel.vue`)
   zeigt ein Bild auf Knopfdruck oder alle 30 Sekunden (nur,
@@ -287,8 +287,9 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   Seitenleiste und unter „Mehr“. Ohne Wahl gilt die Sprache des Browsers. Die Wahl steht im
   Browser (`localStorage`). Pi-Agers gettext-Übersetzungen gehören zu seinen PHP-Seiten und
   passen nicht zu den neuen; die Texte sind darum neu geschrieben, Deutsch und Englisch in
-  `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben. Die Texte der
-  Ereignisse kommen in beiden Sprachen vom Dienst.
+  `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben. Was der Dienst
+  schreibt (Ereignisse, Fehler, Ergebnisse), schickt er in beiden Sprachen; `useServiceText.ts`
+  und für Fehler `useErrorText.ts` nehmen den Text, der zur Seite passt.
 
 ## Timelapse
 

@@ -9,11 +9,12 @@ import createClient from 'openapi-fetch'
 
 import type { paths } from './schema'
 
-/** A failed request, with the reason as the service gives it (in German). */
+/** A failed request, with the reason as the service gives it: in German and in English. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly english = message,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -64,31 +65,30 @@ api.use({
   },
 })
 
-interface ValidationProblem {
-  loc?: unknown[]
-  msg?: string
+interface Failure {
+  /** The reason in German, or FastAPI's list of the values that are not valid. */
+  detail?: string | { msg?: string; msg_en?: string }[]
+  detail_en?: string
 }
 
-/** The reason from `{"detail": ...}`: a text, or FastAPI's list of problems. */
-export function errorMessage(error: unknown, status: number): string {
-  const detail = (error as { detail?: unknown } | undefined)?.detail
-  if (typeof detail === 'string') return detail
-  if (Array.isArray(detail)) {
-    return (
-      (detail as ValidationProblem[])
-        // pydantic puts "Value error, " before the service's own (German) texts
-        .map((problem) => problem.msg?.replace(/^Value error, /, ''))
-        .filter(Boolean)
-        .join(' ')
-    )
-  }
-  return `HTTP ${status}`
+/** The error for an answer that is none of the successful ones, from its JSON `body`. */
+export function apiError(status: number, body: unknown): ApiError {
+  const { detail, detail_en } = (body ?? {}) as Failure
+  if (typeof detail === 'string') return new ApiError(status, detail, detail_en)
+  if (!Array.isArray(detail)) return new ApiError(status, `HTTP ${status}`)
+  const joined = (texts: (string | undefined)[]) => texts.filter(Boolean).join(' ')
+  return new ApiError(
+    status,
+    // pydantic puts "Value error, " before the service's own texts
+    joined(detail.map((problem) => problem.msg?.replace(/^Value error, /, ''))),
+    joined(detail.map((problem) => problem.msg_en ?? problem.msg)),
+  )
 }
 
 /** The data of an answer, or an {@link ApiError} with the service's reason. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.error !== undefined || !result.response.ok) {
-    throw new ApiError(result.response.status, errorMessage(result.error, result.response.status))
+    throw apiError(result.response.status, result.error)
   }
   return result.data as T
 }
