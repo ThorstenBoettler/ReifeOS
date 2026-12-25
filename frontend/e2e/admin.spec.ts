@@ -54,19 +54,32 @@ test('set up, test and remove a channel; route an event', async ({ page }) => {
   expect((now.notifications.events as Record<string, string[]>).power_restored).toEqual(['email'])
   expect((now.buzzer.events as Record<string, string>).power_restored).toBe('long')
 
-  // the messages in English; the page stays German
-  const language = page.getByRole('radiogroup', { name: 'Sprache der Nachrichten' })
-  await expect(language.getByRole('radio', { name: 'Deutsch' })).toBeChecked()
-  await language.getByRole('radio', { name: 'English' }).click()
-  await expect(bar).toContainText('Nachrichten auf Englisch')
-  await bar.getByRole('button', { name: 'Speichern' }).click()
-  await expect(bar.getByRole('status')).toContainText('Gespeichert')
-  expect((await values(page)).notifications.language).toBe('en')
-
   await row.getByRole('button', { name: 'Entfernen E-Mail' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Entfernen' }).click()
   await expect(row).toContainText('E-Mail entfernt.')
   await expect(row).toContainText('nicht eingerichtet')
+  expect(problems).toEqual([])
+})
+
+test('the system language, for the messages and the log', async ({ page }) => {
+  const problems = complaints(page)
+  await page.goto('/settings/notifications')
+  await page.getByRole('link', { name: 'Unter „System“ ändern' }).click()
+  await expect(page).toHaveURL(/\/settings\/system$/)
+  // the page itself stays German
+  const language = page.getByRole('radiogroup', { name: 'Systemsprache' })
+  await expect(language.getByRole('radio', { name: 'Deutsch' })).toBeChecked()
+  await language.getByRole('radio', { name: 'English' }).click()
+  await expect(
+    page.getByText('Benachrichtigungen und Protokoll sind ab jetzt englisch.'),
+  ).toBeVisible()
+  expect((await values(page)).system.language).toBe('en')
+  await page.reload()
+  await expect(language.getByRole('radio', { name: 'English' })).toBeChecked()
+  await language.getByRole('radio', { name: 'Deutsch' }).click()
+  await expect(
+    page.getByText('Benachrichtigungen und Protokoll sind ab jetzt deutsch.'),
+  ).toBeVisible()
   expect(problems).toEqual([])
 })
 
@@ -344,10 +357,10 @@ test('system: install a new version, with GitHub and the update as stand-ins', a
   await expect(panel.locator('[data-test=update-latest]')).toContainText('99.0.0 vom 24.12.2026')
   await panel.getByText(`Alles Neue seit ${versionNow}`).click()
   await expect(panel.getByText('Eine Version ohne eigenen Release')).toBeVisible()
-  await page.getByRole('radio', { name: 'English' }).click()
+  await page.locator('[data-test=language-en]').click()
   await expect(panel.getByText('A version without a release of its own')).toBeVisible()
   await expect(panel.getByText('Eine Version ohne eigenen Release')).toHaveCount(0)
-  await page.getByRole('radio', { name: 'Deutsch' }).click()
+  await page.locator('[data-test=language-de]').click()
   await panel.getByRole('button', { name: 'Auf 99.0.0 aktualisieren' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Auf ReifeOS 99.0.0 aktualisieren?' })
   await expect(dialog).toContainText('ein bis zwei Minuten')

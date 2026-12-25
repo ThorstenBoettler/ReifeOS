@@ -26,6 +26,7 @@ from reifeos.control.monitoring_settings import (
     MonitoringSettings,
     NotificationSettings,
     SwitchSettings,
+    SystemSettings,
 )
 from reifeos.control.settings import (
     ClimateSettings,
@@ -55,6 +56,8 @@ class SettingsValues(BaseModel):
     buzzer: BuzzerSettings
     notifications: NotificationSettings
     """Which events go to which channels; their access data: ``/api/notifications``."""
+    system: SystemSettings
+    """The system language: of the messages and of the service's log."""
 
 
 class SettingsOut(BaseModel):
@@ -94,6 +97,7 @@ class SettingsChange(BaseModel):
     notifications: dict[str, Any] | None = Field(
         default=None, examples=[{"events": {"power_failed": ["email", "pushover"]}}]
     )
+    system: dict[str, Any] | None = Field(default=None, examples=[{"language": "en"}])
     program_phase: bool = False
     """Also store the changed mode, setpoints and fan times in the running phase of the
     aging program, so that it keeps them (also after a restart). Only while one runs."""
@@ -114,6 +118,7 @@ def _read(conn: sqlite3.Connection) -> SettingsOut:
             setup.switch_problem,
             setup.buzzer_problem,
             setup.notifications_problem,
+            setup.system_problem,
         )
         if problem
     ]
@@ -137,7 +142,8 @@ async def get_settings(cabinet: CabinetDep) -> SettingsOut:
     description=(
         "Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer "
         "Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. "
-        "`mithermometer`, `switch`, `buzzer` und `notifications` darf nur ein Admin ändern."
+        "`mithermometer`, `switch`, `buzzer`, `notifications` und `system` darf nur ein Admin "
+        "ändern."
     ),
     responses={
         403: {"description": "Die Rolle reicht für diese Einstellungen nicht."},

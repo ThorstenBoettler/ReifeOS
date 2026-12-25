@@ -23,6 +23,7 @@ from reifeos.control.monitoring_settings import (
     MiThermometerSettings,
     MonitoringSettings,
     NotificationSettings,
+    SystemSettings,
 )
 from reifeos.control.program_runner import ProgramRunner
 from reifeos.core import Core, TaskSpec
@@ -32,12 +33,14 @@ from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware import Camera, create_hardware
 from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.helper.client import HelperClient
+from reifeos.logsetup import use_language
 from reifeos.netwatch import NetworkWatch
 from reifeos.notify.channels import Channels
 from reifeos.notify.credentials import CredentialsError, CredentialStore
 from reifeos.notify.mqtt import mqtt_values
 from reifeos.notify.notifier import Notifier
 from reifeos.timelapse import TimelapseRecorder
+from reifeos.translate import Language
 from reifeos.update.watch import UpdateWatch
 
 logger = logging.getLogger(__name__)
@@ -105,6 +108,8 @@ async def run(
                 )
             )
             setup = await db.read(control_settings.load)
+            system = setup.system or SystemSettings()
+            use_language(system.language)
             if isinstance(hardware.climate_external, MiThermometer):
                 times = setup.mithermometer or MiThermometerSettings()
                 hardware.climate_external.warn_after_s = times.warn_after_s
@@ -156,7 +161,9 @@ async def run(
             )
             core.add_task(TaskSpec("control_state", cabinet.watch))
             credentials = CredentialStore(settings.credentials_path)
-            notifier = await _notifier(credentials, setup.notifications, events, cabinet)
+            notifier = await _notifier(
+                credentials, setup.notifications, system.language, events, cabinet
+            )
             cabinet.notifier = notifier
             core.add_task(TaskSpec("notify", notifier.run))
             display = hardware.display
@@ -214,6 +221,7 @@ async def run(
                 setup.switch_problem,
                 setup.buzzer_problem,
                 setup.notifications_problem,
+                setup.system_problem,
             )
             for problem in problems:
                 if problem:
@@ -262,6 +270,7 @@ async def _set_up(db: Database) -> bool:
 async def _notifier(
     store: CredentialStore,
     routing: NotificationSettings | None,
+    language: Language,
     events: EventLog,
     cabinet: Cabinet,
 ) -> Notifier:
@@ -276,6 +285,7 @@ async def _notifier(
         store,
         channels,
         routing or NotificationSettings(),
+        language=language,
         events=events,
         values=lambda: mqtt_values(cabinet),
     )

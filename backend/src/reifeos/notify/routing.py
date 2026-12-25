@@ -2,8 +2,8 @@
 """How a message about an event reads, the same on every channel (step 3.4).
 
 Which events become messages is a setting, ``notifications``
-(:class:`~reifeos.control.monitoring_settings.NotificationSettings`), and so is their
-language: a message goes out on its own, no browser is there that could tell it.
+(:class:`~reifeos.control.monitoring_settings.NotificationSettings`). They are in the system
+language (``system``): a message goes out on its own, no browser is there that could tell it.
 """
 
 import time

@@ -788,7 +788,7 @@ export interface paths {
         head?: never;
         /**
          * Einstellungen ändern
-         * @description Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `mithermometer`, `switch`, `buzzer` und `notifications` darf nur ein Admin ändern.
+         * @description Nur die angegebenen Werte ändern sich. Alles wird geprüft und in einer Transaktion gespeichert, sonst nichts; der Dienst nimmt es sofort. `mithermometer`, `switch`, `buzzer`, `notifications` und `system` darf nur ein Admin ändern.
          */
         patch: operations["change_settings_api_settings_patch"];
         trace?: never;
@@ -2339,8 +2339,6 @@ export interface components {
             events?: {
                 [key: string]: components["schemas"]["MessageChannel"][];
             };
-            /** @default de */
-            language: components["schemas"]["Language"];
         };
         /** NotificationsOut */
         NotificationsOut: {
@@ -2760,6 +2758,15 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /**
+             * System
+             * @example {
+             *       "language": "en"
+             *     }
+             */
+            system?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Timers
              * @example {
              *       "exhaust": {
@@ -2808,6 +2815,7 @@ export interface components {
             monitoring: components["schemas"]["MonitoringSettings"];
             notifications: components["schemas"]["NotificationSettings"];
             switch: components["schemas"]["SwitchSettings"];
+            system: components["schemas"]["SystemSettings"];
             timers: components["schemas"]["TimerSettings"] | null;
         };
         /** StartIn */
@@ -2916,6 +2924,14 @@ export interface components {
             started_at: number;
             /** Version */
             version: string;
+        };
+        /**
+         * SystemSettings
+         * @description What holds for the whole service (since 0.18.0).
+         */
+        SystemSettings: {
+            /** @default de */
+            language: components["schemas"]["Language"];
         };
         /** TelegramChannel */
         TelegramChannel: {

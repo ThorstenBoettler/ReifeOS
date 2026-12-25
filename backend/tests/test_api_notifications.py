@@ -11,8 +11,9 @@ import pytest
 from apitest import CabinetApi, open_api
 from fakebrowser import APPLE, ORIGIN, FakeBrowser
 from reifeos.control import settings as control_settings
-from reifeos.control.monitoring_settings import EventKind, NotificationSettings
+from reifeos.control.monitoring_settings import EventKind, NotificationSettings, SystemSettings
 from reifeos.db import Database
+from reifeos.logsetup import language
 from reifeos.notify.channels import (
     MASK,
     Channels,
@@ -235,16 +236,27 @@ async def test_browser_push_takes_only_whole_subscriptions(api: Api) -> None:
     assert response.status_code in (404, 405)  # nothing to type in here
 
 
+async def test_the_system_language_holds_for_messages_and_the_log(api: Api) -> None:
+    assert (api.notifier.language, language()) == ("de", "de")
+    response = await api.client.patch("/api/settings", json={"system": {"language": "en"}})
+    assert response.status_code == 200, response.text
+    assert response.json()["values"]["system"] == {"language": "en"}
+    assert (api.notifier.language, language()) == ("en", "en")
+    setup = await api.api.db.read(control_settings.load)
+    assert setup.system == SystemSettings(language="en")
+    response = await api.client.patch("/api/settings", json={"system": {"language": "fr"}})
+    assert response.status_code == 422
+    assert "system.language" in response.json()["detail"]
+    assert language() == "en"
+
+
 async def test_which_events_go_where_is_a_setting(api: Api) -> None:
     await api.client.put("/api/notifications/email", json=EMAIL)
     response = await api.client.patch(
         "/api/settings", json={"notifications": {"events": {"power_failed": ["email"]}}}
     )
     assert response.status_code == 200, response.text
-    assert response.json()["values"]["notifications"] == {
-        "language": "de",
-        "events": {"power_failed": ["email"]},
-    }
+    assert response.json()["values"]["notifications"] == {"events": {"power_failed": ["email"]}}
     assert api.notifier.routing == NotificationSettings(
         events={EventKind.POWER_FAILED: [MessageChannel.EMAIL]}
     )

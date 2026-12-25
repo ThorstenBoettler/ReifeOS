@@ -173,8 +173,12 @@ Fehlermeldungen und Benachrichtigungen, schreibt er auf Deutsch, das Englische d
   `useServiceText()`.
 - Die Texte des Reifeprotokolls stehen in `report/words.py`: Im Aufbau der Seiten steht
   `words("Phasen")`, in `ENGLISH` das Englische dazu. Auch hier nennt ein Test, was fehlt.
-- Datenbank, Journal und Kommandozeile bleiben Deutsch. Die Sprache der Benachrichtigungen ist
-  eine Einstellung (`notifications.language`).
+- Datenbank und Kommandozeile bleiben Deutsch.
+- Benachrichtigungen und das Protokoll des Dienstes kommen in der Systemsprache
+  (`system.language`). Im Code steht eine Zeile fürs Protokoll auf Englisch
+  (`logger.info("Relay %s %s (%s)", …)`), das Deutsche dazu in `backend/src/reifeos/logtexts.py`
+  mit denselben Platzhaltern in derselben Reihenfolge. `backend/tests/test_logtexts.py` nennt
+  jede Zeile, die fehlt. Zeilen aus Bibliotheken und Tracebacks bleiben, wie sie sind.
 
 ## Code aus Pi-Ager übernehmen
 

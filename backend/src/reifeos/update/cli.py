@@ -10,7 +10,7 @@ from pathlib import Path
 
 from reifeos import __version__
 from reifeos.config import DEFAULT_CONFIG_PATH, Settings
-from reifeos.logsetup import setup_logging
+from reifeos.logsetup import setup_logging, stored_language, use_language
 from reifeos.update.layout import Layout
 from reifeos.update.status import STATUS_FILE, Stage, read_status
 
@@ -162,6 +162,7 @@ def update_command(settings: Settings, config: Path | None, args: argparse.Names
         print(f"reifeos: {file} gibt es nicht", file=sys.stderr)
         return EXIT_FAILURE
     if args.update_action == "run":
+        use_language(stored_language(settings.database_path))
         setup_logging(settings.log_level)
         job = UpdateJob(settings, config_file)
         request = UpdateRequest(args.version, file, args.simulate_failure)

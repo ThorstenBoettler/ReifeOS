@@ -51,6 +51,7 @@ async def test_all_settings_as_they_apply(api: CabinetApi) -> None:
         "switch",
         "buzzer",
         "notifications",
+        "system",
     }
     assert ClimateSettings.model_validate(values["climate"]) == CLIMATE
     assert TimerSettings.model_validate(values["timers"]) == TIMERS
@@ -58,7 +59,8 @@ async def test_all_settings_as_they_apply(api: CabinetApi) -> None:
     assert values["monitoring"]["temperature_high"] == 35.0  # the defaults apply
     assert values["mithermometer"] == {"warn_after_min": 2}  # as in Pi-Ager
     assert values["switch"] == {"light": "none", "uv": "none"}
-    assert values["notifications"] == {"language": "de", "events": {}}  # no event goes to people
+    assert values["notifications"] == {"events": {}}  # no event goes to people
+    assert values["system"] == {"language": "de"}
     assert body["source"] == "ReifeOS"
     assert body["problems"] == body["problems_en"] == []
     assert body["program"] is None

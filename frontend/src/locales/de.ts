@@ -131,7 +131,7 @@ export default {
     system: {
       title: 'System',
       short: 'System',
-      about: 'WLAN, Hotspot, Uhrzeit, Backup, Neustart und Herunterfahren.',
+      about: 'WLAN, Hotspot, Uhrzeit, Systemsprache, Backup, Neustart und Herunterfahren.',
     },
     users: {
       title: 'Benutzer',
@@ -209,6 +209,15 @@ export default {
     raspberryPi: 'Raspberry Pi',
     apiDocs: 'Beschreibung der API',
     reload: 'Neu laden',
+    language: {
+      title: 'Systemsprache',
+      about:
+        'In dieser Sprache schreibt ReifeOS Benachrichtigungen, auch über MQTT, und das Protokoll des Dienstes. Was schon im Protokoll steht, bleibt, wie es ist. Die Sprache der Oberfläche wählt jeder Browser für sich.',
+      saved: {
+        de: 'Benachrichtigungen und Protokoll sind ab jetzt deutsch.',
+        en: 'Benachrichtigungen und Protokoll sind ab jetzt englisch.',
+      },
+    },
     wifi: {
       title: 'WLAN',
       now: 'Verbunden mit',
@@ -1114,10 +1123,8 @@ export default {
       program: 'Programm und Regelung',
       other: 'Sonstiges',
     },
-    language: 'Sprache der Nachrichten',
-    languageAbout:
-      'Gilt für alle Kanäle, auch für MQTT. Die Sprache der Oberfläche wählt jeder Browser für sich.',
-    languageChange: { de: 'Nachrichten auf Deutsch', en: 'Nachrichten auf Englisch' },
+    language: 'Die Nachrichten kommen in der Systemsprache.',
+    toLanguage: 'Unter „System“ ändern',
     patterns: 'Tonfolgen des Summers',
     patternsAbout: 'Wie oft der Summer piept, wie lange jeder Ton dauert und die Stille danach.',
     patternNames: { short: 'kurz', long: 'lang' },
@@ -1180,7 +1187,7 @@ export default {
     log: {
       title: 'Protokoll',
       about:
-        'Was ReifeOS zur Fehlersuche mitschreibt, die neuesten Zeilen stehen unten. Auf dem Pi: journalctl -u reifeos.',
+        'Was ReifeOS zur Fehlersuche mitschreibt, in der Systemsprache. Die neuesten Zeilen stehen unten. Auf dem Pi: journalctl -u reifeos.',
       reload: 'Neu laden',
       unit: 'Protokoll von',
       units: { reifeos: 'ReifeOS', helper: 'Systemhelfer' },

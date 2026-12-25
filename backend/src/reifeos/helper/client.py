@@ -16,6 +16,7 @@ from reifeos.helper.protocol import (
     decode,
     encode,
 )
+from reifeos.logsetup import language
 
 TIMEOUT_S: Final = 90.0
 """Most actions take a few seconds; a WLAN scan up to about 20 s."""
@@ -55,7 +56,9 @@ class HelperClient:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
                 sock.settimeout(timeout_s)
                 self._connect(sock)
-                self._send(sock, encode({"action": action, "args": args}), fds)
+                self._send(
+                    sock, encode({"action": action, "args": args, "language": language()}), fds
+                )
                 fds = []
                 return self._result(self._receive(sock, timeout_s))
         finally:

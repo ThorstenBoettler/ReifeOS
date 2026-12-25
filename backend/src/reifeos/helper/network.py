@@ -527,7 +527,7 @@ class Network:
 
     def _record(self, action: str, target: str, ok: bool, message: str) -> None:
         if ok:
-            logger.info("%s: %s is up", action, target)
+            logger.info("Network (%s): %s", action, message)
         else:
             logger.warning("%s: %s failed: %s", action, target, message)
         value = {"action": action, "target": target, "ok": ok, "message": message}

@@ -10,6 +10,9 @@ import pytest
 
 from reifeos import __version__
 from reifeos.cli import EXIT_CONFIG, EXIT_FAILURE, EXIT_OK, main
+from reifeos.db import settings
+from reifeos.db.database import connect
+from reifeos.db.migrate import migrate
 from reifeos.hardware import HardwareUnavailableError, gpio
 from reifeos.hardware.gpio import GpioRelayBoard
 
@@ -58,14 +61,29 @@ def test_run_fails_cleanly_when_data_dir_is_unusable(tmp_path: Path) -> None:
     assert main(["--config", str(path), "run"]) == EXIT_FAILURE
 
 
-def test_service_process_starts_and_stops_on_sigterm(tmp_path: Path) -> None:
-    """End to end: the real process, as systemd would start and stop it."""
+@pytest.mark.parametrize(
+    ("language", "first", "ready", "last"),
+    [
+        ("de", "startet (Hardware: ", "ReifeOS ist bereit", "ReifeOS ist beendet"),
+        ("en", "starting (hardware: ", "ReifeOS ready", "ReifeOS stopped"),
+    ],
+)
+def test_service_process_starts_and_stops_on_sigterm(
+    tmp_path: Path, language: str, first: str, ready: str, last: str
+) -> None:
+    """End to end: the real process, as systemd would start and stop it. Its log is in the
+    system language from the first line on."""
     path = tmp_path / "reifeos.toml"
     path.write_text(
         f'data_dir = "{tmp_path / "data"}"\n[api]\nhost = "127.0.0.1"\nport = 0\n',
         encoding="utf-8",
     )
     env = {k: v for k, v in os.environ.items() if not k.startswith("REIFEOS_")}
+    (tmp_path / "data").mkdir()
+    conn = connect(tmp_path / "data" / "reifeos.sqlite3")
+    migrate(conn)
+    settings.save(conn, {"system": {"language": language}})
+    conn.close()
     with subprocess.Popen(
         [sys.executable, "-m", "reifeos", "--config", str(path), "run"],
         stderr=subprocess.PIPE,
@@ -76,14 +94,15 @@ def test_service_process_starts_and_stops_on_sigterm(tmp_path: Path) -> None:
         output = []
         for line in proc.stderr:
             output.append(line)
-            if "ReifeOS ready" in line:
+            if ready in line:
                 break
         proc.send_signal(signal.SIGTERM)
         _, rest = proc.communicate(timeout=10)
         output.append(rest)
     log = "".join(output)
     assert proc.returncode == 0, log
-    assert "ReifeOS stopped" in log
+    assert first in output[0]
+    assert last in log
 
 
 def test_pi_parts_that_do_not_fit_together_are_a_config_error(
@@ -186,13 +205,14 @@ def test_settings_command_shows_and_changes(
     asyncio.run(create())
     assert main([*base, "show"]) == 0
     shown = json.loads(capsys.readouterr().out)
-    defaults = ("monitoring", "mithermometer", "switch", "buzzer", "notifications")
+    defaults = ("monitoring", "mithermometer", "switch", "buzzer", "notifications", "system")
     assert {key: shown.pop(key) for key in defaults} == {
         "monitoring": MonitoringSettings().model_dump(mode="json"),
         "mithermometer": {"warn_after_min": 2},
         "switch": {"light": "none", "uv": "none"},
         "buzzer": BuzzerSettings().model_dump(mode="json"),
-        "notifications": {"language": "de", "events": {}},
+        "notifications": {"events": {}},
+        "system": {"language": "de"},
     }  # these work with their defaults
     assert shown == dict.fromkeys(("climate", "timers", "defrost", "compressor_check"))
 

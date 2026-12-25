@@ -183,8 +183,6 @@ class NotificationSettings(_Model):
 
     events: dict[EventKind, list[MessageChannel]] = Field(default_factory=dict)
     """Event -> the channels that report it; the channel needs its access data too."""
-    language: Language = "de"
-    """The language of the messages, the same on every channel."""
 
     @field_validator("events")
     @classmethod
@@ -200,3 +198,11 @@ class NotificationSettings(_Model):
             return self.events.get(EventKind(kind), [])
         except ValueError:
             return []
+
+
+class SystemSettings(_Model):
+    """What holds for the whole service (since 0.18.0)."""
+
+    language: Language = "de"
+    """What the service writes on its own: messages on every channel, and its log. A page in
+    the browser has a language of its own."""

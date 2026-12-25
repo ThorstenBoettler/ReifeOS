@@ -4,9 +4,9 @@
 The service writes every text in German, and stores events that way. As with gettext the
 German text is the key: :mod:`reifeos.translate_en` has the English for every one, with
 placeholders where a value stands. So events from before an update read in English too, and
-nothing but the German text goes into the database and the log. The API sends both
-(``message`` and ``message_en``), a message goes out in the language of the settings
-(:class:`~reifeos.control.monitoring_settings.NotificationSettings`).
+nothing but the German text goes into the database. The API sends both (``message`` and
+``message_en``); messages and the log are in the system language
+(:class:`~reifeos.control.monitoring_settings.SystemSettings`).
 
 Placeholders of a template:
 

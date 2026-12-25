@@ -4,6 +4,26 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.18.0 (25.12.2026)
+
+### Neu
+
+- Das Protokoll des Dienstes gibt es jetzt auf Deutsch und Englisch. Bisher war es ein Gemisch aus
+  beidem. Das gilt auch für den Systemhelfer und für Updates.
+
+### Geändert
+
+- „Sprache der Nachrichten“ heißt jetzt „Systemsprache“ und steht unter „System“. Sie gilt für
+  Benachrichtigungen und Protokoll und sofort nach der Auswahl. Deine bisherige Wahl bleibt
+  erhalten, ohne Auswahl ist alles auf Deutsch.
+- Was schon im Protokoll steht, bleibt, wie es ist. Seltene Fehlertexte aus dem System kommen
+  weiter auf Englisch.
+
+### Behoben
+
+- „Nur Warnungen und Fehler“ im Protokoll zeigt jetzt auch die Warnungen und Fehler des
+  Systemhelfers.
+
 ## 0.16.0 (25.12.2026)
 
 ### Neu
