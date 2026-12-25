@@ -1450,7 +1450,6 @@ export default {
     all: 'Alle Kapitel',
     chapters: 'Kapitel des Benutzerhandbuchs',
     pager: 'Weiterblättern',
-    germanOnly: 'Das Benutzerhandbuch gibt es nur auf Deutsch.',
   },
   changelog: {
     note: 'Was sich in ReifeOS von Version zu Version ändert.',

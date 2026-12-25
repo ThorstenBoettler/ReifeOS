@@ -1435,7 +1435,6 @@ export default {
     all: 'All chapters',
     chapters: 'Chapters of the user manual',
     pager: 'Previous and next chapter',
-    germanOnly: 'The user manual is only available in German.',
   },
   changelog: {
     note: 'What changes in ReifeOS from version to version.',

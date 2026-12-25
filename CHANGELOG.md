@@ -7,7 +7,7 @@ ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Ei
 ## 1.0.0 (26.12.2026)
 
 Die erste vollständige Version von ReifeOS, mit Benutzerhandbuch und technischer Dokumentation. An
-der Bedienung ändert sich gegenüber 0.23.0 nichts.
+der Bedienung ändert sich gegenüber 0.24.0 nichts.
 
 ### Seit 0.1.0 dazugekommen
 
@@ -22,7 +22,16 @@ der Bedienung ändert sich gegenüber 0.23.0 nichts.
 - Timelapse der Reifung und Browser-Push aufs Handy (0.5.0, 0.2.0).
 - Auch Ereignisse, Nachrichten und Reifeprotokoll auf Englisch, und weitere Sprachen zum Hochladen
   (0.14.0 bis 0.16.0, 0.21.0).
-- Demo-Modus zum Ausprobieren und das Benutzerhandbuch in der Oberfläche (0.22.0, 0.23.0).
+- Demo-Modus zum Ausprobieren und das Benutzerhandbuch in der Oberfläche, auf Deutsch und Englisch
+  (0.22.0 bis 0.24.0).
+
+## 0.24.0 (26.12.2026)
+
+### Neu
+
+- Das Benutzerhandbuch gibt es jetzt auch auf Englisch, mit eigenen Bildern. ReifeOS zeigt es in der
+  Sprache, auf die die Oberfläche gestellt ist: auf Deutsch das deutsche, sonst das englische.
+- Wer beim Lesen die Sprache umstellt, bleibt im selben Kapitel.
 
 ## 0.23.0 (26.12.2026)
 

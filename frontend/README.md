@@ -293,8 +293,9 @@ Jede Seite von Pi-Ager hat ein Gegenstück:
   bleiben in der App. Links auf andere Dateien des Repositorys führen zu GitHub und öffnen wie alle
   fremden Seiten ein eigenes Fenster, denn die App auf dem Handy hat keinen Zurück-Knopf. Die Liste
   der Kapitel kommt aus den Tabellen der ersten Seite. Zu erreichen ist es für jede Rolle über die
-  Seitenleiste, „Mehr“ und „System“. Es ist nur auf Deutsch da, in anderen Sprachen steht das
-  darüber.
+  Seitenleiste, „Mehr“ und „System“. Auf Deutsch zeigt es die Kapitel aus `docs/handbuch/`, sonst,
+  auch in hochgeladenen Sprachen, die englischen aus `docs/handbuch/en/`. Die Dateien heißen in
+  beiden Ordnern gleich, ein Kapitel hat darum in jeder Sprache dieselbe Adresse.
 - **Sprache** (`LanguageSwitch.vue`): Deutsch oder Englisch, neben Hell/Dunkel in der
   Seitenleiste und unter „Mehr“. Ohne Wahl gilt die Sprache des Browsers. Die Wahl steht im
   Browser (`localStorage`). Pi-Agers gettext-Übersetzungen gehören zu seinen PHP-Seiten und

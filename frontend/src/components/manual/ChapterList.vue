@@ -6,7 +6,11 @@ import { RouterLink } from 'vue-router'
 
 import type { ChapterGroup } from './types'
 
-defineProps<{ groups: ChapterGroup[] }>()
+defineProps<{
+  groups: ChapterGroup[]
+  /** The language of the manual, not always the one of the interface. */
+  lang: string
+}>()
 
 const { t } = useI18n()
 </script>
@@ -16,7 +20,7 @@ const { t } = useI18n()
     <RouterLink to="/manual" class="chapter" exact-active-class="active">{{
       t('manual.start')
     }}</RouterLink>
-    <section v-for="group in groups" :key="group.title" lang="de">
+    <section v-for="group in groups" :key="group.title" :lang="lang">
       <h2>{{ group.title }}</h2>
       <ul>
         <li v-for="chapter in group.chapters" :key="chapter.slug">

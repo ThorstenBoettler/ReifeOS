@@ -230,12 +230,18 @@ Neue Dateien ohne Pi-Ager-Code tragen nur die erste Zeile.
 ## Benutzerhandbuch
 
 Das [Benutzerhandbuch](handbuch/README.md) erklärt die Bedienung, getrennt nach Nutzern und
-Admins. Eine Änderung, die man in der Oberfläche oder am Display merkt, ändert im selben Pull
-Request auch das Kapitel dazu.
+Admins. Es gibt es auf Deutsch und in `docs/handbuch/en/` auf [Englisch](handbuch/en/README.md).
+Eine Änderung, die man in der Oberfläche oder am Display merkt, ändert im selben Pull Request auch
+das Kapitel dazu, in beiden Sprachen.
 
-- Seiten, Knöpfe und Felder heißen wie in `frontend/src/locales/de.ts`, in „Anführungszeichen“.
-- Bilder liegen als WebP in `docs/handbuch/bilder/`, höchstens 1600 Pixel breit. Sie zeigen einen
-  simulierten Schrank mit erfundenen Namen, Adressen und Werten, nie einen echten.
+- Die Dateien heißen in beiden Sprachen gleich, auch die Bilder. Ein Kapitel hat darin gleich viele
+  Überschriften, Tabellen und Bilder, und Links bleiben in der eigenen Sprache.
+- Seiten, Knöpfe und Felder heißen wie in `frontend/src/locales/de.ts`, in „Anführungszeichen“, auf
+  Englisch wie in `en.ts`, in “quotation marks”.
+- Bilder liegen als WebP in `docs/handbuch/bilder/` und `docs/handbuch/en/bilder/`, höchstens
+  1600 Pixel breit. Sie zeigen die Oberfläche in der Sprache des Kapitels und einen simulierten
+  Schrank mit erfundenen Namen, Adressen und Werten, nie einen echten. Nur das Bild vom Display ist
+  für beide dasselbe, denn das Display spricht nur Deutsch.
 - Technik gehört in die READMEs und die übrige Dokumentation, nicht ins Handbuch.
 - Der Bau der Oberfläche nimmt das Handbuch mit auf (`frontend/README.md`). Ein neues Kapitel
   gehört darum in die Tabelle auf der ersten Seite, Links auf Kapitel und Bilder sind relativ, und

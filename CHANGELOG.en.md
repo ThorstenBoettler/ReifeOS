@@ -6,7 +6,7 @@ What changes in ReifeOS from version to version. The interface shows this file i
 ## 1.0.0 (26.12.2026)
 
 The first complete version of ReifeOS, with a user manual and technical documentation. Compared with
-0.23.0 nothing changes in how you use it.
+0.24.0 nothing changes in how you use it.
 
 ### Added since 0.1.0
 
@@ -21,7 +21,16 @@ The first complete version of ReifeOS, with a user manual and technical document
 - Timelapse of the curing and browser push to your phone (0.5.0, 0.2.0).
 - Events, notifications and the curing report in English too, and more languages to upload (0.14.0
   to 0.16.0, 0.21.0).
-- Demo mode for trying things out and the user manual in the interface (0.22.0, 0.23.0).
+- Demo mode for trying things out and the user manual in the interface, in German and English (0.22.0
+  to 0.24.0).
+
+## 0.24.0 (26.12.2026)
+
+### New
+
+- The user manual is now available in English too, with pictures of its own. ReifeOS shows it in the
+  language of the interface: the German one in German, otherwise the English one.
+- If you change the language while reading, you stay in the same chapter.
 
 ## 0.23.0 (26.12.2026)
 

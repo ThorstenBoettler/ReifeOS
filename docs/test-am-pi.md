@@ -3002,13 +3002,25 @@ Den Pi auf 0.23.0 bringen.
 5. Wenn der Pi seinen Hotspot aufspannen kann: das Handy damit verbinden und das Handbuch öffnen.
    Erwartet: Es ist ohne Internet vollständig da, mit Bildern.
 
+## Version 0.24.0: Benutzerhandbuch auf Englisch
+
+Den Pi auf 0.24.0 bringen.
+
+1. Das *Benutzerhandbuch* öffnen und ein Kapitel wählen, zum Beispiel *Waagen und Zielgewicht*.
+   Links unten auf *EN* stellen. Erwartet: Dasselbe Kapitel steht auf Englisch da, auch die Bilder
+   zeigen die englische Oberfläche. Mit *DE* ist es wieder deutsch.
+2. Auf Englisch über *All chapters* und Links im Text ein paar Kapitel öffnen. Erwartet: Alles
+   bleibt auf Englisch.
+3. Falls eine weitere Sprache hochgeladen ist: auf sie umstellen. Erwartet: Das Handbuch ist auf
+   Englisch.
+
 ## Version 1.0.0: das Update vom letzten Release
 
 Das geht erst, wenn der Release 1.0.0 auf GitHub steht. Der letzte davor ist 0.22.0. Ist auf dem Pi
-schon 0.23.0, fehlt in Schritt 1 deren Abschnitt.
+schon eine neuere Version, fehlen in Schritt 1 die Abschnitte bis zu ihr.
 
 1. *System* > *Update* > *Nach Updates suchen*. Erwartet: 1.0.0 wird angeboten, darunter stehen die
-   Abschnitte zu 1.0.0 und 0.23.0.
+   Abschnitte zu 1.0.0, 0.24.0 und 0.23.0.
 2. *Auf 1.0.0 aktualisieren* und bestätigen. Erwartet: Nach dem Umschalten lädt die Seite neu, in der
    Seitenleiste steht 1.0.0. Sollwerte, Programme, Benutzer und Verlauf sind wie vorher.
 3. *Was ist neu* öffnen, auch auf Englisch. Erwartet: Ganz oben steht 1.0.0 mit der Liste „Seit 0.1.0

@@ -13,7 +13,7 @@ Display und Webcam.
 
 Installation, Bedienung und alle Einstellungen erklärt das
 **[Benutzerhandbuch](docs/handbuch/README.md)**, mit Bildern und getrennt nach Nutzern und
-Admins.
+Admins. Es gibt es auch auf Englisch: **[User manual](docs/handbuch/en/README.md)**.
 
 ![Die Übersicht: Schrank mit Messwerten, Reifeprogramm und Verlauf](docs/handbuch/bilder/uebersicht.webp)
 
