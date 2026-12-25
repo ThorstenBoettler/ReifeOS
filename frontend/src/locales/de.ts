@@ -340,6 +340,7 @@ export default {
       upToDate: 'ReifeOS ist auf dem neuesten Stand.',
       impossible: 'Kein Update möglich: {reason}.',
       whatsNew: 'Neu in {version}',
+      whatsNewSince: 'Alles Neue seit {version}',
       install: 'Auf {version} aktualisieren',
       confirmTitle: 'Auf ReifeOS {version} aktualisieren?',
       confirmText:

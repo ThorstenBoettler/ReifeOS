@@ -15,6 +15,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - backend/src/reifeos/update/bundle.py
+      - backend/src/reifeos/update/changelog.py
 
 permissions:
   contents: read
@@ -81,13 +82,14 @@ jobs:
             --version "$VERSION" --wheel "dist/reifeos-$VERSION-py3-none-any.whl" \
             --requirements dist/requirements.txt --deploy backend/deploy --out release
 
+      # Nicht jede Version bekommt einen Release: Der Text nennt alles seit dem vorigen.
       - name: Release-Text
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          awk -v heading="## $VERSION (" '
-            index($0, heading) == 1 { on = 1; next }
-            on && /^## / { exit }
-            on { print }
-          ' CHANGELOG.md > notes.md
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          uv run --project backend --frozen --no-dev python -m reifeos.update.changelog \
+            CHANGELOG.md --after "${previous#v}" --until "$VERSION" > notes.md
           cat >> notes.md <<EOF
 
           ---

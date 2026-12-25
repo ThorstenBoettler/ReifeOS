@@ -337,6 +337,7 @@ export default {
       upToDate: 'ReifeOS is up to date.',
       impossible: 'No update possible: {reason}.',
       whatsNew: 'New in {version}',
+      whatsNewSince: 'Everything new since {version}',
       install: 'Update to {version}',
       confirmTitle: 'Update to ReifeOS {version}?',
       confirmText:

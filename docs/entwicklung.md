@@ -67,7 +67,8 @@ Release ist sofort für alle sichtbar und jeder Pi bietet es zum Update an).
 
 3. Der Workflow *Release* (`.github/workflows/release.yml`) prüft, dass Tag, `pyproject.toml`,
    `package.json` und `CHANGELOG.md` dieselbe Nummer haben, baut die Update-Datei
-   `reifeos-0.8.0-update.tar.gz` und legt den Release mit dem Abschnitt aus dem Changelog an.
+   `reifeos-0.8.0-update.tar.gz` und legt den Release an. Sein Text sind die Abschnitte aus dem
+   Changelog seit dem vorigen Release, also auch die der Versionen, die keinen bekommen haben.
    Danach baut er das SD-Karten-Image (etwa 10 Minuten) und legt es mit Prüfsumme und der Datei
    für den Raspberry Pi Imager dazu. Die Imager-Datei zeigt auf den Download im Release, sie
    funktioniert also nur, solange der Release besteht.
@@ -94,6 +95,9 @@ nur so ändern, dass ältere Versionen sie weiter benutzen können:
 - `reifeos --version`, `reifeos config` (prüft die Konfiguration), `reifeos database backup`,
   `reifeos database migrate` und `reifeos database restore`.
 - Der Dienst antwortet nach dem Start auf `GET /api/auth` mit 200.
+- `CHANGELOG.md` liegt im Hauptordner und hat je Version eine Überschrift
+  `## X.Y.Z (TT.MM.JJJJ)`. Ab 0.11.2 liest der Pi sie am Tag der neuen Version und zeigt vor dem
+  Update alles seit der laufenden.
 
 Neue Migrationen müssen auf einer Datenbank der Vorversion laufen. Zurück geht es nur mit der
 Sicherung, die das Update vorher anlegt (`<data_dir>/update/before-<v>.sqlite3`).

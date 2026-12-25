@@ -35,7 +35,10 @@ class ReleaseOut(BaseModel):
     url: str
     """The release page on GitHub, with everything that changed."""
     notes: str
-    """What changed, from ``CHANGELOG.md`` (Markdown)."""
+    """What changed, from ``CHANGELOG.md`` (Markdown), newest version first."""
+    notes_since: str | None
+    """The version that runs, if ``notes`` have everything since then, with a heading per
+    version; ``None``: they are just the text of the release on GitHub."""
     size: int | None
     """Bytes of the update file; ``None``: the release has none (yet)."""
 
@@ -80,6 +83,7 @@ def _release(release: Release | None) -> ReleaseOut | None:
         published_at=release.published_at,
         url=release.url,
         notes=release.notes,
+        notes_since=release.notes_since,
         size=None if release.asset is None else release.asset.size,
     )
 
