@@ -296,7 +296,7 @@ def test_the_arguments_are_checked_before_mounting(
     assert fake.calls == []
 
 
-# --- the way back (0.16.0) ----------------------------------------------------------------------
+# --- the way back (0.17.0) ----------------------------------------------------------------------
 
 
 def _put(share: Path, name: str, data: bytes = b"tar", changed_at: float = 1_798_000_000) -> Path:

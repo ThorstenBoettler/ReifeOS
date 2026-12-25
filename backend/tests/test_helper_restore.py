@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The helper starts putting back a backup in a unit of its own (0.16.0)."""
+"""The helper starts putting back a backup in a unit of its own (0.17.0)."""
 
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from reifeos.helper.restore import Restorer
 
 
 def restorer(fake: FakeSystem) -> Restorer:
-    prefix = Path("/opt/reifeos/versions/0.16.0")
+    prefix = Path("/opt/reifeos/versions/0.17.0")
     return Restorer(fake, prefix=prefix, config_file=Path("/etc/reifeos/reifeos.toml"))
 
 
@@ -22,7 +22,7 @@ def test_start(config: bool) -> None:
     [command] = fake.ran("systemd-run")
     assert command[:3] == ["systemd-run", "--unit=reifeos-restore", "--collect"]
     assert command[command.index("--") + 1 :] == [
-        "/opt/reifeos/versions/0.16.0/bin/reifeos",
+        "/opt/reifeos/versions/0.17.0/bin/reifeos",
         *("--config", "/etc/reifeos/reifeos.toml", "restore", "run"),
         *(["--with-config"] if config else []),
     ]

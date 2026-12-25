@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting a backup in place (0.16.0): ``reifeos restore run``, as root in its own unit.
+"""Putting a backup in place (0.17.0): ``reifeos restore run``, as root in its own unit.
 
 The service has unpacked and checked the backup and brought its database up to date
 (:mod:`.staged`), all while the control went on. What is left here is short:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Unpacking what a person picked as a backup (0.16.0)."""
+"""Unpacking what a person picked as a backup (0.17.0)."""
 
 import gzip
 import io

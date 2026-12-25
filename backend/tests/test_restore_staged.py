@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Checking an unpacked backup before anything is stopped (0.16.0)."""
+"""Checking an unpacked backup before anything is stopped (0.17.0)."""
 
 import sqlite3
 from pathlib import Path
@@ -29,7 +29,7 @@ class Pi:
     def check(self, **changes: object) -> Contents:
         backup = make_backup(self.tmp / "b.tar.gz", self.database, **changes)  # type: ignore[arg-type]
         manifest = unpack(backup, self.ready)
-        return check(self.ready, manifest, "0.16.0", self.config)
+        return check(self.ready, manifest, "0.17.0", self.config)
 
 
 @pytest.fixture
@@ -103,7 +103,7 @@ def test_a_backup_of_a_newer_version(pi: Pi) -> None:
     with pytest.raises(RestoreError) as caught:
         pi.check(schema=newest + 1, reifeos="0.20.0")
     assert str(caught.value) == (
-        "Dieses Backup ist von ReifeOS 0.20.0, hier läuft 0.16.0. Bitte zuerst ReifeOS "
+        "Dieses Backup ist von ReifeOS 0.20.0, hier läuft 0.17.0. Bitte zuerst ReifeOS "
         "aktualisieren."
     )
 
@@ -132,14 +132,14 @@ def test_a_damaged_database(pi: Pi) -> None:
     database.write_bytes(data)
     manifest = unpack(pi.tmp / "b.tar.gz", _new(pi.tmp / "other"))
     with pytest.raises(RestoreError, match=DAMAGED):
-        check(pi.ready, manifest, "0.16.0", pi.config)
+        check(pi.ready, manifest, "0.17.0", pi.config)
 
 
 def test_a_database_that_is_none(pi: Pi) -> None:
     manifest = unpack(make_backup(pi.tmp / "b.tar.gz", pi.database), pi.ready)
     (pi.ready / "reifeos.sqlite3").write_bytes(b"hello" * 5000)
     with pytest.raises(RestoreError, match=DAMAGED):
-        check(pi.ready, manifest, "0.16.0", pi.config)
+        check(pi.ready, manifest, "0.17.0", pi.config)
 
 
 def _new(path: Path) -> Path:

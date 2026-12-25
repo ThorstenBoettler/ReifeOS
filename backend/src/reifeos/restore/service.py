@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The part of the running service: fetching a backup, checking it, starting the job (0.16.0).
+"""The part of the running service: fetching a backup, checking it, starting the job (0.17.0).
 
 A backup comes from the share of :mod:`reifeos.backup`, through the system helper, or from
 the browser as a file. Either way it goes straight to the SD card, is unpacked and checked

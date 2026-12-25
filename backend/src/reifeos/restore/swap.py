@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting a checked backup in place of the data, and going back (0.16.0).
+"""Putting a checked backup in place of the data, and going back (0.17.0).
 
 Runs as the user of the service (``reifeos restore swap`` and ``undo``) while the service is
 stopped: SQLite creates files beside the database, and if root owned them, the service could

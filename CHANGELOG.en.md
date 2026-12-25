@@ -3,6 +3,20 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.17.0 (25.12.2026)
+
+### New
+
+- You can now bring back a backup in the browser, under “System” > “Restore a backup”. You choose
+  one of the backups on the NAS or a file from your device. This also works on a new Pi, for
+  example when the SD card was broken.
+- ReifeOS checks the backup first and shows what is in it: when it was made, who can log in with
+  it, which measurements and which curing program. Nothing is replaced until you confirm. ReifeOS
+  stops for one or two minutes for this.
+- If ReifeOS does not run with the backup, the data from before comes back by itself.
+- After restoring, everyone logs in again, with the user and password from the backup. Timelapses
+  are not in any backup, the ones on the Pi stay.
+
 ## 0.15.0 (25.12.2026)
 
 ### New

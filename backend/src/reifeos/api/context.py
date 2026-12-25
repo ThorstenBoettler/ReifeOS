@@ -140,7 +140,7 @@ class ApiContext:
     update: UpdateWatch | None = None
     """New versions from GitHub (step 5.2); ``None`` in tests that do not need it."""
     restore: Restore | None = None
-    """Puts back a backup (0.16.0)."""
+    """Puts back a backup (0.17.0)."""
     login_changes: int = 0
     """Counts what :meth:`logins_changed` was told."""
 

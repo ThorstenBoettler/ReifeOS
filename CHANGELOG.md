@@ -4,6 +4,20 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.17.0 (25.12.2026)
+
+### Neu
+
+- Ein Backup lässt sich jetzt im Browser zurückholen, unter „System“ > „Backup einspielen“. Du
+  wählst eines der Backups auf dem NAS oder eine Datei von deinem Gerät. Das geht auch auf einem
+  neuen Pi, zum Beispiel wenn die SD-Karte kaputt war.
+- ReifeOS prüft das Backup zuerst und zeigt, was darin ist: von wann es ist, wer sich damit
+  anmelden kann, welche Messwerte und welches Reifeprogramm. Ersetzt wird erst etwas, wenn du es
+  bestätigst. Dafür hält ReifeOS ein bis zwei Minuten an.
+- Läuft ReifeOS mit dem Backup nicht, kommt der Stand von vorher von selbst zurück.
+- Nach dem Einspielen melden sich alle neu an, mit Benutzer und Passwort aus dem Backup.
+  Timelapses sind in keinem Backup, die auf dem Pi bleiben.
+
 ## 0.15.0 (25.12.2026)
 
 ### Neu

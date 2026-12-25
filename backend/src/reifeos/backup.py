@@ -13,7 +13,7 @@ WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file
   readable for everyone);
 * ``manifest.json``: ReifeOS version, database version, host and time.
 
-:mod:`reifeos.restore` puts such a file back (0.16.0).
+:mod:`reifeos.restore` puts such a file back (0.17.0).
 
 The service packs the file beside its database and hands it to the system helper
 (:mod:`reifeos.helper.backup`), which mounts the share and copies it there; then the local

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  Putting back a backup (0.16.0): pick one on the NAS or a file of this device, look at what
+  Putting back a backup (0.17.0): pick one on the NAS or a file of this device, look at what
   is in it, confirm. Loading and checking run in the service, so the panel keeps asking how
   far they are, also after the page was closed meanwhile. The change stops the service for a
   minute or two. Afterwards nobody is logged in any more: the first answer is a 401, and the
@@ -227,6 +227,9 @@ const program = computed(() => {
       <p class="hint">{{ t('system.restore.about') }}</p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <template v-if="state">
+        <p v-if="state.impossible" class="hint" data-test="restore-impossible">
+          {{ serviceText(state.impossible, state.impossible_en) }}
+        </p>
         <p v-if="changing" class="running" role="status" data-test="restore-running">
           <RefreshCw class="spin" aria-hidden="true" />
           {{ changing }}
@@ -338,9 +341,6 @@ const program = computed(() => {
           </div>
           <p v-else-if="contents.config === 'unusable' && !state.impossible" class="hint">
             {{ t('system.restore.configKept') }}
-          </p>
-          <p v-if="state.impossible" class="hint" data-test="restore-impossible">
-            {{ serviceText(state.impossible, state.impossible_en) }}
           </p>
           <div class="buttons">
             <button

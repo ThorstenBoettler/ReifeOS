@@ -14,7 +14,7 @@ number to keep, and unmounts the share again. An SMB share takes a user and a pa
 :meth:`BackupStore.check` does the same with a tiny file and removes it again. It shows
 within seconds whether a backup would arrive (0.10.1).
 
-The way back (0.16.0): :meth:`BackupStore.files` names the backups on the share, and
+The way back (0.17.0): :meth:`BackupStore.files` names the backups on the share, and
 :meth:`BackupStore.fetch` copies one into an open file of the service, which checks it and
 puts it back (:mod:`reifeos.restore`). The helper itself never looks into a backup.
 

@@ -7,7 +7,7 @@ log: ``journalctl -u reifeos-update``). systemd refuses a second one while it ru
 with the program of the version that runs now, from that version's own folder, which the
 update never deletes.
 
-Putting back a backup (0.16.0) works the same way, in the unit ``reifeos-restore``.
+Putting back a backup (0.17.0) works the same way, in the unit ``reifeos-restore``.
 """
 
 import sys

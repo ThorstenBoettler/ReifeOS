@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The job that puts a backup in place (0.16.0), on a made-up Pi with real databases."""
+"""The job that puts a backup in place (0.17.0), on a made-up Pi with real databases."""
 
 import threading
 from collections.abc import Sequence
@@ -122,7 +122,7 @@ class Setup:
             config=config,
         )
         self.folder.ready.mkdir()
-        check(self.folder.ready, unpack(backup, self.folder.ready), "0.16.0", self.config)
+        check(self.folder.ready, unpack(backup, self.folder.ready), "0.17.0", self.config)
 
     def job(self) -> RestoreJob:
         return RestoreJob(
@@ -131,7 +131,7 @@ class Setup:
             system=self.pi,
             state_dir=self.state,
             program=Path("/opt/bin/reifeos"),
-            version="0.16.0",
+            version="0.17.0",
         )
 
     def run(self, *, with_config: bool = False) -> RestoreStatus:
@@ -173,7 +173,7 @@ def test_a_service_that_does_not_come_up_goes_back(setup: Setup, with_config: bo
     status = setup.run(with_config=with_config)
     assert (status.stage, status.message) == (
         RestoreStage.ROLLED_BACK,
-        "Backup vom 25.12.2026 13:00 nicht eingespielt: ReifeOS 0.16.0 antwortet nach 90 s "
+        "Backup vom 25.12.2026 13:00 nicht eingespielt: ReifeOS 0.17.0 antwortet nach 90 s "
         "nicht. ReifeOS läuft wieder mit dem Stand von vorher.",
     )
     assert whose(setup.folder.database) == "Berta"

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting a checked backup in place of the data, and going back (0.16.0)."""
+"""Putting a checked backup in place of the data, and going back (0.17.0)."""
 
 import json
 import os
@@ -175,12 +175,12 @@ def test_updates_are_not_announced_again_and_the_plan_starts_anew(folder: Restor
     backup_plan.save(then, Plan(days=7, at="03:00", next_at=MADE_AT))
     then.close()
     now = open_database(folder.database)
-    settings.save(now, {"update_announced": "0.16.0"})
+    settings.save(now, {"update_announced": "0.17.0"})
     now.close()
 
     swap(folder, JOB)
     conn = open_database(folder.database)
-    assert settings.get(conn, "update_announced") == "0.16.0"
+    assert settings.get(conn, "update_announced") == "0.17.0"
     assert settings.get(conn, "update_reported") is None
     assert backup_plan.load(conn) == Plan()
     conn.close()

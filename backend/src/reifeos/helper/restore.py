@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting back a backup from the browser (0.16.0).
+"""Putting back a backup from the browser (0.17.0).
 
 The service has unpacked and checked the backup in its data folder; the helper starts the
 job that stops the service, puts it in place and starts the service again

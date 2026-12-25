@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting back a backup over the API (0.16.0): from the NAS or as a file, look, start."""
+"""Putting back a backup over the API (0.17.0): from the NAS or as a file, look, start."""
 
 import asyncio
 import contextlib
@@ -90,7 +90,7 @@ async def pi(db: Database, system: RunningHelper, tmp_path: Path) -> AsyncIterat
             api.context.events,
             config_file=system.config,
             update_running=update_running,
-            version="0.16.0",
+            version="0.17.0",
             status_file=tmp_path / "restore.json",
             installed_config=system.config,
             clock=lambda: found[0].now,

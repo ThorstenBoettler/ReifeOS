@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting back a backup from the browser (0.16.0), see :mod:`reifeos.restore`."""
+"""Putting back a backup from the browser (0.17.0), see :mod:`reifeos.restore`."""
 
 from typing import Annotated, Any, Literal
 

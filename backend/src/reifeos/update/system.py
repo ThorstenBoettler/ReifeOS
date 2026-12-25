@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Programs, systemd and the service, for what runs as root in a unit of its own.
 
-That is the update (step 5.2, :mod:`.job`) and putting back a backup (0.16.0,
+That is the update (step 5.2, :mod:`.job`) and putting back a backup (0.17.0,
 :mod:`reifeos.restore.job`). Both stop the service, change something under it, start it
 again and watch whether it stays up. Only one of them runs at a time (:func:`locked`).
 """

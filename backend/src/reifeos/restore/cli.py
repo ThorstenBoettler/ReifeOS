@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""``reifeos restore`` (0.16.0): the parts of putting back a backup that run without the
+"""``reifeos restore`` (0.17.0): the parts of putting back a backup that run without the
 service. The browser starts them; by hand only ``undo`` is of use."""
 
 import argparse

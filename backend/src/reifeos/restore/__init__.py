@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Putting back a data backup in the browser (0.16.0), the way back of :mod:`reifeos.backup`.
+"""Putting back a data backup in the browser (0.17.0), the way back of :mod:`reifeos.backup`.
 
 A backup comes from the share on the NAS or as a file from the browser. It replaces the
 database, the access data and, if the person wants it, the configuration with the parts in
