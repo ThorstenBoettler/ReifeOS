@@ -8,6 +8,14 @@ Display und Webcam.
 > einem echten Schrank an ([Anleitung](docs/testlauf-schrank.md)). Bis er bestanden ist,
 > bitte weiter Pi-Ager benutzen.
 
+## Benutzerhandbuch
+
+Installation, Bedienung und alle Einstellungen erklärt das
+**[Benutzerhandbuch](docs/handbuch/README.md)**, mit Bildern und getrennt nach Nutzern und
+Admins.
+
+![Die Übersicht: Schrank mit Messwerten, Reifeprogramm und Verlauf](docs/handbuch/bilder/uebersicht.webp)
+
 ## Grundlage: Pi-Ager
 
 ReifeOS ist ein eigenständiges, neu aufgebautes Projekt. Die bewährte Logik für
