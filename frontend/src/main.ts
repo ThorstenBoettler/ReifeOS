@@ -9,6 +9,7 @@ import App from '@/App.vue'
 import { makeI18n } from '@/i18n'
 import { makeRouter } from '@/router'
 import { watchSession } from '@/session'
+import { useLanguagesStore } from '@/stores/languages'
 import { useThemeStore } from '@/stores/theme'
 
 const app = createApp(App)
@@ -16,13 +17,14 @@ const pinia = createPinia()
 const router = makeRouter()
 const i18n = makeI18n()
 app.use(pinia).use(router).use(i18n)
-document.documentElement.lang = i18n.global.locale.value
 useThemeStore(pinia)
+const languages = useLanguagesStore(pinia).load(i18n.global)
 
 watchSession(router)
 
-// the first page only after the login check, so the frame never shows before the login
-void router.isReady().finally(() => app.mount('#app'))
+// the first page only after the login check, so the frame never shows before the login, and
+// in the right language from the start
+void Promise.allSettled([router.isReady(), languages]).then(() => app.mount('#app'))
 
 // The installed app's page for when the Pi is away, and the browser push (public/sw.js).
 // Browsers have service workers only over HTTPS, so on the plain address of the Pi there is

@@ -1,23 +1,27 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Deutsch or English, for this browser; each name in its own language. -->
+<!--
+  The language of the interface, for this browser; each name in its own language. German and
+  English change at once. For an uploaded one the page loads again: its texts, and those of
+  the service on the page, come from there.
+-->
 <script setup lang="ts">
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 
-import { isLocale, storeLocale, type Locale } from '@/i18n'
+import { isBuiltIn, storeLocale } from '@/i18n'
+import { useLanguagesStore } from '@/stores/languages'
 
 defineProps<{ labelled?: boolean }>()
 
 const { t, locale } = useI18n()
-const OPTIONS = [
-  { value: 'de', short: 'DE', name: 'Deutsch' },
-  { value: 'en', short: 'EN', name: 'English' },
-] as const satisfies readonly { value: Locale; short: string; name: string }[]
+const languages = useLanguagesStore()
 
 function choose(value: unknown): void {
-  if (!isLocale(value)) return
-  locale.value = value
-  storeLocale(value)
+  const chosen = languages.all.find((language) => language.code === value)?.code
+  if (!chosen || chosen === locale.value) return
+  storeLocale(chosen)
+  if (isBuiltIn(chosen) && isBuiltIn(locale.value)) locale.value = chosen
+  else window.location.reload()
 }
 </script>
 
@@ -32,25 +36,24 @@ function choose(value: unknown): void {
     @update:model-value="choose"
   >
     <RadioGroupItem
-      v-for="option in OPTIONS"
-      :key="option.value"
-      :value="option.value"
+      v-for="{ code, name } in languages.all"
+      :key="code"
+      :value="code"
       class="option"
-      :lang="option.value"
-      :aria-label="option.name"
-      :title="labelled ? undefined : option.name"
-      :data-test="`language-${option.value}`"
+      :lang="code"
+      :aria-label="name"
+      :title="labelled ? undefined : name"
+      :data-test="`language-${code}`"
     >
-      {{ labelled ? option.name : option.short }}
+      {{ labelled ? name : code.toUpperCase() }}
     </RadioGroupItem>
   </RadioGroupRoot>
 </template>
 
 <style scoped>
 .switch {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: inline-flex;
+  flex-wrap: wrap;
   padding: 2px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -59,8 +62,10 @@ function choose(value: unknown): void {
 
 .option {
   display: inline-flex;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
+  min-width: 38px;
   height: 28px;
   padding: 0 10px;
   border: 0;
@@ -79,11 +84,12 @@ function choose(value: unknown): void {
 }
 
 .labelled {
-  display: grid;
+  display: flex;
   width: 100%;
 }
 
 .labelled .option {
+  flex-basis: 7rem;
   height: 38px;
   font-size: 14px;
 }

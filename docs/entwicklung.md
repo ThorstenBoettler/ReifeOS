@@ -179,6 +179,12 @@ Fehlermeldungen und Benachrichtigungen, schreibt er auf Deutsch, das Englische d
   (`logger.info("Relay %s %s (%s)", …)`), das Deutsche dazu in `backend/src/reifeos/logtexts.py`
   mit denselben Platzhaltern in derselben Reihenfolge. `backend/tests/test_logtexts.py` nennt
   jede Zeile, die fehlt. Zeilen aus Bibliotheken und Tracebacks bleiben, wie sie sind.
+- Weitere Sprachen lädt ein Admin als [Sprachdatei](sprachdatei.md) hoch. Neue Texte stehen von
+  selbst in der Vorlage, dafür ist nichts zu tun. Ein geänderter deutscher Text gilt dort als neuer
+  Text: Seine Übersetzungen fehlen, bis jemand sie nachträgt, also nicht ohne Grund umformulieren.
+- Die Felder mit `_en` sind bei einer hochgeladenen Sprache in dieser. Im Code der API macht das
+  `translated()` (`api/page_language.py`), in der Oberfläche heißt es darum immer
+  `locale === 'de' ? deutsch : anderes`, nie `locale === 'en'`.
 
 ## Code aus Pi-Ager übernehmen
 

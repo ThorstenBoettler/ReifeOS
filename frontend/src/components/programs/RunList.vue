@@ -14,7 +14,6 @@ import { nameFrom, save } from '@/components/events/download'
 import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
-import type { Locale } from '@/i18n'
 import { useLive } from '@/stores/live'
 
 type Run = components['schemas']['RunSummary']
@@ -103,7 +102,7 @@ async function download(run: Run): Promise<void> {
     const result = await api.GET('/api/program-runs/{run_id}/report', {
       params: {
         path: { run_id: run.id },
-        query: { switchings: switchings.value, lang: locale.value as Locale },
+        query: { switchings: switchings.value, lang: locale.value },
       },
       parseAs: 'blob',
     })

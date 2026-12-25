@@ -214,11 +214,43 @@ export default {
     language: {
       title: 'Systemsprache',
       about:
-        'In dieser Sprache schreibt ReifeOS Benachrichtigungen, auch über MQTT, und das Protokoll des Dienstes. Was schon im Protokoll steht, bleibt, wie es ist. Die Sprache der Oberfläche wählt jeder Browser für sich.',
+        'In dieser Sprache schreibt ReifeOS Benachrichtigungen, auch über MQTT, und das Protokoll des Dienstes. Was schon im Protokoll steht, bleibt, wie es ist. Bei einer hochgeladenen Sprache ist das Protokoll englisch. Die Sprache der Oberfläche wählt jeder Browser für sich.',
       saved: {
         de: 'Benachrichtigungen und Protokoll sind ab jetzt deutsch.',
         en: 'Benachrichtigungen und Protokoll sind ab jetzt englisch.',
+        other:
+          'Benachrichtigungen kommen ab jetzt in der Sprache „{name}“, das Protokoll ist englisch.',
       },
+    },
+    languages: {
+      title: 'Weitere Sprachen',
+      about:
+        'Neben Deutsch und Englisch kann ReifeOS jede Sprache, zu der du eine Sprachdatei hochlädst. Sie gilt für die Oberfläche, Ereignisse, Fehlermeldungen, Benachrichtigungen und Reifeprotokolle. Alle Benutzer können sie dann wählen.',
+      complete: 'Alle {total} Texte sind übersetzt.',
+      partly:
+        '{translated} von {total} Texten sind übersetzt, die anderen erscheinen auf Englisch.',
+      file: 'Alle Texte',
+      fileOf: 'Sprachdatei von „{name}“ mit allen Texten herunterladen',
+      missing: 'Fehlende Texte',
+      missingOf: 'Sprachdatei von „{name}“ nur mit den fehlenden Texten herunterladen',
+      remove: 'Löschen',
+      removeOf: '„{name}“ löschen',
+      removeTitle: '„{name}“ löschen?',
+      removeText:
+        'Wer ReifeOS in dieser Sprache benutzt, sieht es danach auf Deutsch oder Englisch. Willst du die Übersetzung behalten, lade vorher die Datei mit allen Texten herunter.',
+      removed: '„{name}“ ist gelöscht.',
+      new: 'Neue Sprache',
+      choose: 'Sprache wählen',
+      template: 'Vorlage herunterladen',
+      upload: 'Sprachdatei hochladen',
+      uploading: 'Datei wird geprüft …',
+      hint: 'In der Datei steht jeder Text auf Deutsch und Englisch. Die Übersetzung kommt daneben in das Feld „translation“, mit einem Texteditor oder einer KI. Du kannst auch nur einen Teil übersetzen und hochladen und mit „Fehlende Texte“ weitermachen. Das hilft, wenn die ganze Datei für eine KI zu lang ist.',
+      done: '„{name}“ ist gespeichert. Texte neu: {added}, geändert: {changed}, entfernt: {removed}.',
+      unknown:
+        'Einen Text aus der Datei kennt diese Version von ReifeOS nicht. | {n} Texte aus der Datei kennt diese Version von ReifeOS nicht.',
+      broken:
+        'Eine Übersetzung geht so nicht und ist nicht übernommen: | {n} Übersetzungen gehen so nicht und sind nicht übernommen:',
+      brokenMore: 'und eine weitere | und {n} weitere',
     },
     wifi: {
       title: 'WLAN',

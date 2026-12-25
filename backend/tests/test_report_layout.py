@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -19,7 +19,6 @@ from reifeos.report import collect, layout, render, words
 from reifeos.report.layout import LEFT, RIGHT, TIMES, time_ticks
 from reifeos.report.pdf import A4
 from reifeos.report.words import DASH, Words
-from reifeos.translate import Language
 from reportstory import DAY, HOUR, START, Story, salami
 
 pytestmark = pytest.mark.usefixtures("berlin")
@@ -335,7 +334,7 @@ def test_the_english_has_the_same_places(german: str, english: str) -> None:
 
     assert places(german) == places(english)
     assert german.count("\n") == english.count("\n")
-    assert german.endswith(".") == english.endswith(".")
+    assert german.endswith(".") == english.endswith(".") or german in words.WEEKDAYS
 
 
 async def test_the_file_says_its_language(db: Database) -> None:
@@ -344,9 +343,7 @@ async def test_the_file_says_its_language(db: Database) -> None:
         ("de", b"/Lang (de)", "Reifeprotokoll Salami, 01.12.2026"),
         ("en", b"/Lang (en)", "Curing report Salami, Dec 1, 2026"),
     ):
-        report = await collect(
-            db, run_id, START + HOUR, store_interval_s=600, language=cast(Language, language)
-        )
+        report = await collect(db, run_id, START + HOUR, store_interval_s=600, language=language)
         assert report is not None
         data = render(report, "1.2.3")
         assert code in data

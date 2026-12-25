@@ -19,10 +19,11 @@ from fastapi import APIRouter, Path, Query, Response, status
 from pydantic import BaseModel
 
 from reifeos.api.auth import Context
-from reifeos.api.common import RESPONSES, CabinetDep, problem
+from reifeos.api.common import RESPONSES, CabinetDep, LanguageQuery, problem
 from reifeos.db import program_runs
 from reifeos.db.program_runs import ProgramRun
 from reifeos.report import collect, render
+from reifeos.report.words import Words, printable
 from reifeos.translate import Language
 
 router = APIRouter(prefix="/api/program-runs", tags=["Reifeprogramme"], responses=RESPONSES)
@@ -78,15 +79,17 @@ async def list_runs(
     return [RunSummary.of(run) for run in runs]
 
 
-FILE_NAMES: Final[dict[Language, str]] = {"de": "Reifeprotokoll", "en": "Curing report"}
+def _clean(name: str) -> str:
+    """``name`` without what file systems refuse."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]+', " ", name)
+    return " ".join(name.split()).strip(". ")[:60].rstrip()
 
 
 def file_name(program_name: str, started_at: int, language: Language = "de") -> str:
-    """``Reifeprotokoll Salami 2026-11-24.pdf``, without what file systems refuse."""
-    name = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]+', " ", program_name)
-    name = " ".join(name.split()).strip(". ")[:60].rstrip()
+    """``Reifeprotokoll Salami 2026-11-24.pdf``"""
+    title = _clean(Words(language)("Reifeprotokoll"))
     day = datetime.fromtimestamp(started_at).strftime("%Y-%m-%d")
-    return " ".join(part for part in (FILE_NAMES[language], name, day) if part) + ".pdf"
+    return " ".join(part for part in (title, _clean(program_name), day) if part) + ".pdf"
 
 
 _PLAIN: Final = str.maketrans(
@@ -108,8 +111,9 @@ def attachment(name: str) -> str:
         "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, "
         "Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, "
         "ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, "
-        "wie sie eingegeben wurden. Der Pi braucht dafür einige Sekunden; es entsteht immer nur "
-        "ein Protokoll zur gleichen Zeit."
+        "wie sie eingegeben wurden. In einer Schrift, die das PDF nicht hat (Griechisch, "
+        "Kyrillisch), ist es auf Englisch. Der Pi braucht dafür einige Sekunden; es entsteht "
+        "immer nur ein Protokoll zur gleichen Zeit."
     ),
     response_class=Response,
     responses={
@@ -125,8 +129,10 @@ async def get_report(
         bool,
         Query(description="Jede einzelne Schaltung als Anhang, das können viele Seiten sein"),
     ] = False,
-    language: Annotated[Language, Query(alias="lang", description="Sprache des Protokolls")] = "de",
+    language: LanguageQuery = "de",
 ) -> Response:
+    if not printable(language):
+        language = "en"
     async with ctx.reports:
         report = await collect(
             cabinet.db,

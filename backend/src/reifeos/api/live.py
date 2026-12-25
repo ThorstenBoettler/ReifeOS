@@ -13,8 +13,9 @@ object with ``type`` and ``data``:
   if the database could not store it).
 * ``measurement``: every measurement as it is stored, to extend a chart from
   ``GET /api/history/measurements``.
-* ``account``: the user got another name or role (``id``, ``name``, ``role`` as in
-  ``GET /api/auth``), so that the page shows what they may do now.
+* ``account``: who is logged in (``id``, ``name``, ``role`` as in ``GET /api/auth``); at once
+  after connecting, then whenever they get another name or role, so that the page shows what
+  they may do now.
 
 All of it is what a viewer may see too (:mod:`reifeos.api.permissions`), so a session of
 any role is enough.
@@ -52,6 +53,7 @@ from reifeos.api import auth
 from reifeos.api.common import NOT_READY, RESPONSES
 from reifeos.api.context import ApiContext
 from reifeos.api.operation import status_of
+from reifeos.api.page_language import page_language
 from reifeos.cabinet import Cabinet
 from reifeos.core.feed import Item, LiveEvent, Watcher
 from reifeos.db.auth import Session
@@ -110,7 +112,7 @@ def item_message(item: Item) -> str:
     kind = "event" if isinstance(item, LiveEvent) else "measurement"
     data = dataclasses.asdict(item)
     if isinstance(item, LiveEvent):
-        data["message_en"] = event_text(item.kind, item.message)
+        data["message_en"] = event_text(item.kind, item.message, page_language())
         data["acknowledged_at"] = None
     return message(kind, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 
@@ -169,11 +171,16 @@ async def _send(
     loop = asyncio.get_running_loop()
     next_check = loop.time()  # at once: something may have changed since the first check
     seen_changes = ctx.login_changes
-    account = auth.Account.of(session.user)
+    # the page asked who is logged in before it connected: what changed since then, or while the
+    # connection was gone, it only learns if the first messages say it
+    account: auth.Account | None = None
     last_status = ""
     while True:
-        with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(watcher.wait(), max(next_check - loop.time(), 0.0))
+        # a login that changed during the pause below has woken this connection already, and
+        # what woke it is taken: do not wait for the next one
+        if ctx.login_changes == seen_changes:
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(watcher.wait(), max(next_check - loop.time(), 0.0))
         texts: list[str] = []
         if loop.time() >= next_check or ctx.login_changes != seen_changes:
             seen_changes = ctx.login_changes

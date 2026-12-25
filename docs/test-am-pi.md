@@ -2932,3 +2932,28 @@ Den Pi auf 0.20.0 bringen.
    nicht noch einmal.
 5. Ein Zielgewicht eingeben, das schon erreicht ist, also über dem jetzigen Gewicht. Erwartet:
    Unter *Waagen* steht „Zielgewicht erreicht am …“, eine Nachricht kommt nicht.
+
+## Version 0.21.0: Weitere Sprachen per Datei
+
+Den Pi auf 0.21.0 bringen.
+
+1. *System* öffnen. Erwartet: Unter „Systemsprache“ gibt es „Weitere Sprachen“. Bei *Neue Sprache*
+   eine wählen, zum Beispiel Französisch, und *Vorlage herunterladen*. Erwartet: Nach spätestens
+   ein paar Sekunden ist `reifeos-fr.json` gespeichert.
+2. Die Datei in einem Texteditor öffnen und bei ein paar Texten `translation` ausfüllen, zum
+   Beispiel bei `"de": "Übersicht"` „Vue d'ensemble“. Bei einem Text mit Platzhalter wie `{name}`
+   den Platzhalter absichtlich weglassen.
+3. *Sprachdatei hochladen*. Erwartet: Die Sprache steht in der Liste mit der Zahl der übersetzten
+   Texte. Der Text ohne Platzhalter ist mit dem Grund genannt.
+4. In der Seitenleiste, am Handy unter *Mehr*, *FR* wählen. Erwartet: Die Seite lädt neu, das
+   Übersetzte ist französisch, der Rest englisch. Eine Anmeldung ist nicht nötig. Als anderer
+   Benutzer oder in einem anderen Browser steht die Sprache auch zur Wahl.
+5. Bei *Français* auf *Fehlende Texte* klicken. Erwartet: `reifeos-fr-rest.json` hat nur die Texte
+   ohne Übersetzung. Darin einen ausfüllen und die Datei hochladen. Erwartet: Er kommt dazu, die
+   anderen bleiben.
+6. Als Systemsprache *Français* wählen und bei einem eingerichteten Kanal *Test senden*. Erwartet:
+   Die Nachricht ist englisch oder, wenn übersetzt, französisch. *Löschen* bei der Sprache lehnt
+   ReifeOS ab, solange sie Systemsprache ist.
+7. `sudo systemctl restart reifeos`. Erwartet: Die Sprache ist noch da.
+8. Systemsprache wieder auf *Deutsch* stellen und die Sprache löschen. Erwartet: Die Seite ist
+   wieder deutsch.

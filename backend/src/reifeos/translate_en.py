@@ -319,6 +319,12 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
         "Uhr auf {time:d} gestellt (im Browser).": "Clock set to {time} (in the browser).",
         "Zeitzone {zone} eingestellt (im Browser).": "Time zone set to {zone} (in the browser).",
     },
+    "language_changed": {
+        "Sprache „{name}“ hochgeladen (im Browser): {translated} von {total} Texten übersetzt.": (
+            "Language “{name}” uploaded (in the browser): {translated} of {total} texts translated."
+        ),
+        "Sprache „{name}“ gelöscht (im Browser).": "Language “{name}” deleted (in the browser).",
+    },
     "system_reboot": {"Neustart des Pi (im Browser).": "Pi restarted (in the browser)."},
     "system_poweroff": {"Pi heruntergefahren (im Browser).": "Pi shut down (in the browser)."},
     # --- updates -----------------------------------------------------------------------------
@@ -398,6 +404,11 @@ PHRASES: Final[dict[str, str]] = {
     "Obergrenze": "upper limit",
     "Klimasensor": "climate sensor",
     "Außensensor": "outside sensor",
+    "Fleischfühler": "meat probes",
+    "Waage 1": "scale 1",
+    "Waage 2": "scale 2",
+    "Stromsensor": "current sensor",
+    "Schalter und USV": "switch and UPS",
     "kein Fühler": "no probe",
     "Automatisches Backup": "Automatic backup",
     "E-Mail": "Email",
@@ -1554,6 +1565,55 @@ PHRASES: Final[dict[str, str]] = {
     "Bitte die passende ReifeOS-Version installieren.": (
         "The database has schema version {current}, this ReifeOS version only knows up to "
         "{latest}. Please install the matching ReifeOS version."
+    ),
+    # --- uploaded languages --------------------------------------------------------------------
+    "In diesem Paket fehlt die Oberfläche, darum gibt es keine Sprachdateien.": (
+        "This package lacks the interface, so there are no language files."
+    ),
+    "Diese Sprache ist nicht hochgeladen.": "This language is not uploaded.",
+    "Die Sprache „{code}“ gibt es nicht.": "There is no language “{code}”.",
+    "„{name}“ ist die Systemsprache. Bitte dort erst eine andere wählen.": (
+        "“{name}” is the system language. Please choose another one there first."
+    ),
+    "Mehr als {count} Sprachen gehen nicht.": "More than {count} languages are not possible.",
+    "Die Datei ist größer als {size} MB.": "The file is larger than {size} MB.",
+    "Die Datei ist kein Text in UTF-8.": "The file is not a text in UTF-8.",
+    "Die Datei ist kein gültiges JSON, Zeile {line}, Spalte {column}: {error}": (
+        "The file is not valid JSON, line {line}, column {column}: {error}"
+    ),
+    "Das ist keine Sprachdatei von ReifeOS.": "This is not a language file of ReifeOS.",
+    "Die Sprachdatei ist für eine neuere Version von ReifeOS.": (
+        "The language file is for a newer version of ReifeOS."
+    ),
+    "Das Kürzel der Sprache („language“) fehlt oder ist ungültig. Beispiele: fr, nl, pt-BR.": (
+        "The code of the language (“language”) is missing or not valid. Examples: fr, nl, pt-BR."
+    ),
+    "Deutsch und Englisch sind eingebaut und bleiben, wie sie sind.": (
+        "German and English are built in and stay as they are."
+    ),
+    "Der Name der Sprache („name“) fehlt oder ist länger als {count} Zeichen.": (
+        "The name of the language (“name”) is missing or longer than {count} characters."
+    ),
+    "In der Sprachdatei fehlt die Liste „texts“.": "The language file lacks the list “texts”.",
+    "In der Datei ist kein brauchbarer Text übersetzt.": (
+        "The file has no usable translation of any text."
+    ),
+    "Die Übersetzung ist kein Text.": "The translation is not a text.",
+    "Der Platzhalter „{name}“ fehlt.": "The placeholder “{name}” is missing.",
+    "Den Platzhalter „{name}“ gibt es in diesem Text nicht.": (
+        "This text has no placeholder “{name}”."
+    ),
+    "Geschweifte Klammern stehen nur um Platzhalter.": (
+        "Curly brackets are only for placeholders."
+    ),
+    "Hier stehen {count} Formen, getrennt durch „ | “.": (
+        "There are {count} forms here, separated by “ | ”."
+    ),
+    "Hier steht die Zahl 1.234,5 so, wie man sie in der Sprache schreibt.": (
+        "Here is the number 1,234.5 as it is written in the language."
+    ),
+    "Hier steht das Datum 31.12.2026 so, wie man es in der Sprache schreibt, nur mit Ziffern.": (
+        "Here is the date Dec 31, 2026 as it is written in the language, with digits only."
     ),
     # --- values that are not valid: last, they fit many texts ------------------------------------
     "Value error, {problem:t}": "{problem}",

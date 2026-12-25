@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from reifeos.api.auth import Context
 from reifeos.api.common import HELPER_RESPONSES, RESPONSES, HelperDep, Said, ask, problem
-from reifeos.translate import phrase_text
+from reifeos.api.page_language import translated
 from reifeos.update.releases import Release
 from reifeos.update.status import UpdateStatus
 from reifeos.update.versions import is_newer
@@ -117,7 +117,7 @@ async def _info(watch: UpdateWatch, ctx: Context) -> UpdateInfo:
     return UpdateInfo(
         current=ctx.version,
         problem=problem_text,
-        problem_en=phrase_text(problem_text),
+        problem_en=translated(problem_text),
         auto_check=watch.settings.check,
         latest=_release(latest),
         newer=latest is not None
@@ -125,7 +125,7 @@ async def _info(watch: UpdateWatch, ctx: Context) -> UpdateInfo:
         and is_newer(latest.version, ctx.version),
         checked_at=watch.checked_at,
         check_error=watch.check_error,
-        check_error_en=phrase_text(watch.check_error),
+        check_error_en=translated(watch.check_error),
         running=watch.running(last),
         # just started: the status from before belongs to the last update
         last=None if watch.waiting(last) else _status(last),

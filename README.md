@@ -54,6 +54,7 @@ kommerziell ein.
 - [Vergleichstest mit Pi-Ager (Freigabe 1)](docs/vergleichstest.md)
 - [Testlauf am Schrank (Freigabe 2)](docs/testlauf-schrank.md)
 - [ReifeOS-Datei für Reifeprogramme](docs/reifeprogramm-datei.md)
+- [Sprachdatei: ReifeOS in weiteren Sprachen](docs/sprachdatei.md)
 
 Kurzfassung:
 

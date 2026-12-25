@@ -4,6 +4,26 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.21.0 (25.12.2026)
+
+### Neu
+
+- ReifeOS kann weitere Sprachen. Unter „System“ > „Weitere Sprachen“ lädt ein Admin eine Vorlage mit
+  allen Texten herunter, trägt die Übersetzung ein, selbst oder mit einer KI, und lädt die Datei
+  wieder hoch. Danach können alle Benutzer die Sprache neben Deutsch und Englisch wählen.
+- Die Sprache gilt für die Oberfläche, Ereignisse, Fehlermeldungen und Reifeprotokolle, und als
+  Systemsprache auch für Benachrichtigungen. Das Protokoll des Dienstes und „Was ist neu“ sind dann
+  englisch.
+- Beim Hochladen prüft ReifeOS jeden Text und nennt die, die so nicht gehen. Was noch fehlt,
+  erscheint auf Englisch, auch neue Texte nach einem Update. „Fehlende Texte“ lädt eine Datei nur
+  mit diesen herunter.
+- Weitere Sprachen sind im Backup enthalten und lassen sich jederzeit ersetzen oder löschen.
+
+### Behoben
+
+- Bekommt ein Benutzer eine neue Rolle, während seine Seite gerade lädt oder keine Verbindung hat,
+  zeigt sie danach trotzdem die richtigen Knöpfe. Bisher musste er sie neu laden.
+
 ## 0.20.0 (25.12.2026)
 
 ### Neu

@@ -3,6 +3,26 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.21.0 (25.12.2026)
+
+### New
+
+- ReifeOS can use more languages. Under “System” > “More languages” an admin downloads a template
+  with all texts, fills in the translation, alone or with an AI, and uploads the file again. Then
+  all users can choose the language next to German and English.
+- The language applies to the interface, events, error messages and curing reports, and as the
+  system language to notifications as well. The log of the service and “What's new” are in English
+  then.
+- When you upload a file, ReifeOS checks every text and names those that do not work. What is still
+  missing is shown in English, also new texts after an update. “Missing texts” downloads a file with
+  only these.
+- More languages are part of the backup, and you can replace or delete them at any time.
+
+### Fixed
+
+- If a user gets a new role while their page is loading or has no connection, it shows the right
+  buttons afterwards all the same. Until now they had to reload it.
+
 ## 0.20.0 (25.12.2026)
 
 ### New

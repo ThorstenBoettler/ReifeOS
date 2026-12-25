@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Callable, Mapping
 from typing import Annotated, Any, ClassVar
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -14,10 +14,11 @@ from pydantic import BaseModel, computed_field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from reifeos.api.auth import NOT_LOGGED_IN, Context
+from reifeos.api.page_language import translated
 from reifeos.cabinet import Cabinet
 from reifeos.helper.client import HelperClient, HelperUnavailableError
 from reifeos.helper.protocol import HelperError, InvalidRequestError, Kind
-from reifeos.translate import phrase_text
+from reifeos.translate import CODE_PATTERN
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,14 @@ def get_cabinet(ctx: Context) -> Cabinet:
 
 
 CabinetDep = Annotated[Cabinet, Depends(get_cabinet)]
+LanguageQuery = Annotated[
+    str,
+    Query(
+        alias="lang",
+        pattern=CODE_PATTERN,
+        description="Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache",
+    ),
+]
 
 
 def problem(status_code: int, detail: str) -> HTTPException:
@@ -47,7 +56,8 @@ def problem(status_code: int, detail: str) -> HTTPException:
 
 
 async def refused(request: Request, exc: Exception) -> Response:
-    """``{"detail": "...", "detail_en": "..."}``: the reason in German and in English."""
+    """``{"detail": "...", "detail_en": "..."}``: the reason in German and in English (or
+    the language of the page, :mod:`reifeos.api.page_language`)."""
     assert isinstance(exc, StarletteHTTPException)
     if exc.status_code in (status.HTTP_204_NO_CONTENT, status.HTTP_304_NOT_MODIFIED):
         return Response(status_code=exc.status_code, headers=exc.headers)
@@ -55,14 +65,14 @@ async def refused(request: Request, exc: Exception) -> Response:
 
 
 def _failed(status_code: int, detail: str, headers: Mapping[str, str] | None = None) -> Response:
-    content = {"detail": detail, "detail_en": phrase_text(detail)}
+    content = {"detail": detail, "detail_en": translated(detail)}
     return JSONResponse(content, status_code, headers)
 
 
 async def invalid(request: Request, exc: Exception) -> Response:
     """FastAPI's list of the values that are not valid; ``msg_en`` next to every ``msg``."""
     assert isinstance(exc, RequestValidationError)
-    errors = [{**error, "msg_en": phrase_text(error["msg"])} for error in exc.errors()]
+    errors = [{**error, "msg_en": translated(error["msg"])} for error in exc.errors()]
     return JSONResponse({"detail": jsonable_encoder(errors)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
@@ -77,8 +87,9 @@ class Said(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def message_en(self) -> str:
-        """``message`` in English; German where there is no translation."""
-        return phrase_text(self.message, *self.EVENTS)
+        """``message`` in English (or the language of the page); German where there is no
+        translation."""
+        return translated(self.message, *self.EVENTS)
 
 
 async def database_failed(request: Request, exc: Exception) -> Response:

@@ -15,9 +15,11 @@ from typing import Any
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from reifeos import translate
 from reifeos.api import permissions
 from reifeos.api.auth import CurrentSession, forbidden
 from reifeos.api.common import RESPONSES, CabinetDep, problem
+from reifeos.api.page_language import translated
 from reifeos.control import edit, program_commands
 from reifeos.control import settings as control_settings
 from reifeos.control.monitoring_settings import (
@@ -35,7 +37,6 @@ from reifeos.control.settings import (
     TimerSettings,
 )
 from reifeos.db.users import Role
-from reifeos.translate import phrase_text
 
 router = APIRouter(prefix="/api/settings", tags=["Einstellungen"], responses=RESPONSES)
 
@@ -126,7 +127,7 @@ def _read(conn: sqlite3.Connection) -> SettingsOut:
         values=SettingsValues.model_validate(models),
         source=setup.source,
         problems=problems,
-        problems_en=[phrase_text(problem) for problem in problems],
+        problems_en=[translated(problem) for problem in problems],
         program=program_commands.running_note(conn),
     )
 
@@ -156,6 +157,11 @@ async def change_settings(
     changes = body.model_dump(exclude_none=True, exclude={"program_phase"})
     if changes.keys() & permissions.ADMIN_SETTINGS and not session.user.role.includes(Role.ADMIN):
         raise forbidden(Role.ADMIN)
+    language = (body.system or {}).get("language")
+    if isinstance(language, str) and not translate.exists(language):
+        raise problem(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"Die Sprache „{language}“ gibt es nicht."
+        )
     try:
         result = await cabinet.change_settings(changes, program_phase=body.program_phase)
     except edit.EditError as exc:

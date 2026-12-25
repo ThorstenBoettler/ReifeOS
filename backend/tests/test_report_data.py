@@ -10,6 +10,7 @@ from reifeos.db import Database, history, program_runs, programs
 from reifeos.db.programs import Phase
 from reifeos.report import data
 from reifeos.report.data import Report, collect, midnights
+from reifeos.translate_en import PHRASES
 from reportstory import DAY, HOUR, START, Story, salami
 
 pytestmark = pytest.mark.usefixtures("berlin")
@@ -319,7 +320,7 @@ async def test_a_failed_sensor_has_its_name(db: Database) -> None:
 
 
 def test_every_sensor_has_a_name_in_both_languages() -> None:
-    assert data.SENSOR_NAMES["de"].keys() == data.SENSOR_NAMES["en"].keys()
+    assert set(data.SENSOR_NAMES.values()) <= PHRASES.keys()
 
 
 async def test_not_more_events_than_fit(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -390,6 +390,9 @@ GERMAN: Final = {
     "Time zone set to %s": "Zeitzone auf %s gestellt",
     "systemctl %s": "systemctl %s",
     "systemctl %s failed: %s": "systemctl %s fehlgeschlagen: %s",
+    # --- uploaded languages --------------------------------------------------------------
+    "Uploaded languages not loaded: %s": "Hochgeladene Sprachen nicht geladen: %s",
+    "Could not load the uploaded languages": ("Die hochgeladenen Sprachen ließen sich nicht laden"),
     # --- updates -------------------------------------------------------------------------
     "Update to %s started (unit %s)": "Update auf %s gestartet (Unit %s)",
     "Update %s: %s": "Update %s: %s",

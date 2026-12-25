@@ -10,8 +10,8 @@ A login gives the browser a session cookie: random, ``HttpOnly`` (scripts cannot
 and ``SameSite=Strict`` (other web sites cannot send requests with it). It lasts
 ``session_days`` after the last request.
 
-Every endpoint needs a session (:func:`require_login`), except the three in
-:data:`PUBLIC_PATHS` that are needed to get one. Without a valid session the answer is
+Every endpoint needs a session (:func:`require_login`), except those in
+:data:`PUBLIC_PATHS` that the login page needs. Without a valid session the answer is
 401 with ``{"detail": "nicht angemeldet"}``. Then the role of its user has to be enough for
 the endpoint (:func:`require_role`, :mod:`reifeos.api.permissions`), otherwise it is 403.
 """
@@ -46,9 +46,16 @@ MAX_SESSIONS = 20
 _CLIENT_CHARS = 200
 
 PUBLIC_PATHS = frozenset(
-    {("GET", "/api/auth"), ("POST", "/api/auth/setup"), ("POST", "/api/auth/login")}
+    {
+        ("GET", "/api/auth"),
+        ("POST", "/api/auth/setup"),
+        ("POST", "/api/auth/login"),
+        ("GET", "/api/languages"),
+        ("GET", "/api/languages/{code}/interface"),
+    }
 )
-"""The endpoints that work without a session: they are needed to get one."""
+"""The endpoints that work without a session: they are needed to get one, and for the
+language of the login page."""
 
 cookie = APIKeyCookie(
     name=COOKIE,

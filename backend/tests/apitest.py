@@ -10,6 +10,7 @@ import contextlib
 import sqlite3
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
@@ -29,6 +30,7 @@ from reifeos.core.events import EventLog
 from reifeos.db import Database, history
 from reifeos.hardware import Hardware
 from reifeos.hardware.simulator import SimulatedCabinet, build_simulated_hardware
+from reifeos.languages.service import Languages
 
 START = 1_800_000_000.0
 PASSWORD = "Schinken123"
@@ -103,6 +105,7 @@ async def open_api(
     timers: TimerSettings | None = TIMERS,
     hardware: Hardware | None = None,
     running: bool = True,
+    web_dir: Path = Path("/nowhere"),
 ) -> AsyncIterator[CabinetApi]:
     """The API with a cabinet whose stored settings are ``climate`` and ``timers``."""
 
@@ -147,6 +150,7 @@ async def open_api(
         started_at=int(START) - 60,
         clock=wall,
         cabinet=cabinet,
+        languages=Languages(db, web_dir, "1.2.3"),
     )
     app = create_app(context)
     transport = httpx.ASGITransport(app=app)

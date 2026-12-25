@@ -324,6 +324,44 @@
         "title": "BeepPatternSettings",
         "type": "object"
       },
+      "BrokenText": {
+        "properties": {
+          "english": {
+            "title": "English",
+            "type": "string"
+          },
+          "german": {
+            "title": "German",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_en": {
+            "title": "Reason En",
+            "type": "string"
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "german",
+          "english",
+          "translation",
+          "reason",
+          "reason_en"
+        ],
+        "title": "BrokenText",
+        "type": "object"
+      },
       "BuzzerSettings": {
         "additionalProperties": false,
         "description": "Beep sequences and which events sound them (none in a new Pi-Ager).",
@@ -401,7 +439,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -1339,7 +1377,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -1681,12 +1719,38 @@
         "title": "Inputs",
         "type": "object"
       },
-      "Language": {
-        "enum": [
-          "de",
-          "en"
+      "LanguageOut": {
+        "properties": {
+          "changed_at": {
+            "title": "Changed At",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "translated": {
+            "title": "Translated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "translated",
+          "total",
+          "changed_at"
         ],
-        "type": "string"
+        "title": "LanguageOut",
+        "type": "object"
       },
       "LastBackup": {
         "properties": {
@@ -1725,7 +1789,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -1775,7 +1839,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -2344,7 +2408,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -3465,7 +3529,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -4491,7 +4555,7 @@
             "type": "string"
           },
           "message_en": {
-            "description": "``message`` in English; German where there is no translation.",
+            "description": "``message`` in English (or the language of the page); German where there is no\ntranslation.",
             "readOnly": true,
             "title": "Message En",
             "type": "string"
@@ -4625,8 +4689,10 @@
         "description": "What holds for the whole service (since 0.18.0).",
         "properties": {
           "language": {
-            "$ref": "#/components/schemas/Language",
-            "default": "de"
+            "default": "de",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+            "title": "Language",
+            "type": "string"
           }
         },
         "title": "SystemSettings",
@@ -5074,6 +5140,51 @@
         "title": "UpdateStarted",
         "type": "object"
       },
+      "UploadOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "broken": {
+            "title": "Broken",
+            "type": "integer"
+          },
+          "broken_texts": {
+            "items": {
+              "$ref": "#/components/schemas/BrokenText"
+            },
+            "title": "Broken Texts",
+            "type": "array"
+          },
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageOut"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "language",
+          "added",
+          "changed",
+          "removed",
+          "unknown",
+          "broken",
+          "broken_texts"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
       "UserChange": {
         "additionalProperties": false,
         "description": "What is left out stays as it is.",
@@ -5373,9 +5484,9 @@
     }
   },
   "info": {
-    "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\", \"detail_en\": \"...\"}` mit dem Grund auf Deutsch und auf\nEnglisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je\nEintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.\nMeldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`\ndaneben (`message` und `message_en`). Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
+    "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt, und den Texten für die Login-Seite unter\n„Sprachen“.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\", \"detail_en\": \"...\"}` mit dem Grund auf Deutsch und auf\nEnglisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je\nEintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.\nMeldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`\ndaneben (`message` und `message_en`). Nennt das Cookie `reifeos_language` eine hochgeladene\nSprache (zum Beispiel `fr`), stehen die Felder mit `_en` in dieser. Zeiten sind\nUnix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.20.0"
+    "version": "0.21.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6404,14 +6515,16 @@
         "operationId": "export_events_api_events_export_get",
         "parameters": [
           {
-            "description": "Sprache der Überschriften und Meldungen",
+            "description": "Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache",
             "in": "query",
             "name": "lang",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Language",
               "default": "de",
-              "description": "Sprache der Überschriften und Meldungen"
+              "description": "Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+              "title": "Lang",
+              "type": "string"
             }
           }
         ],
@@ -6701,6 +6814,268 @@
         "summary": "Relais für Diagramme: Anteil eingeschaltet",
         "tags": [
           "Verlauf"
+        ]
+      }
+    },
+    "/api/languages": {
+      "get": {
+        "description": "Deutsch und Englisch sind eingebaut und stehen nicht in der Liste. Ohne Anmeldung\nerreichbar, auch der Login ist in der Sprache des Browsers.",
+        "operationId": "list_languages_api_languages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LanguageOut"
+                  },
+                  "title": "Response List Languages Api Languages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Alle hochgeladenen Sprachen",
+        "tags": [
+          "Sprachen"
+        ]
+      },
+      "put": {
+        "description": "Die Datei ist der Inhalt der Anfrage. Welche Sprache es ist, steht in ihr. Sie darf auch nur einen Teil der Texte haben: Was fehlt, bleibt, wie es ist; was leer ist, wird entfernt. Übersetzungen, die nicht gehen, etwa ohne ihren Platzhalter, lässt ReifeOS weg und nennt sie. Die Sprache gilt sofort.",
+        "operationId": "put_file_api_languages_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "413": {
+            "description": "Die Datei ist zu groß."
+          },
+          "422": {
+            "description": "Das ist keine brauchbare Sprachdatei; nichts ist geändert."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Sprachdatei hochladen",
+        "tags": [
+          "Sprachen"
+        ]
+      }
+    },
+    "/api/languages/{code}": {
+      "delete": {
+        "description": "Browser, die sie benutzen, wechseln beim nächsten Öffnen zu Deutsch oder Englisch.",
+        "operationId": "delete_language_api_languages__code__delete",
+        "parameters": [
+          {
+            "description": "Kürzel der Sprache, z. B. `fr` oder `pt-BR`",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Kürzel der Sprache, z. B. `fr` oder `pt-BR`",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "404": {
+            "description": "Diese Sprache ist nicht hochgeladen."
+          },
+          "409": {
+            "description": "Sie ist die Systemsprache."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Hochgeladene Sprache löschen",
+        "tags": [
+          "Sprachen"
+        ]
+      }
+    },
+    "/api/languages/{code}/file": {
+      "get": {
+        "description": "Alle Texte auf Deutsch und Englisch mit der Übersetzung, soweit es sie gibt. Mit `missing=true` nur die Texte, denen sie fehlt. Der Aufbau steht in `docs/sprachdatei.md`.",
+        "operationId": "get_file_api_languages__code__file_get",
+        "parameters": [
+          {
+            "description": "Kürzel der Sprache, z. B. `fr` oder `pt-BR`",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Kürzel der Sprache, z. B. `fr` oder `pt-BR`",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Name einer neuen Sprache, wie sie sich nennt",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Name einer neuen Sprache, wie sie sich nennt",
+              "maxLength": 40,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nur was noch nicht übersetzt ist",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Nur was noch nicht übersetzt ist",
+              "title": "Missing",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Die Datei"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "422": {
+            "description": "Deutsch und Englisch sind eingebaut."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Sprachdatei herunterladen, für eine neue Sprache die leere Vorlage",
+        "tags": [
+          "Sprachen"
+        ]
+      }
+    },
+    "/api/languages/{code}/interface": {
+      "get": {
+        "description": "Nur was übersetzt ist, je Text sein Platz in der Oberfläche. Ohne Anmeldung\nerreichbar.",
+        "operationId": "get_interface_api_languages__code__interface_get",
+        "parameters": [
+          {
+            "description": "Kürzel der Sprache, z. B. `fr` oder `pt-BR`",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Kürzel der Sprache, z. B. `fr` oder `pt-BR`",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Interface Api Languages  Code  Interface Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Diese Sprache ist nicht hochgeladen."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Die übersetzten Texte der Oberfläche",
+        "tags": [
+          "Sprachen"
         ]
       }
     },
@@ -7561,7 +7936,7 @@
     },
     "/api/program-runs/{run_id}/report": {
       "get": {
-        "description": "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, wie sie eingegeben wurden. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.",
+        "description": "Beginn und Ende, die Phasen mit Soll- und Istwerten, der Verlauf als Diagramme, Messwerte und Schaltungen je Tag und die Ereignisse. Läuft der Reifeprozess noch, ist es ein Zwischenstand. Name und Kommentare des Programms bleiben in jeder Sprache, wie sie eingegeben wurden. In einer Schrift, die das PDF nicht hat (Griechisch, Kyrillisch), ist es auf Englisch. Der Pi braucht dafür einige Sekunden; es entsteht immer nur ein Protokoll zur gleichen Zeit.",
         "operationId": "get_report_api_program_runs__run_id__report_get",
         "parameters": [
           {
@@ -7589,14 +7964,16 @@
             }
           },
           {
-            "description": "Sprache des Protokolls",
+            "description": "Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache",
             "in": "query",
             "name": "lang",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Language",
               "default": "de",
-              "description": "Sprache des Protokolls"
+              "description": "Sprache der Datei: `de`, `en` oder das Kürzel einer hochgeladenen Sprache",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+              "title": "Lang",
+              "type": "string"
             }
           }
         ],

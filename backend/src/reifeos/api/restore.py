@@ -16,13 +16,13 @@ from reifeos.api.common import (
     checked,
     problem,
 )
+from reifeos.api.page_language import translated
 from reifeos.backup import BackupError
 from reifeos.helper import checks
 from reifeos.helper.client import HelperUnavailableError
 from reifeos.helper.protocol import HelperError
 from reifeos.restore.archive import NoSpaceError, RestoreError
 from reifeos.restore.service import FINAL_EVENTS, Restore, RestoreBusyError, Staged
-from reifeos.translate import phrase_text
 
 router = APIRouter(prefix="/api/system/restore", tags=["System"], responses=RESPONSES)
 
@@ -139,14 +139,14 @@ async def _out(restore: Restore) -> RestoreOut:
     impossible = restore.impossible()
     return RestoreOut(
         impossible=impossible,
-        impossible_en=phrase_text(impossible),
+        impossible_en=translated(impossible),
         phase=state.phase.value,
         source=None if staged is None else staged.source,
         file=None if staged is None else staged.file,
         received=0 if staged is None else staged.received,
         total=None if staged is None else staged.total,
         problem=state.problem,
-        problem_en=phrase_text(state.problem),
+        problem_en=translated(state.problem),
         contents=_contents(staged),
         running=state.running,
         last=None

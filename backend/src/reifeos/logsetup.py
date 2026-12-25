@@ -8,7 +8,8 @@ normal human-readable format with timestamps is used.
 
 No dependency on python-systemd is needed for this.
 
-The lines are in the system language (:func:`use_language`, a setting since 0.18.0). In the
+The lines are in the system language (:func:`use_language`, a setting since 0.18.0); with an
+uploaded language (:mod:`reifeos.languages`), which has no texts for the log, in English. In the
 code a line is English; its German is in :mod:`reifeos.logtexts`. The values in it are the
 other way round: what went wrong is a German text of the service, its English is in
 :mod:`reifeos.translate`. Libraries and tracebacks write English in both languages.
@@ -22,7 +23,7 @@ import re
 import sqlite3
 import sys
 from pathlib import Path
-from typing import Final, TextIO, override
+from typing import Final, Literal, TextIO, override
 
 from reifeos.logtexts import GERMAN, WORDS
 from reifeos.translate import Language, phrase_text
@@ -58,21 +59,22 @@ def _conversions(template: str) -> list[str]:
 
 EVENT: Final = "Event %s: %s %s"
 """The line of an event: its kind, its text and its data."""
-_language: Language = "de"
+type LogLanguage = Literal["de", "en"]
+_language: LogLanguage = "de"
 
 
-def language() -> Language:
+def language() -> LogLanguage:
     """The system language, in which this process writes its log."""
     return _language
 
 
 def use_language(new: Language) -> None:
-    """Write the log in this language from now on."""
+    """Write the log in this language from now on, in English for an uploaded one."""
     global _language
-    _language = new
+    _language = "de" if new == "de" else "en"
 
 
-def stored_language(database: Path) -> Language:
+def stored_language(database: Path) -> LogLanguage:
     """The system language as the settings have it, before the service opens its database.
 
     German if there is none yet, or if the database cannot be read: that is for the service
@@ -84,7 +86,7 @@ def stored_language(database: Path) -> Language:
         contextlib.closing(sqlite3.connect(uri, uri=True)) as conn,
     ):
         row = conn.execute("SELECT value FROM settings WHERE key = 'system'").fetchone()
-        if row is not None and json.loads(row[0])["language"] == "en":
+        if row is not None and json.loads(row[0])["language"] != "de":
             return "en"
     return "de"
 

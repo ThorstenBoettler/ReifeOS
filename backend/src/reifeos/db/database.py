@@ -23,6 +23,7 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -62,6 +63,12 @@ def connect(path: Path, *, read_only: bool = False) -> sqlite3.Connection:
         conn.close()
         raise
     return conn
+
+
+async def _run[T](thread: ThreadPoolExecutor, func: Callable[[], T]) -> T:
+    """``func()`` in ``thread``, with the caller's context variables (the language of the page
+    that asks), as ``asyncio.to_thread`` has them."""
+    return await asyncio.get_running_loop().run_in_executor(thread, copy_context().run, func)
 
 
 class Database:
@@ -154,7 +161,7 @@ class Database:
                 raise
             return result
 
-        return await asyncio.get_running_loop().run_in_executor(self._writer, transaction)
+        return await _run(self._writer, transaction)
 
     async def read[T](self, func: Callable[[sqlite3.Connection], T]) -> T:
         """Run ``func(conn)`` on the read-only connection with a consistent snapshot."""
@@ -169,4 +176,4 @@ class Database:
             finally:
                 conn.execute("ROLLBACK")
 
-        return await asyncio.get_running_loop().run_in_executor(self._reader, snapshot)
+        return await _run(self._reader, snapshot)

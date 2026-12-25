@@ -104,7 +104,7 @@ async function install(): Promise<void> {
 
 const latest = computed(() => info.value?.latest ?? null)
 const notes = computed(() => {
-  const english = locale.value === 'en' ? latest.value?.notes_en : ''
+  const english = locale.value === 'de' ? '' : latest.value?.notes_en
   return parseChangelog(english || (latest.value?.notes ?? ''))
 })
 const whatsNew = computed(() =>

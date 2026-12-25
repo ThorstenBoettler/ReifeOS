@@ -976,6 +976,28 @@ in 0.15.0 und 0.16.0 unter `notifications.language` stand.
 - `tests/test_translate.py` liest alle Texte aus dem Code und schlägt fehl, wenn einer keine
   Übersetzung hat.
 
+### Weitere Sprachen (0.21.0)
+
+Weitere Sprachen lädt ein Admin als Datei hoch ([`docs/sprachdatei.md`](../docs/sprachdatei.md)),
+der Code steht in `languages/`.
+
+| Endpunkt | Aufgabe |
+| --- | --- |
+| `GET /api/languages` | die hochgeladenen Sprachen mit der Zahl ihrer Übersetzungen, ohne Anmeldung |
+| `GET /api/languages/{code}/interface` | ihre Texte für die Oberfläche, ohne Anmeldung |
+| `GET /api/languages/{code}/file?name=&missing=` | die Sprachdatei, für eine neue Sprache die leere Vorlage; `missing=true`: nur was fehlt |
+| `PUT /api/languages` | eine Sprachdatei hochladen, ganz oder in Teilen, sie ist der Inhalt der Anfrage |
+| `DELETE /api/languages/{code}` | eine Sprache löschen; 409, solange sie die Systemsprache ist |
+
+- **Welche Texte es gibt**, weiß `languages/catalog.py`: Die des Dienstes stehen in
+  `translate_en.py` und `report/words.py`, die der Oberfläche schreibt `npm run build` nach
+  `texts.json` neben die Oberfläche. Ohne gebaute Oberfläche gibt es keine Sprachdateien (503).
+- **Welche Sprache eine Seite hat**, steht im Cookie `reifeos_language`. Bei einer hochgeladenen
+  steht in den Feldern mit `_en` ihr Text statt des englischen (`api/page_language.py`). So bleibt
+  es bei zwei Sprachen je Antwort, und `/api/live` und Downloads wissen es auch.
+- **Im Speicher** sind nur die Übersetzungen der Texte des Dienstes. Die der Oberfläche liest er
+  aus der Tabelle `languages`, wenn eine Seite geöffnet wird.
+
 ### Live-Daten (Schritt 3.3)
 
 Pi-Agers Seiten fragen den Pi mit sechs Timern alle 5 bis 10 Sekunden ab: Werte, Status,
@@ -988,7 +1010,7 @@ sobald es sich geändert hat. Jede Nachricht ist JSON mit `type` und `data`:
 | `status` | sofort nach dem Verbinden, dann bei jeder Änderung: jede Messrunde, jedes Relais, Schalter und USV, Licht-Taste, Einstellungen, Programme, Störungen | wie `GET /api/status`; ein unveränderter Status kommt nicht noch einmal |
 | `event` | jedes neue Ereignis | wie ein Eintrag von `GET /api/events` (`id` ist `null`, wenn die Datenbank es nicht speichern konnte) |
 | `measurement` | jeder gespeicherte Messwert (alle `store_interval_s`) | eine Zeile des Verlaufs, um ein Diagramm aus `GET /api/history/measurements` fortzusetzen |
-| `account` | der angemeldete Benutzer hat einen neuen Namen oder eine neue Rolle | `id`, `name` und `role`, wie `user` in `GET /api/auth` |
+| `account` | sofort nach dem Verbinden, dann wenn der angemeldete Benutzer einen neuen Namen oder eine neue Rolle hat | `id`, `name` und `role`, wie `user` in `GET /api/auth` |
 
 - Ausprobieren: angemeldet `http://reifeos-test.local:8080/api/live/view` öffnen. Die
   Seite zeigt den Status, färbt jede Änderung kurz gelb und listet die Nachrichten. Sie ist
@@ -1428,7 +1450,8 @@ in NPM lässt sich der Wert unter „Advanced“ setzen. Direkt unter der Adress
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
 | `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Zielgewichte (`weight_goals.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`) und Einspielen (`restore.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
-| `translate.py` | Ereignisse, Nachrichten und Fehler auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
+| `translate.py` | Ereignisse, Nachrichten und Fehler in anderen Sprachen: findet zum deutschen Text den englischen in `translate_en.py` oder den aus einer Sprachdatei |
+| `languages/` | Weitere Sprachen: welche Texte es gibt (`catalog.py`), Sprachdatei schreiben und prüfen (`file.py`), hochladen und ausliefern (`service.py`) |
 | `logsetup.py` | Protokoll im Journal oder Terminal, in der Systemsprache; das Deutsche zu jeder Zeile steht in `logtexts.py` |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
 | `core/` | Kern mit überwachten Aufgaben: Messen, Regeln, Speichern, Eingänge lesen (und vom Dienst Reifeprogramm und Summer); Ereignisprotokoll; sicherer Zustand bei Sensorausfall; was sich ändert, für die Live-Daten (`feed.py`) |

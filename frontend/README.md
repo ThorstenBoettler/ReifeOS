@@ -4,16 +4,16 @@ Die Weboberfläche von ReifeOS: Vue 3 mit TypeScript, gebaut mit Vite. Der Diens
 liefert sie selbst aus, unter derselben Adresse wie die API
 (`http://<name-des-pi>.local:8080/`). Node.js braucht nur der PC, nicht der Pi.
 
-| Teil                              | Wofür                                                     |
-| --------------------------------- | --------------------------------------------------------- |
-| Vue 3, vue-router, Pinia          | Seiten, Navigation, Zustand (angemeldet, Live-Werte)      |
-| vue-i18n                          | Deutsch und Englisch, nach Sprache des Browsers oder Wahl |
-| Reka UI                           | Bausteine ohne eigenes Aussehen (Auswahl, Dialoge, Tabs)  |
-| Lucide (`@lucide/vue`)            | Symbole, dieselben wie in den Mockups                     |
-| Archivo (`@fontsource-variable`)  | Schrift der Mockups, liegt im Paket statt bei Google      |
-| openapi-fetch, openapi-typescript | Aufrufe der API mit Typen aus ihrer OpenAPI-Beschreibung  |
-| Vitest, Vue Test Utils, happy-dom | Tests einzelner Teile ohne Browser                        |
-| Playwright                        | Browsertests gegen den echten Dienst mit Simulator        |
+| Teil                              | Wofür                                                    |
+| --------------------------------- | -------------------------------------------------------- |
+| Vue 3, vue-router, Pinia          | Seiten, Navigation, Zustand (angemeldet, Live-Werte)     |
+| vue-i18n                          | Sprachen, nach der des Browsers oder nach Wahl           |
+| Reka UI                           | Bausteine ohne eigenes Aussehen (Auswahl, Dialoge, Tabs) |
+| Lucide (`@lucide/vue`)            | Symbole, dieselben wie in den Mockups                    |
+| Archivo (`@fontsource-variable`)  | Schrift der Mockups, liegt im Paket statt bei Google     |
+| openapi-fetch, openapi-typescript | Aufrufe der API mit Typen aus ihrer OpenAPI-Beschreibung |
+| Vitest, Vue Test Utils, happy-dom | Tests einzelner Teile ohne Browser                       |
+| Playwright                        | Browsertests gegen den echten Dienst mit Simulator       |
 
 Alles, was in die Oberfläche eingebaut wird, steht unter Lizenzen, die zur GPL passen: MIT,
 ISC (Lucide), Apache-2.0 (Teile von Reka UI) und die SIL Open Font License für Archivo
@@ -231,7 +231,8 @@ auf vier Seiten. Dialoge bauen auf `src/components/form/FormDialog.vue` (Formula
   `push.ts` prüft, ob der Browser das kann (HTTPS, am iPhone nur als App).
 - **System** (`SystemView.vue`, Teile in `src/components/system/`): WLAN (suchen,
   verbinden, vergessen), Hotspot, Uhrzeit und Zeitzone, Systemsprache für Nachrichten und
-  Protokoll (`LanguagePanel.vue`, gilt sofort), Backup auf eine
+  Protokoll (`LanguagePanel.vue`, gilt sofort), weitere Sprachen als Datei
+  (`LanguagesPanel.vue`), Backup auf eine
   NFS- oder SMB-Freigabe (das Passwort wie bei den Kanälen, nie wieder angezeigt; nach dem
   Speichern prüft die Seite gleich die Verbindung), auf Wunsch automatisch alle paar Tage,
   Neustart und Herunterfahren. Ohne Systemhelfer (am PC mit dem Simulator) sagen die Teile das, der Neustart bleibt bedienbar.
@@ -292,6 +293,13 @@ Seit Schritt 4.7 hat jede Seite von Pi-Ager ein Gegenstück:
   `src/locales/`, und ein Test prüft, dass beide dieselben Schlüssel haben. Was der Dienst
   schreibt (Ereignisse, Fehler, Ergebnisse), schickt er in beiden Sprachen; `useServiceText.ts`
   und für Fehler `useErrorText.ts` nehmen den Text, der zur Seite passt.
+- **Weitere Sprachen** ([`docs/sprachdatei.md`](../docs/sprachdatei.md)): `npm run build` schreibt
+  alle Texte aus `src/locales/` nach `texts.json` (`vite.config.ts`), daraus macht der Dienst die
+  Sprachdatei. Beim Öffnen fragt `stores/languages.ts` nach den hochgeladenen Sprachen und holt
+  die Texte der gewählten; was fehlt, ist englisch. Eine Übersetzung ist einfacher Text, Zeichen
+  mit Bedeutung für vue-i18n (`@`, `|`, `{`) maskiert `locales/texts.ts`. Zwischen Deutsch und
+  Englisch wechselt die Seite sofort, für eine hochgeladene Sprache lädt sie neu, weil auch die
+  Texte des Dienstes auf der Seite dann von dort kommen.
 
 ## Timelapse
 
@@ -350,7 +358,7 @@ Logo nötig).
 | `src/components/history/`       | Verlauf: Diagramme mit uPlot, Zoom, Daten aus der API                |
 | `src/components/form/`          | Felder, Dialoge, Leiste für ungespeicherte Änderungen                |
 | `src/components/notifications/` | Kanäle, Browser-Push, Ereignisse je Kanal, Tonfolgen                 |
-| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Systemsprache, Backup, Neustart              |
+| `src/components/system/`        | WLAN, Hotspot, Uhrzeit, Sprachen, Backup, Neustart                   |
 | `src/components/account/`       | das eigene Passwort                                                  |
 | `src/components/users/`         | Benutzer anlegen und ändern                                          |
 | `src/components/scales/`        | Waage mit Tara, Assistent und Werten von Hand                        |

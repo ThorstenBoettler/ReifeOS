@@ -11,6 +11,7 @@ from pathlib import Path
 
 from reifeos import __version__, systemd
 from reifeos.api import ApiContext, ApiServer, create_app
+from reifeos.api.web import PACKAGE_DIR
 from reifeos.backup import Backup
 from reifeos.cabinet import WATCH_INTERVAL_S, Cabinet
 from reifeos.config import HardwareBackend, Settings
@@ -33,6 +34,7 @@ from reifeos.firmware import DisplayFirmware, FirmwareTarget
 from reifeos.hardware import Camera, create_hardware
 from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.helper.client import HelperClient
+from reifeos.languages.service import Languages
 from reifeos.logsetup import use_language
 from reifeos.netwatch import NetworkWatch
 from reifeos.notify.channels import Channels
@@ -111,6 +113,8 @@ async def run(
             setup = await db.read(control_settings.load)
             system = setup.system or SystemSettings()
             use_language(system.language)
+            languages = Languages(db, settings.api.web_dir or PACKAGE_DIR, __version__)
+            await languages.load()
             if isinstance(hardware.climate_external, MiThermometer):
                 times = setup.mithermometer or MiThermometerSettings()
                 hardware.climate_external.warn_after_s = times.warn_after_s
@@ -226,6 +230,7 @@ async def run(
                     timelapse,
                     update,
                     restore,
+                    languages,
                 )
             if not running:
                 logger.warning("The control is stopped; start it with: reifeos control start")
@@ -323,6 +328,7 @@ async def _add_api(
     timelapse: TimelapseRecorder | None = None,
     update: UpdateWatch | None = None,
     restore: Restore | None = None,
+    languages: Languages | None = None,
 ) -> None:
     context = ApiContext(
         db=db,
@@ -341,6 +347,7 @@ async def _add_api(
         config_file=config_file,
         update=update,
         restore=restore,
+        languages=languages,
     )
     server = ApiServer(create_app(context), settings.api, events)
     cabinet.core.add_task(TaskSpec("api", server.run))
