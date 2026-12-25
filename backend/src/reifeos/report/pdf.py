@@ -251,9 +251,15 @@ class Pdf:
     """One PDF file. Add pages with :meth:`page`, then :meth:`finish` returns the bytes."""
 
     def __init__(
-        self, title: str, created: datetime, producer: str = "ReifeOS", size: Point = A4
+        self,
+        title: str,
+        created: datetime,
+        producer: str = "ReifeOS",
+        language: str = "de",
+        size: Point = A4,
     ) -> None:
         self.title = title
+        self.language = language
         self.created = created
         self.producer = producer
         self.width, self.height = size
@@ -407,7 +413,7 @@ class Pdf:
             f"<< /Type /Pages /Count {len(self._pages)} /Kids [{kids}] >>".encode(), self._tree
         )
         self._object(
-            f"<< /Type /Catalog /Pages {self._tree} 0 R /Lang (de-DE) "
+            f"<< /Type /Catalog /Pages {self._tree} 0 R /Lang ({self.language}) "
             "/ViewerPreferences << /DisplayDocTitle true >> >>".encode(),
             self._catalog,
         )

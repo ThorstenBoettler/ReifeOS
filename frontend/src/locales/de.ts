@@ -600,6 +600,7 @@ export default {
   /** Everything that ran, with its report. */
   reports: {
     title: 'Reifeprotokolle',
+    file: 'Reifeprotokoll',
     about:
       'Zu jedem Reifeprozess gibt es ein Protokoll als PDF: Beginn und Ende, Phasen mit Soll- und Istwerten, Verlauf, Gewicht, Schaltungen und Ereignisse. Läuft er noch, ist es ein Zwischenstand.',
     switchings: 'Jede einzelne Schaltung anhängen',

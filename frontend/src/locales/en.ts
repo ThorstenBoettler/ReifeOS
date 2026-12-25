@@ -592,8 +592,9 @@ export default {
   },
   reports: {
     title: 'Curing reports',
+    file: 'Curing report',
     about:
-      'Every curing run has a report as a PDF (in German): start and end, phases with set and measured values, charts, weight, switchings and events. While it runs, the report shows the state so far.',
+      'Every curing run has a report as a PDF: start and end, phases with set and measured values, charts, weight, switchings and events. While it runs, the report shows the state so far.',
     switchings: 'Append every single switching',
     switchingsHint: 'With time and duration. This can be many pages.',
     none: 'No curing program has run yet. Once you start one, it is listed here.',

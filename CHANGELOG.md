@@ -4,6 +4,15 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.16.0 (25.12.2026)
+
+### Neu
+
+- Das Reifeprotokoll als PDF kommt jetzt in der Sprache, in der die Oberfläche gerade steht, also
+  auch auf Englisch. Das gilt auch für den Dateinamen und für alle früheren Reifeprozesse.
+- Name, Beschreibung und Kommentare eines Programms stehen im Protokoll so, wie du sie eingegeben
+  hast.
+
 ## 0.15.0 (25.12.2026)
 
 ### Neu

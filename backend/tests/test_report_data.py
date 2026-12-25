@@ -299,14 +299,27 @@ async def test_a_failed_sensor_has_its_name(db: Database) -> None:
             conn,
             "sensor_failed",
             "alarm",
-            "keine Antwort",
+            "Der Bluetooth-Dienst antwortet nicht.",
             {"sensor": "climate"},
             ts=START + HOUR,
         )
 
     await db.write(write)
     report = await report_of(db, Story(TWO_PHASES, hours=72))
-    assert report.notices[1].text == "Sensor ausgefallen, Klimasensor: keine Antwort"
+    assert report.notices[1].text == (
+        "Sensor ausgefallen, Klimasensor: Der Bluetooth-Dienst antwortet nicht."
+    )
+    english = await collect(
+        db, report.run.id, START + 72 * HOUR, store_interval_s=600, language="en"
+    )
+    assert english is not None
+    assert english.notices[1].text == (
+        "Sensor failed, climate sensor: The Bluetooth service does not answer."
+    )
+
+
+def test_every_sensor_has_a_name_in_both_languages() -> None:
+    assert data.SENSOR_NAMES["de"].keys() == data.SENSOR_NAMES["en"].keys()
 
 
 async def test_not_more_events_than_fit(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:

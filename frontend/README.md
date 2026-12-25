@@ -201,6 +201,7 @@ den gespeicherten Stand und den Entwurf und baut daraus den JSON-Merge-Patch.
 - **Reifeprotokolle** (`RunList.vue`, seit 0.3.0, `/programs?tab=reports`): alle Läufe, der
   neueste oben, jeder mit einem Knopf für sein PDF vom Dienst. Der Pi braucht dafür einige
   Sekunden, so lange steht „Wird erstellt …“ am Knopf. Den Dateinamen gibt der Dienst vor.
+  Das PDF ist in der Sprache, in der die Oberfläche gerade steht (seit 0.16.0).
 - **Dateien:** Exportiert wird als ReifeOS-Datei (`json.ts`, seit 0.4.0, mit allem, was zum
   Programm gehört, beschrieben in
   [`docs/reifeprogramm-datei.md`](../docs/reifeprogramm-datei.md)) oder als CSV (`csv.ts`) im

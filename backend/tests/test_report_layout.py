@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The report on paper (``reifeos.report.layout``)."""
 
+import ast
+import re
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -12,9 +15,11 @@ from pdfreader import PdfFile
 from reifeos.db import Database
 from reifeos.db.programs import Phase
 from reifeos.hardware import Relay
-from reifeos.report import collect, layout, render
-from reifeos.report.layout import DASH, LEFT, RIGHT, TIMES, duration, number, percent, time_ticks
+from reifeos.report import collect, layout, render, words
+from reifeos.report.layout import LEFT, RIGHT, TIMES, time_ticks
 from reifeos.report.pdf import A4
+from reifeos.report.words import DASH, Words
+from reifeos.translate import Language
 from reportstory import DAY, HOUR, START, Story, salami
 
 pytestmark = pytest.mark.usefixtures("berlin")
@@ -92,7 +97,7 @@ async def test_a_finished_run(db: Database) -> None:
     assert places == sorted(places)
     assert "Alle Schaltungen" not in text
     # its own name is not repeated in the events
-    assert "\nPhase 1 von 3\n" in text
+    assert "\nPhase 2 von 3 (48 h). " in text
 
 
 async def test_every_switching_as_an_appendix(db: Database) -> None:
@@ -198,23 +203,189 @@ async def test_odd_runs(db: Database, story: Story) -> None:
     assert 1 <= len(file.pages) < 30
 
 
+# --- in English ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def complete(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fails where a text of the layout has no English."""
+
+    class Complete(dict[str, str]):
+        def get(self, key: str, default: object = None) -> str:
+            return self[key]
+
+    monkeypatch.setattr(words, "ENGLISH", Complete(words.ENGLISH))
+
+
+@pytest.mark.usefixtures("complete")
+async def test_a_report_in_english(db: Database) -> None:
+    too_warm = (
+        "Die Temperatur im Schrank hat die Obergrenze von 17 °C erreicht: 18 °C im Mittel der "
+        "letzten 40 min."
+    )
+    story = Story(
+        PHASES,
+        hours=96,
+        description="Kaliber 50",
+        values=everything,
+        silent=(26 * HOUR, 32 * HOUR),
+        relays=RELAYS,
+        events=[
+            (HOUR, "defrost_started", "info", "Abtauen begonnen."),
+            (50 * HOUR, "temperature_high", "alarm", too_warm),
+        ],
+    )
+    text = (await printed(db, story, language="en", switchings=True)).text()
+    for expected in (
+        "Curing report",
+        "Finished, the program ran through to the end.",
+        "Dec 1, 2026",
+        "Tue, 10:00",
+        "4 days",
+        "planned 4 days",
+        "3 of 3",
+        "Automatic with humidifying and dehumidifying, Circulation 10 min on, 1 h pause, "
+        "Exhaust 10 min on, 8 h pause",
+        "Dec 1, 10:00",
+        "Temperature",
+        "Cooling",
+        "Humidifier",
+        f"1 {TIMES} 2.0 h",
+        "Tue, Dec 1, 2026",
+        "Dec 3, 2026, 12:00",
+        "No measurements from Dec 2, 2026, 11:50 to Dec 2, 2026, 18:00 (6 h 10 min).",
+        "Curing program “Salami” started: phase 1 of 3 (24 h). ",
+        "Phase 2 of 3 (48 h). ",
+        "The temperature in the cabinet has reached the upper limit of 17 °C: 18 °C on average ",
+        "Defrost cycles: 1.",
+        "All switchings",
+        "ReifeOS 1.2.3 · schrank · created on Dec 5, 2026, 10:00",
+        "Page 1 of ",
+        # as the user typed them
+        "Kaliber 50",
+        "Reifen warm",
+        "Schimmel abwischen.",
+    ):
+        assert expected in text, expected
+    typed = ("Schimmel abwischen.", "Reifen warm", "Trocknen", "Kaliber 50")
+    for line in text.split("\n"):
+        if line not in typed:
+            assert not re.search(r"[äöüßÄÖÜ„]|\b(von|bis|und|der|die|das|Tage?|Uhr)\b", line), line
+
+
+@pytest.mark.usefixtures("complete")
+async def test_the_other_ways_a_run_goes_in_english(db: Database) -> None:
+    story = Story(PHASES, hours=30, name="Coppa", first_phase=2, end_reason="stopped")
+    text = (await printed(db, story, language="en")).text()
+    assert "Stopped in phase 2 of 3." in text
+    assert "Did not run to its end, planned 2 days" in text
+    assert "skipped" in text
+
+    story = Story(
+        PHASES,
+        hours=0.01,
+        name="Speck",
+        start=START + 9 * DAY,
+        end_reason="failed",
+        silent=(0, DAY),
+    )
+    text = (await printed(db, story, language="en")).text()
+    assert "Aborted, the program could not run." in text
+    assert "Curing program “Speck” cannot run: “Speck” has no phases." in text
+    assert "There are no measurements from this time." in text
+
+    relays = [(20 * HOUR, "cooling", True)]
+    story = Story(PHASES, hours=30, end_reason=None, relays=relays)
+    text = (await printed(db, story, language="en", switchings=True)).text()
+    assert "Still running, now in phase 2 of 3. As of Dec 2, 2026, 16:00." in text
+    assert "Still running, planned 2 days" in text
+    assert "not reached" in text
+    assert "still on" in text
+
+
+@pytest.mark.usefixtures("complete")
+@pytest.mark.parametrize("language", ["de", "en"])
+async def test_no_column_is_too_narrow(db: Database, language: str) -> None:
+    """Only the texts of the user may be cut off with an ellipsis."""
+    story = Story(PHASES, hours=96, values=everything, relays=RELAYS)
+    file = await printed(db, story, language=language, switchings=True)
+    cut = [text.text for page in file.pages for text in page if text.text.endswith("…")]
+    assert cut == []
+
+
+def test_every_text_has_its_english() -> None:
+    """Also those of the lines that no test draws."""
+    source = ast.parse(Path(layout.__file__).read_text(encoding="utf-8"))
+    said = {
+        node.args[0].value
+        for node in ast.walk(source)
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func).split(".")[-1] == "words"
+        and isinstance(node.args[0], ast.Constant)
+    }
+    assert len(said) > 50
+    missing = (said | set(layout.RELAY_NAMES.values())) - set(words.ENGLISH)
+    assert missing == set()
+
+
+@pytest.mark.parametrize(("german", "english"), words.ENGLISH.items())
+def test_the_english_has_the_same_places(german: str, english: str) -> None:
+    def places(text: str) -> list[str]:
+        return sorted(re.findall(r"{\w+}", text))
+
+    assert places(german) == places(english)
+    assert german.count("\n") == english.count("\n")
+    assert german.endswith(".") == english.endswith(".")
+
+
+async def test_the_file_says_its_language(db: Database) -> None:
+    run_id = await db.write(Story(PHASES, hours=1).tell)
+    for language, code, title in (
+        ("de", b"/Lang (de)", "Reifeprotokoll Salami, 01.12.2026"),
+        ("en", b"/Lang (en)", "Curing report Salami, Dec 1, 2026"),
+    ):
+        report = await collect(
+            db, run_id, START + HOUR, store_interval_s=600, language=cast(Language, language)
+        )
+        assert report is not None
+        data = render(report, "1.2.3")
+        assert code in data
+        assert title.encode("utf-16-be").hex().encode() in data
+
+
 # --- words and numbers --------------------------------------------------------------------
+
+DE, EN = Words("de"), Words("en")
 
 
 @pytest.mark.parametrize(
     ("function", "argument", "expected"),
     [
-        (number, 1234.56, "1.234,6"),
-        (number, -0.04, "0,0"),
-        (number, -2.5, f"{DASH}2,5"),
-        (duration, 45, "45 s"),
-        (duration, 8 * HOUR + 720, "8 h 12 min"),
-        (duration, 47 * HOUR, "47 h"),
-        (duration, 28 * DAY + 3 * HOUR, "28 Tage 3 h"),
-        (percent, 38.16, f"{DASH}38,2 %"),
-        (percent, -1.0, "+1,0 %"),
-        (percent, 0.0, "0,0 %"),
-        (percent, None, DASH),
+        (DE.number, 1234.56, "1.234,6"),
+        (DE.number, -0.04, "0,0"),
+        (DE.number, -2.5, f"{DASH}2,5"),
+        (DE.duration, 45, "45 s"),
+        (DE.duration, 8 * HOUR + 720, "8 h 12 min"),
+        (DE.duration, 47 * HOUR, "47 h"),
+        (DE.duration, 28 * DAY + 3 * HOUR, "28 Tage 3 h"),
+        (DE.percent, 38.16, f"{DASH}38,2 %"),
+        (DE.percent, -1.0, "+1,0 %"),
+        (DE.percent, 0.0, "0,0 %"),
+        (DE.percent, None, DASH),
+        (DE.day, START, "Di. 01.12.2026"),
+        (DE.short_moment, START, "01.12.26 10:00"),
+        (DE.month_year, START, "12.2026"),
+        (EN.number, 1234.56, "1,234.6"),
+        (EN.number, -0.04, "0.0"),
+        (EN.number, -2.5, f"{DASH}2.5"),
+        (EN.duration, 28 * DAY + 3 * HOUR, "28 days 3 h"),
+        (EN.percent, 38.16, f"{DASH}38.2 %"),
+        (EN.percent, -1.0, "+1.0 %"),
+        (EN.day, START, "Tue, Dec 1, 2026"),
+        (EN.moment, START, "Dec 1, 2026, 10:00"),
+        (EN.short_moment, START, "Dec 1, 10:00"),
+        (EN.month_year, START, "Dec 2026"),
+        (EN.day_month, START, "Dec 1"),
     ],
 )
 def test_words(function: Callable[[Any], str], argument: Any, expected: str) -> None:
@@ -233,7 +404,7 @@ def test_words(function: Callable[[Any], str], argument: Any, expected: str) -> 
     ],
 )
 def test_the_time_axis(hours: float, first: str, count: int) -> None:
-    ticks = time_ticks(START, START + round(hours * HOUR))
+    ticks = time_ticks(Words(), START, START + round(hours * HOUR))
     assert ticks[0][1] == first
     assert len(ticks) == count
     assert ticks[0][0] >= START
@@ -241,7 +412,7 @@ def test_the_time_axis(hours: float, first: str, count: int) -> None:
 
 def test_the_time_axis_keeps_to_midnight_when_the_clocks_change() -> None:
     begin = int(datetime(2027, 3, 20, 9).timestamp())
-    for ts, _ in time_ticks(begin, begin + 14 * DAY):
+    for ts, _ in time_ticks(Words(), begin, begin + 14 * DAY):
         assert datetime.fromtimestamp(ts).hour == 0
 
 

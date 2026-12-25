@@ -6,7 +6,7 @@ import { createMemoryHistory, type Router } from 'vue-router'
 
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
-import { makeI18n } from '@/i18n'
+import { makeI18n, type Locale } from '@/i18n'
 import { makeRouter } from '@/router'
 import { loggedInAs, fakeApi, type Answer, type Call, type Handler } from '@/testing/fakeApi'
 import { fakeSocket, makeStatus, type FakeSocket } from '@/testing/fakeSocket'
@@ -52,14 +52,14 @@ function serve(routes: Record<string, Answer | Handler> = {}) {
   }))
 }
 
-async function open(path = '/programs?tab=reports') {
+async function open(path = '/programs?tab=reports', language: Locale = 'de') {
   const pinia = createPinia()
   setActivePinia(pinia)
   router = makeRouter(createMemoryHistory())
   await router.push(path)
   app = mount(App, {
     attachTo: document.body,
-    global: { plugins: [pinia, router, makeI18n('de')] },
+    global: { plugins: [pinia, router, makeI18n(language)] },
   })
   await flushPromises()
 }
@@ -138,7 +138,10 @@ describe('curing reports', () => {
     expect(saved[0]!.url).toMatch(/^blob:/)
     expect(app.get('.runs [role=status]').text()).toBe('Das Protokoll von „Salami 1“ ist fertig.')
     expect(buttons()[2]!.text()).toBe('PDF')
-    expect(asked('/api/program-runs/1/report')[0]!.query).toEqual({ switchings: 'false' })
+    expect(asked('/api/program-runs/1/report')[0]!.query).toEqual({
+      switchings: 'false',
+      lang: 'de',
+    })
   })
 
   it('appends every switching when asked to', async () => {
@@ -149,8 +152,25 @@ describe('curing reports', () => {
     await app.get('[data-test=report-switchings]').trigger('click')
     await buttons()[0]!.trigger('click')
     await flushPromises()
-    expect(asked('/api/program-runs/3/report')[0]!.query).toEqual({ switchings: 'true' })
+    expect(asked('/api/program-runs/3/report')[0]!.query).toEqual({
+      switchings: 'true',
+      lang: 'de',
+    })
     expect(saved[0]!.name).toBe('Reifeprotokoll 3.pdf')
+  })
+
+  it('asks for the report in the language of the page', async () => {
+    serve({
+      'GET /api/program-runs/3/report': [200, new Blob(['%PDF'], { type: 'application/pdf' })],
+    })
+    await open('/programs?tab=reports', 'en')
+    await buttons()[0]!.trigger('click')
+    await flushPromises()
+    expect(asked('/api/program-runs/3/report')[0]!.query).toEqual({
+      switchings: 'false',
+      lang: 'en',
+    })
+    expect(saved[0]!.name).toBe('Curing report 3.pdf')
   })
 
   it('says beside the run why there is no report', async () => {

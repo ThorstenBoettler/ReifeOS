@@ -112,7 +112,8 @@ def date_text(text: str) -> str:
     return f"{date}, {time}" if time else date
 
 
-def _changes(text: str) -> str:
+def values_text(text: str) -> str:
+    """Changed values, or the mode and the fans of a phase, in English."""
     return _CHANGE_WORDS.sub(lambda match: _CHANGES.get(match[0], "."), text)
 
 
@@ -134,7 +135,7 @@ _CONVERT: Final[dict[str, Callable[[str], str]]] = {
     "d": date_text,
     "f": str,
     "t": _phrase,
-    "c": _changes,
+    "c": values_text,
 }
 
 
