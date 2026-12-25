@@ -477,6 +477,33 @@ vergleichen Bits, Filter, Tara und Kalibrierung mit Pi-Agers Originalcode
 - Das Gewicht wird mit den anderen Messwerten gespeichert (`store_interval_s`), nicht in
   Pi-Agers eigenem Takt (`saving_period`).
 
+### Zielgewicht und wann es erreicht ist (ab 0.19.0)
+
+Zu jeder Waage lässt sich ein Zielgewicht eingeben, in Gramm oder als Verlust in Prozent.
+Daraus und aus dem Gewichtsverlauf rechnet ReifeOS vor, wann es voraussichtlich erreicht ist
+([`weight_goals.py`](src/reifeos/weight_goals.py)).
+
+- **Rechenweg:** Das Wasser muss von innen nach außen, und der Weg wird mit der Zeit länger. Der
+  Verlust wächst deshalb mit der Wurzel der Zeit, nicht mit der Zeit selbst (Diffusion). Die
+  Vorhersage legt eine Gerade über die Wurzel der Hängezeit durch die letzten drei Tage und
+  sieht nach, wo sie das Ziel trifft.
+- **Wie genau:** Geprüft an den vier Stücken, die eine Pi-Ager-Datenbank gewogen hat (240 g bis
+  5,3 kg, 14 bis 39 % Verlust). An jedem halben Tag wurde nach jedem späteren Gewicht gefragt.
+  In der Mitte lag das Datum um 14 % der noch verbleibenden Zeit daneben, in vier von fünf
+  Fällen um höchstens 30 %. Eine Gerade über die Zeit selbst lag um 33 % daneben und war fast
+  immer zu früh. Die Spanne „Wahrscheinlich zwischen …“ reicht von 80 bis 140 % der
+  verbleibenden Zeit, darin lagen vier von fünf der echten Daten.
+- **Die ersten zwei Tage** gibt es kein Datum: Am Anfang trocknet vor allem die Oberfläche. Der
+  erste Tag zählt nie mit.
+- **Weiter als ein Jahr** voraus nennt ReifeOS kein Datum, ebenso wenn das Gewicht nicht sinkt.
+- **Seit wann das Stück hängt,** findet ReifeOS im Gewichtsverlauf. Ein Wert je Stunde (der
+  Median) genügt; Zeiten mit leerer Waage (unter 20 g) zählen nicht, kurz abnehmen stört also
+  nicht. Ändert sich das Gewicht schneller, als Trocknen erklären kann, hängt ein anderes Stück
+  dort. Dann verlangt ReifeOS ein neues Zielgewicht, statt falsch weiterzurechnen.
+- **Aufwand:** Gerechnet wird nur, wenn eine Oberfläche danach fragt, höchstens alle zehn
+  Minuten. Gelesen wird in Stücken von sieben Tagen, damit andere Abfragen dazwischenkommen.
+  Gespeichert ist nur das Ziel (Einstellung `weight_goals`), nie die Vorhersage.
+
 ## Überwachung, Schalter und Summer
 
 Seit Schritt 2.7 wacht der Dienst über den Schrank, wie Pi-Ager. Jede Meldung landet als
@@ -809,7 +836,7 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 | Rolle | darf |
 | --- | --- |
 | Viewer (`viewer`) | zusehen: Messwerte, Verlauf, Programme, Reifeprotokolle, Ereignisse, Webcam, Timelapse; das eigene Passwort ändern |
-| User (`user`) | den Schrank bedienen: anhalten und starten, Regelung und Sollwerte, Reifeprogramme, Licht, Tara, Ereignisse bestätigen, Timelapse aufnehmen und löschen |
+| User (`user`) | den Schrank bedienen: anhalten und starten, Regelung und Sollwerte, Reifeprogramme, Licht, Tara, Zielgewicht, Ereignisse bestätigen, Timelapse aufnehmen und löschen |
 | Admin (`admin`) | alles, auch Hardware, Waagen kalibrieren, Fühlertypen und Feuchte-Korrektur, Schalter, Summer, Benachrichtigungen, System, Backup, Protokoll und Benutzer |
 
 - Welcher Endpunkt welche Rolle braucht, steht an einer Stelle:
@@ -849,6 +876,9 @@ Seit 0.6.0 hat jeder Benutzer eine Rolle. Jede darf alles, was die vorige darf:
 | `PUT /api/calibrations/scales/{n}` | Referenzwert und Nullpunkt einer Waage eintragen |
 | `POST /api/calibrations/scales/{n}/tare` | Waage tarieren |
 | `POST /api/calibrations/scales/{n}/calibrate` | Waage mit bekanntem Gewicht kalibrieren (nach der Tara mit leerer Waage) |
+| `GET /api/weight-goals` | die Zielgewichte der Waagen, wann sie voraussichtlich erreicht sind, und die Kurve dorthin (0.19.0) |
+| `GET /api/weight-goals/{n}/start` | seit wann das Stück an der Waage hängt und was es da wog |
+| `PUT`, `DELETE /api/weight-goals/{n}` | Zielgewicht einer Waage setzen, entfernen |
 | `GET /api/history/measurements` | Messwerte für Diagramme, höchstens `points` Werte je Reihe |
 | `GET /api/history/relays` | je Relais der Anteil eingeschaltet, ebenso ausgedünnt |
 | `GET /api/events` | Ereignisse, die neuesten zuerst, seitenweise (`before`), `open=true` nur ungesehene; `message` auf Deutsch, `message_en` auf Englisch |
@@ -1390,7 +1420,7 @@ in NPM lässt sich der Wert unter „Advanced“ setzen. Direkt unter der Adress
 | --- | --- |
 | `config.py` | Konfiguration aus TOML-Datei und `REIFEOS_*`-Variablen |
 | `service.py` | Dienst: Signale, systemd-Meldungen, Watchdog, startet den Kern |
-| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`) und Einspielen (`restore.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
+| `api/` | Web-Schnittstelle: FastAPI-App (`app.py`), Login und Sitzungen (`auth.py`), welche Rolle ein Endpunkt braucht (`permissions.py`), Benutzer (`users.py`), Systeminfo (`system.py`), Status und Start/Stopp (`operation.py`), Einstellungen (`settings.py`), Reifeprogramme (`programs.py`), Reifeprotokolle (`reports.py`), Kalibrierungen (`calibrations.py`), Zielgewichte (`weight_goals.py`), Verlauf und Ereignisse (`history.py`), Live-Daten per WebSocket mit Testseite (`live.py`, `live_view.html`), Zugangsdaten und Testnachricht der Benachrichtigungen (`notifications.py`), Netzwerk (`network.py`), Uhr, Neustart und Herunterfahren (`system.py`), Backup (`backup.py`) und Einspielen (`restore.py`), Display-Firmware (`display.py`), Webcam-Bild (`camera.py`), Timelapse (`timelapses.py`), uvicorn als Aufgabe des Kerns (`server.py`), die Oberfläche ausliefern (`web.py`), die OpenAPI-Beschreibung für die Oberfläche (`openapi.py`) |
 | `translate.py` | Ereignisse, Nachrichten und Fehler auf Englisch: findet zum deutschen Text den englischen in `translate_en.py` |
 | `logsetup.py` | Protokoll im Journal oder Terminal, in der Systemsprache; das Deutsche zu jeder Zeile steht in `logtexts.py` |
 | `passwords.py` | Passwortregeln, Argon2-Hash, Sitzungstokens; `reifeos password` steht in `cli.py` |
@@ -1406,6 +1436,7 @@ in NPM lässt sich der Wert unter „Advanced“ setzen. Direkt unter der Adress
 | `backup.py` | Backup der Daten: Kopie der Datenbank, Archiv, Übergabe an den Helfer, von Hand oder automatisch |
 | `backup_plan.py` | Wann das nächste automatische Backup fällig ist |
 | `restore/` | Backup einspielen: holen und prüfen im Dienst (`service.py`), auspacken (`archive.py`), Datenbank prüfen und auf den Stand bringen (`staged.py`), der Ablauf als root in eigener Unit (`job.py`), der Tausch der Dateien und der Weg zurück (`swap.py`), `reifeos restore` (`cli.py`) |
+| `weight_goals.py` | Zielgewicht je Waage: seit wann das Stück hängt und wann es das Ziel voraussichtlich erreicht |
 | `timelapse.py` | Timelapse: in festen Abständen Licht an, Bild aufnehmen, ablegen; beginnt und endet mit dem Reifeprogramm |
 | `firmware.py` | Display-Firmware aufspielen: die passende von ReifeOS oder eine aus dem Browser |
 | `piager_files.py` | Pi-Agers Display-Firmware für jedes Modell, aus `display_data/pi-ager/` |

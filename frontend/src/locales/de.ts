@@ -102,7 +102,7 @@ export default {
     scales: {
       title: 'Waagen',
       short: 'Waagen',
-      about: 'Gewicht und Gewichtsverlust je Waage, Tara und Kalibrieren mit Assistent.',
+      about: 'Gewicht, Zielgewicht mit Datum, Tara und Kalibrieren mit Assistent.',
     },
     webcam: {
       title: 'Webcam',
@@ -908,6 +908,44 @@ export default {
     enterText:
       'Für Kenner, z. B. um die Werte aus Pi-Ager zu übernehmen (dort „reference unit“ und „offset“).',
     valuesSaved: 'Werte gespeichert.',
+  },
+  goals: {
+    title: 'Zielgewicht',
+    set: 'Zielgewicht eingeben',
+    change: 'Zielgewicht ändern',
+    remove: 'Zielgewicht entfernen',
+    dialogTitle: 'Zielgewicht für Waage {n}',
+    dialogText:
+      'Aus dem Gewichtsverlauf rechnet ReifeOS vor, wann es voraussichtlich erreicht ist.',
+    start: 'Startgewicht',
+    since: 'Hängt seit {time}, erkannt aus dem Gewichtsverlauf.',
+    nothing:
+      'An der Waage hängt gerade nichts. Trage ein, was das Stück wiegt, und hänge es dann auf.',
+    target: 'Zielgewicht',
+    percent: 'Verlust',
+    or: 'oder',
+    startMissing: 'Bitte das Startgewicht eingeben.',
+    targetMissing: 'Bitte das Zielgewicht oder den Verlust eingeben.',
+    notLighter: 'Das Zielgewicht muss kleiner sein als das Startgewicht.',
+    lighter: '{percent} % leichter',
+    heavier: '{percent} % schwerer',
+    same: 'noch nichts verloren',
+    from: 'Start {g} g am {date}',
+    to: 'Ziel {g} g ({percent} %)',
+    expected: 'Ziel erreicht etwa am {date}',
+    today: 'Ziel voraussichtlich heute erreicht',
+    span: 'Wahrscheinlich zwischen {from} und {to}',
+    reached: 'Zielgewicht erreicht am {date}',
+    early: 'Ein Datum gibt es ab {time}. Vorher reichen die Gewichte nicht für eine Vorhersage.',
+    slow: 'Zurzeit kein Datum: Das Gewicht sinkt kaum.',
+    changed:
+      'Am {date} sprang das Gewicht von {from} g auf {to} g. Trage das Zielgewicht für das neue Stück ein.',
+    empty: 'An der Waage hängt nichts.',
+    noWeight: 'Die Waage liefert gerade keine Werte.',
+    lastDay: 'In den letzten 24 Stunden {g} g leichter',
+    lastDayMore: 'In den letzten 24 Stunden {g} g schwerer',
+    lastDaySame: 'In den letzten 24 Stunden unverändert',
+    chart: { weight: 'Gewicht', forecast: 'Vorhersage', target: 'Ziel', at: '{time}: {g} g' },
   },
   hardware: {
     parts: {

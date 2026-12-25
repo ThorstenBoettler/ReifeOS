@@ -1448,6 +1448,64 @@ export interface paths {
         patch: operations["change_user_api_users__user_id__patch"];
         trace?: never;
     };
+    "/api/weight-goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zielgewichte und wann sie voraussichtlich erreicht sind
+         * @description Nur Waagen mit einem Zielgewicht. Der Dienst rechnet höchstens alle zehn Minuten neu.
+         */
+        get: operations["get_goals_api_weight_goals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weight-goals/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Zielgewicht einer Waage eintragen */
+        put: operations["set_goal_api_weight_goals__number__put"];
+        post?: never;
+        /** Zielgewicht einer Waage entfernen */
+        delete: operations["remove_goal_api_weight_goals__number__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weight-goals/{number}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seit wann das Stück auf der Waage hängt und was es da wog
+         * @description Aus dem Gewichtsverlauf erkannt, als Vorschlag für den Anfang.
+         */
+        get: operations["get_start_api_weight_goals__number__start_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1846,6 +1904,13 @@ export interface components {
              */
             threshold_a: number;
         };
+        /** Curve */
+        Curve: {
+            /** Grams */
+            grams: number[];
+            /** Ts */
+            ts: number[];
+        };
         /**
          * DefrostSettings
          * @description Defrosting the evaporator. Defaults as in a new Pi-Ager 4.1.3.
@@ -1996,6 +2061,49 @@ export interface components {
             sent: number;
             /** Total */
             total: number;
+        };
+        /** GoalIn */
+        GoalIn: {
+            /** Start At */
+            start_at: number;
+            /** Start G */
+            start_g: number;
+            /** Target G */
+            target_g: number;
+        };
+        /** GoalOut */
+        GoalOut: {
+            /** Changed At */
+            changed_at: number | null;
+            /** Changed From G */
+            changed_from_g: number | null;
+            /** Changed To G */
+            changed_to_g: number | null;
+            /** Earliest At */
+            earliest_at: number | null;
+            /** Expected At */
+            expected_at: number | null;
+            forecast: components["schemas"]["Curve"];
+            /** Forecast From */
+            forecast_from: number | null;
+            history: components["schemas"]["Curve"];
+            /** Last Day G */
+            last_day_g: number | null;
+            /** Latest At */
+            latest_at: number | null;
+            /** Number */
+            number: number;
+            /** Reached At */
+            reached_at: number | null;
+            /** Start At */
+            start_at: number;
+            /** Start G */
+            start_g: number;
+            state: components["schemas"]["State"];
+            /** Target G */
+            target_g: number;
+            /** Weight G */
+            weight_g: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3038,6 +3146,15 @@ export interface components {
             /** Program Id */
             program_id: number;
         };
+        /** StartOut */
+        StartOut: {
+            /** Start At */
+            start_at: number | null;
+            /** Start G */
+            start_g: number | null;
+        };
+        /** @enum {string} */
+        State: "early" | "forecast" | "slow" | "reached" | "changed" | "empty" | "no_weight";
         /** Status */
         Status: {
             /** Camera Light */
@@ -8372,6 +8489,224 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_goals_api_weight_goals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"][];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_goal_api_weight_goals__number__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Waage 1 oder 2 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"][];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Waage gibt es nicht. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_goal_api_weight_goals__number__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Waage 1 oder 2 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"][];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Waage gibt es nicht. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_start_api_weight_goals__number__start_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Waage 1 oder 2 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartOut"];
+                };
+            };
+            /** @description nicht angemeldet */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Die Rolle des Benutzers reicht dafür nicht. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Die Datenbank meldet einen Fehler, es wurde nichts geändert: ... */
             500: {

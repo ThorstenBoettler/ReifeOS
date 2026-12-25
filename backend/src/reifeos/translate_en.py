@@ -61,6 +61,12 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
             "Scale {number} calibrated with {weight} g: reference value {reference}"
         ),
     },
+    "weight_goal_changed": {
+        "Zielgewicht für Waage {number}: {target:n} g, {percent:n} % weniger als {start:n} g": (
+            "Target weight for scale {number}: {target} g, {percent} % less than {start} g"
+        ),
+        "Kein Zielgewicht mehr für Waage {number}": "No target weight for scale {number} any more",
+    },
     "defrost_started": {"Abtauen bis {until:n} °C": "Defrosting up to {until} °C"},
     "defrost_stopped": {
         "Abtauen beendet bei {temperature:n} °C": "Defrosting ended at {temperature} °C",
@@ -1106,6 +1112,10 @@ PHRASES: Final[dict[str, str]] = {
         "The database reports an error, nothing was changed: {error}"
     ),
     "Der Anfang muss vor dem Ende liegen.": "The start must be before the end.",
+    "Das Zielgewicht muss kleiner sein als das Startgewicht.": (
+        "The target weight must be less than the start weight."
+    ),
+    "Der Beginn darf nicht in der Zukunft liegen.": "The start must not be in the future.",
     "Ein Ereignis {number} gibt es nicht.": ("There is no event with the number {number}."),
     # --- the API: control and curing programs ----------------------------------------------------
     "Keine Änderung angegeben.": "No change given.",

@@ -2892,3 +2892,26 @@ Den Pi auf 0.18.0 bringen.
 5. Bei einem eingerichteten Kanal *Test senden*. Erwartet: Die Nachricht ist englisch.
 6. `sudo systemctl restart reifeos`. Erwartet: Schon die erste Zeile nach dem Neustart ist in der
    gewählten Sprache. Danach die Systemsprache wieder auf *Deutsch* stellen.
+
+## Version 0.19.0: Zielgewicht mit voraussichtlichem Datum
+
+Den Pi auf 0.19.0 bringen. Am meisten zeigt der Test, wenn an einer Waage schon seit ein paar
+Tagen etwas hängt.
+
+1. *Waagen* öffnen und bei der Waage auf *Zielgewicht eingeben* tippen. Erwartet: Das
+   Startgewicht ist ausgefüllt, darunter steht, seit wann das Stück hängt. Beides passt zu dem
+   Tag, an dem es aufgehängt wurde. Weicht das Startgewicht ab, das richtige eintragen.
+2. Bei *Verlust* 35 eingeben. Erwartet: Das Zielgewicht rechnet sich aus. Dann das Zielgewicht
+   ändern. Erwartet: Der Verlust in Prozent folgt.
+3. *Speichern*. Erwartet: Unter dem Gewicht stehen ein Balken bis zum Ziel, „Ziel erreicht etwa
+   am …“ und die Spanne. Die Kurve zeigt das Gewicht bis heute und in hellerem Ton die Vorhersage
+   bis zur Linie des Zielgewichts. Hängt das Stück noch keine zwei Tage, steht da, ab wann es ein
+   Datum gibt.
+4. *Übersicht* öffnen, am PC und am Handy. Erwartet: Eine Karte mit Gewicht, Balken und Datum. Am
+   Handy steht diese Waage dafür nicht mehr in der Liste „Waagen und Fühler“.
+5. Wie lange das Rechnen auf dem Pi dauert, am besten gleich nach
+   `sudo systemctl restart reifeos`: *Waagen* öffnen. Erwartet: Datum und Kurve sind nach
+   spätestens ein paar Sekunden da, die Messwerte laufen dabei weiter.
+6. Das Stück kurz abnehmen und wieder anhängen. Erwartet: Das Datum bleibt.
+7. Nach einigen Tagen noch einmal nachsehen. Erwartet: Das Datum liegt weiter in der Spanne vom
+   Anfang. Es ändert sich täglich etwas, das ist richtig so.

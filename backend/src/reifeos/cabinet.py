@@ -24,6 +24,7 @@ For the API (step 3.2) it also
   overwriting each other;
 * changes calibrations: humidity offsets of the climate sensors, probe types and the
   scales, with tare and calibration on the running scale. They apply at once as well;
+* stores the target weights of the scales (:mod:`reifeos.weight_goals`);
 * wakes the aging program after a start or stop, so it is picked up right away.
 """
 
@@ -76,6 +77,8 @@ from reifeos.hardware.hx711 import Hx711Scale, ScaleCalibration, ScaleCalibratio
 from reifeos.hardware.mcp3204 import Mcp3204CurrentSensor, Mcp3204MeatProbes, probe_setup
 from reifeos.hardware.mithermometer import MiThermometer
 from reifeos.notify.notifier import Notifier
+from reifeos.weight_goals import WeightGoal, WeightGoals
+from reifeos.weight_goals import save as save_goal
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +141,8 @@ class Cabinet:
         self.settings_lock = program.lock if program is not None else asyncio.Lock()
         """Held while settings are read, stored and handed to the control."""
         self.wall_clock = wall_clock
+        self.goals = WeightGoals(db, wall_clock)
+        """The target weights of the scales (0.19.0)."""
         self._stored_running = core.status.running
         """What the database said last; only a change there counts."""
         self._tared: dict[int, float] = {}
@@ -566,6 +571,30 @@ class Cabinet:
             calibrations.save(conn, device, calibration.stored(calibrations.get(conn, device)))
 
         await self.db.write(store)
+
+    # --- target weights (API) -----------------------------------------------------------
+
+    async def set_weight_goal(self, number: int, goal: WeightGoal | None) -> None:
+        """Store the target weight for what hangs on a scale, or remove it (``None``)."""
+        self._scale(number)
+        if not await self.db.write(lambda conn: save_goal(conn, number, goal)):
+            return
+        if goal is None:
+            await self.core.events.emit(
+                "weight_goal_changed",
+                "info",
+                f"Kein Zielgewicht mehr für Waage {number}",
+                {"scale": number},
+            )
+            return
+        percent = (goal.start_g - goal.target_g) / goal.start_g * 100
+        await self.core.events.emit(
+            "weight_goal_changed",
+            "info",
+            f"Zielgewicht für Waage {number}: {_comma(goal.target_g, 0)} g, "
+            f"{_comma(percent, 1)} % weniger als {_comma(goal.start_g, 0)} g",
+            {"scale": number, "start_g": goal.start_g, "target_g": goal.target_g},
+        )
 
     async def _calibrated(self, device: str, message: str, data: dict[str, JsonValue]) -> None:
         await self.core.events.emit(

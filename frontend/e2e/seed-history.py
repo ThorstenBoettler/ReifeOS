@@ -33,6 +33,13 @@ PHASES = (
 )
 
 
+def dried(now_g: float, share: float, days: float) -> float:
+    """A piece that loses with the root of the time and weighs ``now_g`` in the end, as the
+    simulator's pieces do when the service starts: the same ones still hang there."""
+    start_g = now_g / (1 - share * math.sqrt(DAYS))
+    return round(start_g * (1 - share * math.sqrt(days)), 1)
+
+
 def main(path: str) -> None:
     conn = sqlite3.connect(path)
     migrate(conn)
@@ -68,8 +75,8 @@ def main(path: str) -> None:
                     ),
                     humidity_ext=55.0,
                     meat_1=round(temperature + 0.4, 2),
-                    weight_1=round(1_770 * (1 - 0.3 * (1 - math.exp(-days / 12))), 1),
-                    weight_2=round(2_140 * (1 - 0.25 * (1 - math.exp(-days / 15))), 1),
+                    weight_1=dried(1_500, 0.05, days),
+                    weight_2=dried(2_500, 0.04, days),
                     setpoint_temperature=15.0 if days < 20 else 13.0,
                     setpoint_humidity=80.0 if days < 20 else 75.0,
                     defrosting=1.0 if defrosting else 0.0,

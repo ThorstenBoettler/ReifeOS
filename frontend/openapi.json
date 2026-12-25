@@ -694,6 +694,30 @@
         "title": "CompressorCheckSettings",
         "type": "object"
       },
+      "Curve": {
+        "properties": {
+          "grams": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Grams",
+            "type": "array"
+          },
+          "ts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ts",
+          "grams"
+        ],
+        "title": "Curve",
+        "type": "object"
+      },
       "DefrostSettings": {
         "additionalProperties": false,
         "description": "Defrosting the evaporator. Defaults as in a new Pi-Ager 4.1.3.",
@@ -1074,6 +1098,195 @@
           "last"
         ],
         "title": "FirmwareOut",
+        "type": "object"
+      },
+      "GoalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "start_at": {
+            "minimum": 0.0,
+            "title": "Start At",
+            "type": "integer"
+          },
+          "start_g": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Start G",
+            "type": "number"
+          },
+          "target_g": {
+            "maximum": 1000000.0,
+            "minimum": 20.0,
+            "title": "Target G",
+            "type": "number"
+          }
+        },
+        "required": [
+          "start_at",
+          "start_g",
+          "target_g"
+        ],
+        "title": "GoalIn",
+        "type": "object"
+      },
+      "GoalOut": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_from_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed From G"
+          },
+          "changed_to_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed To G"
+          },
+          "earliest_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest At"
+          },
+          "expected_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected At"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Curve"
+          },
+          "forecast_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast From"
+          },
+          "history": {
+            "$ref": "#/components/schemas/Curve"
+          },
+          "last_day_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day G"
+          },
+          "latest_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest At"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reached_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached At"
+          },
+          "start_at": {
+            "title": "Start At",
+            "type": "integer"
+          },
+          "start_g": {
+            "title": "Start G",
+            "type": "number"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "target_g": {
+            "title": "Target G",
+            "type": "number"
+          },
+          "weight_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight G"
+          }
+        },
+        "required": [
+          "number",
+          "start_at",
+          "start_g",
+          "target_g",
+          "state",
+          "weight_g",
+          "last_day_g",
+          "forecast_from",
+          "expected_at",
+          "earliest_at",
+          "latest_at",
+          "reached_at",
+          "changed_at",
+          "changed_from_g",
+          "changed_to_g",
+          "history",
+          "forecast"
+        ],
+        "title": "GoalOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -4045,6 +4258,50 @@
         "title": "StartIn",
         "type": "object"
       },
+      "StartOut": {
+        "properties": {
+          "start_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          },
+          "start_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start G"
+          }
+        },
+        "required": [
+          "start_at",
+          "start_g"
+        ],
+        "title": "StartOut",
+        "type": "object"
+      },
+      "State": {
+        "enum": [
+          "early",
+          "forecast",
+          "slow",
+          "reached",
+          "changed",
+          "empty",
+          "no_weight"
+        ],
+        "type": "string"
+      },
       "Status": {
         "properties": {
           "camera_light": {
@@ -5117,7 +5374,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\", \"detail_en\": \"...\"}` mit dem Grund auf Deutsch und auf\nEnglisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je\nEintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.\nMeldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`\ndaneben (`message` und `message_en`). Zeiten sind Unix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.18.0"
+    "version": "0.19.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9883,6 +10140,249 @@
         "summary": "Namen, Rolle oder Passwort eines Benutzers ändern",
         "tags": [
           "Benutzer"
+        ]
+      }
+    },
+    "/api/weight-goals": {
+      "get": {
+        "description": "Nur Waagen mit einem Zielgewicht. Der Dienst rechnet höchstens alle zehn Minuten neu.",
+        "operationId": "get_goals_api_weight_goals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoalOut"
+                  },
+                  "title": "Response Get Goals Api Weight Goals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Zielgewichte und wann sie voraussichtlich erreicht sind",
+        "tags": [
+          "Zielgewicht"
+        ]
+      }
+    },
+    "/api/weight-goals/{number}": {
+      "delete": {
+        "operationId": "remove_goal_api_weight_goals__number__delete",
+        "parameters": [
+          {
+            "description": "Waage 1 oder 2",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Waage 1 oder 2",
+              "maximum": 2,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoalOut"
+                  },
+                  "title": "Response Remove Goal Api Weight Goals  Number  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Die Waage gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Zielgewicht einer Waage entfernen",
+        "tags": [
+          "Zielgewicht"
+        ]
+      },
+      "put": {
+        "operationId": "set_goal_api_weight_goals__number__put",
+        "parameters": [
+          {
+            "description": "Waage 1 oder 2",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Waage 1 oder 2",
+              "maximum": 2,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoalOut"
+                  },
+                  "title": "Response Set Goal Api Weight Goals  Number  Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Die Waage gibt es nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Zielgewicht einer Waage eintragen",
+        "tags": [
+          "Zielgewicht"
+        ]
+      }
+    },
+    "/api/weight-goals/{number}/start": {
+      "get": {
+        "description": "Aus dem Gewichtsverlauf erkannt, als Vorschlag für den Anfang.",
+        "operationId": "get_start_api_weight_goals__number__start_get",
+        "parameters": [
+          {
+            "description": "Waage 1 oder 2",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Waage 1 oder 2",
+              "maximum": 2,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Seit wann das Stück auf der Waage hängt und was es da wog",
+        "tags": [
+          "Zielgewicht"
         ]
       }
     }

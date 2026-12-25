@@ -29,6 +29,7 @@ from reifeos.api import (
     timelapses,
     update,
     users,
+    weight_goals,
 )
 from reifeos.api.common import database_failed, invalid, refused
 from reifeos.api.context import ApiContext
@@ -94,6 +95,7 @@ def create_app(context: ApiContext, *, web: bool = True) -> FastAPI:
         programs,
         reports,
         calibrations,
+        weight_goals,
         history,
         notifications,
         auth,

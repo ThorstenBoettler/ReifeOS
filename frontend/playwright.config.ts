@@ -28,6 +28,7 @@ export default defineConfig({
       testMatch: [
         'pages.spec.ts',
         'overview.spec.ts',
+        'goals.spec.ts',
         'history.spec.ts',
         'settings.spec.ts',
         'programs.spec.ts',

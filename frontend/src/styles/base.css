@@ -27,6 +27,9 @@
   --temp-outside: #008b7f;
   --hum-outside: #2f6419;
   --weight-2: #ec4b7c;
+  /* the forecast goes on in a lighter tone of its weight */
+  --weight-ahead: #a391ee;
+  --weight-2-ahead: #f193b0;
   --probe-1: #8a2e3b;
   --probe-2: #6684fb;
   --probe-3: #8e9736;
@@ -68,6 +71,8 @@
   --temp-outside: #1fb3a6;
   --hum-outside: #2f9e44;
   --weight-2: #e0368a;
+  --weight-ahead: #675aa6;
+  --weight-2-ahead: #983070;
   --probe-1: #d9707f;
   --probe-2: #2f7ffb;
   --probe-3: #9ca528;

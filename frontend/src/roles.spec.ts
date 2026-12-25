@@ -116,6 +116,7 @@ const CONTROLS: [path: string, selector: string, needed: Role][] = [
   ['/programs?id=1', '[data-test=remove-program]', 'user'],
   ['/programs?id=1', '[data-test=add-phase]', 'user'],
   ['/programs?id=1', '[data-test=export-program]', 'viewer'],
+  ['/scales', '[data-test=goal-set-1]', 'user'],
   ['/scales', '[data-test=tare-1]', 'user'],
   ['/scales', '[data-test=calibrate-1]', 'admin'],
   ['/scales', '[data-test=enter-1]', 'admin'],

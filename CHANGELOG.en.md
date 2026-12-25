@@ -3,6 +3,23 @@
 What changes in ReifeOS from version to version. The interface shows this file in English, and
 [`CHANGELOG.md`](CHANGELOG.md) in German. Both have the same versions and the same entries.
 
+## 0.19.0 (25.12.2026)
+
+### New
+
+- You can enter a target weight for each scale, in grams or as a loss in percent. From the weights
+  so far ReifeOS calculates on which day it will probably be reached, and between which days that
+  is likely to be.
+- Under “Scales” you see the way to the target as a bar and as a curve with the forecast, on the
+  “Overview” the bar and the date, also on the phone.
+- ReifeOS finds out by itself since when the piece hangs and what it weighed at the beginning. You
+  can change the start weight. There is a date once the piece has been hanging for two days.
+- If you hang another piece on the scale, ReifeOS notices and asks for a new target weight.
+
+### Changed
+
+- Scale 2 now has the same colour under “Scales” as in the history.
+
 ## 0.18.0 (25.12.2026)
 
 ### New
