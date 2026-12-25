@@ -16,6 +16,10 @@ log_level = "INFO"
 #                 Stromsensor, Waagen und Display; die Webcam folgt)
 backend = "simulator"
 
+# Demo-Modus: simulierter Schrank mit eigenen Daten statt backend. Der echte Schrank wird so
+# lange nicht geregelt, seine Relais sind aus. Umschalten im Browser unter „Hardware“.
+demo = false
+
 # Relaismodul schaltet bei 0 V ein (wie die üblichen Pi-Ager-Module). Testen mit
 #   reifeos relay test
 relays_active_low = true
@@ -65,12 +69,13 @@ current_sensor = false    # Stromsensor am Kompressor an Kanal 4 (dann meat_prob
 # Ablesen mit  reifeos inputs --watch,  Summer testen mit  reifeos buzzer
 
 [simulator]
-# Nur für backend = "simulator"
+# Nur für backend = "simulator" und den Demo-Modus
 ambient_temperature = 20.0   # Raumtemperatur in °C
 ambient_humidity = 55.0      # Raumfeuchte in %
 speed = 1.0                  # Zeitraffer: 60 = eine Minute ist eine simulierte Stunde
 noise = true                 # Messrauschen wie bei echten Sensoren
-gpio_relays = false          # echte Relais und Summer am GPIO mitschalten (Test-Pi ohne Sensoren)
+gpio_relays = false          # echte Relais und Summer am GPIO mitschalten (Test-Pi ohne Sensoren,
+                             # nicht im Demo-Modus)
 compressor_fault = "none"    # Kompressor ausfallen lassen: "none", "no_start", "no_stop"
 real_display = false         # den simulierten Schrank auf dem echten Display zeigen
 real_mithermometer = false   # Außenwerte vom echten MiThermometer (siehe [hardware])

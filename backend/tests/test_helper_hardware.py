@@ -89,7 +89,7 @@ def test_checks_what_may_change() -> None:
         "scales": 2,
         "mithermometer": None,
     }
-    for refused in ({}, None, {"backend": "simulator"}, {"scales": [2]}, {"mithermometer": "a\nb"}):
+    for refused in ({}, None, {"i2c_bus": 1}, {"scales": [2]}, {"mithermometer": "a\nb"}):
         with pytest.raises(InvalidRequestError):
             check_changes(refused)
     with pytest.raises(InvalidRequestError, match="höchstens 3 Fleischfühler"):
@@ -138,6 +138,54 @@ def test_writes_keeps_a_copy_and_restarts(config: Path, tmp_path: Path) -> None:
         "keys": ["display", "scales"],
         "at": int(NOW),
     }
+
+
+@pytest.mark.parametrize(
+    ("changes", "section", "message"),
+    [
+        ({"demo": True}, (True, "simulator"), "Der Demo-Modus ist an."),
+        ({"demo": False}, (False, "simulator"), "ReifeOS arbeitet mit der echten Hardware."),
+        (
+            {"demo": False, "backend": "raspberry_pi"},
+            (False, "raspberry_pi"),
+            "ReifeOS arbeitet mit der echten Hardware.",
+        ),
+    ],
+)
+def test_switches_the_demo_mode(
+    config: Path, tmp_path: Path, changes: dict[str, Value], section: object, message: str
+) -> None:
+    helper = make(FakeSystem().on("systemctl"), config, tmp_path)
+    outcome = helper.configure({"changes": changes}, [])
+    written = hardware(config.read_text(encoding="utf-8"))
+    assert (written["demo"], written["backend"]) == section
+    assert outcome.after is not None
+    outcome.after()
+    assert helper.status({}, []).result["message"] == message
+
+
+def test_stays_as_it_was_if_the_real_hardware_does_not_start(config: Path, tmp_path: Path) -> None:
+    before = config.read_bytes()
+    results = iter([1, 0])
+    fake = FakeSystem()
+    fake.rules.clear()
+
+    def restart(command: list[str]) -> None:
+        fake.rules[0].returncode = next(results)
+
+    fake.on("journalctl", stdout="reifeos.cli: Kein GPIO-Controller eines Raspberry Pi gefunden.\n")
+    fake.on("systemctl", effect=restart)
+    helper = make(fake, config, tmp_path)
+    outcome = helper.configure({"changes": {"backend": "raspberry_pi"}}, [])
+    assert outcome.after is not None
+    outcome.after()
+    assert config.read_bytes() == before
+    result = helper.status({}, []).result
+    assert result["ok"] is False
+    assert result["message"] == (
+        "Das Umschalten hat nicht geklappt: Kein GPIO-Controller eines Raspberry Pi gefunden. "
+        "ReifeOS läuft wieder wie vorher."
+    )
 
 
 def test_puts_the_old_file_back_if_the_service_does_not_start(config: Path, tmp_path: Path) -> None:

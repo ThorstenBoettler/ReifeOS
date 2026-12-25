@@ -46,9 +46,13 @@ EDITABLE: Final = frozenset(
         "scales",
         "display",
         "camera",
+        "demo",
+        "backend",
     }
 )
-"""What the browser may change. The rest (backend, buses, ports, relays) stays in the file."""
+"""What the browser may change. The rest (buses, ports, relays) stays in the file."""
+SWITCHES: Final = frozenset({"demo", "backend"})
+"""Between the real and the simulated cabinet: not a change of the parts."""
 ADDRESSES: Final = frozenset({"sensor_address", "external_sensor_address"})
 """Written in hexadecimal, as in the file and the data sheets."""
 SECTION: Final = "hardware"
@@ -267,15 +271,23 @@ class HardwareConfig:
 
         def restart() -> None:
             self.sleep(RESTART_DELAY_S)
-            self._restart(before, info, sorted(changes))
+            self._restart(before, info, changes)
 
         return Outcome({"in_s": RESTART_DELAY_S}, restart)
 
-    def _restart(self, before: bytes, info: os.stat_result, keys: list[str]) -> None:
+    def _restart(self, before: bytes, info: os.stat_result, changes: Mapping[str, Value]) -> None:
+        keys = sorted(changes)
+        switched = not SWITCHES.isdisjoint(changes)
         started = int(self.clock())
         done = self.run(["systemctl", "restart", SERVICE_UNIT], RESTART_TIMEOUT_S)
         if done.ok:
-            self._record(True, "ReifeOS läuft mit den neuen Komponenten.", keys)
+            if not switched:
+                message = "ReifeOS läuft mit den neuen Komponenten."
+            elif changes.get("demo"):
+                message = "Der Demo-Modus ist an."
+            else:
+                message = "ReifeOS arbeitet mit der echten Hardware."
+            self._record(True, message, keys)
             return
         reason = self._reason(started) or done.reason()
         if not reason.endswith((".", "!", "?")):
@@ -291,6 +303,15 @@ class HardwareConfig:
             )
             return
         again = self.run(["systemctl", "restart", SERVICE_UNIT], RESTART_TIMEOUT_S)
+        if switched:
+            as_before = (
+                "ReifeOS läuft wieder wie vorher."
+                if again.ok
+                else "Auch so wie vorher startet ReifeOS nicht, bitte auf dem Pi nachsehen: "
+                "journalctl -u reifeos"
+            )
+            self._record(False, f"Das Umschalten hat nicht geklappt: {reason} {as_before}", keys)
+            return
         restored = (
             "Die alten Komponenten gelten wieder."
             if again.ok

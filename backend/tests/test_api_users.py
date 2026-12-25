@@ -30,6 +30,7 @@ FOR_ADMINS = {
     ("PUT", "/api/display/firmware"),
     ("GET", "/api/system/hardware"),
     ("PUT", "/api/system/hardware"),
+    ("PUT", "/api/system/demo"),
     ("GET", "/api/system/hardware/change"),
     # notifications, with addresses and access data
     ("GET", "/api/notifications"),

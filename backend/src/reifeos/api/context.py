@@ -126,6 +126,7 @@ class ApiContext:
     helper: HelperClient | None = None
     """The system helper (step 3.5): WLAN, clock, restart, backup."""
     backup: Backup | None = None
+    """``None`` in the demo mode and in tests that do not need it, as :attr:`restore`."""
     firmware: DisplayFirmware | None = None
     """New firmware for the Nextion display (step 3.5); ``None`` without one."""
     reports: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -153,6 +154,11 @@ class ApiContext:
         self.login_changes += 1
         if self.cabinet is not None:
             self.cabinet.core.feed.status_changed()  # wakes them; an equal status is not sent
+
+    @property
+    def demo(self) -> bool:
+        """The demo mode is on: a simulated cabinet with data of its own."""
+        return self.hardware_settings.demo
 
     @property
     def session_s(self) -> int:

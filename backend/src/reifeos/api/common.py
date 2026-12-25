@@ -50,6 +50,9 @@ LanguageQuery = Annotated[
 ]
 
 
+DEMO = "Im Demo-Modus geht das nicht. Bitte erst unter „Hardware“ ausschalten."
+
+
 def problem(status_code: int, detail: str) -> HTTPException:
     """An answer with an error, with the reason in German; :func:`refused` adds the English."""
     return HTTPException(status_code, detail)

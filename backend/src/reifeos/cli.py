@@ -770,11 +770,10 @@ def _settings(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def _simulate(settings: Settings, args: argparse.Namespace) -> int:
-    from reifeos.config import HardwareBackend
     from reifeos.hardware.simulator_control import CONTROL_FILENAME, SimulatorControlError
     from reifeos.iotest import control_lines, simulate
 
-    path = settings.data_dir / CONTROL_FILENAME
+    path = settings.state_dir / CONTROL_FILENAME
     what = args.simulate_what
     try:
         control = simulate(path, what, getattr(args, "state", None))
@@ -788,7 +787,7 @@ def _simulate(settings: Settings, args: argparse.Namespace) -> int:
     print("Simulierter Schrank:" if what is None else "Simulierter Schrank, jetzt:")
     for line in control_lines(control, settings.simulator.compressor_fault):
         print(line)
-    if settings.hardware.backend is not HardwareBackend.SIMULATOR:
+    if not settings.hardware.simulated:
         print(
             "Hinweis: Der Dienst läuft mit echter Hardware (backend), das gilt erst im Simulator."
         )
@@ -1015,6 +1014,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "run":
         return _run(settings, args.config)
+    if settings.hardware.demo and args.command not in {"update", "database", "restore"}:
+        print(
+            "Hinweis: Der Demo-Modus ist an. Einstellungen und Daten hier gehören zur Demo und "
+            f"sind weg, sobald er aus ist ({settings.state_dir}).",
+            file=sys.stderr,
+        )
     if args.command == "import-piager":
         return _import_piager(settings, args.source, history=not args.no_history)
     if args.command == "compare-piager":

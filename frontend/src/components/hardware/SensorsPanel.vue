@@ -26,6 +26,9 @@ async function restarting(before: number): Promise<void> {
   if (await restart.wait(before)) emit('restarted')
 }
 
+/** The parts are those of the real cabinet, a demo must not change them. */
+const demo = computed(() => props.state.settings.demo === true)
+
 const hex = (value: unknown) =>
   typeof value === 'number' ? `0x${value.toString(16).padStart(2, '0')}` : ''
 
@@ -50,7 +53,10 @@ const rows = computed(() => {
       ? `MiThermometer ${typeof s.mithermometer === 'string' ? s.mithermometer : ''}`
       : sensor(s.external_sensor_type, s.external_sensor_address)
   return [
-    { key: 'backend', value: t(`hardware.parts.backends.${String(s.backend)}`) },
+    {
+      key: 'backend',
+      value: demo.value ? t('system.demo') : t(`hardware.parts.backends.${String(s.backend)}`),
+    },
     { key: 'sensor', value: sensor(s.sensor_type, s.sensor_address) },
     { key: 'external', value: external },
     { key: 'meatProbes', value: String(s.meat_probes) },
@@ -76,7 +82,7 @@ const rows = computed(() => {
       <button
         type="button"
         class="btn sm edit"
-        :disabled="restart.waiting.value"
+        :disabled="restart.waiting.value || demo"
         data-test="parts-edit"
         @click="editing = true"
       >
@@ -96,6 +102,7 @@ const rows = computed(() => {
         {{ t('hardware.parts.restarting') }}
       </p>
       <OutcomeLine :outcome="restart.outcome.value" />
+      <p v-if="demo" class="hint" data-test="parts-demo">{{ t('hardware.parts.notInDemo') }}</p>
       <p v-if="state.config_file" class="hint">
         {{ t('hardware.parts.where', { file: state.config_file }) }}
       </p>

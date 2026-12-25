@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from reifeos.api.auth import Context
-from reifeos.api.common import RESPONSES, Said, problem
+from reifeos.api.common import DEMO, RESPONSES, Said, problem
 from reifeos.backup import (
     FAILED_KIND,
     FINISHED_KIND,
@@ -25,6 +25,8 @@ NO_BACKUP = "Das Backup ist in diesem Dienst nicht eingerichtet."
 
 
 def get_backup(ctx: Context) -> Backup:
+    if ctx.demo:
+        raise problem(status.HTTP_409_CONFLICT, DEMO)
     if ctx.backup is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_BACKUP)
     return ctx.backup

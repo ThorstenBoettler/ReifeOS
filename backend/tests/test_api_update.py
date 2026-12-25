@@ -195,3 +195,12 @@ async def test_without_helper(api: CabinetApi) -> None:
 async def test_without_updates(api: CabinetApi) -> None:
     api.context.update = None
     assert (await api.client.get("/api/system/update")).status_code == 503
+
+
+async def test_no_update_in_the_demo_mode(api: CabinetApi, system: RunningHelper) -> None:
+    watch_of(api).demo = True
+    info = (await api.client.get("/api/system/update")).json()
+    assert info["problem_en"] == "the demo mode is on, please switch it off first"
+    response = await api.client.post("/api/system/update", json={"version": "1.3.0"})
+    assert response.status_code == 409
+    assert "Demo-Modus" in response.json()["detail"]

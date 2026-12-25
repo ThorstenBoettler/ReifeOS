@@ -86,7 +86,7 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
         noise=sim.noise,
         speed=sim.speed,
         compressor_fault=sim.compressor_fault,
-        control_file=settings.data_dir / CONTROL_FILENAME,
+        control_file=settings.state_dir / CONTROL_FILENAME,
     )
     hardware = build_simulated_hardware(
         cabinet,
@@ -106,7 +106,7 @@ def create_simulator(settings: Settings) -> tuple[Hardware, SimulatedCabinet]:
             climate_external=thermometer,
             jobs={**hardware.jobs, MITHERMOMETER_JOB: thermometer.run},
         )
-    if sim.gpio_relays:
+    if sim.gpio_relays and not hw.demo:  # the demo mode leaves the real cabinet alone
         real = gpio.open_gpio_relays(active_low=hw.relays_active_low)
         assert hardware.buzzer is not None
         buzzer = MirroredBuzzer(hardware.buzzer, gpio.open_gpio_buzzer())
@@ -212,8 +212,8 @@ def create_raspberry_pi(settings: Settings, calibrations: Calibrations | None = 
 
 
 def create_hardware(settings: Settings, calibrations: Calibrations | None = None) -> Hardware:
-    """The hardware of ``settings.hardware.backend``; ``calibrations`` only matter on the Pi."""
-    match settings.hardware.backend:
+    """The hardware the configuration asks for; ``calibrations`` only matter on the Pi."""
+    match settings.hardware.active_backend:
         case HardwareBackend.SIMULATOR:
             return create_simulator(settings)[0]
         case HardwareBackend.RASPBERRY_PI:

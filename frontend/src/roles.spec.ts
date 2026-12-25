@@ -50,7 +50,10 @@ afterEach(() => {
 async function open(role: Role, path: string) {
   ;({ calls } = fakeApi({
     'GET /api/auth': loggedInAs(role, 'Anna'),
-    'GET /api/system': [200, { version: '0.6.0', hardware: 'simulator', started_at: 0 }],
+    'GET /api/system': [
+      200,
+      { version: '0.6.0', hardware: 'simulator', demo: true, started_at: 0 },
+    ],
     'GET /api/programs': [200, [structuredClone(PROGRAM)]],
     'GET /api/calibrations': [
       200,
@@ -109,6 +112,8 @@ async function open(role: Role, path: string) {
 const CONTROLS: [path: string, selector: string, needed: Role][] = [
   ['/', '[data-test=stop-control]', 'user'],
   ['/', '[data-test=change-setpoints]', 'user'],
+  ['/', '[data-test=demo-banner]', 'viewer'],
+  ['/', '[data-test=demo-banner] a', 'admin'],
   ['/programs?id=1', '[data-test=new-program]', 'user'],
   ['/programs?id=1', '[data-test=import-program]', 'user'],
   ['/programs?id=1', '[data-test=start-program]', 'user'],

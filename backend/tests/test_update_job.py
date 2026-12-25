@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from helpertest import installed
-from reifeos.config import ApiSettings, Settings, UpdateSettings
+from reifeos.config import ApiSettings, HardwareSettings, Settings, UpdateSettings
 from reifeos.helper.base import Completed
 from reifeos.update.job import UpdateJob, UpdateRequest, system_files
 from reifeos.update.layout import Layout
@@ -184,6 +184,16 @@ class Setup:
 @pytest.fixture
 def setup(tmp_path: Path) -> Setup:
     return Setup(tmp_path)
+
+
+def test_no_update_in_the_demo_mode(setup: Setup) -> None:
+    """It would save the data of the demo and leave out the real ones."""
+    job = setup.job()
+    job.settings = Settings(data_dir=setup.data, hardware=HardwareSettings(demo=True))
+    status = job.run(UpdateRequest(file=setup.bundle))
+    assert status.stage is Stage.FAILED
+    assert "der Demo-Modus ist an" in status.message
+    assert setup.pi.calls == [] and setup.layout.current_version() == "0.8.0"
 
 
 def test_the_new_version_is_installed_beside_and_switched_to(setup: Setup) -> None:

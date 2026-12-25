@@ -801,6 +801,7 @@ dafür Internet.
 | `GET /api/system` | nein | Version, Hardware, Start des Dienstes |
 | `GET /api/system/hardware` | nein | Abschnitt `[hardware]` der Konfiguration (mit Standardwerten), Pfad der Datei, Klimasensor-Typen mit Adressen |
 | `PUT /api/system/hardware` | nein | Verbaute Komponenten ändern (Sensoren, Fühler, Waagen, Display, Webcam); der Systemhelfer schreibt sie und startet den Dienst neu |
+| `PUT /api/system/demo` | nein | Demo-Modus ein- (`enabled: true`) oder ausschalten; der Systemhelfer schreibt es und startet den Dienst neu |
 | `GET /api/system/hardware/change` | nein | Ergebnis der letzten Änderung: läuft der Dienst mit den neuen Komponenten, oder gelten die alten wieder? |
 
 **Anmeldung:** Es gibt kein Standardpasswort. Beim ersten Start setzt man eins mit
@@ -1318,6 +1319,25 @@ erneut. Das Ergebnis steht unter `GET /api/system/hardware/change`. Läuft der D
 anderen Datei (`--config`), antwortet die API mit 409, denn der Helfer kennt nur die eine.
 Damit der Helfer `/etc/reifeos` schreiben darf, steht es in `deploy/reifeos-helper.service`
 unter `ReadWritePaths`.
+
+**Demo-Modus** (0.22.0): `PUT /api/system/demo` mit `{"enabled": true}` setzt `demo = true` unter
+`[hardware]`, auf demselben Weg wie die Komponenten. Der Dienst läuft dann mit dem simulierten
+Schrank, egal was unter `backend` steht, und lässt die echten GPIOs in Ruhe, auch mit
+`gpio_relays = true`. Die Relais bleiben so, wie der Dienst sie beim Beenden hinterlässt: aus. Das
+Display am Schrank zeigt „ReifeOS ist beendet“.
+
+Die Demo hat ihre eigenen Daten in `<data_dir>/demo` (`Settings.state_dir`, `reifeos/demo.py`). Beim
+ersten Start ist das eine Kopie der Datenbank ohne Messwerte, Relaiswechsel, Ereignisse,
+Programmläufe, Timelapse und Zielgewichte; Anmeldungen gelten also weiter. Eine neue Tabelle wird
+mitkopiert, außer sie steht in `demo.HISTORY`. Ist die Regelung noch nicht eingerichtet, bekommt die
+Demo die Vorgaben (Automatik, 20 °C, 80 %). Zugangsdaten kopiert sie nicht, darum geht aus der
+Demo keine Nachricht hinaus. Sie übersteht einen Neustart. Startet der Dienst wieder ohne `demo`,
+löscht er den Ordner, aber erst, wenn die echte Hardware da ist. Scheitert das, stellt der Helfer
+die Demo wieder her. Backup, Einspielen, Update und das Ändern der Komponenten lehnt die API so
+lange mit 409 ab. Befehle wie `reifeos settings` arbeiten mit den Daten der Demo und sagen das dazu.
+
+Mit `backend = "simulator"` in der Konfiguration (PC, Test-Pi) läuft der Simulator ohne eigene
+Daten. `{"enabled": false}` stellt dann auf `backend = "raspberry_pi"` um, und die Daten bleiben.
 
 **Protokoll** (Schritt 4.7, ersetzt Pi-Agers Seite „Logs“): `GET
 /api/system/log?unit=reifeos&lines=200` liefert die letzten Zeilen aus dem Journal, wie

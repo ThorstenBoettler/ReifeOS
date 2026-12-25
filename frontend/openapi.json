@@ -805,6 +805,19 @@
         "title": "Dehumidification",
         "type": "integer"
       },
+      "DemoIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "DemoIn",
+        "type": "object"
+      },
       "EmailChannel": {
         "additionalProperties": false,
         "description": "An SMTP server and who gets the mail (Pi-Ager: one mail per recipient).",
@@ -4658,6 +4671,10 @@
       },
       "SystemInfo": {
         "properties": {
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          },
           "hardware": {
             "title": "Hardware",
             "type": "string"
@@ -4678,6 +4695,7 @@
         "required": [
           "version",
           "hardware",
+          "demo",
           "started_at",
           "hostname"
         ],
@@ -5486,7 +5504,7 @@
   "info": {
     "description": "Schnittstelle des ReifeOS-Dienstes. Jeder Endpunkt verlangt eine Anmeldung, außer den\ndrei unter „Anmeldung“, mit denen man sie bekommt, und den Texten für die Login-Seite unter\n„Sprachen“.\n\nWas ein Benutzer darf, hängt von seiner Rolle ab: Ein Viewer sieht nur zu, ein User bedient\nauch den Schrank (Regelung, Sollwerte, Programme, Licht, Timelapse), ein Admin darf alles.\nReicht die Rolle nicht, kommt 403.\n\nSo geht es hier auf der Seite: beim ersten Start `POST /api/auth/setup`, sonst\n`POST /api/auth/login` mit „Try it out“ ausführen. Der Browser bekommt dabei das\nSitzungs-Cookie und schickt es bei allen weiteren Aufrufen mit.\n\nFehler kommen als `{\"detail\": \"...\", \"detail_en\": \"...\"}` mit dem Grund auf Deutsch und auf\nEnglisch. Passt ein Wert nicht zu dieser Beschreibung (422), ist `detail` eine Liste, je\nEintrag mit `msg` und `msg_en`. Ändert ein Aufruf etwas und scheitert, ist nichts geändert.\nMeldungen, die der Dienst selbst schreibt, haben das Englische in einem Feld mit `_en`\ndaneben (`message` und `message_en`). Nennt das Cookie `reifeos_language` eine hochgeladene\nSprache (zum Beispiel `fr`), stehen die Felder mit `_en` in dieser. Zeiten sind\nUnix-Sekunden (UTC).\n\nLive-Daten: Der WebSocket `/api/live` (nicht in dieser Liste) schickt Status, Ereignisse\nund gespeicherte Messwerte, sobald sie sich ändern, jeweils als\n`{\"type\": \"status\" | \"event\" | \"measurement\", \"data\": {...}}`. Ohne Anmeldung schließt er\nsofort mit Code 4401. Zum Ausprobieren: `GET /api/live/view`.\n",
     "title": "ReifeOS",
-    "version": "0.21.0"
+    "version": "0.22.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8597,6 +8615,64 @@
         ]
       }
     },
+    "/api/system/demo": {
+      "put": {
+        "description": "Im Demo-Modus zeigt ReifeOS einen simulierten Schrank. Der echte wird so lange nicht geregelt und nicht überwacht, seine Relais sind aus. Die Demo hat eigene Daten: eine Kopie der Einstellungen, Programme und Benutzer mit leerem Verlauf. Beim Ausschalten werden sie gelöscht, und es gelten wieder die Daten von vorher.\n\nSteht in der Konfiguration `backend = \"simulator\"`, schaltet `false` auf `backend = \"raspberry_pi\"` um; die Daten bleiben dabei.\n\nSchreiben und Neustart wie bei `PUT /api/system/hardware`, das Ergebnis steht danach in `GET /api/system/hardware/change`.",
+        "operationId": "put_demo_api_system_demo_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "nicht angemeldet"
+          },
+          "403": {
+            "description": "Die Rolle des Benutzers reicht dafür nicht."
+          },
+          "409": {
+            "description": "Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml."
+          },
+          "422": {
+            "description": "Mit echter Hardware passen die Komponenten so nicht zusammen."
+          },
+          "500": {
+            "description": "Die Datenbank meldet einen Fehler, es wurde nichts geändert: ..."
+          },
+          "502": {
+            "description": "Das System hat die Änderung abgelehnt, der Grund steht dabei."
+          },
+          "503": {
+            "description": "Der Systemhelfer läuft nicht (auf dem PC mit dem Simulator normal)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Demo-Modus ein- oder ausschalten; ReifeOS startet danach neu",
+        "tags": [
+          "System"
+        ]
+      }
+    },
     "/api/system/hardware": {
       "get": {
         "operationId": "get_hardware_api_system_hardware_get",
@@ -8656,7 +8732,7 @@
             "description": "Die Rolle des Benutzers reicht dafür nicht."
           },
           "409": {
-            "description": "Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml."
+            "description": "Der Dienst läuft nicht mit /etc/reifeos/reifeos.toml oder im Demo-Modus."
           },
           "422": {
             "description": "Die Komponenten passen so nicht zusammen, der Grund steht dabei."

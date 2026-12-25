@@ -14,6 +14,7 @@ import ChoiceGroup from '@/components/form/ChoiceGroup.vue'
 import NumberInput from '@/components/form/NumberInput.vue'
 import type { Outcome } from '@/components/form/outcome'
 import UnsavedBar from '@/components/form/UnsavedBar.vue'
+import DemoPanel from '@/components/hardware/DemoPanel.vue'
 import DisplayPanel from '@/components/hardware/DisplayPanel.vue'
 import SensorsPanel from '@/components/hardware/SensorsPanel.vue'
 import {
@@ -139,6 +140,7 @@ const switchOptions = (light: 'light' | 'uv') =>
     </p>
 
     <SensorsPanel v-if="hardware" :state="hardware" @restarted="load" />
+    <DemoPanel v-if="hardware" :settings="hardware.settings" @restarted="load" />
 
     <template v-if="draft">
       <section class="panel" aria-labelledby="offsets-title">

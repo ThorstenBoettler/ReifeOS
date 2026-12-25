@@ -198,6 +198,7 @@ async def test_setup_sets_the_first_password_and_logs_in(api: Api) -> None:
     assert system.json() == {
         "version": "1.2.3",
         "hardware": "simulator",
+        "demo": False,
         "started_at": START - 60,
         "hostname": socket.gethostname(),
     }

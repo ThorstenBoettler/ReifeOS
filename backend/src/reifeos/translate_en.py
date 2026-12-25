@@ -315,6 +315,20 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
             "Installed components changed (in the browser): {keys}. ReifeOS restarts."
         ),
     },
+    "demo_mode": {
+        "Demo-Modus eingeschaltet (im Browser). ReifeOS startet neu.": (
+            "Demo mode switched on (in the browser). ReifeOS restarts."
+        ),
+        "Auf echte Hardware umgeschaltet (im Browser). ReifeOS startet neu.": (
+            "Switched to real hardware (in the browser). ReifeOS restarts."
+        ),
+        "Demo-Modus: ein simulierter Schrank mit eigenen Daten.": (
+            "Demo mode: a simulated cabinet with data of its own."
+        ),
+        "Demo-Modus beendet, es gelten wieder die Daten von vorher.": (
+            "Demo mode ended, the data from before apply again."
+        ),
+    },
     "clock_set": {
         "Uhr auf {time:d} gestellt (im Browser).": "Clock set to {time} (in the browser).",
         "Zeitzone {zone} eingestellt (im Browser).": "Time zone set to {zone} (in the browser).",
@@ -1467,6 +1481,22 @@ PHRASES: Final[dict[str, str]] = {
         "by hand on the Pi."
     ),
     "ReifeOS läuft mit den neuen Komponenten.": "ReifeOS is running with the new components.",
+    "Der Demo-Modus ist an.": "The demo mode is on.",
+    "ReifeOS arbeitet mit der echten Hardware.": "ReifeOS works with the real hardware.",
+    "Das Umschalten hat nicht geklappt: {reason:t} ReifeOS läuft wieder wie vorher.": (
+        "Switching did not work: {reason} ReifeOS runs again as before."
+    ),
+    "Das Umschalten hat nicht geklappt: {reason:t} Auch so wie vorher startet ReifeOS nicht, "
+    "bitte auf dem Pi nachsehen: journalctl -u reifeos": (
+        "Switching did not work: {reason} ReifeOS does not start as before either, please look "
+        "on the Pi: journalctl -u reifeos"
+    ),
+    "Im Demo-Modus geht das nicht. Bitte erst unter „Hardware“ ausschalten.": (
+        "This is not possible in demo mode. Please switch it off under “Hardware” first."
+    ),
+    "der Demo-Modus ist an, bitte erst ausschalten": (
+        "the demo mode is on, please switch it off first"
+    ),
     "ReifeOS ist mit den neuen Komponenten nicht angelaufen: {reason:t} Die alten Komponenten "
     "gelten wieder.": (
         "ReifeOS did not start with the new components: {reason} The old components are back."

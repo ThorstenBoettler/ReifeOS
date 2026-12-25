@@ -40,6 +40,7 @@ DEFAULT_DATA_DIR = Path("/var/lib/reifeos")
 DATABASE_FILENAME = "reifeos.sqlite3"
 CREDENTIALS_FILENAME = "credentials.json"
 TIMELAPSE_DIRNAME = "timelapse"
+DEMO_DIRNAME = "demo"
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -142,6 +143,9 @@ class HardwareSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     backend: HardwareBackend = HardwareBackend.SIMULATOR
+    demo: bool = False
+    """The demo mode (0.22.0): the simulated cabinet instead of ``backend``, with data of its
+    own (:attr:`Settings.state_dir`). Switched on the page "Hardware"."""
     relays_active_low: bool = True
     """The relay module switches on at 0 V (low), as with Pi-Ager's usual boards."""
     i2c_bus: int = Field(default=3, ge=0, le=99)
@@ -185,6 +189,15 @@ class HardwareSettings(BaseModel):
     """Current transducer on the compressor's supply line, on channel 4 of the MCP3204
     (Pi-Ager: LEM HO 6-P as meat probe 4); with it the control notices when the cooling
     fails."""
+
+    @property
+    def active_backend(self) -> HardwareBackend:
+        """What the service really talks to: in the demo mode always the simulator."""
+        return HardwareBackend.SIMULATOR if self.demo else self.backend
+
+    @property
+    def simulated(self) -> bool:
+        return self.active_backend is HardwareBackend.SIMULATOR
 
     @property
     def mithermometer_address(self) -> str | None:
@@ -246,7 +259,7 @@ def _check_address(field: str, sensor_type: ClimateSensorType, address: int | No
 
 
 class SimulatorSettings(BaseModel):
-    """Parameters of the simulated cabinet (only used with ``backend = "simulator"``)."""
+    """Parameters of the simulated cabinet (with ``backend = "simulator"`` or ``demo``)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -258,7 +271,8 @@ class SimulatorSettings(BaseModel):
     """Add measurement noise like real sensors."""
     gpio_relays: bool = False
     """Switch the real relays on the GPIO header as well, to watch the control at work on
-    a Pi without sensors (the simulated cabinet still decides what is measured)."""
+    a Pi without sensors (the simulated cabinet still decides what is measured). Not in the
+    demo mode, which leaves the real cabinet alone."""
     compressor_fault: CompressorFault = CompressorFault.NONE
     """Let the simulated compressor fail, for the check with the current sensor."""
     real_display: bool = False
@@ -382,18 +396,24 @@ class Settings(BaseSettings):
     update: UpdateSettings = UpdateSettings()
 
     @property
+    def state_dir(self) -> Path:
+        """Where the data of this run are: ``data_dir``, in the demo mode a folder in it, so
+        nothing simulated gets into the real history (:mod:`reifeos.demo`)."""
+        return self.data_dir / DEMO_DIRNAME if self.hardware.demo else self.data_dir
+
+    @property
     def database_path(self) -> Path:
-        return self.data_dir / DATABASE_FILENAME
+        return self.state_dir / DATABASE_FILENAME
 
     @property
     def credentials_path(self) -> Path:
         """Access data of the messages and MQTT, only for the service (step 3.4)."""
-        return self.data_dir / CREDENTIALS_FILENAME
+        return self.state_dir / CREDENTIALS_FILENAME
 
     @property
     def timelapse_dir(self) -> Path:
         """The pictures of the timelapses (0.5.0)."""
-        return self.data_dir / TIMELAPSE_DIRNAME
+        return self.state_dir / TIMELAPSE_DIRNAME
 
     @model_validator(mode="after")
     def _check_real_parts(self) -> Self:
