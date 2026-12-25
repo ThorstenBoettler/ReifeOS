@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The page "Waagen": each connected scale with its weight, the loss since the running
-  program began, tare and Pi-Ager's scale wizard.
+  The page "Waagen": each connected scale with its weight, the target weight and when it
+  will be reached (else the loss since the running program began), tare and Pi-Ager's
+  scale wizard.
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
@@ -12,12 +13,14 @@ import type { components } from '@/api/schema'
 import ScaleCard from '@/components/scales/ScaleCard.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useLive } from '@/stores/live'
+import { useWeightGoals } from '@/stores/weightGoals'
 
 type Calibrations = components['schemas']['CalibrationsOut']
 
 const { t } = useI18n()
 const describeError = useErrorText()
 const live = useLive()
+const goals = useWeightGoals()
 
 const calibrations = ref<Calibrations | null>(null)
 const problem = ref<string | null>(null)
@@ -76,6 +79,7 @@ watch(started, (at) => void loadStarts(at), { immediate: true })
       :scale="scale"
       :weight="weights[scale.number - 1] ?? null"
       :start="starts[scale.number - 1] ?? null"
+      :goal="goals.of(scale.number)"
       @changed="load"
     />
   </div>

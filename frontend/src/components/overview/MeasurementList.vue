@@ -12,7 +12,12 @@ import type { Status } from '@/stores/live'
 
 import { relay, type RelayKey } from './relays'
 
-const props = defineProps<{ status: Status | null; besideDrawing?: boolean }>()
+const props = defineProps<{
+  status: Status | null
+  besideDrawing?: boolean
+  /** Scales shown elsewhere: those with a target weight, in a card of their own. */
+  withoutScales?: number[]
+}>()
 const { t } = useI18n()
 const format = useFormat()
 const missing = () => t('overview.noValue')
@@ -20,11 +25,14 @@ const missing = () => t('overview.noValue')
 const scales = computed(() =>
   props.besideDrawing
     ? []
-    : (props.status?.weights ?? []).map((grams, index) => ({
-        key: `scale-${index + 1}`,
-        name: t('overview.scale', { n: index + 1 }),
-        value: grams === null ? missing() : `${format.grams(grams)} g`,
-      })),
+    : (props.status?.weights ?? [])
+        .map((grams, index) => ({
+          n: index + 1,
+          key: `scale-${index + 1}`,
+          name: t('overview.scale', { n: index + 1 }),
+          value: grams === null ? missing() : `${format.grams(grams)} g`,
+        }))
+        .filter((scale) => !props.withoutScales?.includes(scale.n)),
 )
 const probes = computed(() =>
   (props.status?.meat ?? [])

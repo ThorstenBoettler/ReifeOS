@@ -4,6 +4,23 @@ Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste. Die englische Fassung
 ist [`CHANGELOG.en.md`](CHANGELOG.en.md), beide haben dieselben Versionen und Einträge.
 
+## 0.19.0 (25.12.2026)
+
+### Neu
+
+- Für jede Waage kannst du ein Zielgewicht eingeben, in Gramm oder als Verlust in Prozent. ReifeOS
+  rechnet aus dem bisherigen Gewichtsverlauf vor, an welchem Tag es voraussichtlich erreicht ist
+  und zwischen welchen Tagen es wahrscheinlich liegt.
+- Unter „Waagen“ siehst du dazu den Weg bis zum Ziel als Balken und als Kurve mit der Vorhersage,
+  auf der „Übersicht“ den Balken und das Datum, auch am Handy.
+- Seit wann das Stück hängt und was es am Anfang wog, erkennt ReifeOS selbst. Das Startgewicht
+  kannst du ändern. Ein Datum gibt es, sobald das Stück zwei Tage hängt.
+- Hängst du ein anderes Stück an die Waage, merkt ReifeOS das und bittet um ein neues Zielgewicht.
+
+### Geändert
+
+- Waage 2 hat unter „Waagen“ jetzt dieselbe Farbe wie im Verlauf.
+
 ## 0.18.0 (25.12.2026)
 
 ### Neu

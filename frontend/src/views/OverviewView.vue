@@ -9,6 +9,7 @@
 import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import GoalCards from '@/components/goals/GoalCards.vue'
 import CabinetGraphic from '@/components/overview/CabinetGraphic.vue'
 import ControlBar from '@/components/overview/ControlBar.vue'
 import MeasurementList from '@/components/overview/MeasurementList.vue'
@@ -22,11 +23,13 @@ import SetpointDialog from '@/components/overview/SetpointDialog.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useAuthStore } from '@/stores/auth'
 import { useLive } from '@/stores/live'
+import { useWeightGoals } from '@/stores/weightGoals'
 
 // the charts (uPlot) load after the rest of the page
 const HistoryCharts = defineAsyncComponent(() => import('@/components/history/HistoryCharts.vue'))
 
 const live = useLive()
+const goals = useWeightGoals()
 const auth = useAuthStore()
 const { t } = useI18n()
 const format = useFormat()
@@ -62,9 +65,15 @@ const measured = computed(() => {
           compact
           :kinds="['temperature', 'humidity', 'relays']"
         />
+        <GoalCards class="wide-only" :status="live.status" :goals="goals.goals" />
         <ProgramCard class="phone-only" :status="live.status" />
         <RelayTiles class="phone-only" :status="live.status" />
-        <MeasurementList class="phone-only" :status="live.status" />
+        <GoalCards class="phone-only" :status="live.status" :goals="goals.goals" />
+        <MeasurementList
+          class="phone-only"
+          :status="live.status"
+          :without-scales="goals.goals.map((goal) => goal.number)"
+        />
         <OutsideNote class="phone-only" :status="live.status" />
       </div>
     </div>

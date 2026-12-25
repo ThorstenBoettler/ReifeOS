@@ -50,6 +50,8 @@ const props = defineProps<{
   sync: string
   /** Lower and upper end the y axis shows at least, e.g. [0, 100] for humidity. */
   floor?: [number, number]
+  /** Room on the left, for a wide first time label. */
+  left?: number
 }>()
 
 const emit = defineEmits<{
@@ -81,7 +83,7 @@ function options(width: number): uPlot.Options {
     width,
     height: props.height,
     // room below for the lowest value label, unless the time labels are there
-    padding: [8, 0, props.timeLabels ? 0 : 8, 16],
+    padding: [8, 0, props.timeLabels ? 0 : 8, props.left ?? 16],
     legend: { show: false },
     cursor: {
       sync: { key: props.sync },

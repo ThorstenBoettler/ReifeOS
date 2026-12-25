@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  One scale: the weight now, the loss since the running program started, and tare,
+  One scale: the weight now, the target weight with its date and the way there, and tare,
   calibrate (wizard) or enter the two values by hand, e.g. Pi-Ager's.
 -->
 <script setup lang="ts">
-import { PencilLine, Scale, Target } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { Flag, PencilLine, Scale, Target } from '@lucide/vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, unwrap } from '@/api/client'
@@ -15,11 +15,18 @@ import FormDialog from '@/components/form/FormDialog.vue'
 import NumberInput from '@/components/form/NumberInput.vue'
 import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import { useAction } from '@/components/form/useAction'
+import GoalDialog from '@/components/goals/GoalDialog.vue'
+import GoalProgress from '@/components/goals/GoalProgress.vue'
+import { fits, useGoalText } from '@/components/goals/useGoalText'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 import { useAuthStore } from '@/stores/auth'
+import type { WeightGoal } from '@/stores/weightGoals'
 
 import ScaleWizard from './ScaleWizard.vue'
+
+// the chart (uPlot) loads only where there is a goal
+const GoalChart = defineAsyncComponent(() => import('@/components/goals/GoalChart.vue'))
 
 type ScaleOut = components['schemas']['ScaleOut']
 
@@ -28,6 +35,8 @@ const props = defineProps<{
   weight: number | null
   /** Grams at the start of the running program, if there is one with weights. */
   start: { grams: number; at: number } | null
+  /** The target weight, if one was set; it replaces the loss since the program started. */
+  goal: WeightGoal | null
 }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t, locale } = useI18n()
@@ -48,6 +57,15 @@ const loss = computed(() => {
   if (Math.abs(percent) < 0.05) return t('scales.lossNone', words)
   return t(percent > 0 ? 'scales.loss' : 'scales.gain', { ...words, percent: shown })
 })
+
+const goalText = useGoalText()
+const settingGoal = ref(false)
+/** "23,2 % leichter" than at the start of the goal. */
+const goalLoss = computed(() =>
+  props.goal && props.weight !== null && fits(props.goal)
+    ? goalText.loss(props.goal, props.weight)
+    : null,
+)
 
 // tare
 const taring = ref(false)
@@ -132,13 +150,21 @@ async function saveValues(): Promise<void> {
       </span>
     </div>
     <div class="body">
-      <p class="weight" data-test="weight">
+      <p class="weight" :class="{ second: scale.number === 2 }" data-test="weight">
         <template v-if="weight !== null">
           {{ format.grams(weight) }}<span class="unit">&nbsp;g</span>
         </template>
         <template v-else>–</template>
       </p>
-      <p v-if="loss" class="loss" data-test="loss">{{ loss }}</p>
+      <template v-if="goal">
+        <p v-if="goalLoss" class="loss" data-test="loss">{{ goalLoss }}</p>
+        <GoalProgress :goal="goal" :weight="weight" />
+        <p v-if="fits(goal) && goalText.lastDay(goal)" class="last-day" data-test="last-day">
+          {{ goalText.lastDay(goal) }}
+        </p>
+        <GoalChart v-if="goal.history.ts.length > 1" :goal="goal" />
+      </template>
+      <p v-else-if="loss" class="loss" data-test="loss">{{ loss }}</p>
       <dl v-if="calibrated" class="values">
         <dt>{{ t('scales.referenceUnit') }}</dt>
         <dd>{{ format.decimalOrWhole(scale.reference_unit ?? 0) }}</dd>
@@ -147,6 +173,16 @@ async function saveValues(): Promise<void> {
       </dl>
       <OutcomeLine :outcome="result.outcome.value" />
       <div v-if="auth.mayOperate" class="buttons">
+        <button
+          type="button"
+          class="btn"
+          :class="{ primary: !goal || goal.state === 'changed' }"
+          :data-test="`goal-set-${scale.number}`"
+          @click="settingGoal = true"
+        >
+          <Flag aria-hidden="true" />
+          {{ t(goal && goal.state !== 'changed' ? 'goals.change' : 'goals.set') }}
+        </button>
         <button
           type="button"
           class="btn"
@@ -180,6 +216,7 @@ async function saveValues(): Promise<void> {
       </div>
     </div>
 
+    <GoalDialog v-model:open="settingGoal" :number="scale.number" />
     <ScaleWizard
       v-model:open="wizard"
       :number="scale.number"
@@ -262,6 +299,10 @@ async function saveValues(): Promise<void> {
   line-height: 1.1;
 }
 
+.weight.second {
+  color: var(--weight-2);
+}
+
 .unit {
   font-size: 22px;
   font-weight: 500;
@@ -270,6 +311,12 @@ async function saveValues(): Promise<void> {
 .loss {
   margin: -4px 0 0;
   color: var(--ink-2);
+}
+
+.last-day {
+  margin: -8px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
 }
 
 .values {
