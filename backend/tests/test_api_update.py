@@ -4,6 +4,7 @@
 import time
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,22 @@ from reifeos.db import Database, history
 from reifeos.update.releases import Releases
 from reifeos.update.status import Stage, UpdateStatus, write_status
 from reifeos.update.watch import UpdateWatch
-from test_update_releases import LATEST, REPO, github, release
+from test_update_releases import LATEST, REPO, changelog_url, github, release
+
+CHANGELOG = """# Was ist neu
+
+## 1.3.0 (26.12.2026)
+
+- Drei
+
+## 1.2.4 (25.12.2026)
+
+- Ohne Release
+
+## 1.2.3 (24.12.2026)
+
+- Läuft schon
+"""
 
 
 @pytest.fixture
@@ -27,6 +43,10 @@ def system(socket_dir: Path, tmp_path: Path) -> Iterator[RunningHelper]:
 async def api(db: Database, system: RunningHelper, tmp_path: Path) -> AsyncIterator[CabinetApi]:
     async with open_api(db) as api:
         layout = installed(tmp_path / "watch-opt", "1.2.3")
+        answers: dict[str, bytes | int | dict[str, Any]] = {
+            LATEST: release("1.3.0"),
+            changelog_url("1.3.0"): CHANGELOG.encode(),
+        }
         api.context.helper = system.client
         api.context.update = UpdateWatch(
             db,
@@ -34,7 +54,7 @@ async def api(db: Database, system: RunningHelper, tmp_path: Path) -> AsyncItera
             UpdateSettings(),
             version=api.context.version,
             status_file=tmp_path / "update-status.json",
-            releases=Releases(REPO, opener=github(**{LATEST: release("1.3.0")})),
+            releases=Releases(REPO, opener=github(**answers)),
             layout=layout,
             prefix=layout.version_dir("1.2.3"),
         )
@@ -70,7 +90,10 @@ async def test_look_now(api: CabinetApi) -> None:
     assert info["latest"]["version"] == "1.3.0"
     assert info["latest"]["url"].endswith("/releases/tag/v1.3.0")
     assert info["latest"]["size"] > 0
-    assert info["latest"]["notes"].startswith("## 0.8.1")
+    assert info["latest"]["notes_since"] == "1.2.3"
+    assert info["latest"]["notes"] == (
+        "## 1.3.0 (26.12.2026)\n\n- Drei\n\n## 1.2.4 (25.12.2026)\n\n- Ohne Release"
+    )
     assert info["checked_at"] is not None
     events = await api.db.read(lambda conn: history.events(conn, limit=5))
     assert "update_available" in [event.kind for event in events]

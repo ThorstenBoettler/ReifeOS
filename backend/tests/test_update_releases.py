@@ -78,6 +78,10 @@ def github(**answers: bytes | int | dict[str, Any]) -> FakeGitHub:
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 
 
+def changelog_url(version: str) -> str:
+    return f"https://api.github.com/repos/{REPO}/contents/CHANGELOG.md?ref=v{version}"
+
+
 def test_the_newest_release_with_its_update_file() -> None:
     fake = github(**{LATEST: release()})
     found = Releases(REPO, opener=fake).latest()
@@ -134,6 +138,29 @@ def test_a_given_version() -> None:
 def test_github_problems_are_explained(answer: bytes | int, message: str) -> None:
     with pytest.raises(ReleaseError, match=message):
         Releases(REPO, opener=github(**{LATEST: answer})).latest()
+
+
+def test_the_changelog_of_a_version() -> None:
+    text = "# Was ist neu\n\n## 0.8.1 (24.12.2026)\n\n- Abtauen läuft kürzer\n"
+    fake = github(**{changelog_url("0.8.1"): text.encode()})
+    assert Releases(REPO, opener=fake).changelog("0.8.1") == text
+    [request] = fake.requests
+    assert request.get_header("Accept") == "application/vnd.github.raw+json"
+    assert request.get_header("Authorization") is None  # anonymous
+
+    other = f"https://api.github.com/repos/{REPO}/contents/OTHER.md?ref=v0.8.1"
+    fake = github(**{other: b"other"})
+    assert Releases(REPO, opener=fake).changelog("0.8.1", "OTHER.md") == "other"
+
+
+def test_a_changelog_that_cannot_be_read() -> None:
+    url = changelog_url("0.8.1")
+    with pytest.raises(ReleaseError, match=r"CHANGELOG\.md von ReifeOS 0\.8\.1 gibt es"):
+        Releases(REPO, opener=github(**{url: 404})).changelog("0.8.1")
+    with pytest.raises(ReleaseError, match="nicht lesbar"):
+        Releases(REPO, opener=github(**{url: b"\xff\xfe"})).changelog("0.8.1")
+    with pytest.raises(ReleaseError, match="keine Versionsnummer"):
+        Releases(REPO, opener=github()).changelog("main")
 
 
 def test_without_network() -> None:

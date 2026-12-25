@@ -88,7 +88,10 @@ Das Update läuft als eigene systemd-Unit `reifeos-update` (Logs:
 
 Der Stand steht in `/var/lib/reifeos-update/status.json`. Der Dienst sieht einmal am Tag auf
 GitHub nach (`[update]` in der Konfiguration, `check = false` schaltet das ab) und meldet eine
-neue Version einmal als Ereignis „Neue ReifeOS-Version“.
+neue Version einmal als Ereignis „Neue ReifeOS-Version“. Was seit der laufenden Version neu ist,
+liest er aus der `CHANGELOG.md` am Tag der neuen Version (`reifeos/update/changelog.py`), denn
+nicht jede Version bekommt einen Release. Lässt sie sich nicht laden, steht dort der Text des
+Release.
 
 Von Hand zurück auf die vorige Version (sie liegt noch unter `/opt/reifeos/versions/`), mit der
 Datenbank von vor dem Update:

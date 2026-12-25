@@ -21,6 +21,7 @@ from typing import IO, Any, Final
 
 from reifeos import __version__
 from reifeos.update.bundle import MAX_BUNDLE_BYTES, bundle_name
+from reifeos.update.changelog import CHANGELOG
 from reifeos.update.versions import is_version
 
 logger = logging.getLogger(__name__)
@@ -69,6 +70,9 @@ class Release:
     notes: str
     asset: Asset | None
     """The update file; ``None`` if the release has none (yet)."""
+    notes_since: str | None = None
+    """The version since which ``notes`` have every change; ``None``: they are just the
+    text of this release."""
 
 
 def parse_release(data: Any) -> Release:
@@ -131,10 +135,8 @@ class Releases:
             },
         )
 
-    def _get_json(self, path: str, missing: str) -> Any:
-        request = self._request(
-            f"{self.api}/repos/{self.repository}/{path}", "application/vnd.github+json"
-        )
+    def _get(self, path: str, accept: str, missing: str) -> bytes:
+        request = self._request(f"{self.api}/repos/{self.repository}/{path}", accept)
         try:
             with self.opener(request, self.timeout_s) as answer:
                 data = answer.read(MAX_ANSWER_BYTES + 1)
@@ -151,6 +153,10 @@ class Releases:
             raise ReleaseError(f"GitHub ist nicht erreichbar: {reason}") from None
         if len(data) > MAX_ANSWER_BYTES:
             raise ReleaseError("Die Antwort von GitHub ist zu groß")
+        return data
+
+    def _get_json(self, path: str, missing: str) -> Any:
+        data = self._get(path, "application/vnd.github+json", missing)
         try:
             return json.loads(data)
         except ValueError:
@@ -167,6 +173,20 @@ class Releases:
             raise ReleaseError(f"„{version}“ ist keine Versionsnummer (X.Y.Z)")
         missing = f"ReifeOS {version} gibt es auf GitHub nicht"
         return parse_release(self._get_json(f"releases/tags/v{version}", missing))
+
+    def changelog(self, version: str, file: str = CHANGELOG) -> str:
+        """``file`` from the root of the repository as it was at the tag of ``version``."""
+        if not is_version(version):
+            raise ReleaseError(f"„{version}“ ist keine Versionsnummer (X.Y.Z)")
+        data = self._get(
+            f"contents/{file}?ref=v{version}",
+            "application/vnd.github.raw+json",
+            f"{file} von ReifeOS {version} gibt es auf GitHub nicht",
+        )
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ReleaseError(f"{file} von ReifeOS {version} ist nicht lesbar") from None
 
     def download(self, asset: Asset, target: Path, *, max_bytes: int = MAX_BUNDLE_BYTES) -> None:
         """Store the asset in ``target``; checks size and, where GitHub gives one, SHA-256."""
