@@ -20,42 +20,37 @@ its ``install.sh`` and the commands ``reifeos --version``, ``reifeos config`` an
 """
 
 import contextlib
-import fcntl
 import logging
-import pwd
 import shutil
-import subprocess
 import sys
-import time
-import urllib.error
-import urllib.request
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Final
 
 from reifeos import __version__
 from reifeos.config import Settings
-from reifeos.helper.base import ENVIRONMENT, Completed
+from reifeos.helper.base import Completed
 from reifeos.update.bundle import Bundle, BundleError, bundle_name, unpack
 from reifeos.update.layout import Layout, LayoutError
 from reifeos.update.releases import ReleaseError, Releases
 from reifeos.update.status import STATE_DIR, Stage, UpdateStatus, write_status
+from reifeos.update.system import (
+    SERVICE_USER,
+    RealSystem,
+    ServiceControl,
+    System,
+    UpdateError,
+    locked,
+    must,
+)
 from reifeos.update.versions import is_newer
 
 logger = logging.getLogger(__name__)
 
-SERVICE: Final = "reifeos.service"
 HELPER: Final = "reifeos-helper.service"
-SERVICE_USER: Final = "reifeos"
 PREPARE_TIMEOUT_S: Final = 60 * 60.0
 """pip on a Zero 2 W with a slow connection."""
-START_TIMEOUT_S: Final = 180.0
-READY_TIMEOUT_S: Final = 90.0
-"""After the start, the API must answer within this time."""
-STEADY_S: Final = 30.0
-"""… and the service keep running this long."""
-POLL_S: Final = 2.0
 SPARE_BYTES: Final = 64 * 1024 * 1024
 BACKUP_DIRNAME: Final = "update"
 """In the data folder: the database as it was before the last update."""
@@ -66,87 +61,6 @@ SYSTEM_FILES: Final = (
     "modules-load.d/reifeos.conf",
 )
 """Files install.sh writes outside ``/etc/reifeos`` and ``reifeos*`` units."""
-
-
-class UpdateError(Exception):
-    """A step failed; ``str()`` says why, in German."""
-
-
-class AlreadyRunningError(UpdateError):
-    pass
-
-
-class System(Protocol):
-    """What the update does on the Pi (tests replace it)."""
-
-    def run(
-        self,
-        args: Sequence[str],
-        *,
-        timeout: float = 120.0,
-        user: str | None = None,
-        capture: bool = True,
-    ) -> Completed: ...
-
-    def http_ok(self, url: str) -> bool: ...
-
-    def sleep(self, seconds: float) -> None: ...
-
-    def now(self) -> float: ...
-
-
-class RealSystem:
-    def run(
-        self,
-        args: Sequence[str],
-        *,
-        timeout: float = 120.0,
-        user: str | None = None,
-        capture: bool = True,
-    ) -> Completed:
-        env = dict(ENVIRONMENT)
-        entry = None if user is None else pwd.getpwnam(user)
-        if entry is not None:
-            env["HOME"] = entry.pw_dir
-        logger.debug("Running %s", " ".join(args))
-        try:
-            done = subprocess.run(
-                list(args),
-                capture_output=capture,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=timeout,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                cwd="/",
-                check=False,
-                user=None if entry is None else entry.pw_uid,
-                group=None if entry is None else entry.pw_gid,
-                extra_groups=None if entry is None else [],
-            )
-        except FileNotFoundError:
-            raise UpdateError(f"{args[0]} fehlt auf diesem System") from None
-        except subprocess.TimeoutExpired:
-            raise UpdateError(f"{args[0]} ist nach {timeout:.0f} s nicht fertig geworden") from None
-        if capture and done.returncode != 0:
-            for line in (done.stderr or done.stdout or "").splitlines()[-20:]:
-                logger.info("  %s", line)
-        return Completed(done.returncode, done.stdout or "", done.stderr or "")
-
-    def http_ok(self, url: str) -> bool:
-        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        try:
-            with direct.open(url, timeout=3.0) as answer:
-                return bool(answer.status == 200)
-        except (urllib.error.URLError, OSError, ValueError):
-            return False
-
-    def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
-
-    def now(self) -> float:
-        return time.time()
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +112,7 @@ class UpdateJob:
         self.settings = settings
         self.config_file = config_file
         self.system = system or RealSystem()
+        self.service = ServiceControl(self.system, settings.api)
         self.layout = layout or Layout()
         self.releases = releases
         self.state_dir = state_dir
@@ -231,19 +146,8 @@ class UpdateJob:
         write_status(self.status_file, status)
         return status
 
-    @contextlib.contextmanager
-    def _locked(self) -> Iterator[None]:
-        self.state_dir.mkdir(parents=True, exist_ok=True)
-        self.state_dir.chmod(0o755)
-        with (self.state_dir / "lock").open("w") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                raise AlreadyRunningError("Es läuft schon ein Update") from None
-            yield
-
     def run(self, request: UpdateRequest) -> UpdateStatus:
-        with self._locked():
+        with locked(self.state_dir):
             self._started = int(self.system.now())
             self._to = request.version
             self._status(Stage.DOWNLOAD, "Update wird vorbereitet")
@@ -402,9 +306,9 @@ class UpdateJob:
         config = ["--config", str(self.config_file)]
         try:
             self._status(Stage.SWITCH, f"Halte ReifeOS {old} an und sichere die Datenbank")
-            self._must(self.system.run(["systemctl", "stop", SERVICE], timeout=60), "Anhalten")
+            must(self.service.stop(), "Anhalten")
             target = self._backup_file(version)
-            self._must(
+            must(
                 self.system.run(
                     [str(self._old_program(old)), *config, "database", "backup", str(target)],
                     timeout=600,
@@ -414,7 +318,7 @@ class UpdateJob:
             )
             backup = target
             self._status(Stage.SWITCH, f"ReifeOS {version} bringt die Datenbank auf den Stand")
-            self._must(
+            must(
                 self.system.run(
                     [str(new_program), *config, "database", "migrate"],
                     timeout=1800,
@@ -433,7 +337,7 @@ class UpdateJob:
             if self.layout.current_version() != version:
                 raise UpdateError(f"{self.layout.current_link} zeigt nicht auf {version}")
             self._status(Stage.CHECK, f"Starte ReifeOS {version} und prüfe, ob es läuft")
-            self._start_and_check(version)
+            self.service.start_and_check(version)
             if simulate_failure:
                 raise UpdateError("absichtlicher Fehler zum Ausprobieren (--simulate-failure)")
         except Exception as exc:
@@ -442,59 +346,6 @@ class UpdateJob:
             return self._roll_back(old, version, saved, backup, exc)
         self._finish(old, version)
         return self._status(Stage.DONE, f"ReifeOS {version} läuft (vorher {old}).")
-
-    def _must(self, done: Completed, what: str) -> None:
-        if not done.ok:
-            raise UpdateError(f"{what} hat nicht geklappt: {done.reason()}")
-
-    def _service_state(self) -> dict[str, str]:
-        done = self.system.run(
-            ["systemctl", "show", SERVICE, "--property=ActiveState,SubState,NRestarts"]
-        )
-        state = {}
-        for line in done.stdout.splitlines():
-            key, _, value = line.partition("=")
-            state[key.strip()] = value.strip()
-        return state
-
-    def _api_url(self) -> str | None:
-        api = self.settings.api
-        if not api.enabled:
-            return None
-        host = "127.0.0.1" if api.host in {"0.0.0.0", "", "::"} else api.host
-        if ":" in host:
-            host = f"[{host}]"
-        return f"http://{host}:{api.port}/api/auth"
-
-    def _start_and_check(self, version: str) -> None:
-        done = self.system.run(["systemctl", "start", SERVICE], timeout=START_TIMEOUT_S)
-        if not done.ok:
-            raise UpdateError(f"ReifeOS {version} startet nicht: {done.reason()}")
-        restarts = self._service_state().get("NRestarts", "0")
-        url = self._api_url()
-
-        def problem() -> str | None:
-            state = self._service_state()
-            if state.get("NRestarts", "0") != restarts:
-                return f"ReifeOS {version} ist abgestürzt und wurde neu gestartet"
-            if state.get("ActiveState") != "active":
-                return f"ReifeOS {version} läuft nicht mehr ({state.get('ActiveState', '?')})"
-            return None
-
-        deadline = self.system.now() + READY_TIMEOUT_S
-        while True:
-            if (reason := problem()) is not None:
-                raise UpdateError(reason)
-            if url is None or self.system.http_ok(url):
-                break
-            if self.system.now() > deadline:
-                raise UpdateError(f"ReifeOS {version} antwortet nach {READY_TIMEOUT_S:.0f} s nicht")
-            self.system.sleep(POLL_S)
-        steady_until = self.system.now() + STEADY_S
-        while self.system.now() < steady_until:
-            self.system.sleep(POLL_S)
-            if (reason := problem()) is not None:
-                raise UpdateError(reason)
 
     def _snapshot(self, target: Path) -> dict[Path, Path]:
         """Copies of the system files as they are now, to put back after a failure."""
@@ -540,7 +391,7 @@ class UpdateJob:
                 logger.exception("Going back: %s failed", what)
                 problems.append(f"{what}: {exc}")
 
-        step("Anhalten", lambda: self.system.run(["systemctl", "stop", SERVICE], timeout=60))
+        step("Anhalten", self.service.stop)
         if backup is not None:
             program = str(self._old_program(old))
             config = ["--config", str(self.config_file)]
@@ -558,7 +409,7 @@ class UpdateJob:
         step("systemd", lambda: self.system.run(["systemctl", "daemon-reload"], timeout=60))
         step("Systemhelfer", lambda: self.system.run(["systemctl", "stop", HELPER], timeout=60))
         try:
-            self._start_and_check(old)
+            self.service.start_and_check(old)
         except Exception as exc:
             problems.append(str(exc))
         if problems:

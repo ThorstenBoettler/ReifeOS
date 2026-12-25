@@ -26,6 +26,8 @@ TIMESTAMP_MAX: Final = 4102444800
 """2100-01-01 00:00 UTC."""
 KEEP_MAX: Final = 100
 PROTOCOLS: Final = ("nfs", "smb")
+BACKUP_SUFFIX: Final = ".tar.gz"
+FILE_NAME_MAX_BYTES: Final = 255
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _HEX_KEY = re.compile(r"[0-9a-fA-F]{64}")
@@ -285,6 +287,25 @@ def backup_name(value: object) -> str:
         raise InvalidRequestError(
             "Der Name des Backups hat bis zu 64 Zeichen: Buchstaben ohne Umlaute, Ziffern, "
             "Punkt, Minus und Unterstrich, vorne kein Satzzeichen."
+        )
+    return name
+
+
+def backup_file(value: object) -> str:
+    """The name of a backup on the share, in its top folder.
+
+    People rename backups, so any name counts that is one file there and nothing else.
+    """
+    name = _text(value, "Der Name der Backup-Datei")
+    if (
+        not name.endswith(BACKUP_SUFFIX)
+        or name.startswith(".")
+        or "/" in name
+        or not name.isprintable()
+        or len(name.encode()) > FILE_NAME_MAX_BYTES
+    ):
+        raise InvalidRequestError(
+            f"Eine Backup-Datei endet auf {BACKUP_SUFFIX} und liegt direkt in der Freigabe."
         )
     return name
 

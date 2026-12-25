@@ -13,7 +13,7 @@ WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file
   readable for everyone);
 * ``manifest.json``: ReifeOS version, database version, host and time.
 
-To restore, install ReifeOS freshly and put these files back in place.
+:mod:`reifeos.restore` puts such a file back (0.16.0).
 
 The service packs the file beside its database and hands it to the system helper
 (:mod:`reifeos.helper.backup`), which mounts the share and copies it there; then the local
@@ -436,12 +436,12 @@ class Backup:
 
     async def start(self, *, auto: bool = False) -> None:
         """Start a backup in the background; :class:`BackupError` if it cannot start."""
-        config, login = await self._ready()
+        config, login = await self.ready()
         if self.running:
             raise BackupRunningError("Es läuft schon ein Backup.")
         self._task = asyncio.create_task(self.run(config, login, auto=auto), name="backup")
 
-    async def _ready(self) -> tuple[BackupSettings, ShareLogin | None]:
+    async def ready(self) -> tuple[BackupSettings, ShareLogin | None]:
         """The settings and the login; :class:`BackupError` if something is missing."""
         config = await self.settings()
         if config.share is None:
@@ -456,7 +456,7 @@ class Backup:
         or :class:`HelperError` say why a backup would not arrive."""
         if self.running:
             raise BackupError("Es läuft gerade ein Backup, geprüft wird erst danach wieder.")
-        await self._check(*await self._ready())
+        await self._check(*await self.ready())
 
     async def wait(self) -> BackupResult | None:
         """The running backup's result (for tests and the end of the service)."""
@@ -551,7 +551,8 @@ class Backup:
             for path in (snapshot, packed):
                 await asyncio.to_thread(path.unlink, missing_ok=True)
 
-    def _share_args(self, config: BackupSettings, login: ShareLogin | None) -> dict[str, Any]:
+    def share_args(self, config: BackupSettings, login: ShareLogin | None) -> dict[str, Any]:
+        """How the system helper reaches the share."""
         args: dict[str, Any] = {
             "protocol": config.protocol,
             "share": config.share,
@@ -564,7 +565,7 @@ class Backup:
 
     async def _check(self, config: BackupSettings, login: ShareLogin | None) -> None:
         logger.info("Backup: checking %s", config.share)
-        args = self._share_args(config, login)
+        args = self.share_args(config, login)
         await self.helper.call("backup.check", args, timeout_s=CHECK_TIMEOUT_S)
 
     async def _store(
@@ -576,7 +577,7 @@ class Backup:
         *,
         auto: bool,
     ) -> dict[str, Any]:
-        args = self._share_args(config, login)
+        args = self.share_args(config, login)
         args |= {"keep": config.keep, "size": size, "auto": auto}
         logger.info("Backup: storing %d bytes on %s", size, config.share)
         fd = os.open(packed, os.O_RDONLY)  # the client closes it once sent

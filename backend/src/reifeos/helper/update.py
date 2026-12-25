@@ -15,12 +15,22 @@ from typing import Any
 from reifeos.config import DEFAULT_CONFIG_PATH
 from reifeos.helper.base import Outcome, Runner, run_program
 from reifeos.helper.protocol import HelperError, InvalidRequestError, Kind
-from reifeos.update.launch import UNIT, systemd_run_args
+from reifeos.update.launch import RESTORE_UNIT, UNIT, systemd_run_args
 from reifeos.update.layout import Layout
 from reifeos.update.versions import is_version
 from reifeos.update.watch import self_update_problem
 
 logger = logging.getLogger(__name__)
+
+
+def refuse_if_busy(run: Runner) -> None:
+    """An update and putting back a backup both stop the service: only one at a time."""
+    for unit, reason in (
+        (UNIT, "Es läuft schon ein Update."),
+        (RESTORE_UNIT, "Es wird gerade ein Backup eingespielt."),
+    ):
+        if run(["systemctl", "is-active", "--quiet", f"{unit}.service"], 10.0).ok:
+            raise HelperError(reason, Kind.CONFLICT)
 
 
 class Updater:
@@ -44,8 +54,7 @@ class Updater:
         problem = self_update_problem(self.layout, self.prefix)
         if problem:
             raise HelperError(f"Kein Update möglich: {problem}.", Kind.CONFLICT)
-        if self.run(["systemctl", "is-active", "--quiet", f"{UNIT}.service"], 10.0).ok:
-            raise HelperError("Es läuft schon ein Update.", Kind.CONFLICT)
+        refuse_if_busy(self.run)
         program = self.prefix.resolve() / "bin" / "reifeos"
         done = self.run(systemd_run_args(program, self.config_file, version=version), 30.0)
         if not done.ok:

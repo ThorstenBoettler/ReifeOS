@@ -145,8 +145,9 @@ def _follow(since: int) -> int:
 
 
 def update_command(settings: Settings, config: Path | None, args: argparse.Namespace) -> int:
-    from reifeos.update.job import AlreadyRunningError, UpdateJob, UpdateRequest
+    from reifeos.update.job import UpdateJob, UpdateRequest
     from reifeos.update.launch import own_program, systemd_run_args
+    from reifeos.update.system import AlreadyRunningError
 
     layout = Layout()
     if args.update_action == "status":
