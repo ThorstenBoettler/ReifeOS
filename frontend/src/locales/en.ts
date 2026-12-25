@@ -303,7 +303,9 @@ export default {
       passwordKept: 'Stored. Leave empty to keep it.',
       name: 'File name',
       nameHint: 'Empty: as suggested above.',
-      keep: 'Number to keep',
+      keep: 'Automatic ones to keep',
+      keepHint:
+        'The Pi deletes older automatic backups. Those made by hand do not count and always stay.',
       options: 'Mount options',
       optionsHint: 'For experts, separated by commas.',
       saved: 'Backup settings saved.',

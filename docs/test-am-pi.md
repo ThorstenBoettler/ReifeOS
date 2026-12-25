@@ -2757,3 +2757,16 @@ sollte seit mindestens fünf Minuten laufen, so lange wartet er nach dem Start.
 5. *Backup jetzt*. Erwartet: Das nächste automatische Backup bleibt, wo es war.
 6. Tage und Uhrzeit einstellen, wie sie bleiben sollen, und *Speichern*. Zu der Uhrzeit müssen Pi
    und NAS an sein.
+
+## Version 0.11.1: Automatisches Löschen nur für automatische Backups
+
+Den Pi auf 0.11.1 bringen. Auf dem NAS liegen von vorher mindestens ein Backup von Hand und eines mit
+`_auto` im Namen.
+
+1. Unter *System* > *Backup* bei eingeschaltetem *Automatisch sichern* „Automatische behalten“ auf 1
+   stellen und *Speichern*.
+2. Zweimal *Backup jetzt*. Erwartet: Beide neuen Dateien liegen auf dem NAS, und es wurde nichts
+   gelöscht.
+3. Das nächste automatische Backup abwarten. Erwartet: „… gespeichert (…), 1 altes gelöscht.“ Auf dem
+   NAS liegt nur noch die neueste Datei mit `_auto`, alle Dateien ohne `_auto` sind noch da.
+4. „Automatische behalten“ einstellen, wie es bleiben soll, und *Speichern*.

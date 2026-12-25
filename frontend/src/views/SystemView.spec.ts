@@ -245,6 +245,7 @@ describe('the page "System"', () => {
     serve(true, undefined, { auto_days: 1, auto_at: '22:30' })
     await open()
     expect(app.find('#backup-days').exists()).toBe(false)
+    expect(app.find('#backup-keep').exists()).toBe(false)
     await app.get('[data-test=backup-auto]').trigger('click')
     // offers once a week at night
     const days = app.get('#backup-days')
@@ -253,11 +254,16 @@ describe('the page "System"', () => {
     await days.setValue('1')
     await days.trigger('blur')
     await type('backup-at', '22:30')
+    const keep = app.get('#backup-keep')
+    expect((keep.element as HTMLInputElement).value).toBe('7')
+    await keep.setValue('4')
+    await keep.trigger('blur')
+    expect(app.text()).toContain('Von Hand erstellte zählen nicht mit und bleiben immer liegen.')
     expect(app.find('[data-test=backup-next]').exists()).toBe(false)
     await app.get('[data-test=backup-save]').trigger('submit')
     await flushPromises()
     const put = calls.find((c) => c.method === 'PUT' && c.path === '/api/system/backup')
-    expect(put?.body).toMatchObject({ keep: 7, auto_days: 1, auto_at: '22:30' })
+    expect(put?.body).toMatchObject({ keep: 4, auto_days: 1, auto_at: '22:30' })
     expect(app.get('[data-test=backup-auto]').attributes('aria-checked')).toBe('true')
     expect(app.get('[data-test=backup-next]').text()).toMatch(
       /^Nächstes automatisches Backup: Fr\., 1\. Jan\., \d\d:00\.$/,

@@ -83,6 +83,8 @@ def test_mount_options() -> None:
 
 
 def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -> None:
+    """One made by hand deletes nothing, however many there are."""
+    (share / "ReifeOS_2026-12-19-010000_auto.tar.gz").write_bytes(b"automatic")
     (share / "ReifeOS_2026-12-20-010000.tar.gz").write_bytes(b"old")
     (share / "ReifeOS_2026-12-21-010000.tar.gz").write_bytes(b"newer")
     (share / "Anderer_2026-01-01-010000.tar.gz").write_bytes(b"not ours")
@@ -91,7 +93,7 @@ def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -
     assert result == {
         "file": "ReifeOS_2026-12-22-130509.tar.gz",
         "bytes": 2_100_000,
-        "removed": ["ReifeOS_2026-12-20-010000.tar.gz"],
+        "removed": [],
     }
     stored = share / "ReifeOS_2026-12-22-130509.tar.gz"
     assert stored.read_bytes() == b"backup " * 300_000
@@ -99,6 +101,8 @@ def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -
     assert sorted(p.name for p in share.iterdir()) == [
         "Anderer_2026-01-01-010000.tar.gz",
         "ReifeOS-notes.txt",
+        "ReifeOS_2026-12-19-010000_auto.tar.gz",
+        "ReifeOS_2026-12-20-010000.tar.gz",
         "ReifeOS_2026-12-21-010000.tar.gz",
         "ReifeOS_2026-12-22-130509.tar.gz",
     ]
@@ -111,16 +115,26 @@ def test_store(store: BackupStore, fake: FakeSystem, share: Path, backup: int) -
     ]  # fmt: skip
 
 
-def test_store_an_automatic_backup(store: BackupStore, share: Path, backup: int) -> None:
-    (share / "ReifeOS_2026-12-20-010000_auto.tar.gz").write_bytes(b"old")
-    (share / "ReifeOS_2026-12-21-010000.tar.gz").write_bytes(b"newer")
+def test_an_automatic_backup_deletes_only_old_automatic_ones(
+    store: BackupStore, share: Path, backup: int
+) -> None:
+    stay = [
+        "Anderer_2026-01-01-010000_auto.tar.gz",  # another cabinet's
+        "ReifeOS_2026-12-18-010000.tar.gz",
+        "ReifeOS_2026-12-19-010000.tar.gz",
+        "ReifeOS_2026-12-21-010000.tar.gz",
+        # by hand, with a name that a person picked
+        "ReifeOS_auto_2026-12-18-010000.tar.gz",
+    ]
+    automatic = ["ReifeOS_2026-12-20-010000_auto.tar.gz", "ReifeOS_2026-12-21-030000_auto.tar.gz"]
+    for name in stay + automatic:
+        (share / name).write_bytes(b"old")
     result = store.store(ARGS | {"auto": True}, [backup]).result
     assert result["file"] == "ReifeOS_2026-12-22-130509_auto.tar.gz"
     assert result["removed"] == ["ReifeOS_2026-12-20-010000_auto.tar.gz"]
-    assert sorted(p.name for p in share.iterdir()) == [
-        "ReifeOS_2026-12-21-010000.tar.gz",
-        "ReifeOS_2026-12-22-130509_auto.tar.gz",
-    ]
+    assert sorted(p.name for p in share.iterdir()) == sorted(
+        [*stay, "ReifeOS_2026-12-21-030000_auto.tar.gz", "ReifeOS_2026-12-22-130509_auto.tar.gz"]
+    )
 
 
 def test_check(store: BackupStore, fake: FakeSystem, share: Path) -> None:
@@ -212,10 +226,10 @@ def test_store_on_an_smb_share(
 ) -> None:
     mounts: list[tuple[str, Path, bytes]] = []
     store.smb_mount = lambda source, target, flags, data: mounts.append((source, target, data))
-    (share / "ReifeOS_2026-12-20-010000.tar.gz").write_bytes(b"old")
-    result = store.store(ARGS | SMB | {"keep": 1}, [backup]).result
-    assert result["removed"] == ["ReifeOS_2026-12-20-010000.tar.gz"]
-    assert [p.name for p in share.iterdir()] == ["ReifeOS_2026-12-22-130509.tar.gz"]
+    (share / "ReifeOS_2026-12-20-010000_auto.tar.gz").write_bytes(b"old")
+    result = store.store(ARGS | SMB | {"keep": 1, "auto": True}, [backup]).result
+    assert result["removed"] == ["ReifeOS_2026-12-20-010000_auto.tar.gz"]
+    assert [p.name for p in share.iterdir()] == ["ReifeOS_2026-12-22-130509_auto.tar.gz"]
     data = b"ip=192.168.1.10,user=reifeos,iocharset=utf8,soft,pass=geheim"
     assert mounts == [("//nas/backup", share, data)]
     assert fake.calls == [["umount", "-n", str(share)]]

@@ -3,6 +3,16 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.11.1 (25.12.2026)
+
+### Geändert
+
+- Alte Backups löscht ReifeOS nur noch, wenn sie automatisch entstanden sind. Von Hand erstellte
+  Backups zählen nicht mit und bleiben auf dem NAS liegen, bis du sie selbst löschst.
+- Das gilt auch für alle Backups von vor 0.11.0, denn die entstanden alle von Hand.
+- Unter „System“ > „Backup“ heißt „Anzahl behalten“ jetzt „Automatische behalten“ und steht beim
+  Schalter „Automatisch sichern“.
+
 ## 0.11.0 (25.12.2026)
 
 ### Neu

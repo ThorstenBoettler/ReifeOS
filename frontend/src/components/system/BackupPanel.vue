@@ -5,7 +5,8 @@
   the SD card. Where it goes, how many to keep, and a backup now. The share is NFS, which
   trusts the address of the Pi, or SMB with a user and a password (0.10.0). Saving tries the
   share out at once (0.10.1); the settings stay even if the NAS is off right now. The Pi can
-  also back up by itself every few days (0.11.0).
+  also back up by itself every few days (0.11.0). It deletes only old backups of its own, never
+  one made by hand (0.11.1).
 -->
 <script setup lang="ts">
 import { HardDriveUpload, Save } from '@lucide/vue'
@@ -235,25 +236,13 @@ const last = computed(() => {
             :hint="passwordKept ? t('system.backup.passwordKept') : ''"
           />
         </div>
-        <div class="pair">
-          <TextField
-            id="backup-name"
-            v-model="form.name"
-            :label="t('system.backup.name')"
-            :placeholder="state.file_name"
-            :hint="t('system.backup.nameHint')"
-          />
-          <div class="keep">
-            <label class="label" for="backup-keep">{{ t('system.backup.keep') }}</label>
-            <NumberInput
-              id="backup-keep"
-              v-model="form.keep"
-              :label="t('system.backup.keep')"
-              :min="1"
-              :max="100"
-            />
-          </div>
-        </div>
+        <TextField
+          id="backup-name"
+          v-model="form.name"
+          :label="t('system.backup.name')"
+          :placeholder="state.file_name"
+          :hint="t('system.backup.nameHint')"
+        />
         <TextField
           id="backup-options"
           v-model="form.options"
@@ -269,7 +258,7 @@ const last = computed(() => {
             </label>
           </div>
           <div v-if="form.auto" class="rhythm">
-            <div class="keep">
+            <div class="field">
               <label class="label" for="backup-days">{{ t('system.backup.days') }}</label>
               <NumberInput
                 id="backup-days"
@@ -279,11 +268,22 @@ const last = computed(() => {
                 :max="365"
               />
             </div>
-            <div class="keep">
+            <div class="field">
               <label class="label" for="backup-at">{{ t('system.backup.at') }}</label>
               <input id="backup-at" v-model="form.at" class="input time" type="time" required />
             </div>
+            <div class="field">
+              <label class="label" for="backup-keep">{{ t('system.backup.keep') }}</label>
+              <NumberInput
+                id="backup-keep"
+                v-model="form.keep"
+                :label="t('system.backup.keep')"
+                :min="1"
+                :max="100"
+              />
+            </div>
           </div>
+          <p v-if="form.auto" class="hint">{{ t('system.backup.keepHint') }}</p>
           <p v-if="next && !changed" class="hint" data-test="backup-next">{{ next }}</p>
         </div>
         <div class="buttons">
@@ -336,12 +336,6 @@ const last = computed(() => {
   gap: 14px;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 9rem;
-  gap: 14px;
-}
-
 .login {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -349,7 +343,7 @@ const last = computed(() => {
   gap: 14px;
 }
 
-.keep {
+.field {
   display: grid;
   align-content: start;
   gap: 4px;
@@ -387,7 +381,6 @@ const last = computed(() => {
 }
 
 @media (width < 560px) {
-  .pair,
   .login {
     grid-template-columns: 1fr;
   }
