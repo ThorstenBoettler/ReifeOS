@@ -12,6 +12,7 @@ from reifeos.api.common import (
     HELPER_RESPONSES,
     HELPER_STATUS,
     RESPONSES,
+    Said,
     checked,
     problem,
 )
@@ -20,7 +21,8 @@ from reifeos.helper import checks
 from reifeos.helper.client import HelperUnavailableError
 from reifeos.helper.protocol import HelperError
 from reifeos.restore.archive import NoSpaceError, RestoreError
-from reifeos.restore.service import Restore, RestoreBusyError, Staged
+from reifeos.restore.service import FINAL_EVENTS, Restore, RestoreBusyError, Staged
+from reifeos.translate import phrase_text
 
 router = APIRouter(prefix="/api/system/restore", tags=["System"], responses=RESPONSES)
 
@@ -64,10 +66,11 @@ class RestoreContents(BaseModel):
     """What differs, e.g. ``hardware.scales``."""
 
 
-class RestoreStatusOut(BaseModel):
+class RestoreStatusOut(Said):
+    EVENTS = tuple(kind for kind, _ in FINAL_EVENTS.values())
+
     created_at: int | None
     stage: Literal["prepare", "switch", "check", "done", "failed", "rolled_back"]
-    message: str
     started_at: int
     updated_at: int
 
@@ -75,6 +78,7 @@ class RestoreStatusOut(BaseModel):
 class RestoreOut(BaseModel):
     impossible: str
     """Why no backup can be put back on this computer; empty if one can."""
+    impossible_en: str
     phase: Literal["idle", "loading", "checking", "ready"]
     """Whether a backup is on its way, being checked or ready to be put back."""
     source: Literal["nas", "upload"] | None
@@ -85,6 +89,7 @@ class RestoreOut(BaseModel):
     """… of so many; ``null``: not known."""
     problem: str
     """Why the last file could not be used; empty if it could."""
+    problem_en: str
     contents: RestoreContents | None
     """Only when it is ready."""
     running: bool
@@ -131,14 +136,17 @@ def _contents(staged: Staged | None) -> RestoreContents | None:
 async def _out(restore: Restore) -> RestoreOut:
     state = await restore.state()
     staged, last = state.staged, state.last
+    impossible = restore.impossible()
     return RestoreOut(
-        impossible=restore.impossible(),
+        impossible=impossible,
+        impossible_en=phrase_text(impossible),
         phase=state.phase.value,
         source=None if staged is None else staged.source,
         file=None if staged is None else staged.file,
         received=0 if staged is None else staged.received,
         total=None if staged is None else staged.total,
         problem=state.problem,
+        problem_en=phrase_text(state.problem),
         contents=_contents(staged),
         running=state.running,
         last=None

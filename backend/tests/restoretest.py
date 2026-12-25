@@ -30,7 +30,7 @@ def open_database(path: Path) -> sqlite3.Connection:
 
 def fill(conn: sqlite3.Connection, name: str, ts: int = MADE_AT - 60) -> None:
     """A user called ``name`` who is logged in, a setting and a measurement."""
-    user = users.add(conn, name, Role.ADMIN, "hash", ts)
+    user = users.add(conn, name, Role.ADMIN, "$argon2id$test", ts)
     auth.add_session(conn, name[0].lower() * 64, user.id, "Firefox", ts)
     settings.save(conn, {"whose": name}, ts)
     history.add_measurement(conn, Measurement(ts=ts, temperature=12.0))

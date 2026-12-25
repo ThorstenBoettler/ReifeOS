@@ -64,6 +64,11 @@ def made(created_at: int | None) -> str:
     return f"Backup vom {time.strftime('%d.%m.%Y %H:%M', time.localtime(created_at))}"
 
 
+def _why(exc: Exception) -> str:
+    """The reason inside a sentence that goes on."""
+    return str(exc).removesuffix(".")
+
+
 class RestoreJob:
     def __init__(
         self,
@@ -116,7 +121,7 @@ class RestoreJob:
                     logger.error("Restore failed", exc_info=exc)
                 return self._status(
                     RestoreStage.FAILED,
-                    f"{made(self._created_at)} nicht eingespielt: {exc}. "
+                    f"{made(self._created_at)} nicht eingespielt: {_why(exc)}. "
                     "ReifeOS läuft weiter wie bisher.",
                 )
             return self._switch(config)
@@ -152,8 +157,8 @@ class RestoreJob:
             raise UpdateError(f"Die Konfiguration im Backup ist ungültig: {exc}") from None
         if any(key in FIXED for key in config_changes(settings, self.settings)):
             raise UpdateError(
-                f"Die Konfiguration im Backup hat andere Angaben bei {' oder '.join(FIXED)}, die "
-                "ändert nur eine Person direkt auf dem Pi"
+                f"Die Konfiguration im Backup ändert {' oder '.join(FIXED)}, das geht nur direkt "
+                "auf dem Pi"
             )
         return data, settings
 
@@ -202,7 +207,9 @@ class RestoreJob:
     def _roll_back(
         self, old_config: tuple[bytes, os.stat_result] | None, reason: Exception
     ) -> RestoreStatus:
-        self._status(RestoreStage.SWITCH, f"Fehler: {reason}. Hole den Stand von vorher zurück")
+        self._status(
+            RestoreStage.SWITCH, f"Fehler: {_why(reason)}. Hole den Stand von vorher zurück"
+        )
         problems: list[str] = []
         service = ServiceControl(self.system, self.settings.api)
 
@@ -224,12 +231,12 @@ class RestoreJob:
         if problems:
             return self._status(
                 RestoreStage.FAILED,
-                f"{made(self._created_at)} nicht eingespielt ({reason}), und der Weg zurück hat "
-                f"nicht ganz geklappt: {'; '.join(problems)}. Bitte nachsehen: "
+                f"{made(self._created_at)} nicht eingespielt ({_why(reason)}), und der Weg "
+                f"zurück hat nicht ganz geklappt: {'; '.join(problems)}. Bitte nachsehen: "
                 "journalctl -u reifeos-restore",
             )
         return self._status(
             RestoreStage.ROLLED_BACK,
-            f"{made(self._created_at)} nicht eingespielt: {reason}. ReifeOS läuft wieder mit "
-            "dem Stand von vorher.",
+            f"{made(self._created_at)} nicht eingespielt: {_why(reason)}. ReifeOS läuft "
+            "wieder mit dem Stand von vorher.",
         )

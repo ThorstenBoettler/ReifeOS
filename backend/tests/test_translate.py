@@ -18,6 +18,7 @@ from reifeos.api import permissions
 from reifeos.control import describe
 from reifeos.control.climate import Mode
 from reifeos.notify.routing import EVENT_TITLES
+from reifeos.restore import service as restore_service
 from reifeos.translate import (
     _find,
     _phrases,
@@ -126,6 +127,13 @@ EXAMPLES = [
         "0.11.1 läuft mit der Datenbank von vorher.",
         "Update to 0.12.0 failed: ReifeOS 0.12.0 does not answer after 90 s. ReifeOS 0.11.1 is "
         "running with the database from before.",
+    ),
+    (
+        "restore_rolled_back",
+        "Backup vom 24.12.2026 03:00 nicht eingespielt: ReifeOS 0.17.0 antwortet nach 90 s "
+        "nicht. ReifeOS läuft wieder mit dem Stand von vorher.",
+        "Backup from Dec 24, 2026, 03:00 not restored: ReifeOS 0.17.0 does not answer after 90 "
+        "s. ReifeOS is running again with the data from before.",
     ),
     # texts of older versions, still in the databases
     (
@@ -346,8 +354,9 @@ PASSED_ON = {
     ("core/core.py", "reason"),  # from the sensors, see REASONS
     ("core/events.py", "message"),
     ("notify/notifier.py", "text"),
+    ("restore/service.py", "status.message"),  # see test_the_results_of_a_job_have_english
     ("service.py", "setup.problem"),  # see REASONS
-    ("update/watch.py", "status.message"),  # see test_the_results_of_an_update_have_english
+    ("update/watch.py", "status.message"),  # see test_the_results_of_a_job_have_english
 }
 
 
@@ -389,17 +398,26 @@ def test_every_event_text_has_english() -> None:
     assert sum(map(len, texts.values())) > 80  # the search still finds the events
 
 
-def test_the_results_of_an_update_have_english() -> None:
-    job = module("update/job.py")
+JOBS: dict[str, dict[Any, tuple[str, str]]] = {
+    "update/job.py": {**FINAL_EVENTS},
+    "restore/job.py": {**restore_service.FINAL_EVENTS},
+}
+
+
+@pytest.mark.parametrize("name", JOBS)
+def test_the_results_of_a_job_have_english(name: str) -> None:
+    job = module(name)
     checked = 0
     for function, called, call in job.calls():
         if called != "_status":
             continue
-        kind = FINAL_EVENTS.get(job.value(call.args[0]))  # type: ignore[call-overload]
-        for sample in (job.samples(call.args[1], function) or []) if kind else []:
+        kind = JOBS[name].get(job.value(call.args[0]))
+        if kind is None:
+            continue
+        for sample in job.samples(call.args[1], function) or []:
             assert find_event_text(kind[0], sample) is not None, sample
             checked += 1
-    assert checked >= 5
+    assert checked >= 4
 
 
 REASONS = {
@@ -424,11 +442,17 @@ REASONS = {
     "notify/credentials.py": {"CredentialsError"},
     "notify/send.py": {"SendError", "_reason", "_openwa_error"},
     "notify/webpush.py": {"SendError"},
+    "restore/archive.py": {"RestoreError", "NoSpaceError"},
+    "restore/job.py": {"UpdateError"},
+    "restore/service.py": {"RestoreError", "RestoreBusyError", "NoSpaceError"},
+    "restore/staged.py": {"RestoreError"},
+    "restore/swap.py": {"RestoreError"},
     "timelapse.py": {"CameraError"},
     "update/bundle.py": {"BundleError"},
-    "update/job.py": {"UpdateError", "AlreadyRunningError"},
+    "update/job.py": {"UpdateError"},
     "update/layout.py": {"LayoutError"},
     "update/releases.py": {"ReleaseError"},
+    "update/system.py": {"UpdateError", "AlreadyRunningError"},
 }
 NOT_IN_EVENTS = {
     # building the update file, not installing it
@@ -543,6 +567,8 @@ ANSWERS = {
     "helper/network.py": ({"_nmcli_reason"}, {"_record": 3}),
     "helper/server.py": (set(), {"HelperError": 0}),
     "passwords.py": ({"problem"}, {}),
+    "restore/job.py": (set(), {"_status": 1}),
+    "restore/service.py": ({"impossible"}, {}),
     "update/job.py": (set(), {"_status": 1}),
     "update/watch.py": ({"self_update_problem"}, {}),
 }
@@ -570,7 +596,7 @@ def answers(name: str) -> Iterator[str]:
 def test_every_answer_has_english(name: str) -> None:
     texts = {text for text in answers(name) if re.search(r"[^\W\d_]{3}", text)}
     assert texts
-    finals = [kind for kind, _ in FINAL_EVENTS.values()] if name == "update/job.py" else []
+    finals = [kind for kind, _ in JOBS[name].values()] if name in JOBS else []
     missing = [
         text
         for text in sorted(texts)

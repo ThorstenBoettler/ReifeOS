@@ -62,7 +62,7 @@ def swap(folder: RestoreFolder, job: int) -> None:
         _sync(folder.data_dir)
         shutil.rmtree(folder.ready, ignore_errors=True)
     except (OSError, sqlite3.Error) as exc:
-        raise RestoreError(f"Das Backup ließ sich nicht einspielen: {exc}") from None
+        raise RestoreError(f"Die Dateien ließen sich nicht ersetzen: {exc}") from None
 
 
 def undo(folder: RestoreFolder, job: int | None = None) -> bool:

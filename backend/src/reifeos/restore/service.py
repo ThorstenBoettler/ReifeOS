@@ -186,10 +186,11 @@ class Restore:
     async def state(self) -> State:
         status = await self.last()
         running = self.running(status)
-        if self.phase is Phase.LOADING and self.staged is not None:
-            with contextlib.suppress(OSError):
+        staged = self.staged
+        if self.phase is Phase.LOADING and staged is not None and staged.source == "nas":
+            with contextlib.suppress(OSError):  # the helper writes it
                 info = await asyncio.to_thread(self.folder.incoming.stat)
-                self.staged.received = info.st_size
+                staged.received = info.st_size
         # an unfinished one that nothing runs any more has nothing to tell
         hidden = self._waiting(status) or (
             status is not None and not running and not status.stage.final
@@ -248,10 +249,14 @@ class Restore:
     async def _fetch(self, args: dict[str, Any]) -> None:
         try:
             target = await asyncio.to_thread(self._open_incoming)
-            await self.helper.call("backup.fetch", args, fds=[target], timeout_s=FETCH_TIMEOUT_S)
+            answer = await self.helper.call(
+                "backup.fetch", args, fds=[target], timeout_s=FETCH_TIMEOUT_S
+            )
         except (HelperError, OSError) as exc:
             await self._give_up(exc)
             return
+        assert self.staged is not None
+        self.staged.received = self.staged.total = int(answer["bytes"])
         await self._check()
 
     def _open_incoming(self) -> int:
@@ -264,18 +269,18 @@ class Restore:
     ) -> None:
         """Take a file from the browser; the check goes on in the background."""
         await self._begin("upload", name, total)
+        assert self.staged is not None
         try:
-            size = 0
             file = os.fdopen(await asyncio.to_thread(self._open_incoming), "wb")
             try:
                 async for chunk in chunks:
-                    size += len(chunk)
                     if total is None:
                         await asyncio.to_thread(need_space, self.folder.root, len(chunk))
                     await asyncio.to_thread(file.write, chunk)
+                    self.staged.received += len(chunk)
             finally:
                 await asyncio.to_thread(file.close)
-            if size == 0:
+            if self.staged.received == 0:
                 raise RestoreError("Es kam keine Datei an.")
         except (RestoreError, OSError) as exc:
             raise await self._give_up(exc) from None
