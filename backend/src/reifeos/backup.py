@@ -3,7 +3,7 @@
 
 Pi-Ager copies the whole SD card with ``dd`` and stops its control for it, for hours over
 WLAN. ReifeOS backs up its data instead (decided for ReifeOS): one file
-``<name>_<YYYY-MM-DD-HHMMSS>.tar.gz`` with
+``<name>_<YYYY-MM-DD-HHMMSS>.tar.gz`` (``…_auto.tar.gz`` if made automatically) with
 
 * ``reifeos.sqlite3``: a consistent copy of the database, made with SQLite's backup
   while the service keeps writing, and checked (``PRAGMA quick_check``);
@@ -23,6 +23,10 @@ or ``backup_failed``), which the messages can report.
 
 Before it packs anything, the service lets the helper try the share out: a wrong password or
 a NAS that is off shows at once, not after minutes of copying (0.10.1).
+
+Besides a backup by hand there are automatic ones, every ``auto_days`` days at ``auto_at``
+(0.11.0). :meth:`Backup.keep_schedule` looks regularly whether one is due; when, says
+:mod:`reifeos.backup_plan`.
 
 An SMB share needs a user and a password (:class:`ShareLogin`). They are not in the database
 but with the other access data (:mod:`reifeos.notify.credentials`).
@@ -54,6 +58,8 @@ from pydantic import (
     model_validator,
 )
 
+from reifeos import backup_plan
+from reifeos.backup_plan import Plan
 from reifeos.core.events import EventLog
 from reifeos.db import Database, settings
 from reifeos.helper import checks
@@ -72,6 +78,11 @@ STORE_TIMEOUT_S: Final = 3600.0
 """A slow WLAN and a big database: give it an hour."""
 CHECK_TIMEOUT_S: Final = 150.0
 """Mounting may take a minute, unmounting too if the NAS goes away in between."""
+AUTO_DAYS_MAX: Final = 365
+FIRST_LOOK_S: Final = 300.0
+"""After a start the network and the clock of the Pi need a moment."""
+LOOK_S: Final = 30.0
+"""How often the service looks whether an automatic backup is due."""
 SPACE_MARGIN: Final = 16 * 1024 * 1024
 FINISHED_KIND: Final = "backup_finished"
 FAILED_KIND: Final = "backup_failed"
@@ -92,6 +103,10 @@ class BackupSettings(BaseModel):
     """Start of the file name; ``None``: ``ReifeOS-<host name>``."""
     keep: int = Field(default=3, ge=1, le=checks.KEEP_MAX)
     """Backups of this name to keep, the oldest beyond are deleted."""
+    auto_days: int | None = Field(default=None, ge=1, le=AUTO_DAYS_MAX)
+    """An automatic backup every so many days; ``None``: only by hand."""
+    auto_at: str = Field(default="03:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    """When on that day, ``HH:MM`` in the Pi's time zone."""
 
     @field_validator("share")
     @classmethod
@@ -166,6 +181,8 @@ class BackupSetup(BackupView):
         if self.user:
             _checked(checks.smb_user, self.user)
             _checked(checks.smb_password, self.password)
+        if self.auto_days is not None and self.share is None:
+            raise ValueError("Für das automatische Backup fehlt die Freigabe.")
         return self
 
     def settings(self) -> BackupSettings:
@@ -237,6 +254,10 @@ class BackupError(Exception):
     """A backup cannot start or failed; the message says why, in German."""
 
 
+class BackupRunningError(BackupError):
+    """There is one already."""
+
+
 @dataclass(slots=True)
 class BackupResult:
     at: int
@@ -247,6 +268,8 @@ class BackupResult:
     bytes: int | None = None
     removed: list[str] = field(default_factory=list)
     seconds: float = 0.0
+    auto: bool = False
+    """Made by the schedule, not by hand."""
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -296,7 +319,7 @@ def write_archive(target: Path, members: list[tuple[str, Path]], manifest: dict[
 
 
 class Backup:
-    """Makes a backup on request, one at a time."""
+    """Makes a backup on request or when one is due, one at a time."""
 
     def __init__(
         self,
@@ -360,13 +383,62 @@ class Backup:
             await asyncio.to_thread(self.credentials.save_backup, content)
         config = value.settings()
         await self.db.write(lambda conn: save_settings(conn, config))
+        await self.update_plan()
 
-    async def start(self) -> None:
+    async def plan(self) -> Plan:
+        """When the next automatic backup is due."""
+        return await self.db.read(backup_plan.load)
+
+    async def update_plan(self) -> Plan:
+        """Make the plan follow the settings."""
+
+        def update(conn: sqlite3.Connection) -> Plan:
+            config, before = load_settings(conn), backup_plan.load(conn)
+            days = config.auto_days if config.share is not None else None
+            plan = before.updated(days, config.auto_at, self.clock())
+            if plan != before:
+                backup_plan.save(conn, plan)
+            return plan
+
+        return await self.db.write(update)
+
+    async def keep_schedule(self) -> None:
+        """Make the automatic backups, as long as the service runs."""
+        await asyncio.sleep(FIRST_LOOK_S)
+        while True:
+            await self.run_if_due()
+            await asyncio.sleep(LOOK_S)
+
+    async def run_if_due(self) -> BackupResult | None:
+        """Make the automatic backup if it is due, and plan the next one."""
+        plan = await self.update_plan()
+        started = self.clock()
+        if not plan.due(started):
+            return None
+        try:
+            await self.start(auto=True)
+        except BackupRunningError:  # one by hand was faster, this one follows it
+            return None
+        except BackupError as exc:
+            result = await self._failed(str(exc), auto=True)
+        else:
+            assert self._task is not None
+            await self.events.emit("backup_started", "info", "Automatisches Backup gestartet.")
+            result = await self._task
+
+        def finish(conn: sqlite3.Connection) -> None:
+            before = backup_plan.load(conn)  # the settings may have changed meanwhile
+            backup_plan.save(conn, before.after(started, self.clock(), ok=result.ok))
+
+        await self.db.write(finish)
+        return result
+
+    async def start(self, *, auto: bool = False) -> None:
         """Start a backup in the background; :class:`BackupError` if it cannot start."""
-        if self.running:
-            raise BackupError("Es läuft schon ein Backup.")
         config, login = await self._ready()
-        self._task = asyncio.create_task(self.run(config, login), name="backup")
+        if self.running:
+            raise BackupRunningError("Es läuft schon ein Backup.")
+        self._task = asyncio.create_task(self.run(config, login, auto=auto), name="backup")
 
     async def _ready(self) -> tuple[BackupSettings, ShareLogin | None]:
         """The settings and the login; :class:`BackupError` if something is missing."""
@@ -389,21 +461,28 @@ class Backup:
         """The running backup's result (for tests and the end of the service)."""
         return await self._task if self._task is not None else self.last
 
-    async def run(self, config: BackupSettings, login: ShareLogin | None = None) -> BackupResult:
+    async def _failed(self, reason: str, *, auto: bool) -> BackupResult:
+        what = "Automatisches Backup" if auto else "Backup"
+        await self.events.emit(FAILED_KIND, "warning", f"{what} gescheitert: {reason}")
+        self.last = BackupResult(int(self.clock()), False, reason, auto=auto)
+        return self.last
+
+    async def run(
+        self, config: BackupSettings, login: ShareLogin | None = None, *, auto: bool = False
+    ) -> BackupResult:
         started = time.monotonic()
         try:
-            stored = await self._run(config, login)
+            stored = await self._run(config, login, auto=auto)
         except (BackupError, HelperError) as exc:
-            result = BackupResult(int(self.clock()), False, str(exc))
-            await self.events.emit(FAILED_KIND, "warning", f"Backup gescheitert: {exc}")
+            result = await self._failed(str(exc), auto=auto)
         except Exception as exc:
             logger.exception("Backup failed")
-            result = BackupResult(int(self.clock()), False, f"Interner Fehler: {exc}")
-            await self.events.emit(FAILED_KIND, "warning", f"Backup gescheitert: {exc}")
+            result = await self._failed(f"Interner Fehler: {exc}", auto=auto)
         else:
             removed = stored.get("removed", [])
             size = int(stored.get("bytes", 0))
-            text = f"Backup {stored.get('file')} gespeichert ({megabytes(size)})"
+            what = "Automatisches Backup" if auto else "Backup"
+            text = f"{what} {stored.get('file')} gespeichert ({megabytes(size)})"
             if len(removed) == 1:
                 text += ", 1 altes gelöscht"
             elif removed:
@@ -415,6 +494,7 @@ class Backup:
                 file=str(stored.get("file")),
                 bytes=size,
                 removed=list(removed),
+                auto=auto,
             )
             await self.events.emit(
                 FINISHED_KIND, "info", result.message, data={"file": result.file, "bytes": size}
@@ -457,13 +537,15 @@ class Backup:
         snapshot.unlink(missing_ok=True)
         return packed.stat().st_size
 
-    async def _run(self, config: BackupSettings, login: ShareLogin | None) -> dict[str, Any]:
+    async def _run(
+        self, config: BackupSettings, login: ShareLogin | None, *, auto: bool
+    ) -> dict[str, Any]:
         snapshot = self.work_dir / SNAPSHOT_NAME
         packed = self.work_dir / ARCHIVE_NAME
         await self._check(config, login)  # nothing is copied for a NAS that takes nothing
         try:
             size = await asyncio.to_thread(self._pack, snapshot, packed)
-            return await self._store(config, login, packed, size)
+            return await self._store(config, login, packed, size, auto=auto)
         finally:
             for path in (snapshot, packed):
                 await asyncio.to_thread(path.unlink, missing_ok=True)
@@ -485,9 +567,16 @@ class Backup:
         await self.helper.call("backup.check", args, timeout_s=CHECK_TIMEOUT_S)
 
     async def _store(
-        self, config: BackupSettings, login: ShareLogin | None, packed: Path, size: int
+        self,
+        config: BackupSettings,
+        login: ShareLogin | None,
+        packed: Path,
+        size: int,
+        *,
+        auto: bool,
     ) -> dict[str, Any]:
-        args = self._share_args(config, login) | {"keep": config.keep, "size": size}
+        args = self._share_args(config, login)
+        args |= {"keep": config.keep, "size": size, "auto": auto}
         logger.info("Backup: storing %d bytes on %s", size, config.share)
         fd = os.open(packed, os.O_RDONLY)  # the client closes it once sent
         result = await self.helper.call("backup.store", args, fds=[fd], timeout_s=STORE_TIMEOUT_S)

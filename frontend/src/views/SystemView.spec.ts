@@ -23,8 +23,12 @@ const SMB = {
   options: 'soft',
   name: null,
   keep: 7,
+  auto_days: null,
+  auto_at: '03:00',
   user: 'reifeos',
 }
+/** Friday 1 January 2027, 03:00 in Berlin */
+const NEXT = 1_798_768_800
 const NETWORK = {
   wifi: {
     device: 'wlan0',
@@ -50,7 +54,7 @@ const NETWORK = {
   last_change: null,
 }
 
-function serve(helper: boolean, check = { ok: true, message: '' }) {
+function serve(helper: boolean, check = { ok: true, message: '' }, saved = {}) {
   ;({ calls } = fakeApi({
     'GET /api/auth': loggedInAs('admin'),
     'GET /api/system': [
@@ -80,22 +84,26 @@ function serve(helper: boolean, check = { ok: true, message: '' }) {
               options: 'soft,timeo=50',
               name: null,
               keep: 7,
+              auto_days: null,
+              auto_at: '03:00',
               user: null,
               password: '',
             },
             file_name: 'ReifeOS-schrank',
             running: false,
             last: null,
+            next_auto_at: null,
           },
         ]
       : NO_HELPER,
     'PUT /api/system/backup': [
       200,
       {
-        settings: { ...SMB, password: '***' },
+        settings: { ...SMB, password: '***', ...saved },
         file_name: 'ReifeOS-schrank',
         running: false,
         last: null,
+        next_auto_at: 'auto_days' in saved ? NEXT : null,
       },
     ],
     'POST /api/system/backup/check': [200, check],
@@ -231,6 +239,29 @@ describe('the page "System"', () => {
     )
     // the next try clears the old result
     expect(app.get('[data-test=backup-start]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('backs up automatically every few days', async () => {
+    serve(true, undefined, { auto_days: 1, auto_at: '22:30' })
+    await open()
+    expect(app.find('#backup-days').exists()).toBe(false)
+    await app.get('[data-test=backup-auto]').trigger('click')
+    // offers once a week at night
+    const days = app.get('#backup-days')
+    expect((days.element as HTMLInputElement).value).toBe('7')
+    expect((app.get('#backup-at').element as HTMLInputElement).value).toBe('03:00')
+    await days.setValue('1')
+    await days.trigger('blur')
+    await type('backup-at', '22:30')
+    expect(app.find('[data-test=backup-next]').exists()).toBe(false)
+    await app.get('[data-test=backup-save]').trigger('submit')
+    await flushPromises()
+    const put = calls.find((c) => c.method === 'PUT' && c.path === '/api/system/backup')
+    expect(put?.body).toMatchObject({ keep: 7, auto_days: 1, auto_at: '22:30' })
+    expect(app.get('[data-test=backup-auto]').attributes('aria-checked')).toBe('true')
+    expect(app.get('[data-test=backup-next]').text()).toMatch(
+      /^Nächstes automatisches Backup: Fr\., 1\. Jan\., \d\d:00\.$/,
+    )
   })
 
   it('goes back to the stored NFS share', async () => {

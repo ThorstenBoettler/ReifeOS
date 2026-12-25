@@ -4,7 +4,8 @@
   data (database, configuration, access data) while the cabinet keeps running, no image of
   the SD card. Where it goes, how many to keep, and a backup now. The share is NFS, which
   trusts the address of the Pi, or SMB with a user and a password (0.10.0). Saving tries the
-  share out at once (0.10.1); the settings stay even if the NAS is off right now.
+  share out at once (0.10.1); the settings stay even if the NAS is off right now. The Pi can
+  also back up by itself every few days (0.11.0).
 -->
 <script setup lang="ts">
 import { HardDriveUpload, Save } from '@lucide/vue'
@@ -18,6 +19,7 @@ import NumberInput from '@/components/form/NumberInput.vue'
 import type { Outcome } from '@/components/form/outcome'
 import OutcomeLine from '@/components/form/OutcomeLine.vue'
 import TextField from '@/components/form/TextField.vue'
+import ToggleSwitch from '@/components/form/ToggleSwitch.vue'
 import { useAction } from '@/components/form/useAction'
 import { same } from '@/composables/useDraft'
 import { useErrorText } from '@/composables/useErrorText'
@@ -33,11 +35,17 @@ interface Form {
   options: string
   name: string
   keep: number | null
+  auto: boolean
+  days: number | null
+  at: string
 }
 
 /** Stands for the stored password; sent back, it stays. */
 const KEPT = '***'
 const NO_LOGIN = { user: '', password: '' }
+/** What the switch offers first: once a week, at night. */
+const DAYS = 7
+const AT = '03:00'
 
 const { t } = useI18n()
 const format = useFormat()
@@ -52,6 +60,9 @@ const form = ref<Form>({
   options: 'soft',
   name: '',
   keep: 3,
+  auto: false,
+  days: DAYS,
+  at: AT,
 })
 const saving = useAction()
 const running = useAction()
@@ -69,6 +80,9 @@ function formOf(backup: BackupOut): Form {
     options: settings.options ?? 'soft',
     name: settings.name ?? '',
     keep: settings.keep ?? 3,
+    auto: settings.auto_days != null,
+    days: settings.auto_days ?? DAYS,
+    at: settings.auto_at ?? AT,
   }
 }
 
@@ -126,6 +140,8 @@ async function save(): Promise<void> {
       options: form.value.options.trim() || 'soft',
       name: form.value.name.trim() || null,
       keep: form.value.keep ?? 3,
+      auto_days: form.value.auto ? (form.value.days ?? DAYS) : null,
+      auto_at: form.value.at || AT,
     }
     take(unwrap(await api.PUT('/api/system/backup', { body })))
     return t('system.backup.saved')
@@ -156,15 +172,22 @@ async function start(): Promise<void> {
   })
 }
 
+const next = computed(() => {
+  const at = state.value?.next_auto_at
+  return at == null ? '' : t('system.backup.next', { when: format.moment(at) })
+})
+
 const last = computed(() => {
   const done = state.value?.last
   if (!done) return null
+  const what = t(done.auto ? 'system.backup.lastAuto' : 'system.backup.last')
   const when = format.dayTime(done.at)
   if (!done.ok)
-    return { ok: false, text: t('system.backup.failed', { when, message: done.message }) }
+    return { ok: false, text: t('system.backup.failed', { what, when, message: done.message }) }
   return {
     ok: true,
     text: t('system.backup.done', {
+      what,
       when,
       file: done.file ?? '',
       size: done.bytes !== null ? format.size(done.bytes) : '–',
@@ -237,6 +260,32 @@ const last = computed(() => {
           :label="t('system.backup.options')"
           :hint="t('system.backup.optionsHint')"
         />
+        <div class="auto">
+          <div class="option">
+            <ToggleSwitch id="backup-auto" v-model="form.auto" data-test="backup-auto" />
+            <label for="backup-auto">
+              {{ t('system.backup.auto') }}
+              <span class="hint">{{ t('system.backup.autoHint') }}</span>
+            </label>
+          </div>
+          <div v-if="form.auto" class="rhythm">
+            <div class="keep">
+              <label class="label" for="backup-days">{{ t('system.backup.days') }}</label>
+              <NumberInput
+                id="backup-days"
+                v-model="form.days"
+                :label="t('system.backup.days')"
+                :min="1"
+                :max="365"
+              />
+            </div>
+            <div class="keep">
+              <label class="label" for="backup-at">{{ t('system.backup.at') }}</label>
+              <input id="backup-at" v-model="form.at" class="input time" type="time" required />
+            </div>
+          </div>
+          <p v-if="next && !changed" class="hint" data-test="backup-next">{{ next }}</p>
+        </div>
         <div class="buttons">
           <button
             type="submit"
@@ -304,6 +353,31 @@ const last = computed(() => {
   display: grid;
   align-content: start;
   gap: 4px;
+}
+
+.auto {
+  display: grid;
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.option .hint {
+  display: block;
+}
+
+.rhythm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.time {
+  width: 8em;
 }
 
 .buttons {

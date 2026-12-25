@@ -88,9 +88,14 @@ test('the description of the API opens in its own window and leads back', async 
   await page.getByRole('link', { name: 'Beschreibung der API' }).click()
   const docs = await opened
   await expect(docs).toHaveURL('/api/docs')
-  const closed = docs.waitForEvent('close')
-  await docs.getByRole('link', { name: 'Zurück zu ReifeOS' }).click()
-  await closed
+  // the click closes the window, now and then before Playwright is through with the click
+  const back = docs.getByRole('link', { name: 'Zurück zu ReifeOS' })
+  await Promise.all([
+    docs.waitForEvent('close'),
+    back.click().catch((error: unknown) => {
+      if (!docs.isClosed()) throw error
+    }),
+  ])
   await expect(page).toHaveURL('/settings/system')
 
   // in the same window, as an app may open it: there is nothing to close

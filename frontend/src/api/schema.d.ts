@@ -838,7 +838,7 @@ export interface paths {
         get: operations["get_backup_state_api_system_backup_get"];
         /**
          * Backup einrichten
-         * @description Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Ob die Freigabe erreichbar ist, prüft danach `POST /api/system/backup/check`.
+         * @description Wohin: `protocol` ist `nfs` oder `smb`, `share` die Freigabe (`null`: kein Backup), bei NFS als Adresse:/Pfad, bei SMB als //Adresse/Freigabe. SMB braucht `user` (bei Bedarf DOMÄNE\\Name) und `password`; ein gespeichertes Passwort zeigt die API als `***`, zurückgeschickt bleibt es erhalten. `options` kommen aus einer festen Liste (Standard `soft`; `nosuid,nodev,noexec` gelten immer, NFS ohne `nfsvers` heißt Version 3), `name` ist der Anfang des Dateinamens, `keep` wie viele Backups bleiben. Mit `auto_days` sichert der Pi von selbst alle so viele Tage um `auto_at` (HH:MM, Uhrzeit des Pi; `null`: nur von Hand), das nächste Mal steht unter `next_auto_at`. Ob die Freigabe erreichbar ist, prüft danach `POST /api/system/backup/check`.
          */
         put: operations["put_backup_api_system_backup_put"];
         /**
@@ -1396,6 +1396,8 @@ export interface components {
             /** File Name */
             file_name: string;
             last: components["schemas"]["LastBackup"] | null;
+            /** Next Auto At */
+            next_auto_at: number | null;
             /** Running */
             running: boolean;
             settings: components["schemas"]["BackupView"];
@@ -1405,6 +1407,13 @@ export interface components {
          * @description The same as the API takes it: an SMB share needs a user.
          */
         BackupSetup: {
+            /**
+             * Auto At
+             * @default 03:00
+             */
+            auto_at: string;
+            /** Auto Days */
+            auto_days?: number | null;
             /**
              * Keep
              * @default 3
@@ -1438,6 +1447,13 @@ export interface components {
          * @description The settings and the login together, as the API shows them.
          */
         BackupView: {
+            /**
+             * Auto At
+             * @default 03:00
+             */
+            auto_at: string;
+            /** Auto Days */
+            auto_days?: number | null;
             /**
              * Keep
              * @default 3
@@ -1999,6 +2015,8 @@ export interface components {
         LastBackup: {
             /** At */
             at: number;
+            /** Auto */
+            auto: boolean;
             /** Bytes */
             bytes: number | null;
             /** File */

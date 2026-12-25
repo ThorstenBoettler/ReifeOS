@@ -3,6 +3,21 @@
 Hier steht, was sich von Version zu Version ändert. Die Oberfläche zeigt diese Datei unter
 „System“ > „Was ist neu“ und über die Versionsnummer in der Seitenleiste.
 
+## 0.11.0 (25.12.2026)
+
+### Neu
+
+- Das Backup kommt jetzt auf Wunsch von selbst: Unter „System“ > „Backup“ gibt es den Schalter
+  „Automatisch sichern“, dazu den Abstand in Tagen (1 bis 365) und die Uhrzeit.
+  Vorgeschlagen sind 7 Tage und 3 Uhr nachts. Ohne den Schalter bleibt alles wie bisher.
+- Das erste automatische Backup kommt beim nächsten Mal zu dieser Uhrzeit. Wann das ist, steht
+  unter dem Schalter.
+- War der Pi zu der Zeit aus, holt er das Backup etwa fünf Minuten nach dem nächsten Start nach.
+  Klappt es nicht, zum Beispiel weil das NAS aus ist, gibt es wie bisher das Ereignis „Backup
+  gescheitert“, und der nächste Versuch kommt am Tag darauf zur selben Uhrzeit.
+- Automatische Backups erkennt man am Dateinamen, er endet auf `_auto.tar.gz`. „Anzahl
+  behalten“ gilt für automatische und von Hand erstellte zusammen.
+
 ## 0.10.1 (24.12.2026)
 
 ### Geändert
